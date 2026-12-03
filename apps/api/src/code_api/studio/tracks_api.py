@@ -148,9 +148,7 @@ def refresh(request: HttpRequest, identity: UUID) -> Any:
     def apply() -> WeaveReviewOut:
         old = RouteBundle.objects.get(public_id=identity)
         try:
-            return review_out(
-                connecting.request(old.snapshot["goals"], old.snapshot["known"], retry=True)
-            )
+            return review_out(connecting.request(old.snapshot["goals"], retry=True))
         except LookupError as error:
             raise RequestError("A route goal is no longer in the index.") from error
 

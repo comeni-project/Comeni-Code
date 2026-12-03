@@ -150,8 +150,8 @@ spec, not in code.
    page drafting, figure data and problems, connecting text, request grouping, assistant chats,
    skeleton drafting, resource suggestion, block evaluation. Adding one is a reviewed change. All
    calls go through one LiteLLM gateway.
-8. **Learners never chat in v1.** The only learner-facing model call is goal suggestion, capped,
-   with plain search as its fallback. A learner chat later is a reviewed change with its own spec.
+8. **Learners never chat in v1.** Learner-facing calls: goal suggestion and connecting text (shared
+   per goals, no learner state), capped, the page whole without them. A chat needs its own spec.
 9. **Authors see aggregates, never an individual learner.**
 10. **No streaks, XP, badges, leaderboards, hearts or backlog counts** (first spec, §9). A number
     may be a measurement, never a prize. Block scores are never shown to learners.

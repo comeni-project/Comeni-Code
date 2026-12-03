@@ -228,7 +228,7 @@ export function RoutePage() {
                 </ul>
               </section>
             )}
-            <RouteWords goals={route.goals} known={known} />
+            <RouteWords goals={route.goals} stops={route.stops.map((stop) => stop.id)} />
             <Facts route={route} />
 
             <div

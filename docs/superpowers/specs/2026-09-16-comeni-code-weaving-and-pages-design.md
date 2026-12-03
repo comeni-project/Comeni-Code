@@ -615,7 +615,8 @@ Code follows Labs' rules for models rather than inventing its own.
   tutor spec T8, T13.1.)*
 - **Learners never chat** in v1. The only learner-facing call is goal suggestion, capped per day,
   and it falls back to plain search (§2.2). *(2026-09-17: a learner chat after v1 is possible as
-  a reviewed change — tutor spec T12.)*
+  a reviewed change — tutor spec T12.)* *(2026-12-03: connecting text is a second learner-facing
+  call, once per set of goals — `2026-12-03-m7-review-decisions-design.md` D1.)*
 - **The assistant (S15) is the content API with a conversation around it.** It proposes; the
   author keeps or discards each change; kept changes are drafts under the normal checks and
   review. It cannot approve, publish, land, or move a request.

@@ -132,3 +132,47 @@ def test_a_region_set_after_a_decline_leaves_the_receipt_reason(client: Client, 
     )
     requests.set_region(item.public_id, 2, region.id, by=ada)
     assert client.get(f"/api/requests/{receipt}").json()["reason"] == "Covered already."
+
+
+def test_titles_group_by_the_v2_key(client: Client) -> None:
+    for title in ["Why don't my reads map?", "why dont my  reads map", "WHY DON’T MY READS MAP"]:
+        assert intake(client, title).status_code == 200
+    intake(client, "Café basics")
+    intake(client, "cafe basics")
+    intake(client, "reads to genes")
+    intake(client, "genes to reads")
+    asked = {item.title: item.submissions.count() for item in ContentRequest.objects.all()}
+    assert asked == {
+        "Why don't my reads map?": 3,
+        "Café basics": 2,
+        "reads to genes": 1,
+        "genes to reads": 1,
+    }
+
+
+def test_a_new_ask_after_a_decline_opens_a_fresh_request_linked_to_it(
+    client: Client, ada: Any
+) -> None:
+    first = intake(client, "DNA").json()["receipt"]
+    declined = ContentRequest.objects.get()
+    requests.decide(
+        declined.public_id, "decline", expected_version=1, by=ada, reason="Covered already."
+    )
+    later = intake(client, "dna").json()
+    assert later["state"] == "requested" and later["reason"] == ""
+    assert client.get(f"/api/requests/{first}").json()["state"] == "declined"
+    fresh = ContentRequest.objects.exclude(pk=declined.pk).get()
+    assert fresh.earlier_id == declined.pk and fresh.submissions.count() == 1
+    assert intake(client, "DNA").json()["state"] == "requested"
+    assert fresh.submissions.count() == 2
+    client.force_login(ada)
+    row = next(
+        row
+        for row in client.get("/api/studio/requests?state=requested").json()
+        if row["public_id"] == str(fresh.public_id)
+    )
+    assert row["earlier"] == {
+        "public_id": str(declined.public_id),
+        "state": "declined",
+        "reason": "Covered already.",
+    }

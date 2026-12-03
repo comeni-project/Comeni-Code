@@ -239,9 +239,7 @@ export function NodePage() {
           big={node.data?.level === FIRST_STEPS}
         />
       ) : null}
-      {node.data && goals.length > 0 && (
-        <GoalWords goals={goals} known={known} node={node.data.id} />
-      )}
+      {node.data && goals.length > 0 && <GoalWords goals={goals} node={node.data.id} />}
       {node.isPending ? (
         <main className="px-4 py-6 sm:px-9">
           <p className="text-[15px] text-ink-2">Loading the page…</p>

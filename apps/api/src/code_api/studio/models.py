@@ -164,7 +164,10 @@ class ContentRequest(models.Model):
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     title = models.CharField(max_length=240)
-    grouping_key = models.CharField(max_length=64, null=True, unique=True)
+    # `titles.key` of the title; unique among requests not declined (decisions spec D3).
+    grouping_key = models.CharField(max_length=64, null=True)
+    # The latest declined request with the same key, when this one was opened after it (#505).
+    earlier = models.ForeignKey("self", null=True, on_delete=models.SET_NULL, related_name="later")
     proposal = models.JSONField(default=dict)
     region = models.TextField(blank=True)
     request_type = models.CharField(max_length=16, default="goal")
@@ -202,6 +205,13 @@ class ContentRequest(models.Model):
 
     class Meta:
         ordering = ["created_at", "pk"]
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["grouping_key"],
+                condition=~models.Q(state="declined"),
+                name="studio_request_live_title",
+            )
+        ]
 
 
 class RequestSubmission(models.Model):

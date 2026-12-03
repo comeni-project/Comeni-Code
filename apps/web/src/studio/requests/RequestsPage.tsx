@@ -314,6 +314,13 @@ export function RequestsPage() {
               <p className="text-xs text-ink-3">
                 {active.state} · revision {active.version}
               </p>
+              {active.earlier && (
+                <p className="text-sm text-ink-2">
+                  {active.earlier.reason
+                    ? `Asked before and declined: ${active.earlier.reason}`
+                    : "Asked before and declined."}
+                </p>
+              )}
               <ProposalDetails proposal={active.proposal} />
               {[...new Set(active.submission_notes ?? [])]
                 .filter((description) => description !== active.description)

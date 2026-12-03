@@ -1,13 +1,12 @@
 """Bounded learner intake and staff triage; only the service can move queue state."""
 
-import hashlib
 import time
 from datetime import datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
 from django.core.cache import cache
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
@@ -20,7 +19,7 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.models import Node, Region
 from code_api.content.schemas import Message
-from code_api.studio import requests
+from code_api.studio import requests, titles
 from code_api.studio.models import ContentRequest, RequestDecision, RequestSubmission
 
 public = Router(tags=["requests"])
@@ -51,6 +50,12 @@ class DecisionOut(Schema):
     created_at: datetime
 
 
+class EarlierOut(Schema):
+    public_id: UUID
+    state: str
+    reason: str
+
+
 class ContentRequestOut(Schema):
     public_id: UUID
     title: str
@@ -71,6 +76,7 @@ class ContentRequestOut(Schema):
     grouping_state: str
     merged_request: UUID | None
     blocked_routes: list[list[str]]
+    earlier: EarlierOut | None
 
 
 class DecisionIn(Schema):
@@ -116,9 +122,22 @@ def grouping(item: ContentRequest) -> str:
 
 def loaded(items: QuerySet[ContentRequest]) -> QuerySet[ContentRequest]:
     """Requests with everything `out` reads, in a fixed number of queries."""
-    return items.select_related("merged_request").prefetch_related(
+    return items.select_related("merged_request", "earlier").prefetch_related(
         Prefetch("submissions", queryset=RequestSubmission.objects.order_by("pk")),
         Prefetch("decisions", queryset=RequestDecision.objects.select_related("actor")),
+        "earlier__decisions",
+    )
+
+
+def earlier_out(item: ContentRequest) -> EarlierOut | None:
+    earlier = item.earlier
+    if earlier is None:
+        return None
+    declines = [d for d in earlier.decisions.all() if d.action == "decline"]
+    return EarlierOut(
+        public_id=earlier.public_id,
+        state=earlier.state,
+        reason=declines[-1].reason if declines else "",
     )
 
 
@@ -162,6 +181,7 @@ def out(item: ContentRequest) -> ContentRequestOut:
                 }
             )
         ],
+        earlier=earlier_out(item),
     )
 
 
@@ -210,6 +230,33 @@ def limited(request: HttpRequest, scope: str = "requests") -> bool:
     return False
 
 
+def intake(title: str, description: str, kind: str) -> tuple[ContentRequest, bool]:
+    """The live request for this title, or a fresh one linked to the last declined one (D3)."""
+    key = titles.key(title)
+    live = ContentRequest.objects.filter(grouping_key=key).exclude(state="declined")
+    found = live.first()
+    if found is not None:
+        return found, False
+    earlier = (
+        ContentRequest.objects.filter(grouping_key=key, state="declined")
+        .order_by("-updated_at", "-pk")
+        .first()
+    )
+    try:
+        with transaction.atomic():
+            made = ContentRequest.objects.create(
+                grouping_key=key,
+                title=title,
+                description=description,
+                request_type=kind,
+                earlier=earlier,
+            )
+        return made, True
+    except IntegrityError:
+        # Another ask opened it first; theirs is the live one.
+        return live.get(), False
+
+
 @public.post("", response={200: ReceiptOut, 409: Message, 422: Message, 429: Message})
 def submit(request: HttpRequest, body: RequestIn) -> Any:
     if limited(request):
@@ -234,15 +281,7 @@ def submit(request: HttpRequest, body: RequestIn) -> Any:
             if prior.title != title or prior.description != description:
                 return Status(422, Message(code="CA0600", detail="Use a new id for a new request."))
             return receipt_out(prior)
-        key = hashlib.sha256(" ".join(title.casefold().split()).encode()).hexdigest()
-        item, created = ContentRequest.objects.get_or_create(
-            grouping_key=key,
-            defaults={
-                "title": title,
-                "description": description,
-                "request_type": "node" if body.missing_node_id else "goal",
-            },
-        )
+        item, created = intake(title, description, "node" if body.missing_node_id else "goal")
         if created:
             from code_api.studio.request_grouping import schedule
 
@@ -268,6 +307,14 @@ def submit(request: HttpRequest, body: RequestIn) -> Any:
                     ),
                 )
             item = locked[item.merged_request_id]
+        if item.state == "declined":
+            # Declined between the lookup and the lock: the next try opens a fresh request.
+            return Status(
+                409,
+                Message(
+                    code="CA0600", detail="The request queue changed while sending; try again."
+                ),
+            )
         submission, made = RequestSubmission.objects.get_or_create(
             idempotency_key=body.request_id,
             defaults={

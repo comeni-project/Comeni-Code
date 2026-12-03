@@ -86,8 +86,7 @@ export const queryKeys = {
   skeletons: ["skeletons"] as const,
   skeleton: (identity: string) => ["skeletons", identity] as const,
   tracks: ["tracks"] as const,
-  routeText: (goals: readonly string[], known: readonly string[]) =>
-    ["route-text", { goals: [...goals].sort(), known: [...known].sort() }] as const,
+  routeText: (goals: readonly string[]) => ["route-text", [...goals].sort()] as const,
   routeTextBundle: (identity: string) => ["route-text-bundle", identity] as const,
   weaveQueue: ["weave-review"] as const,
   weaveReview: (identity: string) => ["weave-review", identity] as const,
@@ -545,11 +544,11 @@ export const useTracks = () =>
     retry: false,
   });
 
-/** The route's connecting text: asked for once, then polled only while it is generated. */
-export function useRouteText(goals: readonly string[], known: readonly string[]) {
+/** The goals' connecting text: asked for once, then polled only while it is generated. */
+export function useRouteText(goals: readonly string[]) {
   const initial = useQuery({
-    queryKey: queryKeys.routeText(goals, known),
-    queryFn: () => askRouteText(goals, known),
+    queryKey: queryKeys.routeText(goals),
+    queryFn: () => askRouteText(goals),
     enabled: goals.length > 0,
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,

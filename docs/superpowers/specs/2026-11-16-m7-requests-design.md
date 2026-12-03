@@ -1,5 +1,8 @@
 # M7.2 — Requests intake and S7
 
+*2026-12-03: the grouping key is v2 and unique only among requests not declined; a new ask after
+a decline opens a fresh request linked to it — `2026-12-03-m7-review-decisions-design.md` D3.*
+
 Against W3.6 and the Requests board. Unknown learner goals can be submitted explicitly as
 requests, with a title and description, without an account. No request is sent merely by typing
 or searching. Intake is bounded and throttled; a caller-generated UUID makes retries idempotent.
