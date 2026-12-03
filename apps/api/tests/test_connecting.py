@@ -30,8 +30,8 @@ def indexed(settings: Any, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_same_route_shares_one_bundle_and_refusal_keeps_route_usable(indexed: None) -> None:
-    first = connecting.request(["dna-and-genes"], [])
-    assert connecting.request(["dna-and-genes"], []).pk == first.pk
+    first = connecting.request(["dna-and-genes"])
+    assert connecting.request(["dna-and-genes"]).pk == first.pk
     connecting.generate(str(first.public_id))
     first.refresh_from_db()
     assert first.state == "refused" and first.code == "CA0400"
@@ -54,7 +54,7 @@ def test_unknown_or_duplicate_text_keys_refuse_the_entire_reply(
             json.dumps({"texts": [{"key": "invented", "text": "Wrong target."}]}), 1, 1, None
         ),
     )
-    bundle = connecting.request(["dna-and-genes"], [])
+    bundle = connecting.request(["dna-and-genes"])
     connecting.generate(str(bundle.public_id))
     bundle.refresh_from_db()
     assert bundle.state == "refused" and bundle.code == "CA0602"
@@ -62,13 +62,13 @@ def test_unknown_or_duplicate_text_keys_refuse_the_entire_reply(
 
 
 def test_claim_changes_flag_old_text_and_create_a_fresh_bundle(indexed: None) -> None:
-    bundle = connecting.request(["dna-and-genes"], [])
+    bundle = connecting.request(["dna-and-genes"])
     bundle.texts.update(text="Old explanation.", state="approved")
     Node.objects.filter(id="dna-and-genes").update(claim="A changed claim.")
     assert not connecting.current(bundle)
     assert out(bundle, *connecting.woven([bundle])).state == "flagged"
     assert all(item.text == "" for item in out(bundle, *connecting.woven([bundle])).texts)
-    assert connecting.request(["dna-and-genes"], []).pk != bundle.pk
+    assert connecting.request(["dna-and-genes"]).pk != bundle.pk
 
 
 def test_a_successful_worker_runs_once_and_marks_every_text_unreviewed(
@@ -101,7 +101,7 @@ def test_a_successful_worker_runs_once_and_marks_every_text_unreviewed(
         )
 
     monkeypatch.setattr(gateway, "transport", answer)
-    bundle = connecting.request(["dna-and-genes"], [])
+    bundle = connecting.request(["dna-and-genes"])
     connecting.generate(str(bundle.public_id))
     connecting.generate(str(bundle.public_id))
     bundle.refresh_from_db()
@@ -120,25 +120,25 @@ def test_a_refused_bundle_is_asked_again_after_a_wait_and_at_once_on_refresh(
     sent: list[str] = []
     monkeypatch.setattr(connecting, "enqueue", sent.append)
     with django_capture_on_commit_callbacks(execute=True):
-        bundle = connecting.request(["dna-and-genes"], [])
+        bundle = connecting.request(["dna-and-genes"])
     connecting.generate(str(bundle.public_id))
     assert RouteBundle.objects.get(pk=bundle.pk).state == "refused" and len(sent) == 1
     with django_capture_on_commit_callbacks(execute=True):
-        again = connecting.request(["dna-and-genes"], [])
+        again = connecting.request(["dna-and-genes"])
     assert again.pk == bundle.pk and again.state == "refused" and len(sent) == 1
     RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(16))
     with django_capture_on_commit_callbacks(execute=True):
-        later = connecting.request(["dna-and-genes"], [])
+        later = connecting.request(["dna-and-genes"])
     assert later.pk == bundle.pk and later.state == "queued" and later.code == ""
     assert len(sent) == 2
     connecting.generate(str(bundle.public_id))
     with django_capture_on_commit_callbacks(execute=True):
-        refreshed = connecting.request(["dna-and-genes"], [], retry=True)
+        refreshed = connecting.request(["dna-and-genes"], retry=True)
     assert refreshed.state == "queued" and len(sent) == 3
 
 
 def test_a_stuck_bundle_reads_as_failed_and_the_read_writes_nothing(indexed: None) -> None:
-    bundle = connecting.request(["dna-and-genes"], [])
+    bundle = connecting.request(["dna-and-genes"])
     RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(3))
     bundle.refresh_from_db()
     assert out(bundle, *connecting.woven([bundle])).state == "failed"
@@ -154,8 +154,29 @@ def test_a_stuck_bundle_is_asked_again_after_the_wait(
 ) -> None:
     sent: list[str] = []
     monkeypatch.setattr(connecting, "enqueue", sent.append)
-    bundle = connecting.request(["dna-and-genes"], [])
+    bundle = connecting.request(["dna-and-genes"])
     RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(16))
     with django_capture_on_commit_callbacks(execute=True):
-        again = connecting.request(["dna-and-genes"], [])
+        again = connecting.request(["dna-and-genes"])
     assert again.state == "queued" and again.queued_at > ago(1) and sent == [str(bundle.public_id)]
+
+
+def test_a_bundle_is_keyed_on_goals_alone_and_holds_no_learner_state(
+    indexed: None, client: Any
+) -> None:
+    first = client.post(
+        "/api/routes/text", data=json.dumps({"goals": ["salmon"]}), content_type="application/json"
+    )
+    again = client.post(
+        "/api/routes/text", data=json.dumps({"goals": ["salmon"]}), content_type="application/json"
+    )
+    assert first.status_code == 200 and first.json()["public_id"] == again.json()["public_id"]
+    assert "known" not in first.json()
+    assert "known" not in RouteBundle.objects.get().snapshot
+    refused = client.post(
+        "/api/routes/text",
+        data=json.dumps({"goals": ["salmon"], "known": ["dna-and-genes"]}),
+        content_type="application/json",
+    )
+    assert refused.status_code == 422
+    assert RouteBundle.objects.count() == 1

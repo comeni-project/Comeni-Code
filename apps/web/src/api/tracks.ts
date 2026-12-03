@@ -5,9 +5,10 @@ import type { NamedTrackOut, RouteBundleOut, WeaveReviewOut } from "./schema";
 export const fetchTracks = (signal?: AbortSignal) =>
   getJson<NamedTrackOut[]>("/api/tracks", signal);
 
-/** The route's one bundle of connecting text; the server makes it the first time it is asked. */
-export const askRouteText = (goals: readonly string[], known: readonly string[]) =>
-  sendJson<RouteBundleOut>("POST", "/api/routes/text", { goals, known });
+/** The goals' one bundle of connecting text, shared by every learner; the server makes it the
+ * first time it is asked. A learner's known nodes are never sent (decisions spec D1). */
+export const askRouteText = (goals: readonly string[]) =>
+  sendJson<RouteBundleOut>("POST", "/api/routes/text", { goals });
 
 export const fetchRouteText = (identity: string, signal?: AbortSignal) =>
   getJson<RouteBundleOut>(`/api/routes/text/${identity}`, signal);

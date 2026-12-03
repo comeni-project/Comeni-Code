@@ -33,15 +33,18 @@ class BundleReply(BaseModel):
     texts: list[TextReply] = Field(max_length=80)
 
 
-def snapshot(goals: list[str], known: list[str]) -> dict[str, Any]:
-    return frozen(reads.route(sorted(set(goals)), sorted(set(known))))
+def snapshot(goals: list[str]) -> dict[str, Any]:
+    return frozen(reads.route(sorted(set(goals)), []))
 
 
 def frozen(route: RouteOut) -> dict[str, Any]:
-    """What connecting text is bound to: the goals, what is known, and each stop's claim."""
+    """What connecting text is bound to: the goals and each stop's claim on the full route.
+
+    Nothing known: one bundle serves every learner with these goals, and holds no learner's state
+    (decisions spec D1).
+    """
     return {
         "goals": sorted(route.goals),
-        "known": sorted(route.known),
         "stops": [
             {"id": stop.id, "title": stop.title, "claim": stop.claim} for stop in route.stops
         ],
@@ -58,8 +61,7 @@ def current(bundle: RouteBundle) -> bool:
 
 def woven(bundles: list[RouteBundle]) -> list[RouteOut | None]:
     """Each bundle's route as the index weaves it now, over one load of the index."""
-    asked = [(sorted(set(b.snapshot["goals"])), sorted(set(b.snapshot["known"]))) for b in bundles]
-    return reads.routes(asked)
+    return reads.routes([(sorted(set(bundle.snapshot["goals"])), []) for bundle in bundles])
 
 
 def matches(bundle: RouteBundle, route: RouteOut | None) -> bool:
@@ -109,9 +111,9 @@ def _send(identity: str) -> None:
 
 
 @transaction.atomic
-def request(goals: list[str], known: list[str], *, retry: bool = False) -> RouteBundle:
+def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
     """The route's one bundle; a failed generation is asked again after RETRY, or now on `retry`."""
-    value = snapshot(goals, known)
+    value = snapshot(goals)
     bundle, made = RouteBundle.objects.get_or_create(
         fingerprint=digest(value), defaults={"snapshot": value}
     )

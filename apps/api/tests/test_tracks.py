@@ -23,7 +23,7 @@ def bundle(settings: Any) -> RouteBundle:
     settings.CODE_AI_MODEL = None
     settings.CODE_AI_API_KEY = None
     rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
-    made = connecting.request(["dna-and-genes"], [])
+    made = connecting.request(["dna-and-genes"])
     made.state = "refused"
     made.save(update_fields=["state"])
     return made

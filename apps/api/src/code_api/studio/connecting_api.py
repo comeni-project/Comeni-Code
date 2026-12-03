@@ -5,7 +5,7 @@ from uuid import UUID
 
 from django.http import HttpRequest
 from ninja import Router, Schema, Status
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from code_api.content.schemas import Message, RouteOut
 from code_api.studio import connecting
@@ -16,8 +16,10 @@ router = Router(tags=["content"])
 
 
 class ConnectIn(Schema):
+    """Goals only: a learner's known nodes are never sent (decisions spec D1)."""
+
+    model_config = ConfigDict(extra="forbid")
     goals: list[str] = Field(min_length=1, max_length=3)
-    known: list[str] = Field(default_factory=list, max_length=200)
 
 
 class RouteClaimOut(Schema):
@@ -49,7 +51,6 @@ class RouteBundleOut(Schema):
     state: str
     code: str
     goals: list[str]
-    known: list[str]
     texts: list[RouteTextOut]
 
 
@@ -62,7 +63,6 @@ def out(bundle: RouteBundle, route: RouteOut | None) -> RouteBundleOut:
         state=state if valid else "flagged",
         code="CA0602" if state != bundle.state else bundle.code,
         goals=bundle.snapshot["goals"],
-        known=bundle.snapshot["known"],
         texts=[
             RouteTextOut(
                 key=item.key,
@@ -83,10 +83,10 @@ def out(bundle: RouteBundle, route: RouteOut | None) -> RouteBundleOut:
 def create(request: HttpRequest, body: ConnectIn) -> Any:
     if limited(request, "route-text"):
         return Status(429, Message(code="CA0601", detail="Too many requests; try again later."))
-    if any(len(value) > 200 for value in [*body.goals, *body.known]):
+    if any(len(value) > 200 for value in body.goals):
         return Status(404, Message(code="CA0602", detail="A route topic id is too long."))
     try:
-        bundle = connecting.request(body.goals, body.known)
+        bundle = connecting.request(body.goals)
         return out(bundle, *connecting.woven([bundle]))
     except LookupError:
         return Status(404, Message(code="CA0602", detail="A goal is not in the current index."))

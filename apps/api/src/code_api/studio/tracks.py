@@ -174,7 +174,6 @@ def eligible(bundle: RouteBundle, route: RouteOut | None) -> bool:
     expected = {item["key"] for item in connecting.contexts(bundle.snapshot)}
     return (
         bundle.state == "ready"
-        and not bundle.snapshot["known"]
         and connecting.matches(bundle, route)
         and {item.key for item in items} == expected
         and all(item.state == "approved" and item.text for item in items)

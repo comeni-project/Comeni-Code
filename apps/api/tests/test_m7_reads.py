@@ -135,7 +135,7 @@ def test_the_track_catalogue_loads_the_index_once(
     rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
     monkeypatch.setattr(connecting, "enqueue", lambda identity: None)
     for goal in ["dna-and-genes", "gene-expression"]:
-        bundle = connecting.request([goal], [])
+        bundle = connecting.request([goal])
         bundle.state = "refused"
         bundle.save(update_fields=["state"])
         for item in bundle.texts.all():

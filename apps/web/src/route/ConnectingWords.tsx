@@ -14,16 +14,8 @@ function Words({ item }: { item: RouteTextOut }) {
     </div>
   );
 }
-export function GoalWords({
-  goals,
-  known,
-  node,
-}: {
-  goals: string[];
-  known: string[];
-  node: string;
-}) {
-  const bundle = useRouteText(goals, known);
+export function GoalWords({ goals, node }: { goals: string[]; node: string }) {
+  const bundle = useRouteText(goals);
   const item = bundle?.texts.find((text) => text.key === `why/${node}`);
   return !item || bundle?.state === "flagged" ? null : (
     <div className="mx-4 my-3 sm:mx-9">
@@ -31,9 +23,16 @@ export function GoalWords({
     </div>
   );
 }
-export function RouteWords({ goals, known }: { goals: string[]; known: string[] }) {
-  const bundle = useRouteText(goals, known);
+
+/** The bridge keys between consecutive stops of this page's route: the bundle is woven for the
+ * goals with nothing known, so a learner's route is a part of it (decisions spec D1). */
+const bridges = (stops: string[]) =>
+  new Set(stops.slice(1).map((stop, at) => `bridge/${stops[at]}/${stop}`));
+
+export function RouteWords({ goals, stops }: { goals: string[]; stops: string[] }) {
+  const bundle = useRouteText(goals);
   if (bundle?.state !== "ready") return null;
+  const shown = bridges(stops);
   return (
     <section aria-label="How the route connects" className="flex flex-col gap-3">
       {bundle.texts
@@ -45,7 +44,7 @@ export function RouteWords({ goals, known }: { goals: string[]; known: string[] 
         <summary className="cursor-pointer text-sm text-ink-2">Between the stops</summary>
         <ol className="mt-3 flex flex-col gap-3">
           {bundle.texts
-            .filter((item) => item.kind === "bridge")
+            .filter((item) => item.kind === "bridge" && shown.has(item.key))
             .map((item) => (
               <li key={item.key}>
                 <p className="mb-1 text-xs text-ink-3">
