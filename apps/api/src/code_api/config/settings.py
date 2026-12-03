@@ -184,4 +184,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "code_api.studio.tasks.follow_main",
         "schedule": FOLLOW_SECONDS,
     },
+    # Accounts unverified for seven days are deleted, once a day (M8.1 D1).
+    "accounts-prune-unverified": {
+        "task": "code_api.accounts.tasks.prune_unverified",
+        "schedule": 24 * 60 * 60,
+    },
 }
