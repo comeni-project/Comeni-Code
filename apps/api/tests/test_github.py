@@ -170,3 +170,35 @@ def test_the_age_confirmation_needs_the_csrf_token() -> None:
     strict = Client(enforce_csrf_checks=True)
     answer = strict.post("/api/account/age")
     assert answer.status_code == 403 and answer.json()["code"] == "CA0114"
+
+
+def test_github_keeps_only_the_address_it_verified() -> None:
+    # Final review: an unverified address listed on GitHub must never reach the account, where a
+    # later password reset would mark it verified.
+    client = Client()
+    confirmed(client)
+    listed = [*GITHUB_EMAILS, {"email": "victim@example.org", "primary": False, "verified": False}]
+    with mock.patch(f"{__name__}.GITHUB_EMAILS", listed):
+        sign_in_with_github(client)
+    user = User.objects.get()
+    assert user.email == "ada@personal.example"
+    assert list(EmailAddress.objects.filter(user=user).values_list("email", flat=True)) == [
+        "ada@personal.example"
+    ]
+
+
+def test_a_reset_verifies_only_the_accounts_own_address() -> None:
+    from allauth.account.signals import password_reset
+
+    user = User.objects.create_user("ada@example.org", password="x" * 12)
+    EmailAddress.objects.create(user=user, email="ada@example.org", verified=False, primary=True)
+    EmailAddress.objects.create(user=user, email="other@example.org", verified=False)
+    password_reset.send(sender=User, request=None, user=user)
+    verified = EmailAddress.objects.filter(user=user, verified=True).values_list("email", flat=True)
+    assert list(verified) == ["ada@example.org"]
+
+
+def test_a_fresh_github_sign_in_may_delete_the_account(client: Client) -> None:
+    confirmed(client)
+    sign_in_with_github(client)
+    assert client.post("/api/account/delete").status_code == 204

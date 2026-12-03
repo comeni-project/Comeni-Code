@@ -73,6 +73,12 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
 
     def populate_user(self, request: HttpRequest, sociallogin: SocialLogin, data: Any) -> User:
         user: User = super().populate_user(request, sociallogin, data)
+        # The account keeps only the one address GitHub verified: an unverified address GitHub
+        # lists must never reach it, where a later reset would mark it verified (final review).
+        address = _verified_address(sociallogin)
+        if address is not None:
+            user.email = address
+            sociallogin.email_addresses = [EmailAddress(email=address, verified=True, primary=True)]
         extra = sociallogin.account.extra_data
         user.name = str(extra.get("name") or extra.get("login") or "")
         return user
