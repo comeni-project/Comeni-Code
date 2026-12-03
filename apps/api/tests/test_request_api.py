@@ -88,3 +88,47 @@ def test_intake_is_bounded(client: Client) -> None:
             },
         )
     assert response.status_code == 429 and response.json()["code"] == "CA0601"
+
+
+def intake(client: Client, title: str, forwarded: str = "") -> Any:
+    return client.post(
+        "/api/requests",
+        data=json.dumps(
+            {"request_id": str(uuid.uuid4()), "title": title, "description": "Pairing."}
+        ),
+        content_type="application/json",
+        headers={"X-Forwarded-For": forwarded} if forwarded else None,
+    )
+
+
+def test_the_intake_bound_is_per_person_behind_the_proxy(client: Client) -> None:
+    # nginx appends the address it saw, so the last entry is the one to trust.
+    for at in range(20):
+        assert intake(client, f"DNA {at}", forwarded="198.51.100.7").status_code == 200
+    assert intake(client, "DNA 20", forwarded="198.51.100.7").status_code == 429
+    forged = intake(client, "DNA 21", forwarded="198.51.100.8, 198.51.100.7")
+    assert forged.status_code == 429
+    assert intake(client, "DNA 22", forwarded="198.51.100.8").status_code == 200
+
+
+def test_route_text_does_not_spend_the_request_bound(client: Client) -> None:
+    for _ in range(25):
+        client.post(
+            "/api/routes/text",
+            data=json.dumps({"goals": ["no-such-node"]}),
+            content_type="application/json",
+        )
+    assert intake(client, "DNA").status_code == 200
+
+
+def test_a_region_set_after_a_decline_leaves_the_receipt_reason(client: Client, ada: Any) -> None:
+    from code_api.content.models import Region
+
+    region = Region.objects.create(id="genomics", name="Genomics", position=1)
+    receipt = intake(client, "DNA").json()["receipt"]
+    item = ContentRequest.objects.get()
+    requests.decide(
+        item.public_id, "decline", expected_version=1, by=ada, reason="Covered already."
+    )
+    requests.set_region(item.public_id, 2, region.id, by=ada)
+    assert client.get(f"/api/requests/{receipt}").json()["reason"] == "Covered already."

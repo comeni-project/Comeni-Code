@@ -185,3 +185,20 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
             by=ada,
             note="Old page.",
         )
+
+
+def test_a_stuck_import_reads_as_failed_and_the_read_writes_nothing(
+    imported: SkeletonImport,
+) -> None:
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from code_api.studio.skeleton_api import out
+
+    SkeletonImport.objects.filter(pk=imported.pk).update(
+        state="queued", created_at=timezone.now() - timedelta(minutes=7)
+    )
+    imported.refresh_from_db()
+    assert out(imported).state == "failed"
+    assert SkeletonImport.objects.get(pk=imported.pk).state == "queued"

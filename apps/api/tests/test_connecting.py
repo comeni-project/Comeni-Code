@@ -1,10 +1,12 @@
 """Route text is optional, exact-keyed and invalidated by its claim snapshot."""
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from django.utils import timezone
 
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
@@ -13,6 +15,7 @@ from code_api.content.index import rebuild_index
 from code_api.content.models import Node
 from code_api.studio import connecting
 from code_api.studio.connecting_api import out
+from code_api.studio.models import RouteBundle
 
 pytestmark = pytest.mark.django_db
 
@@ -63,8 +66,8 @@ def test_claim_changes_flag_old_text_and_create_a_fresh_bundle(indexed: None) ->
     bundle.texts.update(text="Old explanation.", state="approved")
     Node.objects.filter(id="dna-and-genes").update(claim="A changed claim.")
     assert not connecting.current(bundle)
-    assert out(bundle).state == "flagged"
-    assert all(item.text == "" for item in out(bundle).texts)
+    assert out(bundle, *connecting.woven([bundle])).state == "flagged"
+    assert all(item.text == "" for item in out(bundle, *connecting.woven([bundle])).texts)
     assert connecting.request(["dna-and-genes"], []).pk != bundle.pk
 
 
@@ -105,3 +108,54 @@ def test_a_successful_worker_runs_once_and_marks_every_text_unreviewed(
     assert bundle.state == "ready" and len(calls) == 1
     assert all(item.state == "ready" for item in bundle.texts.all())
     assert bundle.call is not None and bundle.call.user_id is None
+
+
+def ago(minutes: int) -> Any:
+    return timezone.now() - timedelta(minutes=minutes)
+
+
+def test_a_refused_bundle_is_asked_again_after_a_wait_and_at_once_on_refresh(
+    indexed: None, monkeypatch: pytest.MonkeyPatch, django_capture_on_commit_callbacks: Any
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(connecting, "enqueue", sent.append)
+    with django_capture_on_commit_callbacks(execute=True):
+        bundle = connecting.request(["dna-and-genes"], [])
+    connecting.generate(str(bundle.public_id))
+    assert RouteBundle.objects.get(pk=bundle.pk).state == "refused" and len(sent) == 1
+    with django_capture_on_commit_callbacks(execute=True):
+        again = connecting.request(["dna-and-genes"], [])
+    assert again.pk == bundle.pk and again.state == "refused" and len(sent) == 1
+    RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(16))
+    with django_capture_on_commit_callbacks(execute=True):
+        later = connecting.request(["dna-and-genes"], [])
+    assert later.pk == bundle.pk and later.state == "queued" and later.code == ""
+    assert len(sent) == 2
+    connecting.generate(str(bundle.public_id))
+    with django_capture_on_commit_callbacks(execute=True):
+        refreshed = connecting.request(["dna-and-genes"], [], retry=True)
+    assert refreshed.state == "queued" and len(sent) == 3
+
+
+def test_a_stuck_bundle_reads_as_failed_and_the_read_writes_nothing(indexed: None) -> None:
+    bundle = connecting.request(["dna-and-genes"], [])
+    RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(3))
+    bundle.refresh_from_db()
+    assert out(bundle, *connecting.woven([bundle])).state == "failed"
+    assert RouteBundle.objects.get(pk=bundle.pk).state == "queued"
+    RouteBundle.objects.filter(pk=bundle.pk).update(state="running", started_at=ago(3))
+    bundle.refresh_from_db()
+    assert out(bundle, *connecting.woven([bundle])).state == "failed"
+    assert RouteBundle.objects.get(pk=bundle.pk).state == "running"
+
+
+def test_a_stuck_bundle_is_asked_again_after_the_wait(
+    indexed: None, monkeypatch: pytest.MonkeyPatch, django_capture_on_commit_callbacks: Any
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(connecting, "enqueue", sent.append)
+    bundle = connecting.request(["dna-and-genes"], [])
+    RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(16))
+    with django_capture_on_commit_callbacks(execute=True):
+        again = connecting.request(["dna-and-genes"], [])
+    assert again.state == "queued" and again.queued_at > ago(1) and sent == [str(bundle.public_id)]

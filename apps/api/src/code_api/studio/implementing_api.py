@@ -5,6 +5,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Count, Max, Q, QuerySet
 from django.http import HttpRequest
 from ninja import Router, Schema, Status
 from pydantic import Field
@@ -69,6 +70,30 @@ class StartWorkIn(Schema):
     minutes: int = Field(ge=1, le=480)
 
 
+def ranked(items: QuerySet[ContentRequest]) -> QuerySet[ContentRequest]:
+    """Work with what `out` reads, ranked by routes blocked, then demand, in one query (#509).
+
+    A blocked route is a distinct set of goals; intake stores each set sorted.
+    """
+    return (
+        items.select_related("draft", "assignee", "reviewer")
+        .annotate(
+            demand=Count("submissions", distinct=True),
+            blocked=Count(
+                "submissions__route_goals",
+                distinct=True,
+                filter=~Q(submissions__route_goals=[]),
+            ),
+            saved=Max("draft__revisions__saved_at"),
+        )
+        .order_by("-blocked", "-demand", "updated_at", "public_id")
+    )
+
+
+def one(item: ContentRequest) -> WorkItemOut:
+    return out(ranked(ContentRequest.objects.filter(pk=item.pk)).get())
+
+
 def out(item: ContentRequest) -> WorkItemOut:
     return WorkItemOut(
         public_id=item.public_id,
@@ -79,16 +104,10 @@ def out(item: ContentRequest) -> WorkItemOut:
         assignee="Unassigned" if item.assignee is None else item.assignee.name,
         draft_id=None if item.draft is None else item.draft.public_id,
         node_id="" if item.draft is None else item.draft.node_id,
-        asked=max(1, item.submissions.count()),
-        stalled=implementing.stalled(item),
+        asked=max(1, item.demand),  # type: ignore[attr-defined]
+        stalled=implementing.stalled(item, item.saved),  # type: ignore[attr-defined]
         updated_at=item.updated_at,
-        routes_blocked=len(
-            {
-                tuple(sorted(set(submission.route_goals)))
-                for submission in item.submissions.all()
-                if submission.route_goals
-            }
-        ),
+        routes_blocked=item.blocked,  # type: ignore[attr-defined]
         region=item.region,
         reviewer_id=None if item.reviewer is None else item.reviewer.public_id,
         reviewer="Unassigned" if item.reviewer is None else item.reviewer.name,
@@ -99,17 +118,9 @@ def out(item: ContentRequest) -> WorkItemOut:
 
 
 @router.get("", response=list[WorkItemOut])
-def queue(request: HttpRequest) -> Any:
-    items = list(
-        ContentRequest.objects.filter(state__in=["accepted", "implementing"]).select_related(
-            "draft", "assignee"
-        )
-    )
-    # Count demand from submissions; persisted route candidates later supply route impact.
-    rows = [out(item) for item in items]
-    return sorted(
-        rows, key=lambda row: (-row.routes_blocked, -row.asked, row.updated_at, str(row.public_id))
-    )
+def queue(request: HttpRequest, offset: int = 0) -> Any:
+    items = ranked(ContentRequest.objects.filter(state__in=["accepted", "implementing"]))
+    return [out(item) for item in items[max(0, offset) : max(0, offset) + 100]]
 
 
 @router.get("/team", response=list[WorkerOut])
@@ -151,7 +162,7 @@ def assign(request: HttpRequest, body: AssignWorkIn) -> Any:
                 ContentRequest.objects.select_for_update().filter(public_id__in=ids).order_by("pk")
             )
             return [
-                out(
+                one(
                     implementing.assign(
                         item.identity,
                         item.version,
@@ -170,6 +181,6 @@ def assign(request: HttpRequest, body: AssignWorkIn) -> Any:
 def start(request: HttpRequest, identity: UUID, body: StartWorkIn) -> Any:
     assert isinstance(request.user, User)
     try:
-        return out(implementing.start(identity, by=request.user, **body.model_dump()))
+        return one(implementing.start(identity, by=request.user, **body.model_dump()))
     except (RequestError, ValueError) as error:
         return Status(409, Message(code="CA0600", detail=str(error)))

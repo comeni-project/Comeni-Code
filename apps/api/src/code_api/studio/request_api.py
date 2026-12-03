@@ -8,7 +8,7 @@ from uuid import UUID
 
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import Count, Exists, OuterRef, Prefetch, QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -21,7 +21,7 @@ from code_api.accounts.roles import Role
 from code_api.content.models import Node, Region
 from code_api.content.schemas import Message
 from code_api.studio import requests
-from code_api.studio.models import ContentRequest, RequestSubmission
+from code_api.studio.models import ContentRequest, RequestDecision, RequestSubmission
 
 public = Router(tags=["requests"])
 staff = Router(tags=["studio"], auth=studio(Role.AUTHOR))
@@ -103,21 +103,34 @@ class RequestFacetsOut(Schema):
     total: int
 
 
+def grouping(item: ContentRequest) -> str:
+    """The grouping state as a reader sees it: one no worker finished in two minutes is
+    unavailable. Reads never write it (#509)."""
+    since = item.grouping_started_at or item.created_at
+    if item.grouping_state in {"pending", "running"} and since < timezone.now() - timedelta(
+        minutes=2
+    ):
+        return "unavailable"
+    return item.grouping_state
+
+
+def loaded(items: QuerySet[ContentRequest]) -> QuerySet[ContentRequest]:
+    """Requests with everything `out` reads, in a fixed number of queries."""
+    return items.select_related("merged_request").prefetch_related(
+        Prefetch("submissions", queryset=RequestSubmission.objects.order_by("pk")),
+        Prefetch("decisions", queryset=RequestDecision.objects.select_related("actor")),
+    )
+
+
 def out(item: ContentRequest) -> ContentRequestOut:
-    if item.grouping_state in {"pending", "running"} and (
-        item.grouping_started_at or item.created_at
-    ) < timezone.now() - timedelta(minutes=2):
-        ContentRequest.objects.filter(pk=item.pk, grouping_state__in=["pending", "running"]).update(
-            grouping_state="unavailable"
-        )
-        item.grouping_state = "unavailable"
+    submissions = list(item.submissions.all())
     return ContentRequestOut(
         public_id=item.public_id,
         title=item.title,
         description=item.description,
         state=item.state,
         version=item.version,
-        asked=max(1, item.submissions.count()),
+        asked=max(1, len(submissions)),
         created_at=item.created_at,
         updated_at=item.updated_at,
         snoozed_until=item.snoozed_until,
@@ -130,23 +143,21 @@ def out(item: ContentRequest) -> ContentRequestOut:
                 version=d.version,
                 created_at=d.created_at,
             )
-            for d in item.decisions.select_related("actor")
+            for d in item.decisions.all()
         ],
         proposal=item.proposal,
-        submission_notes=list(
-            item.submissions.order_by("pk").values_list("description", flat=True)[:100]
-        ),
+        submission_notes=[submission.description for submission in submissions[:100]],
         region=item.region,
         request_type=item.request_type,
         suggestions=item.suggestions,
-        grouping_state=item.grouping_state,
+        grouping_state=grouping(item),
         merged_request=None if item.merged_request is None else item.merged_request.public_id,
         blocked_routes=[
             list(goals)
             for goals in sorted(
                 {
                     tuple(sorted(set(submission.route_goals)))
-                    for submission in item.submissions.all()
+                    for submission in submissions
                     if submission.route_goals
                 }
             )
@@ -158,7 +169,7 @@ def receipt_out(submission: RequestSubmission) -> ReceiptOut:
     item = submission.request
     while item.merged_request is not None:
         item = item.merged_request
-    last = item.decisions.order_by("-version").first()
+    last = item.decisions.filter(action="decline").order_by("-version").first()
     return ReceiptOut(
         receipt=submission.public_id,
         title=submission.title,
@@ -176,12 +187,23 @@ def receipt_out(submission: RequestSubmission) -> ReceiptOut:
     )
 
 
-def limited(request: HttpRequest) -> bool:
-    address = salted_hmac(
-        "request-intake", request.META.get("REMOTE_ADDR", ""), algorithm="sha256"
-    ).hexdigest()
+# Hourly bounds per scope: (per person, site-wide). Each scope counts only its own calls (#501).
+BOUNDS = {"requests": (20, 500), "route-text": (240, 5000)}
+
+
+def client_address(request: HttpRequest) -> str:
+    """The caller's address. nginx appends the address it saw to X-Forwarded-For, so only the
+    last entry is trusted; the API is reached only through nginx (compose.yaml publishes no API
+    port). Without the header (runserver), the socket's address."""
+    forwarded = str(request.META.get("HTTP_X_FORWARDED_FOR", ""))
+    return forwarded.rsplit(",", 1)[-1].strip() or str(request.META.get("REMOTE_ADDR", ""))
+
+
+def limited(request: HttpRequest, scope: str = "requests") -> bool:
+    person, site = BOUNDS[scope]
+    address = salted_hmac(scope, client_address(request), algorithm="sha256").hexdigest()
     window = int(time.time()) // 3600
-    for key, limit in [(f"requests:{window}:{address}", 20), (f"requests:{window}:all", 500)]:
+    for key, limit in [(f"{scope}:{window}:{address}", person), (f"{scope}:{window}:all", site)]:
         cache.add(key, 0, timeout=3700)
         if cache.incr(key) > limit:
             return True
@@ -308,7 +330,7 @@ def queue(
         items = items.filter(updated_at__gte=timezone.now() - timedelta(days=7)).exclude(
             state__in=["requested", "snoozed"]
         )
-    return [out(item) for item in items[max(0, offset) : max(0, offset) + 100]]
+    return [out(item) for item in loaded(items)[max(0, offset) : max(0, offset) + 100]]
 
 
 @staff.get("/facets", response=RequestFacetsOut)
@@ -358,7 +380,7 @@ def group(request: HttpRequest, identity: UUID) -> Any:
             return Status(
                 409, Message(code="CA0600", detail="Choose a request still awaiting triage.")
             )
-        if item.grouping_state != "running":
+        if grouping(item) != "running":
             item.grouping_state = "pending"
             item.grouping_started_at = timezone.now()
             item.save(update_fields=["grouping_state", "grouping_started_at"])

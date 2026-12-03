@@ -276,7 +276,27 @@ def route(goals: Sequence[str], known: Sequence[str]) -> RouteOut:
 
     Raises `code_weaver.weave.UnknownGoal` for a goal the index does not hold.
     """
-    nodes, regions, graph = _index()
+    return _route(_index(), goals, known)
+
+
+def routes(asked: Sequence[tuple[Sequence[str], Sequence[str]]]) -> list[RouteOut | None]:
+    """Several routes woven over one load of the index; None where a goal is not held."""
+    index = _index()
+    woven: list[RouteOut | None] = []
+    for goals, known in asked:
+        try:
+            woven.append(_route(index, goals, known))
+        except ValueError, LookupError:
+            woven.append(None)
+    return woven
+
+
+def _route(
+    index: tuple[dict[str, Node], dict[str, Region], Graph],
+    goals: Sequence[str],
+    known: Sequence[str],
+) -> RouteOut:
+    nodes, regions, graph = index
     woven = weave(graph, goals, known=known)
     held = [topic for topic in dict.fromkeys(known) if topic in nodes and topic not in woven.goals]
     stops = [
