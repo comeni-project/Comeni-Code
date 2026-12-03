@@ -1,9 +1,9 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { getJson, sendJson } from "../../api/client";
-import { useMe, useRegions } from "../../api/queries";
-import type { WorkerOut, WorkItemOut } from "../../api/schema";
+import { sendJson } from "../../api/client";
+import { useMe, useRegions, useWork, useWorkers, workChanged } from "../../api/queries";
+import type { WorkItemOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 
@@ -16,16 +16,8 @@ export function ImplementingPage() {
   const [params, setParams] = useSearchParams();
   const view = params.get("view") ?? "all";
   const me = useMe();
-  const work = useQuery({
-    queryKey: ["implementing"],
-    queryFn: () => getJson<WorkItemOut[]>("/api/studio/implementing"),
-    retry: false,
-  });
-  const team = useQuery({
-    queryKey: ["implementing-team"],
-    queryFn: () => getJson<WorkerOut[]>("/api/studio/implementing/team"),
-    retry: false,
-  });
+  const work = useWork();
+  const team = useWorkers();
   const regions = useRegions();
   const [selected, setSelected] = useState<string[]>([]);
   const [assignee, setAssignee] = useState("");
@@ -69,11 +61,7 @@ export function ImplementingPage() {
     } catch (caught) {
       setError(caught as Error);
     } finally {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["implementing"] }),
-        client.invalidateQueries({ queryKey: ["implementing-team"] }),
-        client.invalidateQueries({ queryKey: ["requests"] }),
-      ]);
+      await workChanged(client);
       setBusy(false);
     }
   }

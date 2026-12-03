@@ -252,6 +252,8 @@ class RouteBundle(models.Model):
     code = models.TextField(blank=True)
     call = models.ForeignKey("ai.AICall", null=True, on_delete=models.PROTECT)
     created_at = models.DateTimeField(default=timezone.now)
+    # When the latest generation was asked for; a retry starts a new one (#502, #503).
+    queued_at = models.DateTimeField(default=timezone.now)
     started_at = models.DateTimeField(null=True)
 
 
@@ -264,6 +266,8 @@ class ConnectingText(models.Model):
     state = models.CharField(max_length=16, default="pending")
     version = models.PositiveIntegerField(default=1)
     flags = models.JSONField(default=list)
+    # Who wrote the current text: the model, or a person through an edit (#500).
+    origin = models.CharField(max_length=16, default="model")
 
     class Meta:
         ordering = ["pk"]

@@ -1529,6 +1529,7 @@ export interface RouteTextOut {
   flags: string[];
   key: string;
   kind: string;
+  origin: string;
   state: string;
   text: string;
   version: number;

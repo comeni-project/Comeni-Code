@@ -1,15 +1,13 @@
 """Learner-facing optional route text; no model is called on a route GET."""
 
-from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
 from django.http import HttpRequest
-from django.utils import timezone
 from ninja import Router, Schema, Status
 from pydantic import Field
 
-from code_api.content.schemas import Message
+from code_api.content.schemas import Message, RouteOut
 from code_api.studio import connecting
 from code_api.studio.models import RouteBundle
 from code_api.studio.request_api import limited
@@ -42,6 +40,7 @@ class RouteTextOut(Schema):
     state: str
     version: int
     flags: list[str]
+    origin: str
     context: TextContextOut
 
 
@@ -54,21 +53,14 @@ class RouteBundleOut(Schema):
     texts: list[RouteTextOut]
 
 
-def out(bundle: RouteBundle) -> RouteBundleOut:
-    if (
-        bundle.state == "running"
-        and bundle.started_at
-        and bundle.started_at < timezone.now() - timedelta(minutes=2)
-    ):
-        RouteBundle.objects.filter(pk=bundle.pk, state="running").update(
-            state="failed", code="CA0602"
-        )
-        bundle.refresh_from_db()
-    valid = connecting.current(bundle)
+def out(bundle: RouteBundle, route: RouteOut | None) -> RouteBundleOut:
+    """The bundle as served; `route` is its route as woven now (`connecting.woven`)."""
+    valid = connecting.matches(bundle, route)
+    state = connecting.state(bundle)
     return RouteBundleOut(
         public_id=bundle.public_id,
-        state=bundle.state if valid else "flagged",
-        code=bundle.code,
+        state=state if valid else "flagged",
+        code="CA0602" if state != bundle.state else bundle.code,
         goals=bundle.snapshot["goals"],
         known=bundle.snapshot["known"],
         texts=[
@@ -79,6 +71,7 @@ def out(bundle: RouteBundle) -> RouteBundleOut:
                 state=item.state if valid else "flagged",
                 version=item.version,
                 flags=item.flags,
+                origin=item.origin,
                 context=item.context,
             )
             for item in bundle.texts.all()
@@ -88,12 +81,13 @@ def out(bundle: RouteBundle) -> RouteBundleOut:
 
 @router.post("", response={200: RouteBundleOut, 404: Message, 429: Message})
 def create(request: HttpRequest, body: ConnectIn) -> Any:
-    if limited(request):
+    if limited(request, "route-text"):
         return Status(429, Message(code="CA0601", detail="Too many requests; try again later."))
     if any(len(value) > 200 for value in [*body.goals, *body.known]):
         return Status(404, Message(code="CA0602", detail="A route topic id is too long."))
     try:
-        return out(connecting.request(body.goals, body.known))
+        bundle = connecting.request(body.goals, body.known)
+        return out(bundle, *connecting.woven([bundle]))
     except LookupError:
         return Status(404, Message(code="CA0602", detail="A goal is not in the current index."))
 
@@ -103,4 +97,4 @@ def read(request: HttpRequest, identity: UUID) -> Any:
     bundle = RouteBundle.objects.filter(public_id=identity).first()
     if bundle is None:
         return Status(404, Message(code="CA0602", detail="No connecting-text bundle has that id."))
-    return out(bundle)
+    return out(bundle, *connecting.woven([bundle]))

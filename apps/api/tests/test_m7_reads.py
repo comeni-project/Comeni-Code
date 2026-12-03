@@ -1,0 +1,165 @@
+"""M7's reads are bounded, take a fixed number of queries, and never write (#509)."""
+
+import uuid
+from collections.abc import Callable
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from django.db import connection
+from django.test import Client
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+
+from code_api.content import reads
+from code_api.content.index import rebuild_index
+from code_api.studio import connecting, requests, tracks
+from code_api.studio.models import ContentRequest, NamedTrack, RequestSubmission
+
+pytestmark = pytest.mark.django_db
+
+
+def asked(title: str, times: int, goals: list[str] | None = None) -> ContentRequest:
+    item = requests.create(title, "Explain it.")
+    for _ in range(times):
+        RequestSubmission.objects.create(
+            request=item,
+            idempotency_key=uuid.uuid4(),
+            title=title,
+            description="Again.",
+            route_goals=goals or [],
+        )
+    return item
+
+
+def queries(client: Client, url: str) -> int:
+    with CaptureQueriesContext(connection) as seen:
+        assert client.get(url).status_code == 200
+    return len(seen)
+
+
+def test_the_request_queue_takes_the_same_queries_for_more_rows(client: Client, ada: Any) -> None:
+    client.force_login(ada)
+    for at in range(3):
+        item = asked(f"Topic {at}", 2, ["salmon"])
+        requests.decide(
+            item.public_id,
+            "snooze",
+            expected_version=1,
+            by=ada,
+            reason="Later.",
+            until=timezone.now() + timedelta(days=1),
+        )
+    few = queries(client, "/api/studio/requests")
+    for at in range(3, 15):
+        item = asked(f"Topic {at}", 2, ["salmon"])
+        requests.decide(
+            item.public_id,
+            "snooze",
+            expected_version=1,
+            by=ada,
+            reason="Later.",
+            until=timezone.now() + timedelta(days=1),
+        )
+    assert queries(client, "/api/studio/requests") == few
+
+
+def test_a_staff_read_writes_no_grouping_state(client: Client, ada: Any) -> None:
+    item = asked("Topic", 0)
+    ContentRequest.objects.filter(pk=item.pk).update(
+        grouping_state="running", grouping_started_at=timezone.now() - timedelta(minutes=3)
+    )
+    client.force_login(ada)
+    (row,) = client.get("/api/studio/requests").json()
+    assert row["grouping_state"] == "unavailable"
+    assert ContentRequest.objects.get(pk=item.pk).grouping_state == "running"
+
+
+def test_a_stuck_grouping_can_be_asked_again(
+    client: Client,
+    ada: Any,
+    django_capture_on_commit_callbacks: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from code_api.studio import request_grouping
+
+    sent: list[str] = []
+    monkeypatch.setattr(request_grouping, "enqueue", sent.append)
+    item = asked("Topic", 0)
+    ContentRequest.objects.filter(pk=item.pk).update(
+        grouping_state="running", grouping_started_at=timezone.now() - timedelta(minutes=3)
+    )
+    client.force_login(ada)
+    with django_capture_on_commit_callbacks(execute=True):
+        answer = client.post(f"/api/studio/requests/{item.public_id}/grouping")
+    assert answer.json()["grouping_state"] == "pending" and sent == [str(item.public_id)]
+
+
+def accepted(title: str, times: int, ada: Any, goals: list[str] | None = None) -> None:
+    item = asked(title, times, goals)
+    requests.decide(item.public_id, "accept", expected_version=1, by=ada)
+
+
+def test_the_implementing_queue_is_paged_ranked_and_takes_fixed_queries(
+    client: Client, ada: Any
+) -> None:
+    client.force_login(ada)
+    accepted("Blocks two routes", 2, ada, ["salmon"])
+    item = ContentRequest.objects.get(title="Blocks two routes")
+    RequestSubmission.objects.create(
+        request=item,
+        idempotency_key=uuid.uuid4(),
+        title="x",
+        description="y",
+        route_goals=["dna-and-genes"],
+    )
+    accepted("Asked three times", 3, ada)
+    accepted("Asked once", 1, ada)
+    few = queries(client, "/api/studio/implementing")
+    titles = [row["title"] for row in client.get("/api/studio/implementing").json()]
+    assert titles == ["Blocks two routes", "Asked three times", "Asked once"]
+    for at in range(100):
+        accepted(f"Topic {at}", 0, ada)
+    assert queries(client, "/api/studio/implementing") == few
+    first = client.get("/api/studio/implementing").json()
+    rest = client.get("/api/studio/implementing?offset=100").json()
+    assert len(first) == 100 and len(rest) == 3
+
+
+def test_the_track_catalogue_loads_the_index_once(
+    client: Client, grace: Any, otto: Any, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.CODE_AI_MODEL = None
+    settings.CODE_AI_API_KEY = None
+    rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
+    monkeypatch.setattr(connecting, "enqueue", lambda identity: None)
+    for goal in ["dna-and-genes", "gene-expression"]:
+        bundle = connecting.request([goal], [])
+        bundle.state = "refused"
+        bundle.save(update_fields=["state"])
+        for item in bundle.texts.all():
+            edited = tracks.review(
+                bundle.public_id,
+                item.key,
+                item.version,
+                "edit",
+                by=grace,
+                text="Connect the permitted claims to this learning goal.",
+            )
+            tracks.review(bundle.public_id, item.key, edited.version, "approve", by=otto)
+        tracks.publish(bundle.public_id, goal, by=grace)
+    loads: list[int] = []
+    real = reads._index
+
+    def counted() -> Any:
+        loads.append(1)
+        return real()
+
+    monkeypatch.setattr(reads, "_index", counted)
+    assert NamedTrack.objects.count() == 2
+    assert len(client.get("/api/tracks").json()) == 2
+    assert len(loads) == 1
+    client.force_login(grace)
+    assert len(client.get("/api/studio/tracks").json()) == 2
+    assert len(loads) == 2

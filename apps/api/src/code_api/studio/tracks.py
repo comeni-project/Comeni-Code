@@ -13,6 +13,7 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role, can_act_as
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
+from code_api.content.schemas import RouteOut
 from code_api.studio import connecting
 from code_api.studio.models import ConnectingText, NamedTrack, RouteBundle, TextReviewEvent
 from code_api.studio.requests import RequestError
@@ -23,6 +24,14 @@ def reviewer(by: User) -> User:
     if user is None or not can_act_as(user.role, Role.REVIEWER):
         raise RequestError("An active reviewer must decide connecting text.")
     return user
+
+
+def writer(item: ConnectingText) -> int | None:
+    """The account whose edit wrote the current text; None for model text."""
+    if item.origin != "person":
+        return None
+    edit = item.events.filter(action="edit").order_by("-version").first()
+    return None if edit is None else edit.actor_id
 
 
 def flags(text: str, context: dict[str, Any]) -> list[str]:
@@ -45,7 +54,7 @@ def review(
     bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
     if bundle is None or not connecting.current(bundle):
         raise RequestError("This route changed; generate a fresh bundle before reviewing.")
-    if bundle.state in {"queued", "running"}:
+    if connecting.state(bundle) in {"queued", "running"}:
         raise RequestError("Wait for generation before editing or approving.")
     item = bundle.texts.select_for_update().filter(key=key).first()
     if item is None or item.version != version:
@@ -56,11 +65,18 @@ def review(
         text = text.strip()
         if not text or len(text) > 1000:
             raise RequestError("Connecting text needs 1–1,000 characters.")
-        item.text, item.state = text, "ready"
+        item.text, item.state, item.origin = text, "ready", "person"
         item.flags = flags(text, item.context)
     elif action == "approve":
         if item.state not in {"ready", "approved"} or not item.text:
             raise RequestError("Write or generate text before approving.")
+        # Nobody approves what they wrote; an operator may, with a reason, logged (invariant 5).
+        if writer(item) == user.pk:
+            if not can_act_as(user.role, Role.OPERATOR):
+                raise RequestError("You wrote this text; another reviewer must approve it.")
+            if not note.strip():
+                raise RequestError("Approving your own text needs a reason.")
+            action = "self-approve"
         item.flags = flags(item.text, item.context)
         if item.flags and not note.strip():
             raise RequestError("Approving flagged text needs a note.")
@@ -68,7 +84,7 @@ def review(
     else:
         raise RequestError("Unknown review action.")
     item.version += 1
-    item.save(update_fields=["text", "state", "version", "flags"])
+    item.save(update_fields=["text", "state", "version", "flags", "origin"])
     TextReviewEvent.objects.create(
         text=item,
         actor=user,
@@ -92,7 +108,7 @@ def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> C
         if (
             not connecting.current(bundle)
             or item.version != version
-            or bundle.state in {"queued", "running"}
+            or connecting.state(bundle) in {"queued", "running"}
         ):
             raise RequestError("This route or text changed; reload first.")
         item.version += 1
@@ -135,9 +151,10 @@ def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> C
                 result.value, connecting.BundleReply
             )
             item.text, item.state = result.value.texts[0].text.strip(), "ready"
+            item.origin = "model"
             item.flags = flags(item.text, item.context)
             item.version += 1
-            item.save(update_fields=["text", "state", "version", "flags"])
+            item.save(update_fields=["text", "state", "version", "flags", "origin"])
             TextReviewEvent.objects.create(
                 text=item,
                 actor=user,
@@ -151,13 +168,14 @@ def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> C
     return item
 
 
-def eligible(bundle: RouteBundle) -> bool:
+def eligible(bundle: RouteBundle, route: RouteOut | None) -> bool:
+    """Whether the bundle may be a named track; `route` is its route as woven now."""
     items = list(bundle.texts.all())
     expected = {item["key"] for item in connecting.contexts(bundle.snapshot)}
     return (
         bundle.state == "ready"
         and not bundle.snapshot["known"]
-        and connecting.current(bundle)
+        and connecting.matches(bundle, route)
         and {item.key for item in items} == expected
         and all(item.state == "approved" and item.text for item in items)
     )
@@ -167,7 +185,7 @@ def eligible(bundle: RouteBundle) -> bool:
 def publish(identity: UUID, name: str, *, by: User) -> NamedTrack:
     user = reviewer(by)
     bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
-    if bundle is None or not eligible(bundle):
+    if bundle is None or not eligible(bundle, *connecting.woven([bundle])):
         raise RequestError("Review every text on a current full route before publishing.")
     name = name.strip()
     if not name or len(name) > 120:
