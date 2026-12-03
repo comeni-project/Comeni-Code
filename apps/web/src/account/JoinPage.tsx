@@ -57,7 +57,7 @@ function Invited({ token }: { token: string }) {
       <Link to={withNext("/sign-in", back)} className={PRIMARY}>
         Sign in
       </Link>
-      <Link to={withNext("/sign-up", back)} className={SECONDARY}>
+      <Link to={withNext("/sign-up", back)} className={`${SECONDARY} justify-center`}>
         Create an account
       </Link>
     </>
