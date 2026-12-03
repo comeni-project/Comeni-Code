@@ -1,9 +1,8 @@
-// /sign-in/error, where allauth sends a provider sign-in it stopped (M4A.3). An account Code
-// doesn't know is the same "not yet" as /join (M4S.1); anything else is named.
+// /sign-in/error, where allauth sends a provider sign-in it stopped (M4A.3). A closed GitHub
+// sign-up names its three reasons (M8.1 D1, D2); anything else is named as allauth gave it.
 import { Link, useSearchParams } from "react-router";
 import { SECONDARY } from "../layout/buttons";
 import { AuthCard, AuthPage } from "./AuthCard";
-import { NotYet } from "./NotYet";
 
 export function SignInErrorPage() {
   const [params] = useSearchParams();
@@ -11,7 +10,14 @@ export function SignInErrorPage() {
   return (
     <AuthPage>
       {reason === "signup_closed" ? (
-        <NotYet />
+        <AuthCard
+          title="GitHub couldn’t create your account"
+          lead="To sign up with GitHub, tick “I’m 13 or older” first, and make sure GitHub has a verified email. If that address already has an account, sign in with its password."
+        >
+          <Link to="/sign-up" className={`${SECONDARY} self-start`}>
+            Back to sign-up
+          </Link>
+        </AuthCard>
       ) : (
         <AuthCard
           title="Signing in didn’t finish"

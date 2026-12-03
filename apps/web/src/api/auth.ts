@@ -18,17 +18,21 @@ interface ConfigAnswer {
 interface AllauthAnswer {
   status: number;
   errors?: { message: string; param?: string }[];
+  data?: { flows?: { id: string; is_pending?: boolean }[] };
 }
+
+/** Where a sign-in or sign-up stands: signed in, or waiting for the mailed code (M8.1 D1). */
+export type Step = "done" | "verify";
 
 /** The sign-in providers allauth has configured: one button each (M4S.2). */
 export const fetchProviders = async (signal?: AbortSignal): Promise<Provider[]> =>
   (await getJson<ConfigAnswer>(`${BASE}/config`, signal)).data.socialaccount?.providers ?? [];
 
-// allauth's refusals that carry no sentence of their own. A 401 to a sign-in is a deactivated
-// account here (no other pending step is configured).
+// allauth's refusals that carry no sentence of their own. A 401 with no pending step is a
+// deactivated account here; one waiting for the mailed code is a Step, not a refusal.
 const WITHOUT_SENTENCE: Record<number, string> = {
   401: "This account can’t sign in; it may have been deactivated. Ask an operator.",
-  403: "Sign-up needs an invite.",
+  403: "That isn’t allowed here.",
   409: "You are signed in already.",
   429: "Too many tries; wait a few minutes and try again.",
 };
@@ -64,19 +68,47 @@ async function post(path: string, body: unknown, done: readonly number[] = [200]
     [400, 401, 403, 409, 429],
   );
   if (!done.includes(answer.status)) throw FormRefused.of(answer);
+  return answer;
 }
 
-export const signIn = (email: string, password: string) => post("/auth/login", { email, password });
+const waitsForCode = (answer: AllauthAnswer) =>
+  answer.status === 401 &&
+  (answer.data?.flows ?? []).some((flow) => flow.id === "verify_email" && flow.is_pending);
 
-/** Sign-up works only with an invite held in the session (M4A.2); the adapter decides. */
-export const signUp = (email: string, password: string) =>
-  post("/auth/signup", { email, password });
+/** A sign-in or sign-up: signed in, or waiting for the code allauth mailed. */
+async function stepOf(path: string, body: unknown): Promise<Step> {
+  const answer = await post(path, body, [200, 401]);
+  if (answer.status === 200) return "done";
+  if (waitsForCode(answer)) return "verify";
+  throw FormRefused.of(answer);
+}
+
+export const signIn = (email: string, password: string) =>
+  stepOf("/auth/login", { email, password });
+
+/** Anyone 13 or older signs up (M8.1); an email account then enters the mailed code. */
+export const signUp = (email: string, password: string, thirteenOrOlder: boolean) =>
+  stepOf("/auth/signup", { email, password, thirteen_or_older: thirteenOrOlder });
+
+/** The mailed six-digit code; a right one signs the account in. */
+export const verifyEmail = async (code: string): Promise<void> => {
+  await post("/auth/email/verify", { key: code });
+};
+
+/** Mail a fresh code (allauth allows one each ten seconds). */
+export const resendCode = async (): Promise<void> => {
+  await post("/auth/email/verify/resend", {});
+};
+
+/** Record the 13-or-older confirmation before GitHub's redirect (M8.1 D2). */
+export const confirmAge = () => sendJson<void>("POST", "/api/account/age", undefined, [204]);
 
 export const requestPasswordReset = (email: string) => post("/auth/password/request", { email });
 
 // A reset that worked answers 401 here: the password is set, and nobody is signed in by it.
-export const resetPassword = (key: string, password: string) =>
-  post("/auth/password/reset", { key, password }, [200, 401]);
+export const resetPassword = async (key: string, password: string): Promise<void> => {
+  await post("/auth/password/reset", { key, password }, [200, 401]);
+};
 
 // allauth answers a sign-out with 401: nobody is signed in now.
 export async function signOut(): Promise<void> {

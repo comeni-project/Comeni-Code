@@ -89,3 +89,7 @@ def test_without_a_proxy_header_allauth_reads_the_socket() -> None:
     from allauth.core.internal.httpkit import get_client_ip
 
     assert get_client_ip(RequestFactory().get("/", REMOTE_ADDR="192.0.2.4")) == "192.0.2.4"
+
+
+def test_allauth_sends_sign_up_to_the_sign_up_page(settings: Any) -> None:
+    assert settings.HEADLESS_FRONTEND_URLS["account_signup"].endswith("/sign-up")

@@ -86,7 +86,7 @@ HEADLESS_ONLY = True
 HEADLESS_ADAPTER = "code_api.accounts.adapter.HeadlessAdapter"
 HEADLESS_CLIENTS = ("browser",)
 HEADLESS_FRONTEND_URLS = {
-    "account_signup": f"{ENV.web_origin}/join",
+    "account_signup": f"{ENV.web_origin}/sign-up",
     "account_reset_password": f"{ENV.web_origin}/reset-password",
     "account_reset_password_from_key": f"{ENV.web_origin}/reset-password/{{key}}",
     "account_confirm_email": f"{ENV.web_origin}/verify-email/{{key}}",

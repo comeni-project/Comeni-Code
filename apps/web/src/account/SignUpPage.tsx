@@ -1,0 +1,101 @@
+// L16 · Sign up (M8.1, the SignUp board): anyone 13 or older, with GitHub or email; an email
+// account enters the mailed code. Everything in Code works without an account.
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { confirmAge, FormRefused, signUp } from "../api/auth";
+import { useAuthChange } from "../api/queries";
+import { PRIMARY } from "../layout/buttons";
+import { ErrorNotice } from "../layout/ErrorNotice";
+import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
+import { Field } from "./Field";
+import { safeNext, withNext } from "./next";
+import { ProviderButtons } from "./ProviderButtons";
+import { VerifyEmail } from "./VerifyEmail";
+
+export function SignUpPage() {
+  const [params] = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const navigate = useNavigate();
+  const changed = useAuthChange();
+  const [old, setOld] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const finish = async () => {
+    await changed();
+    navigate(next);
+  };
+  const submit = useMutation({
+    mutationFn: () => signUp(email, password, old),
+    onSuccess: async (step) => {
+      if (step === "done") await finish();
+    },
+  });
+  const refused = submit.error instanceof FormRefused ? submit.error.byField : {};
+
+  if (submit.data === "verify") {
+    return (
+      <AuthPage>
+        <VerifyEmail email={email} onDone={finish} />
+      </AuthPage>
+    );
+  }
+  return (
+    <AuthPage>
+      <AuthCard
+        title="Create an account"
+        lead="to keep what you know and your routes on any device. Everything works without one."
+      >
+        <label className="flex items-start gap-2.5 text-[13.5px] leading-normal">
+          <input
+            type="checkbox"
+            checked={old}
+            onChange={(event) => setOld(event.target.checked)}
+            className="mt-0.5 size-[18px] accent-btn"
+          />
+          I’m 13 or older
+        </label>
+        <FormErrors errors={refused.thirteen_or_older} />
+        <ProviderButtons next={next} rule="after" disabled={!old} prepare={confirmAge} />
+        <form
+          className="flex flex-col gap-[18px]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit.mutate();
+          }}
+        >
+          <Field
+            label="Email"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            errors={refused.email}
+            autoComplete="email"
+          />
+          <Field
+            label="Password"
+            type="password"
+            value={password}
+            onChange={setPassword}
+            hint="At least 10 characters."
+            errors={refused.password}
+            autoComplete="new-password"
+          />
+          <FormErrors errors={refused[""]} />
+          {submit.error !== null && !(submit.error instanceof FormRefused) && (
+            <ErrorNotice error={submit.error} />
+          )}
+          <button type="submit" className={PRIMARY} disabled={submit.isPending}>
+            Create account
+          </button>
+        </form>
+        <p className="text-center text-[13.5px] text-ink-2">
+          Have an account?{" "}
+          <Link to={withNext("/sign-in", next)} className="text-sel">
+            Sign in
+          </Link>
+        </p>
+      </AuthCard>
+    </AuthPage>
+  );
+}

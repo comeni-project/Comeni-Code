@@ -3,7 +3,8 @@
 // The address is parsed as a browser would, so a backslash or a tab that turns `/…` into `//host`
 // cannot leave the site (#234), and an account page is matched however it is spelled.
 const HERE = "http://code.invalid";
-const ACCOUNT_PAGES = ["/sign-in", "/join", "/reset-password"];
+// /join/<token> is a destination: signing in or up from an invite comes back to accept it.
+const ACCOUNT_PAGES = ["/sign-in", "/sign-up", "/reset-password"];
 
 function decoded(path: string): string | null {
   try {
@@ -22,3 +23,7 @@ export function safeNext(raw: string | null): string {
   const account = ACCOUNT_PAGES.some((page) => path === page || path.startsWith(`${page}/`));
   return account ? "/" : `${url.pathname}${url.search}${url.hash}`;
 }
+
+/** `page`, carrying where to go after it unless that is Start. */
+export const withNext = (page: string, next: string): string =>
+  next === "/" ? page : `${page}?${new URLSearchParams({ next })}`;

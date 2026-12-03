@@ -1,0 +1,149 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { answering, renderAt, SIGNED_OUT } from "../test-kit";
+import { SignInErrorPage } from "./SignInErrorPage";
+import { SignInPage } from "./SignInPage";
+import { SignUpPage } from "./SignUpPage";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const AUTH = "/_allauth/browser/v1/auth";
+const CONFIG = {
+  body: { data: { socialaccount: { providers: [{ id: "github", name: "GitHub" }] } } },
+};
+const VERIFY = {
+  status: 401,
+  body: {
+    status: 401,
+    data: { flows: [{ id: "verify_email", is_pending: true }] },
+    meta: { is_authenticated: false },
+  },
+};
+const page = (path = "/sign-up") =>
+  renderAt(path, <Route path="/sign-up" element={<SignUpPage />} />);
+
+async function fill() {
+  await userEvent.type(screen.getByLabelText("Email"), "ada@example.org");
+  await userEvent.type(screen.getByLabelText("Password"), "correct horse battery");
+}
+
+describe("SignUpPage", () => {
+  it("keeps GitHub waiting until the box is ticked, then records the confirmation first", async () => {
+    const fake = answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      "POST /api/account/age": { status: 204 },
+    });
+    const submitted = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
+    page();
+    const github = await screen.findByRole("button", { name: "Continue with GitHub" });
+    expect(github).toBeDisabled();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(github);
+    expect(fake).toHaveBeenCalledWith(
+      "/api/account/age",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(submitted).toHaveBeenCalled();
+  });
+
+  it("sends the box with the sign-up and shows the code step", async () => {
+    const fake = answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: VERIFY,
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
+    const [, init] = fake.mock.calls.find(([url]) => url === `${AUTH}/signup`) ?? [];
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      email: "ada@example.org",
+      thirteen_or_older: true,
+    });
+  });
+
+  it("signs in with the right code and returns to next", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: VERIFY,
+      [`POST ${AUTH}/email/verify`]: { body: { status: 200 } },
+    });
+    page("/sign-up?next=%2Froute%3Fgoal%3Dsalmon");
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await userEvent.type(await screen.findByLabelText("Code"), "482106");
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByTestId("where")).toHaveTextContent("/route");
+  });
+
+  it("says plainly when a code is wrong or expired, and sends a new one", async () => {
+    const fake = answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: VERIFY,
+      [`POST ${AUTH}/email/verify`]: {
+        status: 400,
+        body: { status: 400, errors: [{ message: "Incorrect code.", param: "key" }] },
+      },
+      [`POST ${AUTH}/email/verify/resend`]: { body: { status: 200 } },
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await userEvent.type(await screen.findByLabelText("Code"), "000000");
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(
+      await screen.findByText(
+        "That code doesn’t match, or it has expired. Try again or send a new one.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+    expect(fake).toHaveBeenCalledWith(`${AUTH}/email/verify/resend`, expect.anything());
+  });
+});
+
+describe("SignInPage, for an account not yet verified", () => {
+  it("shows the code step", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/login`]: VERIFY,
+    });
+    renderAt("/sign-in", <Route path="/sign-in" element={<SignInPage />} />);
+    await fill();
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
+  });
+
+  it("offers to create an account", async () => {
+    answering({ "GET /_allauth/browser/v1/config": CONFIG, "GET /api/me": SIGNED_OUT });
+    renderAt("/sign-in", <Route path="/sign-in" element={<SignInPage />} />);
+    expect(await screen.findByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/sign-up",
+    );
+  });
+});
+
+describe("SignInErrorPage, when GitHub sign-up was closed", () => {
+  it("names why, and leads to sign-up", async () => {
+    answering({ "GET /api/me": SIGNED_OUT });
+    renderAt(
+      "/sign-in/error?error=signup_closed",
+      <Route path="/sign-in/error" element={<SignInErrorPage />} />,
+    );
+    expect(await screen.findByText(/tick “I’m 13 or older”/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to sign-up" })).toHaveAttribute(
+      "href",
+      "/sign-up",
+    );
+  });
+});

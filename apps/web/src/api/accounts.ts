@@ -26,8 +26,9 @@ export const fetchInvite = (value: string, signal?: AbortSignal) =>
   getJson<InviteOut>(`/api/invites/${token(value)}`, signal);
 
 /** Hold the invite in the session, so the sign-up that follows takes it (M4A.2). */
+/** The signed-in account takes the invite's role (M8.1 D3). */
 export const acceptInvite = (value: string) =>
-  sendJson<InviteOut>("POST", `/api/invites/${token(value)}/accept`);
+  sendJson<MeOut>("POST", `/api/invites/${token(value)}/accept`);
 
 export const fetchMembers = (signal?: AbortSignal) =>
   getJson<TeamMemberOut[]>("/api/team/members", signal);

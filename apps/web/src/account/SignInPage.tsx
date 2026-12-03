@@ -8,8 +8,9 @@ import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
 import { Field } from "./Field";
-import { safeNext } from "./next";
+import { safeNext, withNext } from "./next";
 import { ProviderButtons } from "./ProviderButtons";
+import { VerifyEmail } from "./VerifyEmail";
 
 export function SignInPage() {
   const [params] = useSearchParams();
@@ -18,15 +19,25 @@ export function SignInPage() {
   const changed = useAuthChange();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const finish = async () => {
+    await changed();
+    navigate(next);
+  };
   const submit = useMutation({
     mutationFn: () => signIn(email, password),
-    onSuccess: async () => {
-      await changed();
-      navigate(next);
+    onSuccess: async (step) => {
+      if (step === "done") await finish();
     },
   });
   const refused = submit.error instanceof FormRefused ? submit.error.byField : {};
 
+  if (submit.data === "verify") {
+    return (
+      <AuthPage>
+        <VerifyEmail email={email} onDone={finish} />
+      </AuthPage>
+    );
+  }
   return (
     <AuthPage>
       <AuthCard
@@ -70,7 +81,7 @@ export function SignInPage() {
         </form>
         <p className="text-center text-[13.5px] text-ink-2">
           New here?{" "}
-          <Link to="/join" className="text-sel">
+          <Link to={withNext("/sign-up", next)} className="text-sel">
             Create an account
           </Link>
         </p>

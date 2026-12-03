@@ -11,6 +11,7 @@ export type Role = "author" | "reviewer" | "operator";
 export interface ApiSchemas {
   AISettingsOut: AISettingsOut;
   AcceptProposalIn: AcceptProposalIn;
+  AccountOut: AccountOut;
   AddFigureIn: AddFigureIn;
   AnswerIn: AnswerIn;
   AnswerOut: AnswerOut;
@@ -120,6 +121,7 @@ export interface ApiSchemas {
   RegionChoiceOut: RegionChoiceOut;
   RegionOut: RegionOut;
   RegionTargetIn: RegionTargetIn;
+  RenameIn: RenameIn;
   RequestFacetsOut: RequestFacetsOut;
   RequestIn: RequestIn;
   RequestOut: RequestOut;
@@ -224,6 +226,13 @@ export interface AcceptProposalIn {
   resolutions?: {
     [k: string]: unknown;
   };
+}
+export interface AccountOut {
+  created_at: string;
+  email: string;
+  methods: string[];
+  name: string;
+  role: string;
 }
 /**
  * A new figure: its whole file (`text`, from the composer, M6CO.2), or a `component` and
@@ -1347,6 +1356,9 @@ export interface RefusedOut {
 export interface RegionTargetIn {
   identity: string;
   version: number;
+}
+export interface RenameIn {
+  name: string;
 }
 export interface RequestFacetsOut {
   regions: {
