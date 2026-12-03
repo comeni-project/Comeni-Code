@@ -142,3 +142,32 @@ def test_going_back_before_review_reopens_drafts_under_review() -> None:
     assert old.get_model("studio", "Draft").objects.get(pk=draft.pk).state == "open"
     executor.loader.build_graph()
     executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_request_keys_become_v2_and_live_collisions_keep_the_earliest() -> None:
+    from code_api.studio import titles
+
+    executor = MigrationExecutor(connection)
+    before = [("studio", "0020_route_text_origin_and_retry")]
+    executor.migrate(before)
+    old = executor.loader.project_state(before).apps.get_model("studio", "ContentRequest")
+    for title, key, state in [
+        ("Why don't reads map?", "a" * 64, "requested"),
+        ("why dont reads map", "b" * 64, "accepted"),
+        ("WHY DON'T READS MAP", "c" * 64, "declined"),
+        ("Café", "d" * 64, "requested"),
+    ]:
+        old.objects.create(title=title, description="Asked.", grouping_key=key, state=state)
+    old.objects.create(title="From a skeleton", description="Mapped.", grouping_key=None)
+    after = [("studio", "0021_request_title_key_v2")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(after)
+    new = executor.loader.project_state(after).apps.get_model("studio", "ContentRequest")
+    keys = dict(new.objects.values_list("title", "grouping_key"))
+    shared = titles.key("why dont reads map")
+    assert keys["Why don't reads map?"] == shared and keys["WHY DON'T READS MAP"] == shared
+    assert keys["why dont reads map"] is None and keys["From a skeleton"] is None
+    assert keys["Café"] == titles.key("cafe")
+    executor.loader.build_graph()
+    executor.migrate(executor.loader.graph.leaf_nodes())

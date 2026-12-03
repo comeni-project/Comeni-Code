@@ -12,7 +12,6 @@ from pydantic import Field
 from code_api.accounts.access import studio
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content import reads
 from code_api.content.schemas import Message, RouteOut
 from code_api.studio import connecting, tracks
 from code_api.studio.connecting_api import RouteBundleOut, out
@@ -20,6 +19,7 @@ from code_api.studio.models import NamedTrack, RouteBundle
 from code_api.studio.requests import RequestError
 
 public = Router(tags=["content"])
+CATALOGUE = 100  # the most named tracks the catalogue reads at once
 staff = Router(tags=["studio"], auth=studio(Role.REVIEWER))
 
 
@@ -60,20 +60,17 @@ def track_out(track: NamedTrack) -> NamedTrackOut:
 
 
 def review_out(bundle: RouteBundle) -> WeaveReviewOut:
-    data = out(bundle)
+    (route,) = connecting.woven([bundle])
+    data = out(bundle, route)
     # Staff can inspect the old snapshot and prose; learners never receive stale prose.
     items = {item.key: item for item in bundle.texts.all()}
     for item in data.texts:
         item.text = items[item.key].text
-    try:
-        route = reads.route(bundle.snapshot["goals"], bundle.snapshot["known"])
-    except LookupError:
-        route = None
     return WeaveReviewOut(
         bundle=data,
         route=route,
         snapshot=bundle.snapshot,
-        eligible=tracks.eligible(bundle),
+        eligible=tracks.eligible(bundle, route),
         history=[
             {
                 "key": item.key,
@@ -98,16 +95,24 @@ def handled(action: Callable[[], Any]) -> Any:
 
 @public.get("", response=list[NamedTrackOut])
 def catalogue(request: HttpRequest) -> Any:
+    shelf = list(
+        NamedTrack.objects.select_related("bundle")
+        .prefetch_related("bundle__texts")
+        .order_by("name")[:CATALOGUE]
+    )
+    routes = connecting.woven([track.bundle for track in shelf])
     return [
         track_out(track)
-        for track in NamedTrack.objects.select_related("bundle").order_by("name")
-        if tracks.eligible(track.bundle)
+        for track, route in zip(shelf, routes, strict=True)
+        if tracks.eligible(track.bundle, route)
     ]
 
 
 @staff.get("", response=list[RouteBundleOut])
 def queue(request: HttpRequest) -> Any:
-    return [out(bundle) for bundle in RouteBundle.objects.order_by("-pk")[:100]]
+    bundles = list(RouteBundle.objects.prefetch_related("texts").order_by("-pk")[:100])
+    routes = connecting.woven(bundles)
+    return [out(bundle, route) for bundle, route in zip(bundles, routes, strict=True)]
 
 
 @staff.get("/{identity}", response={200: WeaveReviewOut, 409: Message})
@@ -143,7 +148,7 @@ def refresh(request: HttpRequest, identity: UUID) -> Any:
     def apply() -> WeaveReviewOut:
         old = RouteBundle.objects.get(public_id=identity)
         try:
-            return review_out(connecting.request(old.snapshot["goals"], old.snapshot["known"]))
+            return review_out(connecting.request(old.snapshot["goals"], retry=True))
         except LookupError as error:
             raise RequestError("A route goal is no longer in the index.") from error
 

@@ -864,6 +864,8 @@
         "type": "object"
       },
       "ConnectIn": {
+        "additionalProperties": false,
+        "description": "Goals only: a learner's known nodes are never sent (decisions spec D1).",
         "properties": {
           "goals": {
             "items": {
@@ -872,14 +874,6 @@
             "maxItems": 3,
             "minItems": 1,
             "title": "Goals",
-            "type": "array"
-          },
-          "known": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 200,
-            "title": "Known",
             "type": "array"
           }
         },
@@ -1075,6 +1069,16 @@
             "title": "Description",
             "type": "string"
           },
+          "earlier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EarlierOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "grouping_state": {
             "title": "Grouping State",
             "type": "string"
@@ -1177,7 +1181,8 @@
           "suggestions",
           "grouping_state",
           "merged_request",
-          "blocked_routes"
+          "blocked_routes",
+          "earlier"
         ],
         "title": "ContentRequestOut",
         "type": "object"
@@ -1785,6 +1790,30 @@
           "code"
         ],
         "title": "DraftingFailure",
+        "type": "object"
+      },
+      "EarlierOut": {
+        "properties": {
+          "public_id": {
+            "format": "uuid",
+            "title": "Public Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_id",
+          "state",
+          "reason"
+        ],
+        "title": "EarlierOut",
         "type": "object"
       },
       "EvaluationOut": {
@@ -5740,13 +5769,6 @@
             "title": "Goals",
             "type": "array"
           },
-          "known": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Known",
-            "type": "array"
-          },
           "public_id": {
             "format": "uuid",
             "title": "Public Id",
@@ -5769,7 +5791,6 @@
           "state",
           "code",
           "goals",
-          "known",
           "texts"
         ],
         "title": "RouteBundleOut",
@@ -5867,6 +5888,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
           "state": {
             "title": "State",
             "type": "string"
@@ -5887,6 +5912,7 @@
           "state",
           "version",
           "flags",
+          "origin",
           "context"
         ],
         "title": "RouteTextOut",
@@ -12722,7 +12748,18 @@
     "/api/studio/implementing": {
       "get": {
         "operationId": "code_api_studio_implementing_api_queue",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

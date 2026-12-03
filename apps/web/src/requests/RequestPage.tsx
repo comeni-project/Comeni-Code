@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { getJson, sendJson } from "../api/client";
+import { sendJson } from "../api/client";
+import { useRequestReceipt } from "../api/queries";
 import type { ReceiptOut } from "../api/schema";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
@@ -15,12 +15,7 @@ export function RequestPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const pending = useRef<{ text: string; id: string } | null>(null);
-  const status = useQuery({
-    queryKey: ["request-receipt", receipt],
-    queryFn: () => getJson<ReceiptOut>(`/api/requests/${receipt}`),
-    enabled: receipt !== "",
-    retry: false,
-  });
+  const status = useRequestReceipt(receipt);
   return (
     <>
       <TopBar />

@@ -88,3 +88,91 @@ def test_intake_is_bounded(client: Client) -> None:
             },
         )
     assert response.status_code == 429 and response.json()["code"] == "CA0601"
+
+
+def intake(client: Client, title: str, forwarded: str = "") -> Any:
+    return client.post(
+        "/api/requests",
+        data=json.dumps(
+            {"request_id": str(uuid.uuid4()), "title": title, "description": "Pairing."}
+        ),
+        content_type="application/json",
+        headers={"X-Forwarded-For": forwarded} if forwarded else None,
+    )
+
+
+def test_the_intake_bound_is_per_person_behind_the_proxy(client: Client) -> None:
+    # nginx appends the address it saw, so the last entry is the one to trust.
+    for at in range(20):
+        assert intake(client, f"DNA {at}", forwarded="198.51.100.7").status_code == 200
+    assert intake(client, "DNA 20", forwarded="198.51.100.7").status_code == 429
+    forged = intake(client, "DNA 21", forwarded="198.51.100.8, 198.51.100.7")
+    assert forged.status_code == 429
+    assert intake(client, "DNA 22", forwarded="198.51.100.8").status_code == 200
+
+
+def test_route_text_does_not_spend_the_request_bound(client: Client) -> None:
+    for _ in range(25):
+        client.post(
+            "/api/routes/text",
+            data=json.dumps({"goals": ["no-such-node"]}),
+            content_type="application/json",
+        )
+    assert intake(client, "DNA").status_code == 200
+
+
+def test_a_region_set_after_a_decline_leaves_the_receipt_reason(client: Client, ada: Any) -> None:
+    from code_api.content.models import Region
+
+    region = Region.objects.create(id="genomics", name="Genomics", position=1)
+    receipt = intake(client, "DNA").json()["receipt"]
+    item = ContentRequest.objects.get()
+    requests.decide(
+        item.public_id, "decline", expected_version=1, by=ada, reason="Covered already."
+    )
+    requests.set_region(item.public_id, 2, region.id, by=ada)
+    assert client.get(f"/api/requests/{receipt}").json()["reason"] == "Covered already."
+
+
+def test_titles_group_by_the_v2_key(client: Client) -> None:
+    for title in ["Why don't my reads map?", "why dont my  reads map", "WHY DON’T MY READS MAP"]:
+        assert intake(client, title).status_code == 200
+    intake(client, "Café basics")
+    intake(client, "cafe basics")
+    intake(client, "reads to genes")
+    intake(client, "genes to reads")
+    asked = {item.title: item.submissions.count() for item in ContentRequest.objects.all()}
+    assert asked == {
+        "Why don't my reads map?": 3,
+        "Café basics": 2,
+        "reads to genes": 1,
+        "genes to reads": 1,
+    }
+
+
+def test_a_new_ask_after_a_decline_opens_a_fresh_request_linked_to_it(
+    client: Client, ada: Any
+) -> None:
+    first = intake(client, "DNA").json()["receipt"]
+    declined = ContentRequest.objects.get()
+    requests.decide(
+        declined.public_id, "decline", expected_version=1, by=ada, reason="Covered already."
+    )
+    later = intake(client, "dna").json()
+    assert later["state"] == "requested" and later["reason"] == ""
+    assert client.get(f"/api/requests/{first}").json()["state"] == "declined"
+    fresh = ContentRequest.objects.exclude(pk=declined.pk).get()
+    assert fresh.earlier_id == declined.pk and fresh.submissions.count() == 1
+    assert intake(client, "DNA").json()["state"] == "requested"
+    assert fresh.submissions.count() == 2
+    client.force_login(ada)
+    row = next(
+        row
+        for row in client.get("/api/studio/requests?state=requested").json()
+        if row["public_id"] == str(fresh.public_id)
+    )
+    assert row["earlier"] == {
+        "public_id": str(declined.public_id),
+        "state": "declined",
+        "reason": "Covered already.",
+    }

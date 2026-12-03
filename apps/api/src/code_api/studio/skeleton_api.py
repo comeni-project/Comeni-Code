@@ -60,21 +60,23 @@ class SendSkeletonIn(Schema):
     note: str = Field(min_length=1, max_length=4000)
 
 
+STUCK = timedelta(minutes=6)
+
+
+def state(made: SkeletonImport) -> str:
+    """An import no worker finished within STUCK reads as failed; reads never write (#503)."""
+    since = made.started_at if made.state == "running" else made.created_at
+    stuck = since is not None and since < timezone.now() - STUCK
+    return "failed" if made.state in {"queued", "running"} and stuck else made.state
+
+
 def out(made: SkeletonImport) -> SkeletonOut:
-    if (
-        made.state == "running"
-        and made.started_at
-        and made.started_at < timezone.now() - timedelta(minutes=6)
-    ):
-        SkeletonImport.objects.filter(pk=made.pk, state="running").update(
-            state="failed", code="CA0603"
-        )
-        made.refresh_from_db()
+    shown = state(made)
     return SkeletonOut(
         public_id=made.public_id,
-        state=made.state,
+        state=shown,
         version=made.version,
-        code=made.code,
+        code="CA0603" if shown != made.state else made.code,
         source_kind=made.source_kind,
         source_url=made.source_url,
         source_version=made.source_version,

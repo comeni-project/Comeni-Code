@@ -1,9 +1,15 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { getJson, sendJson } from "../../api/client";
-import { useLinkTargets } from "../../api/queries";
-import type { ContentRequestOut, DecisionIn, RequestFacetsOut } from "../../api/schema";
+import { sendJson } from "../../api/client";
+import {
+  requestsChanged,
+  useLinkTargets,
+  useRequestFacets,
+  useRequests,
+  useRequestTargets,
+} from "../../api/queries";
+import type { DecisionIn } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { SavedViews } from "../SavedViews";
@@ -20,25 +26,9 @@ export function RequestsPage() {
   for (const key of ["region", "kind", "view", "older_days", "min_asked"])
     if (params.get(key)) query.set(key, params.get(key) ?? "");
   const client = useQueryClient();
-  const data = useQuery({
-    queryKey: ["requests", query.toString()],
-    queryFn: ({ signal }) => getJson<ContentRequestOut[]>(`/api/studio/requests?${query}`, signal),
-    retry: false,
-    refetchInterval: (current) =>
-      current.state.data?.some((row) => ["pending", "running"].includes(row.grouping_state))
-        ? 1500
-        : false,
-  });
-  const facets = useQuery({
-    queryKey: ["request-facets"],
-    queryFn: () => getJson<RequestFacetsOut>("/api/studio/requests/facets"),
-    retry: false,
-  });
-  const others = useQuery({
-    queryKey: ["request-targets"],
-    queryFn: () => getJson<ContentRequestOut[]>("/api/studio/requests?state=&q=&offset=0"),
-    retry: false,
-  });
+  const data = useRequests(query.toString());
+  const facets = useRequestFacets();
+  const others = useRequestTargets();
   const targets = useLinkTargets();
   const [selected, setSelected] = useState<string[]>([]);
   const [reason, setReason] = useState("");
@@ -58,14 +48,7 @@ export function RequestsPage() {
     setSelected([]);
     setParams(next);
   }
-  async function invalidate() {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: ["requests"] }),
-      client.invalidateQueries({ queryKey: ["request-facets"] }),
-      client.invalidateQueries({ queryKey: ["request-targets"] }),
-      client.invalidateQueries({ queryKey: ["implementing"] }),
-    ]);
-  }
+  const invalidate = () => requestsChanged(client);
   async function decide(action: DecisionIn["action"] | "region") {
     if (busy || picked.length === 0) return;
     setBusy(true);
@@ -331,6 +314,13 @@ export function RequestsPage() {
               <p className="text-xs text-ink-3">
                 {active.state} · revision {active.version}
               </p>
+              {active.earlier && (
+                <p className="text-sm text-ink-2">
+                  {active.earlier.reason
+                    ? `Asked before and declined: ${active.earlier.reason}`
+                    : "Asked before and declined."}
+                </p>
+              )}
               <ProposalDetails proposal={active.proposal} />
               {[...new Set(active.submission_notes ?? [])]
                 .filter((description) => description !== active.description)

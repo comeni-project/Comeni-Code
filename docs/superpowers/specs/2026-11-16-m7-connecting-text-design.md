@@ -1,5 +1,8 @@
 # M7.4 — Connecting text
 
+*2026-12-03: a bundle is keyed on its goals alone and the request carries no known nodes; each
+page shows the texts for its own stops — `2026-12-03-m7-review-decisions-design.md` D1.*
+
 The deterministic weaver remains the source of every route. A connecting-text bundle snapshots
 its goals, known nodes, ordered stops and claims. A digest identifies the exact input. The three
 text kinds are introduction, adjacent-stop bridge and why-for-goal. Node bodies never change.

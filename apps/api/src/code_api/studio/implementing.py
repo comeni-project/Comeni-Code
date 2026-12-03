@@ -1,6 +1,6 @@
 """Accepted requests become normal drafts; workflow stages follow those drafts."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.db import transaction
@@ -61,7 +61,8 @@ def assign(
     if assignee is not None and (
         owner is None or not can_act_as(owner.role, Role.REVIEWER if reviewing else Role.AUTHOR)
     ):
-        raise RequestError("Assign an active author, or leave the request unassigned.")
+        role = "reviewer" if reviewing else "author"
+        raise RequestError(f"Assign an active {role}, or leave the request unassigned.")
     if reviewing:
         item.reviewer = owner
     else:
@@ -132,10 +133,9 @@ def stage(item: ContentRequest) -> str:
     )
 
 
-def stalled(item: ContentRequest) -> bool:
-    changed = item.updated_at
-    if item.draft is not None:
-        changed = max(changed, drafts.latest(item.draft).saved_at)
+def stalled(item: ContentRequest, saved: datetime | None) -> bool:
+    """Whether work has sat for 14 days; `saved` is the draft's last save, if it has one."""
+    changed = item.updated_at if saved is None else max(item.updated_at, saved)
     return stage(item) not in {
         "approved",
         "live",

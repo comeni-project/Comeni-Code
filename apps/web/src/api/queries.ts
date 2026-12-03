@@ -18,6 +18,7 @@ import { fetchHealth } from "./health";
 import { fetchKits } from "./kits";
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
 import { fetchNode } from "./nodes";
+import { fetchReceipt, fetchRequestFacets, fetchRequests, fetchRequestTargets } from "./requests";
 import { fetchQueue, fetchReview } from "./review";
 import { fetchRoute } from "./routes";
 import type {
@@ -28,8 +29,19 @@ import type {
   QueuedDraftOut,
   ReviewOut,
   ReviewQuestionOut,
+  SkeletonOut,
+  WeaveReviewOut,
 } from "./schema";
 import { fetchSearch } from "./search";
+import { fetchSkeleton, fetchSkeletons } from "./skeletons";
+import {
+  askRouteText,
+  fetchRouteText,
+  fetchTracks,
+  fetchWeaveQueue,
+  fetchWeaveReview,
+} from "./tracks";
+import { fetchWork, fetchWorkers } from "./work";
 
 // A tab coming back does not re-ask every question; a write's answer updates what it changed (M4K.4).
 // The app and the tests share this.
@@ -64,6 +76,20 @@ export const queryKeys = {
   proposal: (draft: string, identity: string) => ["draft", draft, "proposal", identity] as const,
   ai: ["ai", "settings"] as const,
   aiUsage: (range: UsageRange) => ["ai", "usage", range] as const,
+  requestReceipt: (receipt: string) => ["request-receipt", receipt] as const,
+  requests: ["requests"] as const,
+  requestsPage: (query: string) => ["requests", query] as const,
+  requestFacets: ["request-facets"] as const,
+  requestTargets: ["request-targets"] as const,
+  work: ["implementing"] as const,
+  workers: ["implementing-team"] as const,
+  skeletons: ["skeletons"] as const,
+  skeleton: (identity: string) => ["skeletons", identity] as const,
+  tracks: ["tracks"] as const,
+  routeText: (goals: readonly string[]) => ["route-text", [...goals].sort()] as const,
+  routeTextBundle: (identity: string) => ["route-text-bundle", identity] as const,
+  weaveQueue: ["weave-review"] as const,
+  weaveReview: (identity: string) => ["weave-review", identity] as const,
 };
 
 export const useNode = (id: string) =>
@@ -398,6 +424,16 @@ export const useDraftProposals = (draft: string, target: string) =>
     staleTime: 0,
   });
 
+/** A finished proposal's private receipt, as an Origin note opens it; it never changes. */
+export const useProposalReceipt = (draft: string | undefined, identity: string | null) =>
+  useQuery({
+    queryKey: queryKeys.proposal(draft ?? "", identity ?? ""),
+    queryFn: ({ signal }) => fetchProposal(draft ?? "", identity ?? "", signal),
+    enabled: draft !== undefined && identity !== null,
+    retry: false,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
 export const useDraftProposal = (draft: string, identity: string | null) =>
   useQuery({
     queryKey: queryKeys.proposal(draft, identity ?? ""),
@@ -409,3 +445,149 @@ export const useDraftProposal = (draft: string, identity: string | null) =>
       ["queued", "running"].includes(query.state.data?.state ?? "") ? 1500 : false,
     refetchIntervalInBackground: false,
   });
+
+// Requests, implementing, skeletons and tracks (M7). Generation is polled only while the
+// server says it runs; a generation no worker finishes reads as failed, which ends the poll (#503).
+const POLL_MS = 1500;
+const generating = (state: string | undefined) =>
+  state === "queued" || state === "running" ? POLL_MS : false;
+
+export const useRequestReceipt = (receipt: string) =>
+  useQuery({
+    queryKey: queryKeys.requestReceipt(receipt),
+    queryFn: ({ signal }) => fetchReceipt(receipt, signal),
+    enabled: receipt !== "",
+    retry: false,
+  });
+
+export const useRequests = (query: string) =>
+  useQuery({
+    queryKey: queryKeys.requestsPage(query),
+    queryFn: ({ signal }) => fetchRequests(query, signal),
+    retry: false,
+    refetchInterval: (current) =>
+      current.state.data?.some((row) => ["pending", "running"].includes(row.grouping_state))
+        ? POLL_MS
+        : false,
+  });
+
+export const useRequestFacets = () =>
+  useQuery({
+    queryKey: queryKeys.requestFacets,
+    queryFn: ({ signal }) => fetchRequestFacets(signal),
+    retry: false,
+  });
+
+export const useRequestTargets = () =>
+  useQuery({
+    queryKey: queryKeys.requestTargets,
+    queryFn: ({ signal }) => fetchRequestTargets(signal),
+    retry: false,
+  });
+
+export const useWork = () =>
+  useQuery({ queryKey: queryKeys.work, queryFn: ({ signal }) => fetchWork(signal), retry: false });
+
+export const useWorkers = () =>
+  useQuery({
+    queryKey: queryKeys.workers,
+    queryFn: ({ signal }) => fetchWorkers(signal),
+    retry: false,
+  });
+
+/** A request moved: the queue, its counts, merge targets and the work it may have become. */
+export const requestsChanged = (client: QueryClient) =>
+  Promise.all(
+    [queryKeys.requests, queryKeys.requestFacets, queryKeys.requestTargets, queryKeys.work].map(
+      (queryKey) => client.invalidateQueries({ queryKey }),
+    ),
+  );
+
+/** Work moved: the work, who has it, and the requests it came from. */
+export const workChanged = (client: QueryClient) =>
+  Promise.all(
+    [queryKeys.work, queryKeys.workers, queryKeys.requests].map((queryKey) =>
+      client.invalidateQueries({ queryKey }),
+    ),
+  );
+
+export const useSkeletons = () =>
+  useQuery({
+    queryKey: queryKeys.skeletons,
+    queryFn: ({ signal }) => fetchSkeletons(signal),
+    retry: false,
+  });
+
+export const useSkeleton = (identity: string) =>
+  useQuery({
+    queryKey: queryKeys.skeleton(identity),
+    queryFn: ({ signal }) => fetchSkeleton(identity, signal),
+    enabled: identity !== "",
+    retry: false,
+    refetchInterval: (query) => generating(query.state.data?.state),
+  });
+
+/** An import answered: it, the list, and the requests its stubs may have become. */
+export async function skeletonMoved(client: QueryClient, made: SkeletonOut) {
+  client.setQueryData(queryKeys.skeleton(made.public_id), made);
+  await Promise.all(
+    [queryKeys.skeletons, queryKeys.requests].map((queryKey) =>
+      client.invalidateQueries({ queryKey }),
+    ),
+  );
+}
+
+export const useTracks = () =>
+  useQuery({
+    queryKey: queryKeys.tracks,
+    queryFn: ({ signal }) => fetchTracks(signal),
+    retry: false,
+  });
+
+/** The goals' connecting text: asked for once, then polled only while it is generated. */
+export function useRouteText(goals: readonly string[]) {
+  const initial = useQuery({
+    queryKey: queryKeys.routeText(goals),
+    queryFn: () => askRouteText(goals),
+    enabled: goals.length > 0,
+    retry: false,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+  });
+  const identity = initial.data?.public_id;
+  const asked = generating(initial.data?.state) !== false;
+  const current = useQuery({
+    queryKey: queryKeys.routeTextBundle(identity ?? ""),
+    queryFn: ({ signal }) => fetchRouteText(identity ?? "", signal),
+    enabled: identity !== undefined && asked,
+    retry: false,
+    refetchInterval: (query) => generating(query.state.data?.state),
+  });
+  return current.data ?? initial.data;
+}
+
+export const useWeaveQueue = () =>
+  useQuery({
+    queryKey: queryKeys.weaveQueue,
+    queryFn: ({ signal }) => fetchWeaveQueue(signal),
+    retry: false,
+  });
+
+export const useWeaveReview = (identity: string) =>
+  useQuery({
+    queryKey: queryKeys.weaveReview(identity),
+    queryFn: ({ signal }) => fetchWeaveReview(identity, signal),
+    enabled: identity !== "",
+    retry: false,
+    refetchInterval: (query) => generating(query.state.data?.bundle.state),
+  });
+
+/** S9 changed a bundle: its review (when answered), the queue, and the public catalogue. */
+export async function weaveChanged(client: QueryClient, answer?: WeaveReviewOut) {
+  if (answer) client.setQueryData(queryKeys.weaveReview(answer.bundle.public_id), answer);
+  await Promise.all(
+    [queryKeys.weaveQueue, queryKeys.tracks].map((queryKey) =>
+      client.invalidateQueries({ queryKey }),
+    ),
+  );
+}

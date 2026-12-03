@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from datetime import timedelta
 from importlib.resources import files
 from typing import Any
 
@@ -12,9 +13,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
 from code_api.content import reads
+from code_api.content.schemas import RouteOut
 from code_api.studio.models import ConnectingText, RouteBundle
 
 MAX_STOPS = 40
+# A generation no worker finished in this time has failed; a failed one is asked again after RETRY.
+STUCK = timedelta(minutes=2)
+RETRY = timedelta(minutes=15)
 
 
 class TextReply(BaseModel):
@@ -28,11 +33,18 @@ class BundleReply(BaseModel):
     texts: list[TextReply] = Field(max_length=80)
 
 
-def snapshot(goals: list[str], known: list[str]) -> dict[str, Any]:
-    route = reads.route(sorted(set(goals)), sorted(set(known)))
+def snapshot(goals: list[str]) -> dict[str, Any]:
+    return frozen(reads.route(sorted(set(goals)), []))
+
+
+def frozen(route: RouteOut) -> dict[str, Any]:
+    """What connecting text is bound to: the goals and each stop's claim on the full route.
+
+    Nothing known: one bundle serves every learner with these goals, and holds no learner's state
+    (decisions spec D1).
+    """
     return {
         "goals": sorted(route.goals),
-        "known": sorted(route.known),
         "stops": [
             {"id": stop.id, "title": stop.title, "claim": stop.claim} for stop in route.stops
         ],
@@ -44,13 +56,24 @@ def digest(value: dict[str, Any]) -> str:
 
 
 def current(bundle: RouteBundle) -> bool:
-    try:
-        return (
-            digest(snapshot(bundle.snapshot["goals"], bundle.snapshot["known"]))
-            == bundle.fingerprint
-        )
-    except ValueError, LookupError:
-        return False
+    return matches(bundle, *woven([bundle]))
+
+
+def woven(bundles: list[RouteBundle]) -> list[RouteOut | None]:
+    """Each bundle's route as the index weaves it now, over one load of the index."""
+    return reads.routes([(sorted(set(bundle.snapshot["goals"])), []) for bundle in bundles])
+
+
+def matches(bundle: RouteBundle, route: RouteOut | None) -> bool:
+    """Whether `route`, woven now, is still the one the bundle's text was written for."""
+    return route is not None and digest(frozen(route)) == bundle.fingerprint
+
+
+def state(bundle: RouteBundle) -> str:
+    """The bundle's state as a reader sees it: a stuck generation has failed. Reads never write."""
+    since = bundle.started_at if bundle.state == "running" else bundle.queued_at
+    stuck = since is not None and since < timezone.now() - STUCK
+    return "failed" if bundle.state in {"queued", "running"} and stuck else bundle.state
 
 
 def contexts(value: dict[str, Any]) -> list[dict[str, Any]]:
@@ -88,24 +111,33 @@ def _send(identity: str) -> None:
 
 
 @transaction.atomic
-def request(goals: list[str], known: list[str]) -> RouteBundle:
-    value = snapshot(goals, known)
+def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
+    """The route's one bundle; a failed generation is asked again after RETRY, or now on `retry`."""
+    value = snapshot(goals)
     bundle, made = RouteBundle.objects.get_or_create(
         fingerprint=digest(value), defaults={"snapshot": value}
     )
-    if made:
-        if len(value["stops"]) > MAX_STOPS or not value["stops"]:
-            bundle.state = "refused"
-            bundle.code = "CA0602"
-            bundle.save(update_fields=["state", "code"])
-        else:
-            ConnectingText.objects.bulk_create(
-                [
-                    ConnectingText(bundle=bundle, key=item["key"], kind=item["kind"], context=item)
-                    for item in contexts(value)
-                ]
-            )
+    if not made:
+        bundle = RouteBundle.objects.select_for_update().get(pk=bundle.pk)
+        due = retry or bundle.queued_at < timezone.now() - RETRY
+        # A route refused for its size has no texts and is never asked again.
+        if due and state(bundle) in {"refused", "failed"} and bundle.texts.exists():
+            bundle.state, bundle.code = "queued", ""
+            bundle.queued_at, bundle.started_at = timezone.now(), None
+            bundle.save(update_fields=["state", "code", "queued_at", "started_at"])
             transaction.on_commit(lambda: _send(str(bundle.public_id)))
+    elif len(value["stops"]) > MAX_STOPS or not value["stops"]:
+        bundle.state = "refused"
+        bundle.code = "CA0602"
+        bundle.save(update_fields=["state", "code"])
+    else:
+        ConnectingText.objects.bulk_create(
+            [
+                ConnectingText(bundle=bundle, key=item["key"], kind=item["kind"], context=item)
+                for item in contexts(value)
+            ]
+        )
+        transaction.on_commit(lambda: _send(str(bundle.public_id)))
     return bundle
 
 
@@ -148,9 +180,9 @@ def generate(identity: str) -> None:
         return
     with transaction.atomic():
         for item in bundle.texts.all():
-            item.text = values[item.key]
+            item.text, item.origin = values[item.key], "model"
             item.state = "ready"
             item.flags = ["Contains an external link"] if "http" in item.text.lower() else []
-            item.save(update_fields=["text", "state", "flags"])
+            item.save(update_fields=["text", "state", "flags", "origin"])
         bundle.state, bundle.call_id = "ready", result.call_id
         bundle.save(update_fields=["state", "call"])
