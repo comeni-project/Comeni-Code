@@ -8138,7 +8138,7 @@
     },
     "/api/invites/{token}/accept": {
       "post": {
-        "description": "Put the invite in the session; sign-up through allauth then reads it (M4A.2).\n\nIt changes the session, so it needs the CSRF token, though no account: otherwise a third-party\npage could plant an invite in a visitor's session (#163).",
+        "description": "The signed-in account takes the invite's role (M8.1 D3), if it verified the invite's\naddress and holds no role yet. It needs the CSRF token, so a third-party page cannot make a\nvisitor accept (#163).",
         "operationId": "code_api_accounts_api_accept",
         "parameters": [
           {
@@ -8156,11 +8156,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InviteOut"
+                  "$ref": "#/components/schemas/MeOut"
                 }
               }
             },
             "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unauthorized"
           },
           "403": {
             "content": {
@@ -8181,6 +8191,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "410": {
             "content": {

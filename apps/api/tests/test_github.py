@@ -1,4 +1,4 @@
-"""GitHub sign-up, only through an invite (spec M4A.2, M4A.3). Needs Compose's Postgres.
+"""GitHub sign-up for anyone 13 or older (M8.1 D1, D2; first M4A.2). Needs Compose's Postgres.
 
 GitHub is never reached: the provider redirect and callback run through allauth's headless browser
 API, and `get_requests_session` answers GitHub's token, profile and email endpoints from here.
@@ -15,9 +15,7 @@ from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.test import Client, override_settings
 
-from code_api.accounts import invites
 from code_api.accounts.models import User
-from code_api.accounts.roles import Role
 
 pytestmark = pytest.mark.django_db
 
@@ -102,52 +100,8 @@ def sign_in_with_github(client: Client) -> str:
     return str(callback["Location"])
 
 
-def accepted_invite(client: Client, role: Role = Role.REVIEWER) -> None:
-    invite, token = invites.mint("ada@example.org", role, by=None)
-    assert client.post(f"/api/invites/{token}/accept").status_code == 200
-
-
-def test_an_invite_signs_up_with_github_taking_its_email_and_role(client: Client) -> None:
-    accepted_invite(client)
-    assert sign_in_with_github(client).startswith(CALLBACK)
-    user = User.objects.get()
-    assert (user.email, user.role, user.name) == ("ada@example.org", Role.REVIEWER, "Ada Lovelace")
-    account = SocialAccount.objects.get(user=user)
-    assert (account.provider, account.uid) == ("github", "4242")
-    assert account.extra_data["email"] == "ada@personal.example"  # GitHub's own address, kept
-    assert client.get("/api/me").json()["user"]["email"] == "ada@example.org"
-    assert client.get("/api/team/invites").status_code == 403  # a reviewer, signed in
-
-
-def test_without_an_invite_github_creates_nothing(client: Client) -> None:
-    sign_in_with_github(client)
-    assert not User.objects.exists()
-    assert not SocialAccount.objects.exists()
-    assert client.get("/api/me").json() == {"user": None}
-
-
-def test_a_linked_account_signs_in_without_an_invite(client: Client) -> None:
-    accepted_invite(client, Role.AUTHOR)
-    sign_in_with_github(client)
-    client.logout()
-    again = Client()
-    sign_in_with_github(again)
-    assert User.objects.count() == 1
-    assert again.get("/api/me").json()["user"]["role"] == "author"
-
-
-def test_one_invite_makes_one_account_by_github(client: Client) -> None:
-    # #161: GitHub sign-up spends the invite, so the link cannot make a second account.
-    invite, token = invites.mint("ada@example.org", Role.AUTHOR, by=None)
-    client.post(f"/api/invites/{token}/accept")
-    sign_in_with_github(client)
-    assert Client().post(f"/api/invites/{token}/accept").status_code == 410
-    invite.refresh_from_db()
-    assert invite.accepted_by == User.objects.get()
-
-
 def test_a_deactivated_members_github_signs_nobody_in(client: Client) -> None:
-    accepted_invite(client)
+    client.post("/api/account/age")
     sign_in_with_github(client)
     User.objects.update(is_active=False)
     again = Client()
