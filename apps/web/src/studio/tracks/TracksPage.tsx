@@ -1,8 +1,9 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { getJson, sendJson } from "../../api/client";
-import type { RouteBundleOut, WeaveReviewOut } from "../../api/schema";
+import { sendJson } from "../../api/client";
+import { useWeaveQueue, useWeaveReview, weaveChanged } from "../../api/queries";
+import type { WeaveReviewOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { RouteMap } from "../../route/RouteMap";
@@ -13,19 +14,8 @@ export function TracksPage() {
   const [params, setParams] = useSearchParams();
   const id = params.get("bundle") ?? "";
   const key = params.get("text") ?? "";
-  const bundles = useQuery({
-    queryKey: ["weave-review"],
-    queryFn: () => getJson<RouteBundleOut[]>("/api/studio/tracks"),
-    retry: false,
-  });
-  const detail = useQuery({
-    queryKey: ["weave-review", id],
-    queryFn: () => getJson<WeaveReviewOut>(`/api/studio/tracks/${id}`),
-    enabled: id !== "",
-    retry: false,
-    refetchInterval: (query) =>
-      ["queued", "running"].includes(query.state.data?.bundle.state ?? "") ? 1500 : false,
-  });
+  const bundles = useWeaveQueue();
+  const detail = useWeaveReview(id);
   const items = detail.data?.bundle.texts ?? [];
   const item = items.find((text) => text.key === key) ?? items[0];
   const [text, setText] = useState("");
@@ -71,6 +61,7 @@ export function TracksPage() {
       if (action === "publish") {
         await sendJson("POST", `/api/studio/tracks/${id}/publish`, { name });
         setPublished(true);
+        await weaveChanged(client);
       } else {
         const answer = await sendJson<WeaveReviewOut>(
           "POST",
@@ -80,13 +71,11 @@ export function TracksPage() {
             : { key: item?.key, version: item?.version, action, text, note },
         );
         if (answer.bundle.public_id !== id) setParams({ bundle: answer.bundle.public_id });
-        client.setQueryData(["weave-review", answer.bundle.public_id], answer);
+        await weaveChanged(client, answer);
       }
-      await client.invalidateQueries({ queryKey: ["weave-review"] });
-      await client.invalidateQueries({ queryKey: ["tracks"] });
     } catch (caught) {
       setError(caught as Error);
-      await client.invalidateQueries({ queryKey: ["weave-review", id] });
+      await weaveChanged(client);
     } finally {
       setBusy(false);
     }

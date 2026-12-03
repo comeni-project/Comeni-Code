@@ -1,8 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { getJson, sendJson } from "../../api/client";
-import { useLinkTargets } from "../../api/queries";
+import { sendJson } from "../../api/client";
+import { skeletonMoved, useLinkTargets, useSkeleton, useSkeletons } from "../../api/queries";
 import type { SkeletonOut, SkeletonScoreOut, StubMapping } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
@@ -26,19 +26,8 @@ export function SkeletonsPage() {
   const [params, setParams] = useSearchParams();
   const identity = params.get("import") ?? "";
   const client = useQueryClient();
-  const list = useQuery({
-    queryKey: ["skeletons"],
-    queryFn: () => getJson<SkeletonOut[]>("/api/studio/skeletons"),
-    retry: false,
-  });
-  const detail = useQuery({
-    queryKey: ["skeletons", identity],
-    queryFn: () => getJson<SkeletonOut>(`/api/studio/skeletons/${identity}`),
-    enabled: identity !== "",
-    retry: false,
-    refetchInterval: (query) =>
-      ["queued", "running"].includes(query.state.data?.state ?? "") ? 1500 : false,
-  });
+  const list = useSkeletons();
+  const detail = useSkeleton(identity);
   const targets = useLinkTargets();
   const [kind, setKind] = useState("openstax");
   const [url, setUrl] = useState("");
@@ -73,11 +62,9 @@ export function SkeletonsPage() {
             }
           : { kind, url, version, licence, outline, rights },
       );
-      client.setQueryData(["skeletons", answer.public_id], answer);
       setParams({ import: answer.public_id });
       setSelected([]);
-      await client.invalidateQueries({ queryKey: ["skeletons"] });
-      await client.invalidateQueries({ queryKey: ["requests"] });
+      await skeletonMoved(client, answer);
     } catch (caught) {
       setError(caught as Error);
     } finally {

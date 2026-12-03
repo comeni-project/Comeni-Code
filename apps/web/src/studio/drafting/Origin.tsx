@@ -1,6 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { fetchProposal } from "../../api/drafting";
+import { useProposalReceipt } from "../../api/queries";
 /** Public receipts survive reindexing; private proposal history is optional. */
 export function Origin({
   provenance,
@@ -27,13 +26,7 @@ export function Origin({
   const ids =
     target === undefined ? Object.keys(p?.receipts ?? {}) : (p?.items?.[target]?.receipts ?? []);
   const [selected, setSelected] = useState<string | null>(null);
-  const privateReceipt = useQuery({
-    queryKey: ["draft", draftId, "proposal", selected],
-    queryFn: ({ signal }) => fetchProposal(draftId ?? "", selected ?? "", signal),
-    enabled: draftId !== undefined && selected !== null,
-    retry: false,
-    staleTime: Infinity,
-  });
+  const privateReceipt = useProposalReceipt(draftId, selected);
   if (ids.length === 0) return null;
   return (
     <details className="rounded-control border border-border bg-bg px-3 py-2 text-[12px] text-ink-2">

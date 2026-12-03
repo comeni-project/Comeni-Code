@@ -1,16 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { getJson } from "../api/client";
-import type { NamedTrackOut } from "../api/schema";
+import { useTracks } from "../api/queries";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
 import { withRoute } from "../url";
 export function TracksPage() {
-  const tracks = useQuery({
-    queryKey: ["tracks"],
-    queryFn: () => getJson<NamedTrackOut[]>("/api/tracks"),
-    retry: false,
-  });
+  const tracks = useTracks();
   return (
     <>
       <TopBar />
