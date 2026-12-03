@@ -32,16 +32,18 @@ const node = (text: string): DraftNodeOut => ({
 });
 const THEIRS = PROBLEM_TEXT.replace("Construct a de Bruijn graph", "Their title");
 
+let swap: (n: DraftNodeOut) => void = () => {};
+
+function Harness() {
+  const [n, setN] = useState(node(PROBLEM_TEXT));
+  swap = setN;
+  return <ProblemTab draftId="d-1" node={n} editable />;
+}
+
 function draw() {
   const client = new QueryClient();
   client.setQueryData(queryKeys.problemKits, KITS);
   client.setQueryData(queryKeys.draft("d-1"), { ...DRAFT, node: node(PROBLEM_TEXT) });
-  let swap: (n: DraftNodeOut) => void = () => {};
-  function Harness() {
-    const [n, setN] = useState(node(PROBLEM_TEXT));
-    swap = setN;
-    return <ProblemTab draftId="d-1" node={n} editable />;
-  }
   const router = createMemoryRouter([{ path: "*", element: <Harness /> }]);
   render(
     <QueryClientProvider client={client}>

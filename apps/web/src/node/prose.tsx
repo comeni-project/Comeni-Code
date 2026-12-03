@@ -21,28 +21,41 @@ function textOf(children: ReactNode): string {
 }
 
 /** First steps numbers its sections, as its own board does: "1 · The instructions are inside". */
-function section(big: boolean, count: { n: number }) {
-  return function Section({ children }: { children?: ReactNode }) {
-    count.n += 1;
-    return (
-      <h2
-        id={slugOf(textOf(children))}
-        className={`scroll-mt-20 font-semibold tracking-[-0.01em] text-ink ${
-          big ? "mt-3 text-[30px]" : "mt-2.5 text-[23px]"
-        }`}
-      >
-        {big ? `${count.n} · ` : ""}
-        {children}
-      </h2>
-    );
-  };
+function Section({
+  big,
+  number,
+  children,
+}: {
+  big: boolean;
+  number: number;
+  children?: ReactNode;
+}) {
+  return (
+    <h2
+      id={slugOf(textOf(children))}
+      className={`scroll-mt-20 font-semibold tracking-[-0.01em] text-ink ${
+        big ? "mt-3 text-[30px]" : "mt-2.5 text-[23px]"
+      }`}
+    >
+      {big ? `${number} · ` : ""}
+      {children}
+    </h2>
+  );
 }
 
 export const componentsFor = (big: boolean): Components => {
-  const Section = section(big, { n: 0 });
+  const count = { n: 0 };
+  const heading = ({ children }: { children?: ReactNode }) => {
+    count.n += 1;
+    return (
+      <Section big={big} number={count.n}>
+        {children}
+      </Section>
+    );
+  };
   return {
-    h1: ({ children }) => <Section>{children}</Section>,
-    h2: ({ children }) => <Section>{children}</Section>,
+    h1: heading,
+    h2: heading,
     h3: ({ children }) => <h3 className="text-[18px] font-semibold text-ink">{children}</h3>,
     p: ({ children }) => (
       <p className={`leading-[1.65] text-ink-2 ${big ? "text-[20px]" : "text-[15px]"}`}>
