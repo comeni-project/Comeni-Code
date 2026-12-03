@@ -27,9 +27,11 @@ interface Props {
   rule: "before" | "after";
   /** A line under the buttons, shown only when there are buttons. */
   note?: string;
+  /** The buttons wait, such as for sign-up's 13-or-older box (M8.1). */
+  disabled?: boolean;
 }
 
-export function ProviderButtons({ next, prepare, rule, note }: Props) {
+export function ProviderButtons({ next, prepare, rule, note, disabled = false }: Props) {
   const providers = useProviders().data ?? [];
   const [failed, setFailed] = useState<Error | null>(null);
   if (providers.length === 0) return null;
@@ -51,7 +53,8 @@ export function ProviderButtons({ next, prepare, rule, note }: Props) {
           key={provider.id}
           type="button"
           onClick={() => void choose(provider.id)}
-          className="flex h-11 items-center justify-center gap-2.5 rounded-control border border-border-2 bg-surface text-[14px] font-medium hover:border-sel"
+          disabled={disabled}
+          className="flex h-11 items-center justify-center gap-2.5 rounded-control border border-border-2 bg-surface text-[14px] font-medium hover:border-sel disabled:opacity-45 disabled:hover:border-border-2"
         >
           {MARKS[provider.id] !== undefined && (
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">

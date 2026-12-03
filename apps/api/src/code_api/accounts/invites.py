@@ -1,8 +1,7 @@
 """Invites: minted, looked up, accepted and revoked (M4.3 spec, M4A.2).
 
-A token exists only in the invite's link; the table holds its SHA-256. The invite a person is
-signing up through is kept in their session (`SESSION_KEY`) between accepting it and signing up,
-where the account adapter reads it.
+A token exists only in the invite's link; the table holds its SHA-256. Since M8.1 an invite grants
+its role to a signed-in account that verified its address; it no longer creates one (D3).
 """
 
 import hashlib
@@ -15,14 +14,12 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.db import connection, transaction
 from django.db.models import QuerySet
-from django.http import HttpRequest
 from django.utils import timezone
 
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
 
 LIFETIME = timedelta(days=7)
-SESSION_KEY = "code_invite"
 
 
 class State(StrEnum):
@@ -33,7 +30,7 @@ class State(StrEnum):
 
 
 class AlreadyAMember(Exception):
-    """The address already has an account: change its role instead of inviting it."""
+    """The address's account already holds a Studio role: change it on the Team page."""
 
 
 def _hash(token: str) -> str:
@@ -74,8 +71,9 @@ def mint(email: str, role: Role, *, by: User | None) -> tuple[Invite, str]:
     """
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(hashtext(lower(%s)))", [email])
-    member = User.objects.filter(email__iexact=email).exists()
-    if member or EmailAddress.objects.filter(email__iexact=email).exists():
+    # An account may exist (a learner): the invite grants it a role. One holding a role is
+    # changed on the Team page instead (M8.1 D3).
+    if User.objects.filter(email__iexact=email).exclude(role="").exists():
         raise AlreadyAMember(email)
     now = timezone.now()
     pending_invites().filter(email__iexact=email).update(revoked_at=now)
@@ -97,46 +95,46 @@ def send(invite: Invite, token: str) -> None:
         subject="You're invited to Comeni Code Studio",
         message=(
             f"You're invited to join Comeni Code's Studio as {invite.role}.\n\n"
-            f"Open this link within {days} days to set up your account, with a password or "
-            f"GitHub:\n\n{link(token)}\n\nThe link works once.\n"
+            f"Open this link within {days} days, sign in or create an account with this "
+            f"address, then accept:\n\n{link(token)}\n\nThe link works once.\n"
         ),
         from_email=None,
         recipient_list=[invite.email],
     )
 
 
-def hold(request: HttpRequest, invite: Invite) -> None:
-    """Keep the invite in the session until sign-up reads it."""
-    request.session[SESSION_KEY] = str(invite.public_id)
-
-
-def held(request: HttpRequest) -> Invite | None:
-    """The session's invite, if it is still pending."""
-    public_id = request.session.get(SESSION_KEY)
-    if public_id is None:
-        return None
-    invite = Invite.objects.filter(public_id=public_id).first()
-    return invite if invite is not None and state(invite) is State.PENDING else None
-
-
 class NotPending(Exception):
-    """The invite was spent, withdrawn or expired between accepting it and signing up."""
+    """The invite was spent, withdrawn or expired."""
 
 
-def accept(request: HttpRequest, invite: Invite, user: User) -> None:
-    """The user takes the invite's role, and the invite is spent. Call inside the sign-up's
-    transaction: the invite is re-read under a row lock, so two sign-ups racing on one link
-    cannot both spend it."""
+class WrongAddress(Exception):
+    """The signed-in account has not verified the invite's address."""
+
+
+@transaction.atomic
+def accept(invite: Invite, user: User) -> User:
+    """The signed-in account takes the invite's role, and the invite is spent (M8.1 D3).
+
+    The account must have verified the invite's address, compared case-insensitively, and hold
+    no role yet; a role is changed on the Team page. The invite and the user are re-read under
+    row locks, so two accepts racing on one link cannot both spend it.
+    """
     locked = Invite.objects.select_for_update().get(pk=invite.pk)
+    member = User.objects.select_for_update().get(pk=user.pk)
     if state(locked) is not State.PENDING:
         raise NotPending(locked.public_id)
-    user.role = locked.role
-    user.save(update_fields=["role"])
+    if member.role:
+        raise AlreadyAMember(member.email)
+    if not EmailAddress.objects.filter(
+        user=member, email__iexact=locked.email, verified=True
+    ).exists():
+        raise WrongAddress(locked.email)
+    member.role = locked.role
+    member.save(update_fields=["role"])
     locked.accepted_at = timezone.now()
-    locked.accepted_by = user
+    locked.accepted_by = member
     locked.save(update_fields=["accepted_at", "accepted_by"])
-    # Only once the sign-up commits: a rolled-back one keeps its invite held (#163).
-    transaction.on_commit(lambda: request.session.pop(SESSION_KEY, None))
+    return member
 
 
 def revoke(invite: Invite) -> None:

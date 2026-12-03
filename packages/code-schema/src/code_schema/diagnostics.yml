@@ -2706,12 +2706,13 @@ codes:
   CA0107:
     emitted_by: api
     concern: accounts
-    says: the address already has an account
+    says: the address's account already holds a Studio role
     refuses: true
     fix: |
-      Change the member's role on the team instead of inviting them.
+      Change the member's role on the Team page instead of inviting them.
     explanation: |
-      One person has one account and one role (M4A.1); an invite makes a new account.
+      One person has one account and one role (M4A.1). Since M8.1 an invite grants a role to an
+      account without one (a learner); a member's role is changed, not granted twice.
 
   CA0108:
     emitted_by: api
@@ -2744,6 +2745,49 @@ codes:
     explanation: |
       Accepting changes the session, so a third-party page must not be able to do it on a
       visitor's behalf (#163).
+
+  CA0111:
+    emitted_by: api
+    concern: accounts
+    says: accepting an invite needs a signed-in account
+    refuses: true
+    fix: |
+      Sign in, or create an account, with the address the invite was sent to, then accept.
+    explanation: |
+      An invite grants its role to an account (M8.1 D3); it no longer creates one.
+
+  CA0112:
+    emitted_by: api
+    concern: accounts
+    says: the invite is for another address
+    refuses: true
+    fix: |
+      Sign out, then sign in or create an account with the address the invite was sent to.
+    explanation: |
+      Only the account that verified the invite's address may take its role (M8.1 D3), so a
+      forwarded link grants nothing.
+
+  CA0113:
+    emitted_by: api
+    concern: accounts
+    says: deleting an account needs a recent sign-in
+    refuses: true
+    fix: |
+      Sign in again with your password, then delete the account within a few minutes.
+    explanation: |
+      Deleting cannot be undone (M8.1 D4), so a session left open on a shared computer must not
+      be enough to do it.
+
+  CA0114:
+    emitted_by: api
+    concern: accounts
+    says: confirming 13 or older needs the CSRF token
+    refuses: true
+    fix: |
+      Tick the box on Code's own sign-up page, which sends the token from its csrftoken cookie.
+    explanation: |
+      The confirmation is kept in the session until GitHub's sign-up reads it (M8.1 D2), so a
+      third-party page must not be able to set it on a visitor's behalf.
 
   # ── CA0200–CA0299 · drafts ──────────────────────────────────────────────────────────────────
 

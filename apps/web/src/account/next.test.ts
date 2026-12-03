@@ -31,7 +31,11 @@ describe("safeNext", () => {
   it("does not come back to an account page however it is written (#234)", () => {
     expect(safeNext("/%73ign-in")).toBe("/");
     expect(safeNext("/sign-in?x=1")).toBe("/");
-    expect(safeNext("/join/tok")).toBe("/");
+    expect(safeNext("/sign-up?x=1")).toBe("/");
+  });
+
+  it("comes back to an invite (M8.1)", () => {
+    expect(safeNext("/join/tok")).toBe("/join/tok");
   });
 
   it("does not come back to the account pages", () => expect(safeNext("/sign-in")).toBe("/"));

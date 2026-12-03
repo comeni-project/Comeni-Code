@@ -10,11 +10,11 @@ const page = (query: string) =>
   renderAt(`/sign-in/error${query}`, <Route path="/sign-in/error" element={<SignInErrorPage />} />);
 
 describe("SignInErrorPage", () => {
-  it("is not yet for an account Code doesn't know", () => {
+  it("says why GitHub could not create an account", () => {
     answering({ "GET /api/me": SIGNED_OUT });
     page("?error=signup_closed&error_process=login");
     expect(
-      screen.getByRole("heading", { name: "Learner accounts are coming" }),
+      screen.getByRole("heading", { name: "GitHub couldn’t create your account" }),
     ).toBeInTheDocument();
   });
 

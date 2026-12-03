@@ -12,12 +12,14 @@ from django.core.validators import validate_email
 from django.db import connection, transaction
 from django.http import HttpRequest
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from ninja import Router, Schema, Status
 from ninja.utils import check_csrf
 from pydantic import field_validator
 
 from code_api.accounts import invites
 from code_api.accounts.access import studio
+from code_api.accounts.adapter import AGE_KEY
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
 from code_api.content.schemas import Message
@@ -118,22 +120,48 @@ def look_up(request: HttpRequest, token: str) -> Status[InviteOut] | Status[Mess
 
 
 @router.post(
-    "/invites/{token}/accept", response={200: InviteOut, 403: Message, 404: Message, 410: Message}
+    "/invites/{token}/accept",
+    response={200: MeOut, 401: Message, 403: Message, 404: Message, 409: Message, 410: Message},
 )
-def accept(request: HttpRequest, token: str) -> Status[InviteOut] | Status[Message]:
-    """Put the invite in the session; sign-up through allauth then reads it (M4A.2).
-
-    It changes the session, so it needs the CSRF token, though no account: otherwise a third-party
-    page could plant an invite in a visitor's session (#163).
-    """
+def accept(request: HttpRequest, token: str) -> Status[MeOut] | Status[Message]:
+    """The signed-in account takes the invite's role (M8.1 D3), if it verified the invite's
+    address and holds no role yet. It needs the CSRF token, so a third-party page cannot make a
+    visitor accept (#163)."""
     if check_csrf(request) is not None:
         detail = "Accepting an invite needs the page's CSRF token."
         return Status(403, Message(detail=detail, code="CA0110"))
+    user = request.user
+    if not isinstance(user, User):
+        detail = "Sign in, or create an account, with the invite's address to accept it."
+        return Status(401, Message(detail=detail, code="CA0111"))
     found = _usable(token)
     if isinstance(found, Status):
         return found
-    invites.hold(request, found)
-    return Status(200, InviteOut(email=found.email, role=found.role))
+    try:
+        with transaction.atomic():
+            _team_change()
+            member = invites.accept(found, user)
+    except invites.NotPending:
+        detail, code = _SPENT[invites.state(Invite.objects.get(pk=found.pk))]
+        return Status(410, Message(detail=detail, code=code))
+    except invites.WrongAddress:
+        detail = f"This invite is for {found.email}: sign in with that address to accept it."
+        return Status(403, Message(detail=detail, code="CA0112"))
+    except invites.AlreadyAMember:
+        detail = "You're already on the team; an operator changes your role on the Team page."
+        return Status(409, Message(detail=detail, code="CA0107"))
+    return Status(200, MeOut(user=MemberOut.of(member)))
+
+
+@router.post("/account/age", response={204: None, 403: Message})
+def confirm_age(request: HttpRequest) -> Status[None] | Status[Message]:
+    """Record in the session that the visitor confirmed 13 or older, before GitHub's redirect;
+    a new GitHub account needs it (M8.1 D2). It changes the session, so it needs the CSRF token."""
+    if check_csrf(request) is not None:
+        detail = "Confirming your age needs the page's CSRF token."
+        return Status(403, Message(detail=detail, code="CA0114"))
+    request.session[AGE_KEY] = timezone.now().isoformat()
+    return Status(204, None)
 
 
 @router.post(

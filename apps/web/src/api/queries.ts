@@ -6,6 +6,7 @@
 // with nothing known, which the Route page reuses.
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { fetchAccount } from "./account";
 import { fetchInvite, fetchInvites, fetchMe, fetchMembers } from "./accounts";
 import { fetchAISettings, fetchUsage, type UsageRange } from "./ai";
 import { fetchAssistantSession, fetchAssistantSessions } from "./assistant";
@@ -76,6 +77,7 @@ export const queryKeys = {
   proposal: (draft: string, identity: string) => ["draft", draft, "proposal", identity] as const,
   ai: ["ai", "settings"] as const,
   aiUsage: (range: UsageRange) => ["ai", "usage", range] as const,
+  account: ["account"] as const,
   requestReceipt: (receipt: string) => ["request-receipt", receipt] as const,
   requests: ["requests"] as const,
   requestsPage: (query: string) => ["requests", query] as const,
@@ -591,3 +593,11 @@ export async function weaveChanged(client: QueryClient, answer?: WeaveReviewOut)
     ),
   );
 }
+
+/** The signed-in person's own account (M8.1 D4). */
+export const useAccount = () =>
+  useQuery({
+    queryKey: queryKeys.account,
+    queryFn: ({ signal }) => fetchAccount(signal),
+    retry: false,
+  });

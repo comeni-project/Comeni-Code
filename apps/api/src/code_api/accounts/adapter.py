@@ -1,110 +1,94 @@
-"""allauth's hooks: sign-up opens only through a pending invite (M4.3 spec, M4A.2), by password
-or GitHub.
+"""allauth's hooks (M8.1): anyone 13 or older signs up, with a verified address.
 
-The invite is held in the session by `POST /api/invites/<token>/accept`. Without a pending one,
-allauth's headless sign-up answers 403 itself. A sign-up must use the invite's address, and the
-new user takes its role in the same transaction that spends it.
+Sign-up never looks at invites; an invite grants its role to a signed-in account afterwards
+(`invites.accept`, D3). An email account verifies its address with a mailed six-digit code
+(D1); a GitHub account takes the address GitHub verified, after the page recorded the 13-or-older
+confirmation in the session (D2).
 """
 
 import dataclasses
-from collections.abc import Callable
+import secrets
+from datetime import datetime
 from typing import Any
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.models import EmailAddress
-from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.headless.adapter import DefaultHeadlessAdapter
-from allauth.headless.base.response import ForbiddenResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialLogin
-from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.http import HttpRequest
 
-from code_api.accounts import invites
-from code_api.accounts.models import Invite, User
+from code_api.accounts.models import User
 
-
-def _held_or_forbidden(request: HttpRequest) -> Invite:
-    """The session's pending invite; with none, allauth's JSON 403."""
-    invite = invites.held(request)
-    if invite is None:
-        raise ImmediateHttpResponse(ForbiddenResponse(request))
-    return invite
-
-
-def _spend(request: HttpRequest, invite: Invite, save: Callable[[], User]) -> User:
-    """Save the new user and spend the invite in one transaction, for password and GitHub alike.
-    Losing a race for the invite rolls the user back and answers allauth's JSON 403 (#161)."""
-    try:
-        with transaction.atomic():
-            saved = save()
-            invites.accept(request, invite, saved)
-    except invites.NotPending:
-        raise ImmediateHttpResponse(ForbiddenResponse(request)) from None
-    return saved
+# Where `POST /api/account/age` records the confirmation until GitHub's sign-up reads it.
+AGE_KEY = "code_age_confirmed"
 
 
 class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
+    def generate_email_verification_code(self) -> str:
+        """Six digits, as the SignUp board shows (D1); allauth caps the attempts."""
+        return f"{secrets.randbelow(10**6):06d}"
+
     def is_open_for_signup(self, request: HttpRequest) -> bool:
-        return invites.held(request) is not None
+        return True
 
-    def clean_email(self, email: str) -> str:
-        # allauth validates input before asking is_open_for_signup, so with no invite held this
-        # passes, and the view answers 403 (sign-up closed) rather than a 400 about the address.
-        invite = invites.held(self.request)
-        if invite is not None and invite.email.casefold() != email.casefold():
-            raise ValidationError("Sign up with the address your invite was sent to.")
-        return str(super().clean_email(email))
 
-    def save_user(self, request: HttpRequest, user: User, form: Any, commit: bool = True) -> User:
-        # The link proved the address: allauth records it verified (#161), so it cannot be
-        # swapped for an unverified one later.
-        invite = _held_or_forbidden(request)
-        self.stash_verified_email(request, invite.email)
-        return _spend(
-            request,
-            invite,
-            lambda: super(AccountAdapter, self).save_user(request, user, form, commit=True),
-        )
+def _verified_address(sociallogin: SocialLogin) -> str | None:
+    """GitHub's primary verified address, else any verified one; None when GitHub vouches for
+    none."""
+    verified = [address for address in sociallogin.email_addresses if address.verified]
+    primary = [address for address in verified if address.primary]
+    chosen = (primary or verified)[:1]
+    return chosen[0].email if chosen else None
+
+
+def _held_by_a_verified_account(address: str) -> bool:
+    return bool(EmailAddress.objects.filter(email__iexact=address, verified=True).exists())
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
-    """GitHub sign-up through an invite (M4A.2): the account takes the invite's address and role.
-
-    allauth's social sign-up calls this adapter's `save_user`, never the account adapter's, so
-    the invite is checked and spent here too (#161). A GitHub account already linked signs in
-    without an invite: sign-in is not sign-up.
-    """
+    """GitHub sign-up (D1, D2). A GitHub account already linked signs in: sign-in is not sign-up,
+    so it needs no confirmation. GitHub never signs a person into an account by its email
+    (`SOCIALACCOUNT_EMAIL_AUTHENTICATION` is off)."""
 
     def is_open_for_signup(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:
-        return invites.held(request) is not None
+        """A new GitHub account: the visitor confirmed 13 or older, GitHub vouches for an
+        address, and no verified account holds it. Otherwise allauth answers signup_closed."""
+        address = _verified_address(sociallogin)
+        return (
+            request.session.get(AGE_KEY) is not None
+            and address is not None
+            and not _held_by_a_verified_account(address)
+        )
+
+    def pre_social_login(self, request: HttpRequest, sociallogin: SocialLogin) -> None:
+        """Before a new GitHub account is made, an account that only claimed GitHub's verified
+        address, and never proved it, gives way (D1)."""
+        address = _verified_address(sociallogin)
+        if sociallogin.is_existing or address is None or request.session.get(AGE_KEY) is None:
+            return
+        if _held_by_a_verified_account(address):
+            return
+        User.objects.filter(email__iexact=address, role="", socialaccount__isnull=True).delete()
 
     def populate_user(self, request: HttpRequest, sociallogin: SocialLogin, data: Any) -> User:
         user: User = super().populate_user(request, sociallogin, data)
-        invite = invites.held(request)
-        if invite is not None:
-            # The invite's address, whatever GitHub reports; GitHub's stays in extra_data.
-            user.email = invite.email
-            sociallogin.email_addresses = [
-                EmailAddress(email=invite.email, verified=True, primary=True)
-            ]
+        # The account keeps only the one address GitHub verified: an unverified address GitHub
+        # lists must never reach it, where a later reset would mark it verified (final review).
+        address = _verified_address(sociallogin)
+        if address is not None:
+            user.email = address
+            sociallogin.email_addresses = [EmailAddress(email=address, verified=True, primary=True)]
         extra = sociallogin.account.extra_data
         user.name = str(extra.get("name") or extra.get("login") or "")
         return user
 
     def save_user(self, request: HttpRequest, sociallogin: SocialLogin, form: Any = None) -> User:
-        if form is not None:
-            # allauth's pending sign-up form saves through the account adapter, which spends the
-            # invite itself; spending it here too always failed (#163).
-            saved: User = super().save_user(request, sociallogin, form)
-            return saved
-        invite = _held_or_forbidden(request)
-        return _spend(
-            request,
-            invite,
-            lambda: super(SocialAccountAdapter, self).save_user(request, sociallogin, form),
-        )
+        stamp = request.session.pop(AGE_KEY, None)
+        saved: User = super().save_user(request, sociallogin, form)
+        saved.age_confirmed_at = datetime.fromisoformat(stamp) if stamp else None
+        saved.save(update_fields=["age_confirmed_at"])
+        return saved
 
 
 class HeadlessAdapter(DefaultHeadlessAdapter):  # type: ignore[misc]

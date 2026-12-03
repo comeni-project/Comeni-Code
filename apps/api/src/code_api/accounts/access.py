@@ -21,9 +21,10 @@ def _article(role: str) -> str:
 
 
 class Studio(SessionAuth):
-    """A session for a member who can act as `min_role`; a deactivated member has no session."""
+    """A session for a member who can act as `min_role`, or for anyone signed in when it is None
+    (a learner's own account, M8.1); a deactivated member has no session."""
 
-    def __init__(self, min_role: Role) -> None:
+    def __init__(self, min_role: Role | None) -> None:
         super().__init__(csrf=True)
         self.min_role = min_role
 
@@ -37,7 +38,7 @@ class Studio(SessionAuth):
         user = request.user
         if not user.is_authenticated:
             return None  # Ninja answers AuthenticationError: 401
-        if not user.can_act_as(self.min_role):
+        if self.min_role is not None and not user.can_act_as(self.min_role):
             held = f"you are {_article(user.role)} {user.role}" if user.role else "you have no role"
             raise AuthorizationError(
                 message=f"This needs the {self.min_role.value} role or above; {held}."
@@ -49,11 +50,16 @@ def studio(min_role: Role) -> Studio:
     return Studio(min_role)
 
 
+def signed_in() -> Studio:
+    """Anyone signed in, whatever their role: a person's own account (M8.1 D4)."""
+    return Studio(None)
+
+
 def install_access_handlers(api: NinjaAPI) -> None:
     """401 and 403 as `Message`s with their codes, on `api` (and on a test's own API)."""
 
     def unauthenticated(request: HttpRequest, exc: object) -> HttpResponse:
-        body = Message(detail="Sign in to use Studio.", code="CA0101")
+        body = Message(detail="Sign in first.", code="CA0101")
         return api.create_response(request, body, status=401)
 
     def unauthorized(request: HttpRequest, exc: object) -> HttpResponse:

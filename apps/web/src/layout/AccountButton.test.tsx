@@ -31,6 +31,13 @@ describe("AccountButton", () => {
     );
   });
 
+  it("opens the Account page for anyone signed in (M8.1)", async () => {
+    answering({ "GET /api/me": signedInAs("") });
+    at();
+    await userEvent.click(await screen.findByRole("button", { name: "Account" }));
+    expect(screen.getByRole("menuitem", { name: "Account" })).toHaveAttribute("href", "/account");
+  });
+
   it("names a member without a name by their address, once", async () => {
     answering({ "GET /api/me": signedInAs("author", "") });
     at();
