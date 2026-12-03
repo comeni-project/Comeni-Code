@@ -7,6 +7,7 @@ new user takes its role in the same transaction that spends it.
 """
 
 import dataclasses
+import secrets
 from collections.abc import Callable
 from typing import Any
 
@@ -46,8 +47,12 @@ def _spend(request: HttpRequest, invite: Invite, save: Callable[[], User]) -> Us
 
 
 class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
+    def generate_email_verification_code(self) -> str:
+        """Six digits, as the SignUp board shows (M8.1 D1); allauth caps the attempts."""
+        return f"{secrets.randbelow(10**6):06d}"
+
     def is_open_for_signup(self, request: HttpRequest) -> bool:
-        return invites.held(request) is not None
+        return True
 
     def clean_email(self, email: str) -> str:
         # allauth validates input before asking is_open_for_signup, so with no invite held this
@@ -58,9 +63,13 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
         return str(super().clean_email(email))
 
     def save_user(self, request: HttpRequest, user: User, form: Any, commit: bool = True) -> User:
+        invite = invites.held(request)
+        if invite is None:
+            # A learner (M8.1 D1): a blank role; the address is verified by the mailed code.
+            saved: User = super().save_user(request, user, form, commit=True)
+            return saved
         # The link proved the address: allauth records it verified (#161), so it cannot be
         # swapped for an unverified one later.
-        invite = _held_or_forbidden(request)
         self.stash_verified_email(request, invite.email)
         return _spend(
             request,

@@ -37,7 +37,7 @@ def invite(client: Client, email: str = "ada@example.org", role: str = "author")
 
 
 def sign_up(client: Client, email: str, password: str = PASSWORD) -> int:
-    body = json.dumps({"email": email, "password": password})
+    body = json.dumps({"email": email, "password": password, "thirteen_or_older": True})
     return client.post(SIGNUP, body, content_type="application/json").status_code
 
 
@@ -141,11 +141,6 @@ def test_an_accepted_invite_opens_sign_up_with_its_role(client: Client) -> None:
     assert client.get(f"/api/invites/{token}").json()["code"] == "CA0106"
 
 
-def test_without_an_invite_sign_up_is_refused(client: Client) -> None:
-    assert sign_up(client, "ada@example.org") == 403
-    assert not User.objects.filter(email="ada@example.org").exists()
-
-
 def test_sign_up_must_use_the_invites_email(client: Client) -> None:
     operator(client)
     token = invite(client)
@@ -153,16 +148,6 @@ def test_sign_up_must_use_the_invites_email(client: Client) -> None:
     client.post(f"/api/invites/{token}/accept")
     assert sign_up(client, "someone.else@example.org") == 400
     assert not User.objects.filter(email="someone.else@example.org").exists()
-
-
-def test_an_invite_that_expires_after_accepting_is_refused(client: Client) -> None:
-    operator(client)
-    token = invite(client)
-    client.logout()
-    client.post(f"/api/invites/{token}/accept")
-    Invite.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
-    assert sign_up(client, "ada@example.org") == 403
-    assert not User.objects.filter(email="ada@example.org").exists()
 
 
 def test_invite_operator_prints_a_working_link(capsys: pytest.CaptureFixture[str]) -> None:
@@ -228,28 +213,6 @@ def test_a_reset_for_an_unknown_address_mails_nobody(client: Client) -> None:
     )
     assert response.status_code == 200
     assert mail.outbox == []
-
-
-def test_losing_a_race_for_an_invite_is_a_json_403(client: Client) -> None:
-    from unittest import mock
-
-    from code_api.accounts import invites
-
-    operator(client)
-    token = invite(client)
-    client.logout()
-    client.post(f"/api/invites/{token}/accept")
-    stale = Invite.objects.get()
-    Invite.objects.update(accepted_at=timezone.now())  # another sign-up spent it meanwhile
-    with mock.patch.object(invites, "held", return_value=stale):
-        response = client.post(
-            SIGNUP,
-            json.dumps({"email": "ada@example.org", "password": PASSWORD}),
-            content_type="application/json",
-        )
-    assert response.status_code == 403
-    assert response["content-type"].startswith("application/json")
-    assert not User.objects.filter(email="ada@example.org").exists()
 
 
 def test_pending_invites_are_found_in_the_database(client: Client) -> None:

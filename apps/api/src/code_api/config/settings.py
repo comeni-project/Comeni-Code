@@ -105,7 +105,12 @@ SOCIALACCOUNT_ADAPTER = "code_api.accounts.adapter.SocialAccountAdapter"
 # GitHub never signs a person into an existing account by matching its email: only a linked
 # GitHub account signs in (M4A.2).
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
-ACCOUNT_EMAIL_VERIFICATION = "none"
+# Every account verifies its address (M8.1 D1): a mailed 6-digit code, or GitHub's verified one.
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
+ACCOUNT_SIGNUP_FORM_CLASS = "code_api.accounts.forms.SignupForm"
+# nginx appends the address it saw; allauth's rate limits key on it (as #501 did for requests).
+ALLAUTH_TRUSTED_PROXY_COUNT = ENV.trusted_proxy_count
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*"]

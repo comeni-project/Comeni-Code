@@ -44,6 +44,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
+    # When sign-up confirmed 13 or older (M8.1 D2); null for staff invited before M8.1.
+    age_confirmed_at = models.DateTimeField(null=True, blank=True)
+    # When the account was anonymised (M8.1 D4); the row stays for Studio's history.
+    deleted_at = models.DateTimeField(null=True, blank=True)
 
     objects: ClassVar[UserManager] = UserManager()
 
