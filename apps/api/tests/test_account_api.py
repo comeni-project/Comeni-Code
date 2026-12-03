@@ -126,3 +126,12 @@ def test_studio_lists_no_learners(client: Client) -> None:
     client.force_login(operator)
     emails = [row["email"] for row in client.get("/api/team/members").json()]
     assert emails == ["op@example.org"]
+
+
+def test_a_github_only_account_also_needs_a_recent_sign_in(client: Client) -> None:
+    # Final review: allauth counts an account without a password as recently signed in; Code
+    # asks for a real sign-in record either way.
+    user = User.objects.create_user("gh@example.org")
+    client.force_login(user)
+    answer = client.post("/api/account/delete")
+    assert (answer.status_code, answer.json()["code"]) == (403, "CA0113")
