@@ -2767,6 +2767,17 @@ codes:
       Only the account that verified the invite's address may take its role (M8.1 D3), so a
       forwarded link grants nothing.
 
+  CA0113:
+    emitted_by: api
+    concern: accounts
+    says: deleting an account needs a recent sign-in
+    refuses: true
+    fix: |
+      Sign in again with your password, then delete the account within a few minutes.
+    explanation: |
+      Deleting cannot be undone (M8.1 D4), so a session left open on a shared computer must not
+      be enough to do it.
+
   CA0114:
     emitted_by: api
     concern: accounts

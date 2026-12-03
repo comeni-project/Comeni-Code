@@ -1,12 +1,15 @@
 """A person's own account (M8.1): what is unverified, what they can export, how it is deleted."""
 
 from datetime import timedelta
+from typing import Any
 
 from allauth.account.models import EmailAddress
+from allauth.socialaccount.models import SocialAccount
+from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
-from code_api.accounts.models import User
+from code_api.accounts.models import Invite, User
 
 UNVERIFIED_FOR = timedelta(days=7)
 
@@ -21,3 +24,51 @@ def unverified() -> QuerySet[User]:
         socialaccount__isnull=True,
         date_joined__lt=timezone.now() - UNVERIFIED_FOR,
     ).exclude(Exists(verified))
+
+
+def methods(user: User) -> list[str]:
+    """How the account signs in: a password, GitHub, or both."""
+    found = ["password"] if user.has_usable_password() else []
+    providers = SocialAccount.objects.filter(user=user).values_list("provider", flat=True)
+    return found + sorted(set(providers))
+
+
+def export(user: User) -> dict[str, Any]:
+    """Everything Code keeps for this person, and nothing about anyone else (D4). M8.2 adds the
+    evidence log under "evidence"."""
+    accepted = Invite.objects.filter(accepted_by=user).order_by("accepted_at")
+    return {
+        "format": 1,
+        "account": {
+            "public_id": str(user.public_id),
+            "email": user.email,
+            "name": user.name,
+            "role": user.role,
+            "created_at": user.date_joined.isoformat(),
+            "methods": methods(user),
+        },
+        "age_confirmed_at": None
+        if user.age_confirmed_at is None
+        else user.age_confirmed_at.isoformat(),
+        "invites": [
+            {"role": invite.role, "accepted_at": invite.accepted_at.isoformat()}
+            for invite in accepted
+            if invite.accepted_at is not None
+        ],
+    }
+
+
+@transaction.atomic
+def anonymise(user: User) -> None:
+    """Delete what identifies the person and keep the row, so Studio's history (drafts,
+    reviews, skeleton owners) still points at it as a former member (D4). Their other sessions
+    end: the password hash changes and the account is inactive."""
+    EmailAddress.objects.filter(user=user).delete()
+    SocialAccount.objects.filter(user=user).delete()
+    user.email = f"deleted-{user.public_id}@invalid"
+    user.name = ""
+    user.role = ""
+    user.is_active = False
+    user.deleted_at = timezone.now()
+    user.set_unusable_password()
+    user.save()

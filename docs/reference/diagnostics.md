@@ -2090,6 +2090,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Only the account that verified the invite's address may take its role (M8.1 D3), so a forwarded link grants nothing.
 
+#### CA0113 — deleting an account needs a recent sign-in
+
+*Refuses.*
+
+**Fix.** Sign in again with your password, then delete the account within a few minutes.
+
+**Why.** Deleting cannot be undone (M8.1 D4), so a session left open on a shared computer must not be enough to do it.
+
 #### CA0114 — confirming 13 or older needs the CSRF token
 
 *Refuses.*
