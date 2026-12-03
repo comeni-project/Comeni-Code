@@ -147,3 +147,41 @@ describe("SignInErrorPage, when GitHub sign-up was closed", () => {
     );
   });
 });
+
+describe("the code step, once allauth has ended it (final review)", () => {
+  async function toCodeStep(extra: Record<string, unknown>) {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: VERIFY,
+      ...extra,
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByLabelText("Code");
+  }
+
+  it("leads back to sign-in when the code has expired or ran out of tries", async () => {
+    await toCodeStep({
+      [`POST ${AUTH}/email/verify`]: { status: 409, body: { status: 409 } },
+    });
+    await userEvent.type(screen.getByLabelText("Code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(
+      await screen.findByText("This code has expired. Sign in again to get a new one."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/sign-in");
+  });
+
+  it("says when a new code was asked for too soon", async () => {
+    await toCodeStep({
+      [`POST ${AUTH}/email/verify/resend`]: { status: 429, body: { status: 429 } },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+    expect(
+      await screen.findByText("Too many tries; wait a few minutes and try again."),
+    ).toBeInTheDocument();
+  });
+});

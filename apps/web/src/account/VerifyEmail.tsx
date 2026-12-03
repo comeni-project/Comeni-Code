@@ -2,16 +2,40 @@
 // signs in. allauth mailed a six-digit code; a right one signs the account in.
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { resendCode, verifyEmail } from "../api/auth";
+import { Link } from "react-router";
+import { FormRefused, resendCode, verifyEmail } from "../api/auth";
+import { sentenceOf } from "../api/client";
 import { PRIMARY } from "../layout/buttons";
 import { AuthCard } from "./AuthCard";
+import { withNext } from "./next";
 
 const WRONG = "That code doesn’t match, or it has expired. Try again or send a new one.";
+const ENDED = "This code has expired. Sign in again to get a new one.";
 
-export function VerifyEmail({ email, onDone }: { email: string; onDone: () => Promise<void> }) {
+/** allauth ends the code's flow after it expires or its tries run out, answering 409 to both
+ * calls; only signing in again mails a new code (final review). */
+const ended = (error: Error | null) => error instanceof FormRefused && error.status === 409;
+
+interface Props {
+  email: string;
+  onDone: () => Promise<void>;
+  /** Where signing in again returns to. */
+  next?: string;
+}
+
+export function VerifyEmail({ email, onDone, next = "/" }: Props) {
   const [code, setCode] = useState("");
   const confirm = useMutation({ mutationFn: () => verifyEmail(code.trim()), onSuccess: onDone });
   const resend = useMutation({ mutationFn: resendCode });
+  if (ended(confirm.error) || ended(resend.error)) {
+    return (
+      <AuthCard title="Check your email" lead={ENDED}>
+        <Link to={withNext("/sign-in", next)} className={PRIMARY}>
+          Sign in again
+        </Link>
+      </AuthCard>
+    );
+  }
   return (
     <AuthCard
       title="Check your email"
@@ -57,6 +81,11 @@ export function VerifyEmail({ email, onDone }: { email: string; onDone: () => Pr
         </button>
         {resend.isSuccess && " — sent."}
       </p>
+      {resend.error !== null && (
+        <p className="text-[13.5px] text-open">
+          {resend.error instanceof FormRefused ? resend.error.message : sentenceOf(resend.error)}
+        </p>
+      )}
     </AuthCard>
   );
 }

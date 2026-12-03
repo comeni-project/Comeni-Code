@@ -40,11 +40,14 @@ const WITHOUT_SENTENCE: Record<number, string> = {
 /** allauth refused a form: its sentences, by the field they are about ("" for the form). */
 export class FormRefused extends Error {
   readonly byField: Readonly<Record<string, string[]>>;
+  /** allauth's status: 409 to a code means its flow has ended (an expired code, or no tries). */
+  readonly status: number;
 
-  constructor(byField: Record<string, string[]>) {
+  constructor(byField: Record<string, string[]>, status = 0) {
     super(Object.values(byField).flat().join(" "));
     this.name = "FormRefused";
     this.byField = byField;
+    this.status = status;
   }
 
   static of(answer: AllauthAnswer): FormRefused {
@@ -56,7 +59,7 @@ export class FormRefused extends Error {
     if (Object.keys(byField).length === 0) {
       byField[""] = [WITHOUT_SENTENCE[answer.status] ?? `HTTP ${answer.status}`];
     }
-    return new FormRefused(byField);
+    return new FormRefused(byField, answer.status);
   }
 }
 

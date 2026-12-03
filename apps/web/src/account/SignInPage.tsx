@@ -34,7 +34,7 @@ export function SignInPage() {
   if (submit.data === "verify") {
     return (
       <AuthPage>
-        <VerifyEmail email={email} onDone={finish} />
+        <VerifyEmail email={email} onDone={finish} next={next} />
       </AuthPage>
     );
   }

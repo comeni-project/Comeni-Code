@@ -5,7 +5,8 @@ import { type ReactNode, useState } from "react";
 import { Navigate } from "react-router";
 import { deleteAccount, EXPORT_URL, renameAccount } from "../api/account";
 import { ROLE_LABEL, type Role } from "../api/accounts";
-import { reauthenticate } from "../api/auth";
+import { continueWith, reauthenticate } from "../api/auth";
+import { ApiUnreachable } from "../api/client";
 import { queryKeys, useAccount, useAuthChange, useMe } from "../api/queries";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
@@ -128,6 +129,11 @@ function Details() {
   );
 }
 
+/** The API asks for a recent sign-in (CA0113): a GitHub account gets one through GitHub. */
+const needsSignIn = (error: Error | null) =>
+  error instanceof ApiUnreachable &&
+  (error.body as { code?: string } | undefined)?.code === "CA0113";
+
 function DeleteSection({ usesPassword }: { usesPassword: boolean }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -162,6 +168,15 @@ function DeleteSection({ usesPassword }: { usesPassword: boolean }) {
             />
           )}
           {remove.error !== null && <ErrorNotice error={remove.error} />}
+          {!usesPassword && needsSignIn(remove.error) && (
+            <button
+              type="button"
+              className={SECONDARY}
+              onClick={() => continueWith("github", "/account")}
+            >
+              Sign in with GitHub again
+            </button>
+          )}
           <button type="submit" className={DANGER} disabled={remove.isPending}>
             Delete my account
           </button>

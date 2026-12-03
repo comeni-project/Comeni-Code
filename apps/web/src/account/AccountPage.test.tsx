@@ -88,3 +88,25 @@ describe("AccountPage", () => {
     expect(leave).not.toHaveBeenCalled();
   });
 });
+
+describe("AccountPage, for a GitHub-only account (final review)", () => {
+  it("asks for a fresh GitHub sign-in when the last one is too old", async () => {
+    answering({
+      "GET /api/me": signedInAs(""),
+      "GET /api/account": { body: { ...ACCOUNT, methods: ["github"] } },
+      "POST /api/account/delete": {
+        status: 403,
+        body: { detail: "Sign in again to delete your account.", code: "CA0113" },
+      },
+    });
+    const submitted = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
+    page();
+    await userEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in with GitHub again" }));
+    expect(submitted).toHaveBeenCalled();
+    expect(
+      document.querySelector("form[action$='/provider/redirect'] input[name=callback_url]"),
+    ).toHaveValue("/account");
+  });
+});
