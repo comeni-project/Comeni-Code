@@ -9,6 +9,7 @@ new user takes its role in the same transaction that spends it.
 import dataclasses
 import secrets
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from allauth.account.adapter import DefaultAccountAdapter
@@ -23,6 +24,7 @@ from django.db import transaction
 from django.http import HttpRequest
 
 from code_api.accounts import invites
+from code_api.accounts.api import AGE_KEY
 from code_api.accounts.models import Invite, User
 
 
@@ -78,6 +80,15 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
         )
 
 
+def _verified_address(sociallogin: SocialLogin) -> str | None:
+    """GitHub's primary verified address, else any verified one; None when GitHub vouches for
+    none."""
+    verified = [address for address in sociallogin.email_addresses if address.verified]
+    primary = [address for address in verified if address.primary]
+    chosen = (primary or verified)[:1]
+    return chosen[0].email if chosen else None
+
+
 class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
     """GitHub sign-up through an invite (M4A.2): the account takes the invite's address and role.
 
@@ -87,7 +98,26 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
     """
 
     def is_open_for_signup(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:
-        return invites.held(request) is not None
+        """A new GitHub account (M8.1 D1, D2): the visitor confirmed 13 or older, GitHub vouches
+        for an address, and no verified account holds it."""
+        if invites.held(request) is not None:
+            return True
+        address = _verified_address(sociallogin)
+        return (
+            request.session.get(AGE_KEY) is not None
+            and address is not None
+            and not EmailAddress.objects.filter(email__iexact=address, verified=True).exists()
+        )
+
+    def pre_social_login(self, request: HttpRequest, sociallogin: SocialLogin) -> None:
+        """Before a new GitHub account is made, an account that only claimed GitHub's verified
+        address, and never proved it, gives way (M8.1 D1)."""
+        address = _verified_address(sociallogin)
+        if sociallogin.is_existing or address is None or request.session.get(AGE_KEY) is None:
+            return
+        if EmailAddress.objects.filter(email__iexact=address, verified=True).exists():
+            return
+        User.objects.filter(email__iexact=address, role="", socialaccount__isnull=True).delete()
 
     def populate_user(self, request: HttpRequest, sociallogin: SocialLogin, data: Any) -> User:
         user: User = super().populate_user(request, sociallogin, data)
@@ -103,11 +133,17 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
         return user
 
     def save_user(self, request: HttpRequest, sociallogin: SocialLogin, form: Any = None) -> User:
+        stamp = request.session.pop(AGE_KEY, None)
+        if invites.held(request) is None:
+            saved: User = super().save_user(request, sociallogin, form)
+            saved.age_confirmed_at = datetime.fromisoformat(stamp) if stamp else None
+            saved.save(update_fields=["age_confirmed_at"])
+            return saved
         if form is not None:
             # allauth's pending sign-up form saves through the account adapter, which spends the
             # invite itself; spending it here too always failed (#163).
-            saved: User = super().save_user(request, sociallogin, form)
-            return saved
+            kept: User = super().save_user(request, sociallogin, form)
+            return kept
         invite = _held_or_forbidden(request)
         return _spend(
             request,

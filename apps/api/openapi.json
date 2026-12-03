@@ -7974,6 +7974,32 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/age": {
+      "post": {
+        "description": "Record in the session that the visitor confirmed 13 or older, before GitHub's redirect;\na new GitHub account needs it (M8.1 D2). It changes the session, so it needs the CSRF token.",
+        "operationId": "code_api_accounts_api_confirm_age",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Confirm Age",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/goals/suggest": {
       "post": {
         "operationId": "code_api_content_goals_goals_suggest",

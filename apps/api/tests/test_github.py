@@ -11,6 +11,7 @@ from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.test import Client, override_settings
 
@@ -153,3 +154,65 @@ def test_a_deactivated_members_github_signs_nobody_in(client: Client) -> None:
     sign_in_with_github(again)
     assert again.get("/api/me").json() == {"user": None}
     assert User.objects.count() == 1
+
+
+# M8.1: learners sign up with GitHub after confirming 13 or older; GitHub's verified address is
+# the account's, and never one a verified account already holds.
+
+
+def confirmed(client: Client) -> None:
+    assert client.post("/api/account/age").status_code == 204
+
+
+def test_github_sign_up_needs_the_confirmation_first(client: Client) -> None:
+    where = sign_in_with_github(client)
+    assert "error=" in where
+    assert not User.objects.exists() and not SocialAccount.objects.exists()
+
+
+def test_github_sign_up_after_the_confirmation_makes_a_verified_learner(client: Client) -> None:
+    confirmed(client)
+    assert "error=" not in sign_in_with_github(client)
+    user = User.objects.get()
+    assert (user.email, user.role) == ("ada@personal.example", "")
+    assert user.age_confirmed_at is not None
+    assert EmailAddress.objects.get(user=user).verified
+    assert client.get("/api/me").json()["user"]["email"] == "ada@personal.example"
+
+
+def test_github_without_a_verified_address_is_refused(client: Client) -> None:
+    confirmed(client)
+    with mock.patch.dict(GITHUB_EMAILS[0], {"verified": False}):
+        where = sign_in_with_github(client)
+    assert "error=" in where and not User.objects.exists()
+
+
+def test_github_never_takes_over_a_verified_account(client: Client) -> None:
+    owner = User.objects.create_user("ada@personal.example", password="x" * 12)
+    EmailAddress.objects.create(user=owner, email=owner.email, verified=True, primary=True)
+    confirmed(client)
+    assert "error=" in sign_in_with_github(client)
+    assert list(User.objects.all()) == [owner] and not SocialAccount.objects.exists()
+
+
+def test_github_replaces_an_unverified_account_with_its_address(client: Client) -> None:
+    squatter = User.objects.create_user("ada@personal.example", password="x" * 12)
+    EmailAddress.objects.create(user=squatter, email=squatter.email, verified=False, primary=True)
+    confirmed(client)
+    assert "error=" not in sign_in_with_github(client)
+    user = User.objects.get()
+    assert user.pk != squatter.pk and SocialAccount.objects.get().user == user
+
+
+def test_an_existing_github_user_signs_in_without_the_confirmation(client: Client) -> None:
+    confirmed(client)
+    sign_in_with_github(client)
+    again = Client()
+    assert "error=" not in sign_in_with_github(again)
+    assert User.objects.count() == 1 and again.get("/api/me").json()["user"] is not None
+
+
+def test_the_age_confirmation_needs_the_csrf_token() -> None:
+    strict = Client(enforce_csrf_checks=True)
+    answer = strict.post("/api/account/age")
+    assert answer.status_code == 403 and answer.json()["code"] == "CA0114"

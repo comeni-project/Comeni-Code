@@ -2074,6 +2074,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Accepting changes the session, so a third-party page must not be able to do it on a visitor's behalf (#163).
 
+#### CA0114 — confirming 13 or older needs the CSRF token
+
+*Refuses.*
+
+**Fix.** Tick the box on Code's own sign-up page, which sends the token from its csrftoken cookie.
+
+**Why.** The confirmation is kept in the session until GitHub's sign-up reads it (M8.1 D2), so a third-party page must not be able to set it on a visitor's behalf.
+
 ### CA0200–CA0299 · drafts
 
 #### CA0201 — no draft, or no open draft, has this id

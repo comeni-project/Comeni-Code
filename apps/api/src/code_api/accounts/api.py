@@ -12,6 +12,7 @@ from django.core.validators import validate_email
 from django.db import connection, transaction
 from django.http import HttpRequest
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from ninja import Router, Schema, Status
 from ninja.utils import check_csrf
 from pydantic import field_validator
@@ -23,6 +24,7 @@ from code_api.accounts.roles import Role
 from code_api.content.schemas import Message
 
 router = Router(tags=["accounts"])
+AGE_KEY = "code_age_confirmed"
 
 _SPENT = {
     invites.State.EXPIRED: ("This invite has expired; ask for a new one.", "CA0104"),
@@ -134,6 +136,17 @@ def accept(request: HttpRequest, token: str) -> Status[InviteOut] | Status[Messa
         return found
     invites.hold(request, found)
     return Status(200, InviteOut(email=found.email, role=found.role))
+
+
+@router.post("/account/age", response={204: None, 403: Message})
+def confirm_age(request: HttpRequest) -> Status[None] | Status[Message]:
+    """Record in the session that the visitor confirmed 13 or older, before GitHub's redirect;
+    a new GitHub account needs it (M8.1 D2). It changes the session, so it needs the CSRF token."""
+    if check_csrf(request) is not None:
+        detail = "Confirming your age needs the page's CSRF token."
+        return Status(403, Message(detail=detail, code="CA0114"))
+    request.session[AGE_KEY] = timezone.now().isoformat()
+    return Status(204, None)
 
 
 @router.post(
