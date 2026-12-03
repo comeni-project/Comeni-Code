@@ -1,5 +1,6 @@
 // The paths the app answers (M3 part 3 spec, M3P3.2). Part 4 adds /route, part 5 /node/:id.
 import { Route, Routes, useLocation } from "react-router";
+import { AccountPage } from "./account/AccountPage";
 import { JoinPage } from "./account/JoinPage";
 import { RequestResetPage, ResetPasswordPage } from "./account/ResetPassword";
 import { SignInErrorPage } from "./account/SignInErrorPage";
@@ -59,6 +60,7 @@ export function App() {
       <Route path="/sign-in" element={<SignInPage />} />
       <Route path="/sign-in/error" element={<SignInErrorPage />} />
       <Route path="/sign-up" element={<SignUpPage />} />
+      <Route path="/account" element={<AccountPage />} />
       <Route path="/join" element={<JoinPage />} />
       <Route path="/join/:token" element={<JoinPage />} />
       <Route path="/reset-password" element={<RequestResetPage />} />

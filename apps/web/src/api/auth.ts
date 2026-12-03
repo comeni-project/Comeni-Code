@@ -100,6 +100,11 @@ export const resendCode = async (): Promise<void> => {
   await post("/auth/email/verify/resend", {});
 };
 
+/** Sign in again with the password, for an action that needs a recent sign-in (M8.1 D4). */
+export const reauthenticate = async (password: string): Promise<void> => {
+  await post("/auth/reauthenticate", { password });
+};
+
 /** Record the 13-or-older confirmation before GitHub's redirect (M8.1 D2). */
 export const confirmAge = () => sendJson<void>("POST", "/api/account/age", undefined, [204]);
 
