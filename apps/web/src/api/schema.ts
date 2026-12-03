@@ -46,6 +46,7 @@ export interface ApiSchemas {
   DraftOut: DraftOut;
   DraftSummaryOut: DraftSummaryOut;
   DraftingFailure: DraftingFailure;
+  EarlierOut: EarlierOut;
   EvaluationOut: EvaluationOut;
   EvaluationPartOut: EvaluationPartOut;
   EvaluationScoreOut: EvaluationScoreOut;
@@ -761,16 +762,15 @@ export interface CommonsIn {
   link: string;
   revision: number;
 }
+/**
+ * Goals only: a learner's known nodes are never sent (decisions spec D1).
+ */
 export interface ConnectIn {
   /**
    * @minItems 1
    * @maxItems 3
    */
   goals: [string] | [string, string] | [string, string, string];
-  /**
-   * @maxItems 200
-   */
-  known?: string[];
 }
 export interface ConnectionChangeIn {
   endpoint?: string | null;
@@ -789,6 +789,7 @@ export interface ContentRequestOut {
   created_at: string;
   decisions: DecisionOut[];
   description: string;
+  earlier: EarlierOut | null;
   grouping_state: string;
   merged_node_id: string;
   merged_request: string | null;
@@ -814,6 +815,11 @@ export interface DecisionOut {
   created_at: string;
   reason: string;
   version: number;
+}
+export interface EarlierOut {
+  public_id: string;
+  reason: string;
+  state: string;
 }
 export interface CreateProposalIn {
   based_on: number;
@@ -1519,7 +1525,6 @@ export interface RoleIn {
 export interface RouteBundleOut {
   code: string;
   goals: string[];
-  known: string[];
   public_id: string;
   state: string;
   texts: RouteTextOut[];

@@ -36,3 +36,27 @@ it("shows request details and sends an explicit version-bound decision", async (
     action: "accept",
   });
 });
+
+it("shows an earlier decline of the same title, with its reason (#505)", async () => {
+  const row = {
+    public_id: "r-2",
+    title: "DNA",
+    description: "Asked again.",
+    state: "requested",
+    version: 1,
+    asked: 1,
+    created_at: "2026-12-03T10:00:00Z",
+    updated_at: "2026-12-03T10:00:00Z",
+    snoozed_until: null,
+    merged_node_id: "",
+    decisions: [],
+    earlier: { public_id: "r-1", state: "declined", reason: "Covered already." },
+  };
+  answering({
+    "GET /api/studio/requests?state=requested&q=&offset=0": { body: [row] },
+    "GET /api/studio/index/nodes": { body: [] },
+  });
+  renderAt("/studio/requests", <Route path="/studio/requests" element={<RequestsPage />} />);
+  await userEvent.click(await screen.findByRole("button", { name: "DNA" }));
+  expect(screen.getByText("Asked before and declined: Covered already.")).toBeInTheDocument();
+});
