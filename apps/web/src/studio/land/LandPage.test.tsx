@@ -9,6 +9,18 @@ import { ReadyTable } from "./ReadyTable";
 
 afterEach(() => vi.unstubAllGlobals());
 
+function Shrinking() {
+  const [rows, setRows] = useState(READY);
+  return (
+    <>
+      <button type="button" onClick={() => setRows(READY.slice(1))}>
+        shrink
+      </button>
+      <ReadyTable rows={rows} loaded onLanded={() => {}} />
+    </>
+  );
+}
+
 describe("LandPage — its place", () => {
   it("opens with three questions and counts each view", async () => {
     const fake = renderLand();
@@ -97,17 +109,6 @@ describe("LandPage — ready to land", () => {
 
   it("sends only the picked drafts still listed", async () => {
     // Review Focus 4: salmon left the list (landed from another tab) after it was picked.
-    function Shrinking() {
-      const [rows, setRows] = useState(READY);
-      return (
-        <>
-          <button type="button" onClick={() => setRows(READY.slice(1))}>
-            shrink
-          </button>
-          <ReadyTable rows={rows} loaded onLanded={() => {}} />
-        </>
-      );
-    }
     const fake = answering({
       "POST /api/studio/landings": { status: 202, body: landingOf({ state: "pending" }) },
     });

@@ -61,10 +61,11 @@ describe("edit commands", () => {
 });
 
 describe("useDraftEdit", () => {
-  const wrapper = (client: QueryClient) =>
-    function Wrapper({ children }: { children: ReactNode }) {
-      return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-    };
+  const wrapper =
+    (client: QueryClient) =>
+    ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
 
   it("writes the saved draft into the cache, and the next edit carries its revision", async () => {
     const client = new QueryClient();
