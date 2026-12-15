@@ -3277,6 +3277,17 @@
       },
       "MeOut": {
         "properties": {
+          "evidence_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Seq"
+          },
           "user": {
             "anyOf": [
               {

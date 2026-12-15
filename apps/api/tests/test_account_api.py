@@ -90,7 +90,7 @@ def test_delete_anonymises_and_studio_history_keeps_its_rows(client: Client) -> 
     assert gone.deleted_at is not None and not gone.has_usable_password()
     assert not EmailAddress.objects.filter(user=gone).exists()
     assert SkeletonImport.objects.get(pk=made.pk).owner_id == gone.pk
-    assert client.get("/api/me").json() == {"user": None}
+    assert client.get("/api/me").json() == {"user": None, "evidence_seq": None}
 
 
 def test_the_last_active_operator_cannot_delete_409_ca0108(client: Client) -> None:
@@ -117,7 +117,7 @@ def test_a_tab_open_when_the_account_is_deleted_is_signed_out(client: Client) ->
     signed_in(other)
     signed_in(client)
     client.post("/api/account/delete")
-    assert other.get("/api/me").json() == {"user": None}
+    assert other.get("/api/me").json() == {"user": None, "evidence_seq": None}
 
 
 def test_studio_lists_no_learners(client: Client) -> None:

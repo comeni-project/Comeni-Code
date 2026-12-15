@@ -168,3 +168,47 @@ def test_61st_batch_in_a_minute_is_429_ca0116(ada: Client) -> None:
     refused = post(ada, [answer()])
     assert refused.status_code == 429
     assert refused.json()["code"] == "CA0116"
+
+
+# Export, deletion and /api/me (M8.2 D4, D5).
+
+
+def test_export_holds_the_evidence_in_seq_order(ada: Client) -> None:
+    sent = [answer(), answer(node="k-mers"), answer(right=False)]
+    post(ada, sent)
+    data = ada.get("/api/account/export").json()
+    assert data["format"] == 1
+    assert [entry["id"] for entry in data["evidence"]] == [entry["id"] for entry in sent]
+
+
+def test_anonymise_deletes_the_evidence(ada: Client) -> None:
+    post(ada, [answer()])
+    assert ada.post("/api/account/delete").status_code == 204
+    assert Evidence.objects.count() == 0
+
+
+def test_pruning_an_unverified_account_deletes_its_evidence() -> None:
+    from test_prune_unverified import account
+
+    from code_api.accounts.tasks import prune_unverified
+
+    stale = account("stale@example.org", days=8)
+    Evidence.objects.create(
+        user=stale,
+        client_id=uuid.uuid4(),
+        at=datetime.now(UTC),
+        node="tpm",
+        kind="forgotten",
+        payload={},
+    )
+    prune_unverified()
+    assert Evidence.objects.count() == 0
+
+
+def test_me_says_the_highest_seq(client: Client) -> None:
+    assert client.get("/api/me").json()["evidence_seq"] is None  # signed out
+    member()
+    signed_in(client)
+    assert client.get("/api/me").json()["evidence_seq"] is None  # none held
+    seq = post(client, [answer(), answer()]).json()["seq"]
+    assert client.get("/api/me").json()["evidence_seq"] == seq

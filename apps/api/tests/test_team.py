@@ -65,7 +65,7 @@ def test_deactivating_signs_a_member_out(client: Client) -> None:
     ada_client.force_login(ada)
     response = client.post(f"/api/team/members/{ada.public_id}/deactivate")
     assert (response.status_code, response.json()["active"]) == (200, False)
-    assert ada_client.get("/api/me").json() == {"user": None}
+    assert ada_client.get("/api/me").json() == {"user": None, "evidence_seq": None}
     ada.refresh_from_db()
     assert ada.role == Role.AUTHOR  # the account and its history stay
 

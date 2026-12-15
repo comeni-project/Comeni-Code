@@ -23,6 +23,7 @@ from code_api.accounts.adapter import AGE_KEY
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
 from code_api.content.schemas import Message
+from code_api.learning import evidence
 
 router = Router(tags=["accounts"])
 
@@ -48,6 +49,8 @@ class MemberOut(Schema):
 
 class MeOut(Schema):
     user: MemberOut | None
+    # The account's highest evidence seq: the browser fetches when it is ahead (M8.2 D5).
+    evidence_seq: int | None = None
 
 
 class InviteIn(Schema):
@@ -96,7 +99,9 @@ def me(request: HttpRequest) -> MeOut:
     """
     get_token(request)
     user = request.user
-    return MeOut(user=MemberOut.of(user) if isinstance(user, User) else None)
+    if not isinstance(user, User):
+        return MeOut(user=None)
+    return MeOut(user=MemberOut.of(user), evidence_seq=evidence.highest(user))
 
 
 def _usable(token: str) -> Invite | Status[Message]:

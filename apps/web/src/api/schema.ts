@@ -1130,6 +1130,7 @@ export interface LinksIn {
   revision: number;
 }
 export interface MeOut {
+  evidence_seq?: number | null;
   user: MemberOut | null;
 }
 /**
