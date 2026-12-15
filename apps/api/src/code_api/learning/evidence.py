@@ -6,7 +6,7 @@ from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Max
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from code_api.accounts.models import User
 from code_api.learning.models import Evidence
@@ -22,7 +22,7 @@ class _Entry(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     id: UUID
     v: Literal[1]
-    at: datetime
+    at: AwareDatetime  # a time with no zone could be anyone's: refused, never compared naive
     node: Name
 
 

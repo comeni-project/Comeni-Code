@@ -212,3 +212,9 @@ def test_me_says_the_highest_seq(client: Client) -> None:
     assert client.get("/api/me").json()["evidence_seq"] is None  # none held
     seq = post(client, [answer(), answer()]).json()["seq"]
     assert client.get("/api/me").json()["evidence_seq"] == seq
+
+
+def test_a_time_with_no_zone_is_refused_not_a_500(ada: Client) -> None:
+    answered = post(ada, [answer(at="2026-12-15T10:00:00")])
+    assert answered.status_code == 422
+    assert answered.json()["code"] == "CA0115"
