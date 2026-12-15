@@ -56,6 +56,9 @@ export const queryKeys = {
   search: (words: string) => ["search", words] as const,
   goalSuggestions: (words: string) => ["goal-suggestions", words] as const,
   me: ["me"] as const,
+  // The evidence log the browser holds for whoever is signed in (M8.2 D3): never fetched here.
+  evidence: (owner: string | null) => ["evidence", owner] as const,
+  everyEvidence: ["evidence"] as const,
   providers: ["providers"] as const,
   invite: (token: string) => ["invite", token] as const,
   teamMembers: ["team", "members"] as const,

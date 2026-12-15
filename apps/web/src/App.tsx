@@ -9,6 +9,7 @@ import { SignUpPage } from "./account/SignUpPage";
 import { HealthPage } from "./health/HealthPage";
 import { Specimen } from "./identity/Specimen";
 import { TopBar } from "./layout/TopBar";
+import { EvidenceSync } from "./learner/useEvidence";
 import { NodePage } from "./node/NodePage";
 import { RequestPage } from "./requests/RequestPage";
 import { RoutePage } from "./route/RoutePage";
@@ -51,40 +52,44 @@ function NotFound() {
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/" element={<StartPage />} />
-      <Route path="/tracks" element={<CataloguePage />} />
-      <Route path="/request" element={<RequestPage />} />
-      <Route path="/route" element={<RoutePage />} />
-      <Route path="/node/:id" element={<NodePage />} />
-      <Route path="/sign-in" element={<SignInPage />} />
-      <Route path="/sign-in/error" element={<SignInErrorPage />} />
-      <Route path="/sign-up" element={<SignUpPage />} />
-      <Route path="/account" element={<AccountPage />} />
-      <Route path="/join" element={<JoinPage />} />
-      <Route path="/join/:token" element={<JoinPage />} />
-      <Route path="/reset-password" element={<RequestResetPage />} />
-      <Route path="/reset-password/:key" element={<ResetPasswordPage />} />
-      <Route path="/studio" element={<StudioShell />}>
-        <Route index element={<StudioHome />} />
-        <Route path="drafts" element={<DraftsPage />} />
-        <Route path="skeletons" element={<SkeletonsPage />} />
-        <Route path="tracks" element={<WeaveReviewPage />} />
-        <Route path="implementing" element={<ImplementingPage />} />
-        <Route path="requests" element={<RequestsPage />} />
-        <Route path="assistant" element={<AssistantPage />} />
-        <Route path="drafts/:id" element={<WorkbenchPage />} />
-        <Route path="drafts/:id/preview" element={<PreviewPage />} />
-        <Route path="drafts/:id/figures/:stem" element={<ComposerPage />} />
-        <Route path="review" element={<ReviewPage />} />
-        <Route path="land" element={<LandPage />} />
-        <Route path="ai" element={<AIPage />} />
-        <Route path="team" element={<TeamPage />} />
-        <Route path="*" element={<p className="text-[15px] text-ink-2">Nothing lives here.</p>} />
-      </Route>
-      <Route path="/health" element={<HealthPage />} />
-      <Route path="/identity" element={<Specimen />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <>
+      {/* The evidence log kept in step with the account, on every page (M8.2 D5). */}
+      <EvidenceSync />
+      <Routes>
+        <Route path="/" element={<StartPage />} />
+        <Route path="/tracks" element={<CataloguePage />} />
+        <Route path="/request" element={<RequestPage />} />
+        <Route path="/route" element={<RoutePage />} />
+        <Route path="/node/:id" element={<NodePage />} />
+        <Route path="/sign-in" element={<SignInPage />} />
+        <Route path="/sign-in/error" element={<SignInErrorPage />} />
+        <Route path="/sign-up" element={<SignUpPage />} />
+        <Route path="/account" element={<AccountPage />} />
+        <Route path="/join" element={<JoinPage />} />
+        <Route path="/join/:token" element={<JoinPage />} />
+        <Route path="/reset-password" element={<RequestResetPage />} />
+        <Route path="/reset-password/:key" element={<ResetPasswordPage />} />
+        <Route path="/studio" element={<StudioShell />}>
+          <Route index element={<StudioHome />} />
+          <Route path="drafts" element={<DraftsPage />} />
+          <Route path="skeletons" element={<SkeletonsPage />} />
+          <Route path="tracks" element={<WeaveReviewPage />} />
+          <Route path="implementing" element={<ImplementingPage />} />
+          <Route path="requests" element={<RequestsPage />} />
+          <Route path="assistant" element={<AssistantPage />} />
+          <Route path="drafts/:id" element={<WorkbenchPage />} />
+          <Route path="drafts/:id/preview" element={<PreviewPage />} />
+          <Route path="drafts/:id/figures/:stem" element={<ComposerPage />} />
+          <Route path="review" element={<ReviewPage />} />
+          <Route path="land" element={<LandPage />} />
+          <Route path="ai" element={<AIPage />} />
+          <Route path="team" element={<TeamPage />} />
+          <Route path="*" element={<p className="text-[15px] text-ink-2">Nothing lives here.</p>} />
+        </Route>
+        <Route path="/health" element={<HealthPage />} />
+        <Route path="/identity" element={<Specimen />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
   );
 }

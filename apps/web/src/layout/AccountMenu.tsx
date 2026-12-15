@@ -3,15 +3,15 @@
 // with their phases.
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { signOut } from "../api/auth";
 import type { MemberOut } from "../api/schema";
+import { signOutAfterSending } from "../learner/useEvidence";
 import { leave } from "./leave";
 
 const ITEM = "flex rounded-[8px] px-3.5 py-2.5 text-left text-[14px] hover:bg-bg";
 
 export function AccountMenu({ user, onClose }: { user: MemberOut; onClose: () => void }) {
   const out = useMutation({
-    mutationFn: signOut,
+    mutationFn: () => signOutAfterSending(user.public_id),
     // A full load of Start: nothing the signed-in session asked stays in memory, and a Studio
     // page's gate never sees the sign-out and sends you to Sign in instead.
     onSuccess: () => leave("/"),

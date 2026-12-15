@@ -4,10 +4,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { acceptInvite, ROLE_LABEL, type Role } from "../api/accounts";
-import { signOut } from "../api/auth";
 import { useAuthChange, useInvite, useMe } from "../api/queries";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { signOutAfterSending } from "../learner/useEvidence";
 import { AuthCard, AuthPage } from "./AuthCard";
 import { withNext } from "./next";
 
@@ -33,7 +33,10 @@ function Invited({ token }: { token: string }) {
       navigate("/studio");
     },
   });
-  const out = useMutation({ mutationFn: signOut, onSuccess: changed });
+  const out = useMutation({
+    mutationFn: () => signOutAfterSending(me.data?.user?.public_id ?? null),
+    onSuccess: changed,
+  });
 
   if (invite.isPending || me.isPending) {
     return <p className="text-[15px] text-ink-2">Loading the invite…</p>;

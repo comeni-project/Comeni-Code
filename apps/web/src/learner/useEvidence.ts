@@ -1,0 +1,126 @@
+// The evidence log in the pages (M8.2 D3, D5): read it, append to it, and keep it in step with
+// the account. Every page reads one cache entry per owner; appending updates it in place.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo } from "react";
+import { signOut } from "../api/auth";
+import { evidenceApi } from "../api/evidence";
+import { queryKeys, useMe } from "../api/queries";
+import { known as knownOf } from "./known";
+import { type Entry, type Event, entryOf } from "./log";
+import { learnerStore } from "./shared";
+import { flush, reconcile } from "./sync";
+
+const CHANNEL = "code-learner";
+const SEND_AFTER_MS = 2000;
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Send `owner`'s unsent entries two seconds after the last append. */
+function sendSoon(owner: string) {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    await flush(await learnerStore(), owner, evidenceApi);
+  }, SEND_AFTER_MS);
+}
+
+function channel(): BroadcastChannel | null {
+  return typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
+}
+
+/** Whoever is signed in now; undefined while /api/me is still asked. */
+function useOwner(): string | null | undefined {
+  const me = useMe();
+  if (me.isPending) return undefined;
+  return me.data?.user?.public_id ?? null;
+}
+
+export function useEvidence(): {
+  entries: Entry[];
+  known: Set<string>;
+  append(node: string, event: Event): void;
+} {
+  const owner = useOwner();
+  const client = useQueryClient();
+  const key = queryKeys.evidence(owner ?? null);
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async () => (await learnerStore()).owned(owner ?? null),
+    enabled: owner !== undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const entries = useMemo(() => query.data ?? [], [query.data]);
+  const known = useMemo(() => knownOf(entries), [entries]);
+  const append = useCallback(
+    (node: string, event: Event) => {
+      const who = owner ?? null;
+      const entry = { ...entryOf(node, event), owner: who, sent: false };
+      client.setQueryData(queryKeys.evidence(who), (old: Entry[] | undefined) => [
+        ...(old ?? []),
+        entry,
+      ]);
+      void (async () => {
+        await (await learnerStore()).add([entry]);
+        const other = channel();
+        other?.postMessage("changed");
+        other?.close();
+        if (who !== null) sendSoon(who);
+      })();
+    },
+    [client, owner],
+  );
+  return { entries, known, append };
+}
+
+/** Mounted once beside the routes: reconciles when who is signed in, or the server's newest
+ * entry, changes; sends as the page is hidden; hears other tabs. */
+export function EvidenceSync() {
+  const me = useMe();
+  const client = useQueryClient();
+  const owner = me.isPending ? undefined : (me.data?.user?.public_id ?? null);
+  const serverSeq = me.data?.evidence_seq ?? null;
+
+  useEffect(() => {
+    if (owner === undefined) return;
+    let current = true;
+    void (async () => {
+      await reconcile(await learnerStore(), owner, serverSeq, evidenceApi);
+      if (current) await client.invalidateQueries({ queryKey: queryKeys.everyEvidence });
+    })();
+    return () => {
+      current = false;
+    };
+  }, [client, owner, serverSeq]);
+
+  useEffect(() => {
+    if (!owner) return;
+    const hidden = async () => {
+      if (document.visibilityState === "hidden") {
+        await flush(await learnerStore(), owner, evidenceApi, true);
+      }
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [owner]);
+
+  useEffect(() => {
+    const heard = channel();
+    if (heard === null) return;
+    heard.onmessage = () => void client.invalidateQueries({ queryKey: queryKeys.everyEvidence });
+    return () => heard.close();
+  }, [client]);
+
+  return null;
+}
+
+/** Send what is unsent, then sign out (M8.2 D5). A send that fails keeps the entries, still the
+ * account's and hidden from whoever comes next, for its next sign-in here. */
+export async function signOutAfterSending(owner: string | null): Promise<void> {
+  clearTimeout(timer);
+  if (owner !== null) await flush(await learnerStore(), owner, evidenceApi);
+  await signOut();
+}
+
+/** Deleting the account deletes its entries from this browser too. */
+export async function forgetAccount(owner: string): Promise<void> {
+  await (await learnerStore()).forget(owner);
+}

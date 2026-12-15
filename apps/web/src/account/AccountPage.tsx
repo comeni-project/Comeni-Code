@@ -12,6 +12,7 @@ import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { leave } from "../layout/leave";
 import { TopBar } from "../layout/TopBar";
+import { forgetAccount } from "../learner/useEvidence";
 import { Field } from "./Field";
 import { withNext } from "./next";
 
@@ -135,12 +136,16 @@ const needsSignIn = (error: Error | null) =>
   (error.body as { code?: string } | undefined)?.code === "CA0113";
 
 function DeleteSection({ usesPassword }: { usesPassword: boolean }) {
+  const me = useMe();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const remove = useMutation({
     mutationFn: async () => {
       if (usesPassword) await reauthenticate(password);
       await deleteAccount();
+      // Its evidence goes from this browser too (M8.2 D5).
+      const owner = me.data?.user?.public_id;
+      if (owner) await forgetAccount(owner);
     },
     // A full load of Start: nothing the deleted account's session asked stays in memory.
     onSuccess: () => leave("/"),

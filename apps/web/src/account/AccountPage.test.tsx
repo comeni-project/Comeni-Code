@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { leave } from "../layout/leave";
+import { entryOf } from "../learner/log";
+import { learnerStore } from "../learner/shared";
 import { answering, renderAt, signedInAs } from "../test-kit";
 import { AccountPage } from "./AccountPage";
 
@@ -68,6 +70,24 @@ describe("AccountPage", () => {
     expect(order.indexOf("/_allauth/browser/v1/auth/reauthenticate")).toBeLessThan(
       order.indexOf("/api/account/delete"),
     );
+  });
+
+  it("deletes the account's evidence from this browser too (M8.2 D5)", async () => {
+    const store = await learnerStore();
+    const kept = { ...entryOf("tpm", { kind: "forgotten" }), owner: "u-1", sent: false };
+    await store.add([kept]);
+    answering({
+      "GET /api/me": signedInAs(""),
+      "GET /api/account": { body: ACCOUNT },
+      "POST /_allauth/browser/v1/auth/reauthenticate": { body: { status: 200 } },
+      "POST /api/account/delete": { status: 204 },
+    });
+    page();
+    await userEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
+    await userEvent.type(screen.getByLabelText("Password"), "correct horse battery");
+    await userEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    await vi.waitFor(() => expect(leave).toHaveBeenCalledWith("/"));
+    expect(await store.owned("u-1")).toEqual([]);
   });
 
   it("says why the last operator cannot delete", async () => {
