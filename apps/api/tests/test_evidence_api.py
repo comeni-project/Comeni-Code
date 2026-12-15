@@ -76,6 +76,7 @@ def test_a_batch_over_100_is_refused_ca0115_and_nothing_is_stored(ada: Client) -
     answered = post(ada, [answer() for _ in range(101)])
     assert answered.status_code == 422
     assert answered.json()["code"] == "CA0115"
+    assert answered.json()["entry"] is None
     assert Evidence.objects.count() == 0
 
 
@@ -86,6 +87,7 @@ def test_an_invalid_entry_is_refused_ca0115_naming_its_index(ada: Client) -> Non
     body = answered.json()
     assert body["code"] == "CA0115"
     assert "entry 3" in body["detail"]
+    assert body["entry"] == 3  # the browser stops resending that one (final review)
     assert Evidence.objects.count() == 0
 
 

@@ -25,6 +25,15 @@ class StoredOut(Schema):
     seq: int | None
 
 
+class EvidenceRefusedOut(Schema):
+    """CA0115: nothing was kept; `entry` is the batch's index of the entry refused, if one was,
+    so the browser stops resending it (final review)."""
+
+    detail: str
+    code: str
+    entry: int | None
+
+
 class PageOut(Schema):
     entries: list[dict[str, Any]]
     next: int | None
@@ -43,8 +52,10 @@ def _too_many(user: User) -> bool:
     return cache.incr(key) > PER_MINUTE
 
 
-@router.post("", response={200: StoredOut, 422: Message, 429: Message})
-def send(request: HttpRequest, batch: BatchIn) -> StoredOut | Status[Message]:
+@router.post("", response={200: StoredOut, 422: EvidenceRefusedOut, 429: Message})
+def send(
+    request: HttpRequest, batch: BatchIn
+) -> StoredOut | Status[Message] | Status[EvidenceRefusedOut]:
     user = _user(request)
     if _too_many(user):
         return Status(
@@ -53,7 +64,8 @@ def send(request: HttpRequest, batch: BatchIn) -> StoredOut | Status[Message]:
     try:
         entries = evidence.read(batch.entries)
     except evidence.Refused as refused:
-        return Status(422, Message(code="CA0115", detail=f"Nothing was kept: {refused}."))
+        detail = f"Nothing was kept: {refused}."
+        return Status(422, EvidenceRefusedOut(code="CA0115", detail=detail, entry=refused.entry))
     return StoredOut(seq=evidence.store(user, entries))
 
 

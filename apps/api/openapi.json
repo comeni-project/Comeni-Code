@@ -2081,6 +2081,37 @@
         "title": "EventOut",
         "type": "object"
       },
+      "EvidenceRefusedOut": {
+        "description": "CA0115: nothing was kept; `entry` is the batch's index of the entry refused, if one was,\nso the browser stops resending it (final review).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry"
+          }
+        },
+        "required": [
+          "detail",
+          "code",
+          "entry"
+        ],
+        "title": "EvidenceRefusedOut",
+        "type": "object"
+      },
       "ExamIn": {
         "properties": {
           "question": {
@@ -8293,7 +8324,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "$ref": "#/components/schemas/EvidenceRefusedOut"
                 }
               }
             },

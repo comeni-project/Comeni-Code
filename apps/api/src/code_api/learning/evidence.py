@@ -54,7 +54,11 @@ _ENTRY: TypeAdapter[EntryIn] = TypeAdapter(EntryIn)
 
 
 class Refused(Exception):
-    """A batch that is not stored, and the sentence that says why."""
+    """A batch that is not stored, the sentence that says why, and the entry it names, if one."""
+
+    def __init__(self, sentence: str, entry: int | None = None) -> None:
+        super().__init__(sentence)
+        self.entry = entry
 
 
 def read(raw: list[Any]) -> list[EntryIn]:
@@ -69,9 +73,10 @@ def read(raw: list[Any]) -> list[EntryIn]:
         except ValidationError as wrong:
             first = wrong.errors()[0]
             where = ".".join(str(part) for part in first["loc"])
-            raise Refused(f"entry {index} is not evidence: {where}: {first['msg']}") from wrong
+            sentence = f"entry {index} is not evidence: {where}: {first['msg']}"
+            raise Refused(sentence, index) from wrong
         if entry.at > latest:
-            raise Refused(f"entry {index} is dated more than a day ahead")
+            raise Refused(f"entry {index} is dated more than a day ahead", index)
         entries.append(entry)
     return entries
 

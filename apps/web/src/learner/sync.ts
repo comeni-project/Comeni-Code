@@ -5,6 +5,18 @@ import type { Store, Stored } from "./store";
 
 export const BATCH = 100;
 
+/** The server refused the batch for one entry, at `index` (CA0115). That entry is not sent again;
+ * it stays in this browser's log, and the rest go up without it (final review). */
+export class RefusedEntry extends Error {
+  readonly index: number;
+
+  constructor(index: number) {
+    super(`entry ${index} is not evidence the server keeps`);
+    this.name = "RefusedEntry";
+    this.index = index;
+  }
+}
+
 /** The two calls sync makes; `api/evidence.ts` makes them over HTTP. */
 export interface EvidenceApi {
   send(entries: Entry[], keepalive?: boolean): Promise<{ seq: number | null }>;
@@ -28,11 +40,19 @@ export async function flush(
     .filter((entry) => !entry.sent)
     .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1));
   for (let from = 0; from < unsent.length; from += BATCH) {
-    const batch = unsent.slice(from, from + BATCH);
-    try {
-      await api.send(batch.map(written), keepalive);
-    } catch {
-      return false;
+    let batch = unsent.slice(from, from + BATCH);
+    while (batch.length > 0) {
+      try {
+        await api.send(batch.map(written), keepalive);
+        break;
+      } catch (error) {
+        if (!(error instanceof RefusedEntry)) return false;
+        const refused = batch[error.index];
+        if (refused === undefined) return false;
+        // Given up on: marked sent so it is never resent, and the batch goes again without it.
+        await store.markSent([refused.id]);
+        batch = batch.filter((entry) => entry !== refused);
+      }
     }
     await store.markSent(batch.map((entry) => entry.id));
   }

@@ -90,7 +90,11 @@ function OtherKnown() {
 describe("when /api/me fails (final review)", () => {
   it("is not taken for signed out: the account's entries stay and nothing is adopted", async () => {
     const store = await learnerStore();
-    const sent = { ...entryOf("k-mers", { kind: "known", source: "checks" }), owner: "u-1", sent: true };
+    const sent = {
+      ...entryOf("k-mers", { kind: "known", source: "checks" }),
+      owner: "u-1",
+      sent: true,
+    };
     await store.add([sent]);
     answering({ "GET /api/me": { status: 503, body: {} } });
     mounted();

@@ -53,6 +53,7 @@ export interface ApiSchemas {
   EvaluationPartOut: EvaluationPartOut;
   EvaluationScoreOut: EvaluationScoreOut;
   EventOut: EventOut;
+  EvidenceRefusedOut: EvidenceRefusedOut;
   ExamIn: ExamIn;
   ExamQuestionIn: ExamQuestionIn;
   ExampleBlockOut: ExampleBlockOut;
@@ -913,6 +914,15 @@ export interface EventOut {
   revision: number | null;
   self_approved: boolean;
   wrong: number | null;
+}
+/**
+ * CA0115: nothing was kept; `entry` is the batch's index of the entry refused, if one was,
+ * so the browser stops resending it (final review).
+ */
+export interface EvidenceRefusedOut {
+  code: string;
+  detail: string;
+  entry: number | null;
 }
 export interface ExamIn {
   question: ExamQuestionIn;

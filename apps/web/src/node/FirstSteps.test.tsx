@@ -169,7 +169,9 @@ describe("a First steps node passed (final review)", () => {
     await userEvent.click(await screen.findByRole("button", { name: /T \(thymine\)/ }));
     expect(await screen.findByText("Known")).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "Next on your route" })).toBeInTheDocument();
-    const routes = stub.mock.calls.map(([url]) => String(url)).filter((u) => u.startsWith("/api/routes?"));
+    const routes = stub.mock.calls
+      .map(([url]) => String(url))
+      .filter((u) => u.startsWith("/api/routes?"));
     expect(routes.some((url) => url.includes("known=dna-and-genes"))).toBe(false);
   });
 });

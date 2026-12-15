@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Entry, entryOf } from "./log";
 import { memoryStore, type Store, type Stored } from "./store";
-import { type EvidenceApi, flush, reconcile } from "./sync";
+import { type EvidenceApi, flush, RefusedEntry, reconcile } from "./sync";
 
 let n = 0;
 function entry(node = "tpm"): Entry {
@@ -165,6 +165,29 @@ describe("signing out and back in (final review)", () => {
     await reconcile(store, "grace", null, server().api);
     await reconcile(store, "ada", 2, ada.api);
     expect(await store.owned("ada")).toHaveLength(2);
+  });
+});
+
+describe("an entry the server refuses (final review)", () => {
+  it("is not resent, and never holds back the entries after it", async () => {
+    const store = memoryStore();
+    const [good, bad, later] = [entry(), entry(), entry()];
+    await store.add([good, bad, later].map(as("ada")));
+    const { api, log } = server();
+    const refusing: EvidenceApi = {
+      ...api,
+      async send(entries) {
+        const at = entries.findIndex((e) => e.id === bad.id);
+        if (at >= 0) throw new RefusedEntry(at);
+        return api.send(entries);
+      },
+    };
+    expect(await flush(store, "ada", refusing)).toBe(true);
+    expect(ids(log)).toEqual(ids([good, later]));
+    // Still in this browser's log, never resent.
+    expect(ids(await store.owned("ada"))).toEqual(ids([good, bad, later]));
+    expect(await flush(store, "ada", refusing)).toBe(true);
+    expect(log).toHaveLength(2);
   });
 });
 
