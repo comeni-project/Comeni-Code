@@ -456,6 +456,21 @@ const figureBlock = (tag, title, body, caption) => `<figure style="margin:0;disp
   <div style="${gridBg(c)};border:1px solid ${c.border};border-radius:12px;padding:14px 18px 10px">${body}</div>
   <figcaption style="font-size:13px;color:${c.ink2};line-height:1.5"><b style="color:${c.ink};font-weight:600">${title}</b> ${caption}</figcaption></figure>`;
 
+// ── The end of a node page (M8.2 D7): Known, or I've got this. Ink only: settled spends no colour.
+const knownEnd = (c, big = false) => {
+  const fs = big ? 19 : 15;
+  const known = `<div style="display:flex;align-items:center;gap:12px;padding:${big ? '18px 22px' : '12px 16px'};border-radius:${big ? 14 : 10}px;border:1px solid ${c.border};background:${c.surface}">
+    <span style="display:inline-flex;align-items:center;gap:8px;font-size:${fs}px;font-weight:600;color:${c.ink}">${ic.check(c.ink)}Known</span>
+    <span style="color:${c.ink3};font-size:${fs - 2}px">·</span>
+    <a style="font-size:${fs - 2}px;color:${c.ink2};text-decoration:underline">I've forgotten this</a></div>`;
+  const own = `<div style="display:flex;flex-direction:column;gap:6px">
+    <span style="font-size:${big ? 14 : 12}px;color:${c.ink3}">The same place on a page with no questions:</span>
+    <div style="display:flex;align-items:center;gap:12px;padding:${big ? '18px 22px' : '12px 16px'};border-radius:${big ? 14 : 10}px;border:1px dashed ${c.border2}">
+      <span style="display:inline-flex;align-items:center;padding:${big ? '12px 22px' : '7px 14px'};border-radius:${big ? 12 : 9}px;border:1.5px solid ${c.ink};background:${c.surface};color:${c.ink};font-size:${fs}px;font-weight:600">I've got this</span>
+    </div></div>`;
+  return `<div style="display:flex;flex-direction:column;gap:${big ? 16 : 12}px">${known}${own}</div>`;
+};
+
 // ── L5 Node — one page, questions inline, a real problem ────────
 function node() {
   const sup = (n) => `<sup style="font-family:${MONO};font-size:10px;color:${c.sel}">[${n}]</sup>`;
@@ -632,6 +647,8 @@ spells    ACGTTAG</pre></div>
         <div style="display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid ${c.border};font-size:13px;color:${c.ink2}">${ic.lock}<span><b style="color:${c.ink};font-weight:600">Solutions</b> · 214 posts from people who solved it · open after you solve it</span></div>
       </div></div>
 
+      ${knownEnd(c)}
+
       <div style="display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:10px;border:1px solid ${c.border};background:${c.surface};font-size:13px;line-height:1.6;color:${c.ink2}">
         <span style="font-size:13.5px;font-weight:600;color:${c.ink}">About this page</span>
         <span>Text drafted by AI from the cited sources, reviewed and approved by [Reviewer name] on [date]. Figures 1–4 are drawn by library components from the data shown; their counts and answers are computed. Figure 5 is a licensed image. The worked example and the problem’s answers are checked by computation. Outside resources were chosen by a reviewer and are linked or embedded under their own licences. The green route text is AI-written and not yet reviewed.</span>
@@ -651,7 +668,7 @@ spells    ACGTTAG</pre></div>
     </aside>
   </main>`;
   return `${head(c)}
-<div style="width:1440px;height:5420px;display:flex;flex-direction:column;background:${c.bg};color:${c.ink};font-family:${UI};overflow:hidden">
+<div style="width:1440px;height:5560px;display:flex;flex-direction:column;background:${c.bg};color:${c.ink};font-family:${UI};overflow:hidden">
 ${body}
 </div>
 </x-dc>
@@ -2413,7 +2430,7 @@ function firstStepsNode() {
     return s + '</svg>';
   };
   const big = (t, st) => `<div style="display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:14px;font-size:19px;${st === 'right' ? `border:2.5px solid ${c.btn};background:${c.lineSoft}` : `border:1.5px solid ${c.border2};background:${c.surface}`}">${st === 'right' ? ic.check(c.btn) : `<span style="width:20px;height:20px;border-radius:50%;border:2px solid ${c.border2};flex:none"></span>`}${t}</div>`;
-  return page(1440, 1940, `${learnBar()}
+  return page(1440, 2120, `${learnBar()}
   <div style="height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 36px;border-bottom:1px solid ${c.border};background:${c.surface};font-size:15px;color:${c.ink2}">
     <span>On your route <b style="color:${c.ink};font-weight:600">Learn Salmon</b> · the very first stop</span>
     <span>1 of 2 questions</span>
@@ -2455,6 +2472,8 @@ function firstStepsNode() {
           <span style="font-size:18px;line-height:1.6;flex:1">Salmon, the tool you want to learn, reads the letters in these instructions — millions of them — to work out what each cell is doing.</span>${amberTag()}
         </div>
       </section>
+
+      ${knownEnd(c, true)}
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 24px;border-radius:18px;background:${c.surface};border:1px solid ${c.border}">
         <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:15px;color:${c.ink3}">Next on your route</span><span style="font-size:24px;font-weight:600">DNA and genes</span>${levelTag('Foundations')}</div>
@@ -3400,8 +3419,8 @@ const LEARN = [
   ['Start', 'L1 · Start — what do you want to learn?', start(), 1440, 1300, 'Reached from: first visit, “Learn something new”, “Ask for a goal”, a search with no match.\nLeads to: placement, or the route.\nTargets are suggested and confirmed by the learner; the route is computed from what each page needs.'],
   ['Placement', 'L2 · Placement — the first station of the tutor loop', placement(), 1440, 800, 'Reached from: Start (“Place me first”), Route, Home.\nLeads to: the shortened route.\nOne question per candidate stop, no hints, no score (tutor spec T3). A right answer drops the stop and what only it needed; “I don’t know this yet” keeps it. The side panel shows the route shortening as you go. The goal itself is never tested out of.'],
   ['Route', 'L4 · Route — map, selected stop, next up, detours, milestones', route(), 1440, 1300, 'Reached from: Home, Start, Explore.\nLeads to: any ready node, following a missing node, the Labs pipeline at the end.\nTop: the outcome, honest time left with a pace estimate, progress per line (near goals keep people going). Map + selected-stop panel (the roadmap.sh pattern). Bottom: what can start now (max 4), a suggested step back when an answer revealed a gap (tutor spec T6.1 — a visit, not a change of order), and milestones — a problem per line, the Labs pipeline at the end. The route shows its level span and where it starts for you (T10.1) — levels describe pages, never you, and never change the route.'],
-  ['Node', 'L5 · Node — learn it, blocks, questions with hints, a step back', node(), 1440, 5420, 'Reached from: a route, Continue, search, Needed-by / Goes-deeper links, Labs.\nLeads to: needs (back), goes deeper / related (sideways), needed by (forward), the problem, back to the route.\nA block document: every dark tag names the block type the AI wrote through the Studio API (toggle “showBlocks”). Learn it (tutor spec T4): Read / Watch, an embedded outside video playing only the part it covers, and linked readings and tutorials, each with provider and licence. Checks carry hints and a rationale; a wrong answer that reveals a gap offers a step back to the prerequisite (T6). Figures are library components filled with data; the image carries author and licence. Try-it questions return in review; the Rosalind-style problem settles the node.'],
-  ['NodeFirstSteps', 'L5 · Node at First steps — design-round draft', firstStepsNode(), 1440, 1940, 'Reached from: a route that starts at First steps, search.\nTutor spec T10.2: First steps is in the MVP, and its pages get their own design round before M3. This draft keeps the identity, the route strip, provenance and the tutor loop, and changes only what the level needs: one column, larger type (19–21 px body), short numbered sections, one idea each, big answer buttons, Read / Watch, and the next stop with its level. No points, no mascots, no streaks — the same rules as every level.'],
+  ['Node', 'L5 · Node — learn it, blocks, questions with hints, a step back', node(), 1440, 5560, 'Reached from: a route, Continue, search, Needed-by / Goes-deeper links, Labs.\nLeads to: needs (back), goes deeper / related (sideways), needed by (forward), the problem, back to the route.\nA block document: every dark tag names the block type the AI wrote through the Studio API (toggle “showBlocks”). Learn it (tutor spec T4): Read / Watch, an embedded outside video playing only the part it covers, and linked readings and tutorials, each with provider and licence. Checks carry hints and a rationale; a wrong answer that reveals a gap offers a step back to the prerequisite (T6). Figures are library components filled with data; the image carries author and licence. Try-it questions return in review; the Rosalind-style problem settles the node.'],
+  ['NodeFirstSteps', 'L5 · Node at First steps — design-round draft', firstStepsNode(), 1440, 2120, 'Reached from: a route that starts at First steps, search.\nTutor spec T10.2: First steps is in the MVP, and its pages get their own design round before M3. This draft keeps the identity, the route strip, provenance and the tutor loop, and changes only what the level needs: one column, larger type (19–21 px body), short numbered sections, one idea each, big answer buttons, Read / Watch, and the next stop with its level. No points, no mascots, no streaks — the same rules as every level.'],
   ['ExamSetup', 'L13 · Exam — set up', examSetup('setup'), 1440, 860, 'Reached from: Test yourself on Route and Home.\nLeads to: results.\nTutor spec T7.1: choose a scope (what I’ve done so far, the whole route, one line) and a length; questions come from each page’s reviewed exam pool, mixed across pages, seeded so retakes differ. No hints or answers until the end; stop and resume. Pages without a reviewed pool are left out and named.'],
   ['NodeTrace', 'L5 · Node, M6.6b — a try answered by tracing the figure', nodeTrace(), 1440, 1640, 'M6.6b: a try whose answer is a path the learner traces in a kmer-graph, in its four states (start, midway, wrong answer, answered) and at 390 px. The figure file holds the task (interact: trace, spells); the right path is computed from the reads. Nothing is highlighted or spelled until the path is checked.'],
   ['NodeProblem', 'L6 · Problem, M6.8 — a dataset of your own, one answer', nodeProblem(), 1440, 2760, 'M6.8: the node\u2019s problem where its block sits, in four states (ready, wrong with a mapped mistake, wrong with none, right) and at 390 px. The dataset comes from a seed the browser keeps; the server makes it, checks the answer and never sends the answer. No % solved or solutions until learner records (M8).'],
