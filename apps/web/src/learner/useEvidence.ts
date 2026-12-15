@@ -36,8 +36,11 @@ function ownerOf(me: Me): string | null | undefined {
   return me.data?.user?.public_id ?? null;
 }
 
+/** Whose log a page reads: when /api/me failed, the signed-out one, so the page still works;
+ * only the reconciler waits for a real answer. */
 function useOwner(): string | null | undefined {
-  return ownerOf(useMe());
+  const me = useMe();
+  return me.isError ? null : ownerOf(me);
 }
 
 export function useEvidence(): {
