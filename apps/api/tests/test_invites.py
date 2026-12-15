@@ -16,7 +16,8 @@ from code_api.accounts.roles import Role
 
 pytestmark = pytest.mark.django_db
 
-SIGNUP = "/_allauth/browser/v1/auth/signup"
+AUTH = "/_allauth/browser/v1/auth"
+SIGNUP = f"{AUTH}/signup"
 PASSWORD = "correct horse battery staple"
 
 
@@ -37,7 +38,7 @@ def invite(client: Client, email: str = "ada@example.org", role: str = "author")
 
 
 def sign_up(client: Client, email: str, password: str = PASSWORD) -> int:
-    body = json.dumps({"email": email, "password": password})
+    body = json.dumps({"email": email, "password": password, "thirteen_or_older": True})
     return client.post(SIGNUP, body, content_type="application/json").status_code
 
 
@@ -128,43 +129,6 @@ def test_operators_list_and_revoke_pending_invites(client: Client) -> None:
     assert client.get(f"/api/invites/{token}").json()["code"] == "CA0105"
 
 
-def test_an_accepted_invite_opens_sign_up_with_its_role(client: Client) -> None:
-    operator(client)
-    token = invite(client, role="reviewer")
-    client.logout()
-    assert client.post(f"/api/invites/{token}/accept").status_code == 200
-    assert sign_up(client, "ada@example.org") == 200
-    user = User.objects.get(email="ada@example.org")
-    assert user.role == Role.REVIEWER and user.check_password(PASSWORD)
-    assert Invite.objects.get().accepted_by == user
-    assert client.get("/api/me").json()["user"]["email"] == "ada@example.org"
-    assert client.get(f"/api/invites/{token}").json()["code"] == "CA0106"
-
-
-def test_without_an_invite_sign_up_is_refused(client: Client) -> None:
-    assert sign_up(client, "ada@example.org") == 403
-    assert not User.objects.filter(email="ada@example.org").exists()
-
-
-def test_sign_up_must_use_the_invites_email(client: Client) -> None:
-    operator(client)
-    token = invite(client)
-    client.logout()
-    client.post(f"/api/invites/{token}/accept")
-    assert sign_up(client, "someone.else@example.org") == 400
-    assert not User.objects.filter(email="someone.else@example.org").exists()
-
-
-def test_an_invite_that_expires_after_accepting_is_refused(client: Client) -> None:
-    operator(client)
-    token = invite(client)
-    client.logout()
-    client.post(f"/api/invites/{token}/accept")
-    Invite.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
-    assert sign_up(client, "ada@example.org") == 403
-    assert not User.objects.filter(email="ada@example.org").exists()
-
-
 def test_invite_operator_prints_a_working_link(capsys: pytest.CaptureFixture[str]) -> None:
     call_command("invite_operator", "first@example.org")
     (token,) = re.findall(r"/join/([A-Za-z0-9_-]+)", capsys.readouterr().out)
@@ -177,13 +141,25 @@ def test_invite_operator_prints_a_working_link(capsys: pytest.CaptureFixture[str
 # #161: what the checkpoint review found.
 
 
+def learner(client: Client, email: str = "ada@example.org") -> User:
+    """A visitor signs up and enters the mailed code (M8.1 D1): a signed-in learner."""
+    assert sign_up(client, email) == 401
+    (code,) = re.findall(r"^(\d{6})$", str(mail.outbox[-1].body), re.MULTILINE)
+    verify = json.dumps({"key": code})
+    answer = client.post(f"{AUTH}/email/verify", verify, content_type="application/json")
+    assert answer.status_code == 200, answer.content
+    return User.objects.get(email__iexact=email)
+
+
 def signed_up(client: Client, email: str = "ada@example.org") -> User:
+    """A learner who accepted an author's invite to their address (M8.1 D3)."""
     operator(client)
     token = invite(client, email=email)
     client.logout()
-    client.post(f"/api/invites/{token}/accept")
-    assert sign_up(client, email) == 200
-    return User.objects.get(email=email)
+    user = learner(client, email)
+    assert client.post(f"/api/invites/{token}/accept").status_code == 200
+    user.refresh_from_db()
+    return user
 
 
 def test_the_invites_address_is_verified_and_the_only_one(client: Client) -> None:
@@ -230,28 +206,6 @@ def test_a_reset_for_an_unknown_address_mails_nobody(client: Client) -> None:
     assert mail.outbox == []
 
 
-def test_losing_a_race_for_an_invite_is_a_json_403(client: Client) -> None:
-    from unittest import mock
-
-    from code_api.accounts import invites
-
-    operator(client)
-    token = invite(client)
-    client.logout()
-    client.post(f"/api/invites/{token}/accept")
-    stale = Invite.objects.get()
-    Invite.objects.update(accepted_at=timezone.now())  # another sign-up spent it meanwhile
-    with mock.patch.object(invites, "held", return_value=stale):
-        response = client.post(
-            SIGNUP,
-            json.dumps({"email": "ada@example.org", "password": PASSWORD}),
-            content_type="application/json",
-        )
-    assert response.status_code == 403
-    assert response["content-type"].startswith("application/json")
-    assert not User.objects.filter(email="ada@example.org").exists()
-
-
 def test_pending_invites_are_found_in_the_database(client: Client) -> None:
     from code_api.accounts import invites
 
@@ -270,7 +224,8 @@ def test_allauths_responses_name_a_user_by_public_id(client: Client) -> None:
 
 
 def test_accepting_an_invite_needs_the_csrf_token() -> None:
-    # #163: a third-party page cannot plant an invite in a visitor's session.
+    # #163: a third-party page cannot make a visitor accept; with the token, the next check is
+    # the account (M8.1 D3).
     from code_api.accounts import invites
 
     _, token = invites.mint("ada@example.org", Role.AUTHOR, by=None)
@@ -279,7 +234,7 @@ def test_accepting_an_invite_needs_the_csrf_token() -> None:
     assert (response.status_code, response.json()["code"]) == (403, "CA0110")
     client.cookies["csrftoken"] = "a" * 32
     response = client.post(f"/api/invites/{token}/accept", headers={"X-CSRFToken": "a" * 32})
-    assert response.status_code == 200
+    assert (response.status_code, response.json()["code"]) == (401, "CA0111")
 
 
 def test_an_invite_needs_an_email_address(client: Client) -> None:
@@ -299,3 +254,76 @@ def test_a_superuser_has_one_verified_address() -> None:
     user = User.objects.create_superuser("root@example.org", password=PASSWORD)
     (address,) = EmailAddress.objects.filter(user=user)
     assert (address.email, address.verified, address.primary) == ("root@example.org", True, True)
+
+
+# M8.1 D3: an invite grants its role to the signed-in account with its address.
+
+
+def an_invite(role: Role = Role.REVIEWER, email: str = "ada@example.org") -> str:
+    from code_api.accounts import invites
+
+    _, token = invites.mint(email, role, by=None)
+    return token
+
+
+def test_a_signed_in_learner_accepts_an_invite_to_their_address(client: Client) -> None:
+    token = an_invite()
+    user = learner(client)
+    answer = client.post(f"/api/invites/{token}/accept")
+    assert answer.status_code == 200 and answer.json()["user"]["role"] == "reviewer"
+    user.refresh_from_db()
+    assert user.role == Role.REVIEWER and Invite.objects.get().accepted_by == user
+    assert client.get(f"/api/invites/{token}").json()["code"] == "CA0106"
+
+
+def test_the_invites_address_matches_whatever_its_case(client: Client) -> None:
+    token = an_invite(email="ada@example.org")
+    learner(client, "Ada@Example.org")
+    assert client.post(f"/api/invites/{token}/accept").status_code == 200
+
+
+def test_accepting_signed_out_is_401_ca0111(client: Client) -> None:
+    answer = client.post(f"/api/invites/{an_invite()}/accept")
+    assert (answer.status_code, answer.json()["code"]) == (401, "CA0111")
+
+
+def test_accepting_from_another_address_is_403_ca0112(client: Client) -> None:
+    token = an_invite(email="ada@example.org")
+    other = learner(client, "grace@example.org")
+    answer = client.post(f"/api/invites/{token}/accept")
+    assert (answer.status_code, answer.json()["code"]) == (403, "CA0112")
+    other.refresh_from_db()
+    assert other.role == "" and Invite.objects.get().accepted_at is None
+
+
+def test_a_member_with_a_role_cannot_accept_409_ca0107(client: Client) -> None:
+    token = an_invite(role=Role.OPERATOR, email="m@example.org")
+    member = User.objects.create_user("m@example.org", role=Role.AUTHOR)
+    client.force_login(member)
+    answer = client.post(f"/api/invites/{token}/accept")
+    assert (answer.status_code, answer.json()["code"]) == (409, "CA0107")
+    member.refresh_from_db()
+    assert member.role == Role.AUTHOR
+
+
+def test_an_operator_may_invite_a_learners_address(client: Client) -> None:
+    learner(Client())
+    operator(client)
+    response = client.post(
+        "/api/team/invites",
+        {"email": "ada@example.org", "role": "author"},
+        content_type="application/json",
+    )
+    assert response.status_code == 201
+
+
+def test_accepting_twice_at_once_grants_once(client: Client) -> None:
+    from code_api.accounts import invites
+
+    token = an_invite()
+    user = learner(client)
+    found = invites.find(token)
+    assert found is not None
+    invites.accept(found, user)
+    with pytest.raises(invites.NotPending):
+        invites.accept(found, user)

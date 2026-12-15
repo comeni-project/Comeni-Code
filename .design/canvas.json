@@ -168,8 +168,8 @@
       "page": "learn"
     },
     {
-      "file": "Join.dc.html",
-      "title": "L15 · Join — with an invite, and without",
+      "file": "SignUp.dc.html",
+      "title": "L16 · Sign up — 13 or older, a code for email",
       "x": 2000,
       "y": 13420,
       "w": 1440,
@@ -177,9 +177,27 @@
       "page": "learn"
     },
     {
+      "file": "Join.dc.html",
+      "title": "L15 · Join — an invite grants a role",
+      "x": 0,
+      "y": 14640,
+      "w": 1440,
+      "h": 860,
+      "page": "learn"
+    },
+    {
+      "file": "Account.dc.html",
+      "title": "L17 · Account — your data, and deleting the account",
+      "x": 1560,
+      "y": 14640,
+      "w": 1440,
+      "h": 1000,
+      "page": "learn"
+    },
+    {
       "file": "FigureKits.dc.html",
       "title": "L5 · Figures — the general kits (M6.4)",
-      "x": 0,
+      "x": 3120,
       "y": 14640,
       "w": 1440,
       "h": 3060,
@@ -712,16 +730,32 @@
       "page": "learn"
     },
     {
-      "id": "note-join",
+      "id": "note-signup",
       "x": 2000,
       "y": 13170,
       "w": 620,
-      "text": "Reached from: an invite email (/join/<token>), Create an account (/join), a GitHub sign-in Code doesn’t know (/sign-in/error).\nM4.8a: sign-up is invite-only until learner accounts open; one component says so honestly for every way in. The invite fixes the address and the role.",
+      "text": "Reached from: Create an account on Sign in, Start and the account menu (signed out); the Join page signed out.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked. Staff sign up the same way and accept an invite after.",
+      "page": "learn"
+    },
+    {
+      "id": "note-join",
+      "x": 0,
+      "y": 14390,
+      "w": 620,
+      "text": "Reached from: an invite email (/join/<token>).\nM8.1: an invite no longer creates an account; it adds its role to the account signed in with its address. Signed out, it sends you to sign in or sign up and back.",
+      "page": "learn"
+    },
+    {
+      "id": "note-account",
+      "x": 1560,
+      "y": 14390,
+      "w": 620,
+      "text": "Reached from: Account in the account menu.\nM8.1: name, email, role and sign-in methods; Download my data (JSON); Delete account behind a fresh sign-in: the account is anonymised, Studio history reads Former member; refused only to the last active operator.",
       "page": "learn"
     },
     {
       "id": "note-figurekits",
-      "x": 0,
+      "x": 3120,
       "y": 14390,
       "w": 620,
       "text": "M6.4: the four general kits on a node page, each a library component drawn from a data file in the node’s folder (figures/<name>.yaml): table, chart (Vega-Lite, an allowlisted subset), flow (laid out from nodes and edges) and sequence-track. Figures and images share one Figure N. sequence. A try question may show a figure; answering by the figure is M6.6. A figure whose data fails the browser’s own check is never half-drawn: its alt text stands in.\nOne series spends no colour beyond the categorical palette S16 uses; settled spends none.",

@@ -37,12 +37,12 @@ describe("auth", () => {
     expect((refused as FormRefused).byField).toEqual({ password: ["Wrong password."] });
   });
 
-  it("words a closed sign-up", async () => {
+  it("words a refusal allauth gives no sentence for", async () => {
     answering({
       "POST /_allauth/browser/v1/auth/login": { status: 403, body: { status: 403 } },
     });
     const refused = (await signIn("a@b.c", "x").catch((e: unknown) => e)) as FormRefused;
-    expect(refused.byField[""]).toEqual(["Sign-up needs an invite."]);
+    expect(refused.byField[""]).toEqual(["That isn’t allowed here."]);
   });
 
   it("words a deactivated account and too many tries (#234)", async () => {

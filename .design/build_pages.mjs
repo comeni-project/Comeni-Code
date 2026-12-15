@@ -767,7 +767,7 @@ function account() {
     <div style="padding:10px 14px 12px;border-bottom:1px solid ${c.border};display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">[Learner name]</span><span style="font-size:12.5px;color:${c.ink3}">[email]</span></div>
     ${item('Your knowledge')}${item('Solved problems')}${item('Your routes')}
     <div style="height:1px;background:${c.border};margin:4px 0"></div>
-    ${item('Theme', `<span style="font-size:12.5px;color:${c.ink3}">Follow system</span>`)}${item('Settings')}
+    ${item('Theme', `<span style="font-size:12.5px;color:${c.ink3}">Follow system</span>`)}${item('Account')}
     <div style="height:1px;background:${c.border};margin:4px 0"></div>
     ${item('Open Studio', `<span style="font-size:11.5px;color:${c.ink3}">team only</span>`)}${item('Sign out')}
   </div>
@@ -805,26 +805,79 @@ function signIn() {
   </main>`);
 }
 
-function join() {
-  const invited = authCard(`
-    ${blueTag('Invite · author').replace('display:inline-flex;', 'display:inline-flex;align-self:flex-start;')}
-    <div style="display:flex;flex-direction:column;gap:6px">${h1('Join the Studio team', 26)}<span style="font-size:14px;color:${c.ink2}">[Operator name] invited you to write nodes for Comeni Code. The invite works once and expires on [date].</span></div>
-    ${field('Email', '[invitee email]', { locked: true, hint: 'The address the invite was sent to.' })}
-    ${field('Password', '', { mask: true, hint: 'At least 10 characters.' })}
-    ${wide(primary(c, 'Create your account'))}
+// M8.1: anyone 13+ signs up; an invite only grants a role to an account with its address.
+const tickBox = (on, text) => `<label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:${c.ink}"><span style="flex:none;margin-top:2px;width:18px;height:18px;border-radius:5px;border:1.5px solid ${on ? c.btn : c.border2};background:${on ? c.btn : c.surface};display:flex;align-items:center;justify-content:center">${on ? ic.check(c.btnInk) : ''}</span><span>${text}</span></label>`;
+const codeBoxes = (digits) => `<div style="display:flex;gap:8px">${[...digits.padEnd(6, ' ')].map((d) => `<span style="width:46px;height:54px;border-radius:10px;border:1px solid ${d.trim() ? c.border2 : c.border};background:${c.surface};display:flex;align-items:center;justify-content:center;font-family:${MONO};font-size:22px;font-weight:600">${d.trim()}</span>`).join('')}</div>`;
+// Three cards side by side fit 1440 only when each counts its padding in its width.
+const authCard3 = (inner) => authCard(inner).replace('width:420px;', 'width:400px;box-sizing:border-box;');
+const authCol = (cap, inner) => `<div style="display:flex;flex-direction:column;gap:12px"><span style="${label(c)}">${cap}</span>${inner}</div>`;
+
+function signUp() {
+  const form = authCard3(`
+    <div style="display:flex;flex-direction:column;gap:6px">${h1('Create an account', 26)}<span style="font-size:14px;line-height:1.6;color:${c.ink2}">to keep what you know and your routes on any device. Everything works without one.</span></div>
+    ${tickBox(false, 'I’m 13 or older')}
+    <span style="opacity:.45">${provider('GitHub')}</span>
     ${orRule}
-    ${provider('GitHub')}
-    <span style="font-size:12.5px;color:${c.ink3}">With GitHub, your account still takes the invite’s address.</span>`);
-  const closed = authCard(`
-    ${greyTag('Not open yet').replace('display:inline-flex;', 'display:inline-flex;align-self:flex-start;')}
-    <div style="display:flex;flex-direction:column;gap:6px">${h1('Learner accounts are coming', 26)}<span style="font-size:14px;line-height:1.6;color:${c.ink2}">You can’t create an account yet. Everything in Comeni Code works without one: routes, pages and questions are all here.</span></div>
-    <span style="font-size:14px;line-height:1.6;color:${c.ink2}">On the team? Open the link in your invite email.</span>
-    ${secondary(c, 'Back to Start').replace('display:inline-flex;', 'display:inline-flex;align-self:flex-start;')}`);
-  const col = (cap, inner) => `<div style="display:flex;flex-direction:column;gap:12px"><span style="${label(c)}">${cap}</span>${inner}</div>`;
+    ${field('Email', '[email]')}
+    ${field('Password', '', { mask: true, hint: 'At least 10 characters.' })}
+    ${wide(primary(c, 'Create account'))}
+    <span style="font-size:13.5px;color:${c.ink2};text-align:center">Have an account? <a href="#">Sign in</a></span>`);
+  const code = authCard3(`
+    <div style="display:flex;flex-direction:column;gap:6px">${h1('Check your email', 26)}<span style="font-size:14px;line-height:1.6;color:${c.ink2}">We sent a 6-digit code to <b style="font-weight:600;color:${c.ink}">[email]</b>. It works for 15 minutes.</span></div>
+    ${codeBoxes('4821')}
+    ${wide(primary(c, 'Confirm'))}
+    <span style="font-size:13.5px;color:${c.ink2}">No email? Check spam, or <a href="#">send a new code</a>.</span>`);
+  const wrong = authCard3(`
+    <div style="display:flex;flex-direction:column;gap:6px">${h1('Check your email', 26)}<span style="font-size:14px;line-height:1.6;color:${c.ink2}">We sent a 6-digit code to <b style="font-weight:600;color:${c.ink}">[email]</b>.</span></div>
+    ${codeBoxes('482106')}
+    <span style="font-size:13.5px;color:${c.open};font-weight:500">That code doesn’t match, or it has expired. Try again or send a new one.</span>
+    ${wide(primary(c, 'Confirm'))}
+    <span style="font-size:13.5px;color:${c.ink2}"><a href="#">Send a new code</a></span>`);
   return page(1440, 860, `${signedOutBar}
-  <main style="flex:1;display:flex;justify-content:center;align-items:flex-start;gap:56px;padding-top:56px">
-    ${col('/join/[token] · a pending invite', invited)}
-    ${col('/join, /sign-in/error · no invite', closed)}
+  <main style="flex:1;display:flex;justify-content:center;align-items:flex-start;gap:32px;padding-top:56px">
+    ${authCol('/sign-up · GitHub waits for the box', form)}
+    ${authCol('the code step · also when an unverified account signs in', code)}
+    ${authCol('a wrong or expired code', wrong)}
+  </main>`);
+}
+
+function join() {
+  const invite = (extra) => `${blueTag('Invite · author').replace('display:inline-flex;', 'display:inline-flex;align-self:flex-start;')}
+    <div style="display:flex;flex-direction:column;gap:6px">${h1('Join the Studio team', 26)}<span style="font-size:14px;line-height:1.6;color:${c.ink2}">[Operator name] invited <b style="font-weight:600;color:${c.ink}">[invitee email]</b> to write nodes for Comeni Code. The invite works once and expires on [date].</span></div>${extra}`;
+  const matched = authCard3(invite(`
+    <span style="font-size:14px;line-height:1.6;color:${c.ink2}">You’re signed in as [invitee email]. Accepting adds the author role to this account; what you know stays as it is.</span>
+    ${wide(primary(c, 'Accept'))}`));
+  const other = authCard3(invite(`
+    <span style="font-size:14px;line-height:1.6;color:${c.ink2}">You’re signed in as <b style="font-weight:600;color:${c.ink}">[other email]</b>. This invite is for another address: sign out, then sign in or create an account with [invitee email].</span>
+    ${secondary(c, 'Sign out').replace('display:inline-flex;', 'display:inline-flex;align-self:flex-start;')}`));
+  const out = authCard3(invite(`
+    <span style="font-size:14px;line-height:1.6;color:${c.ink2}">Sign in with that address, or create an account with it. You’ll come back here to accept.</span>
+    ${wide(primary(c, 'Sign in'))}
+    ${wide(secondary(c, 'Create an account'))}`));
+  return page(1440, 860, `${signedOutBar}
+  <main style="flex:1;display:flex;justify-content:center;align-items:flex-start;gap:32px;padding-top:56px">
+    ${authCol('/join/[token] · signed in with its address', matched)}
+    ${authCol('signed in with another address', other)}
+    ${authCol('signed out', out)}
+  </main>`);
+}
+
+function accountPage() {
+  const row = (k, v, extra = '') => `<div style="display:grid;grid-template-columns:180px minmax(0,1fr) auto;align-items:center;gap:16px;padding:12px 0;border-top:1px solid ${c.border};font-size:14px"><span style="color:${c.ink2}">${k}</span><span>${v}</span>${extra}</div>`;
+  const section = (title, sub, inner) => `<section style="${panel(c)};padding:20px 24px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;flex-direction:column;gap:3px;padding-bottom:6px"><span style="font-size:15.5px;font-weight:600">${title}</span>${sub ? `<span style="font-size:13px;color:${c.ink2}">${sub}</span>` : ''}</div>${inner}</section>`;
+  const danger = (s) => `<span style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:9px;background:${c.surface};border:1px solid ${c.open};color:${c.open};font-size:13px;font-weight:600">${s}</span>`;
+  const learner = `
+    ${section('Your account', '', `${row('Name', '[Learner name]', secondary(c, 'Edit'))}${row('Email', '[email]')}${row('Role', 'Learner')}${row('Signs in with', 'Password · GitHub')}${row('Since', '[date]')}`)}
+    ${section('Your data', 'Everything Code keeps for you: your account and, from M8.2, what you’ve answered.', `<div>${secondary(c, 'Download my data')}</div><span style="font-size:12.5px;color:${c.ink3}">A JSON file. Nobody on the team sees an individual learner’s record.</span>`)}
+    ${section('Delete account', 'Removes your account and everything Code keeps for you. It can’t be undone.', `<div>${danger('Delete account…')}</div><span style="font-size:12.5px;color:${c.ink3}">You’ll confirm with your password, or by signing in with GitHub again.</span>`)}`;
+  const staff = section('Delete account', 'You’re the only active operator.', `<span style="font-size:13.5px;line-height:1.6;color:${c.ink2}">Make someone else an operator on the Team page first; then you can delete your account here. Your work in Studio stays, shown as <i>Former member</i>.</span>`);
+  return page(1440, 1000, `${learnBar()}
+  <main style="flex:1;display:grid;grid-template-columns:minmax(0,720px) 360px;justify-content:center;gap:32px;padding:32px">
+    <div style="display:flex;flex-direction:column;gap:18px">
+      ${h1('Account', 32)}
+      ${learner}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;padding-top:58px"><span style="${label(c)}">the same section for the last operator</span>${staff}</div>
   </main>`);
 }
 
@@ -3360,7 +3413,9 @@ const LEARN = [
   ['Knowledge', 'L9 · Your knowledge — areas that may not connect', knowledge(), 1440, 1000, 'Reached from: the account menu, “Your whole network” on Home.\nLeads to: any node, review, re-placement.\nAreas that share no nodes are drawn as separate maps and join automatically when a route links them. A List view covers everything as text.'],
   ['AccountMenu', 'Account menu', account(), 320, 420, 'Opened from the avatar on every learner page: knowledge, solved problems, routes, theme, and Studio for the team.'],
   ['SignIn', 'L14 · Sign in — one button per configured provider', signIn(), 1440, 860, 'Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth\u2019s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account leads to Join.'],
-  ['Join', 'L15 · Join — with an invite, and without', join(), 1440, 860, 'Reached from: an invite email (/join/<token>), Create an account (/join), a GitHub sign-in Code doesn\u2019t know (/sign-in/error).\nM4.8a: sign-up is invite-only until learner accounts open; one component says so honestly for every way in. The invite fixes the address and the role.'],
+  ['SignUp', 'L16 · Sign up — 13 or older, a code for email', signUp(), 1440, 860, 'Reached from: Create an account on Sign in, Start and the account menu (signed out); the Join page signed out.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked. Staff sign up the same way and accept an invite after.'],
+  ['Join', 'L15 · Join — an invite grants a role', join(), 1440, 860, 'Reached from: an invite email (/join/<token>).\nM8.1: an invite no longer creates an account; it adds its role to the account signed in with its address. Signed out, it sends you to sign in or sign up and back.'],
+  ['Account', 'L17 · Account — your data, and deleting the account', accountPage(), 1440, 1000, 'Reached from: Account in the account menu.\nM8.1: name, email, role and sign-in methods; Download my data (JSON); Delete account behind a fresh sign-in: the account is anonymised, Studio history reads Former member; refused only to the last active operator.'],
   ['FigureKits', 'L5 · Figures — the general kits (M6.4)', figureKits(), 1440, 3060, 'M6.4: the four general kits on a node page, each a library component drawn from a data file in the node\u2019s folder (figures/<name>.yaml): table, chart (Vega-Lite, an allowlisted subset), flow (laid out from nodes and edges) and sequence-track. Figures and images share one Figure N. sequence. A try question may show a figure; answering by the figure is M6.6. A figure whose data fails the browser\u2019s own check is never half-drawn: its alt text stands in.\nOne series spends no colour beyond the categorical palette S16 uses; settled spends none.'],
 ];
 const STUDIO = [

@@ -1,6 +1,6 @@
 """The first operator (M4.3 spec, M4A.1): an operator invite, its link printed, nothing mailed.
 
-The first operator signs up through the same invite path as everyone after them.
+The first operator signs up as anyone does, then accepts the invite (M8.1 D3).
 """
 
 from typing import Any
@@ -21,7 +21,7 @@ class Command(BaseCommand):
         try:
             invite, token = mint(options["email"], Role.OPERATOR, by=None)
         except AlreadyAMember as member:
-            raise CommandError(f"{member} already has an account") from member
+            raise CommandError(f"{member} already holds a Studio role") from member
         self.stdout.write(
             f"Invited {invite.email} as operator, until {invite.expires_at:%Y-%m-%d}."
         )

@@ -86,7 +86,7 @@ HEADLESS_ONLY = True
 HEADLESS_ADAPTER = "code_api.accounts.adapter.HeadlessAdapter"
 HEADLESS_CLIENTS = ("browser",)
 HEADLESS_FRONTEND_URLS = {
-    "account_signup": f"{ENV.web_origin}/join",
+    "account_signup": f"{ENV.web_origin}/sign-up",
     "account_reset_password": f"{ENV.web_origin}/reset-password",
     "account_reset_password_from_key": f"{ENV.web_origin}/reset-password/{{key}}",
     "account_confirm_email": f"{ENV.web_origin}/verify-email/{{key}}",
@@ -105,7 +105,12 @@ SOCIALACCOUNT_ADAPTER = "code_api.accounts.adapter.SocialAccountAdapter"
 # GitHub never signs a person into an existing account by matching its email: only a linked
 # GitHub account signs in (M4A.2).
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
-ACCOUNT_EMAIL_VERIFICATION = "none"
+# Every account verifies its address (M8.1 D1): a mailed 6-digit code, or GitHub's verified one.
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
+ACCOUNT_SIGNUP_FORM_CLASS = "code_api.accounts.forms.SignupForm"
+# nginx appends the address it saw; allauth's rate limits key on it (as #501 did for requests).
+ALLAUTH_TRUSTED_PROXY_COUNT = ENV.trusted_proxy_count
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*"]
@@ -178,5 +183,10 @@ CELERY_BEAT_SCHEDULE = {
     "studio-follow-main": {
         "task": "code_api.studio.tasks.follow_main",
         "schedule": FOLLOW_SECONDS,
+    },
+    # Accounts unverified for seven days are deleted, once a day (M8.1 D1).
+    "accounts-prune-unverified": {
+        "task": "code_api.accounts.tasks.prune_unverified",
+        "schedule": 24 * 60 * 60,
     },
 }

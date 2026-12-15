@@ -55,7 +55,7 @@ describe("SignInPage", () => {
     page();
     expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
       "href",
-      "/join",
+      "/sign-up",
     );
     expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute(
       "href",

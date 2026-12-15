@@ -1,5 +1,6 @@
-// The account menu of the AccountMenu board, trimmed to what exists (M4S.1): who you are, Open
-// Studio for the team, Sign out. Knowledge, routes, problems and theme arrive with their phases.
+// The account menu of the AccountMenu board, trimmed to what exists (M4S.1): who you are, your
+// Account (M8.1), Open Studio for the team, Sign out. Knowledge, routes, problems and theme arrive
+// with their phases.
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { signOut } from "../api/auth";
@@ -24,6 +25,9 @@ export function AccountMenu({ user, onClose }: { user: MemberOut; onClose: () =>
         <span className="text-[14px] font-semibold">{user.name || user.email}</span>
         {user.name !== "" && <span className="text-[12.5px] text-ink-3">{user.email}</span>}
       </div>
+      <Link role="menuitem" to="/account" onClick={onClose} className={ITEM}>
+        Account
+      </Link>
       {user.role !== "" && (
         <Link role="menuitem" to="/studio" onClick={onClose} className={ITEM}>
           Open Studio

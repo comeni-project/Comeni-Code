@@ -1,12 +1,9 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { leave } from "../layout/leave";
 import { answering, renderAt, SIGNED_OUT, signedInAs } from "../test-kit";
 import { JoinPage } from "./JoinPage";
-
-vi.mock("../layout/leave", () => ({ leave: vi.fn() }));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -16,83 +13,62 @@ const routes = (
     <Route path="/join/:token" element={<JoinPage />} />
   </>
 );
-const INVITE = { body: { email: "new@example.org", role: "author" } };
+const INVITE = { body: { email: "ada@example.org", role: "author" } };
+const LEARNER = signedInAs("", "Ada");
 
 describe("JoinPage", () => {
-  it("says learner accounts are coming, without an invite", () => {
+  it("leads to sign-up without an invite", async () => {
     answering({ "GET /api/me": SIGNED_OUT });
     renderAt("/join", routes);
-    expect(
-      screen.getByRole("heading", { name: "Learner accounts are coming" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("where")).toHaveTextContent("/sign-up");
   });
 
-  it("creates the account with the invite's address and lands in Studio", async () => {
+  it("accepts for the account signed in with the invite's address, and lands in Studio", async () => {
     const fake = answering({
-      "GET /api/me": SIGNED_OUT,
+      "GET /api/me": LEARNER,
       "GET /api/invites/tok": INVITE,
-      "POST /api/invites/tok/accept": INVITE,
-      "POST /_allauth/browser/v1/auth/signup": { body: { status: 200 } },
+      "POST /api/invites/tok/accept": signedInAs("author"),
     });
     renderAt("/join/tok", routes);
-    expect(await screen.findByLabelText("Email")).toHaveValue("new@example.org");
-    await userEvent.type(screen.getByLabelText("Password"), "a long password");
-    await userEvent.click(screen.getByRole("button", { name: "Create your account" }));
+    expect(await screen.findByText(/Accepting adds the author role/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(await screen.findByTestId("where")).toHaveTextContent("/studio");
-    const order = fake.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${url}`);
-    expect(order.indexOf("POST /api/invites/tok/accept")).toBeLessThan(
-      order.indexOf("POST /_allauth/browser/v1/auth/signup"),
+    expect(fake).toHaveBeenCalledWith(
+      "/api/invites/tok/accept",
+      expect.objectContaining({ method: "POST" }),
     );
   });
 
-  it("shows allauth's sentence about the address (#234)", async () => {
+  it("matches the invite's address whatever its case", async () => {
     answering({
-      "GET /api/me": SIGNED_OUT,
-      "GET /api/invites/tok": INVITE,
-      "POST /api/invites/tok/accept": INVITE,
-      "POST /_allauth/browser/v1/auth/signup": {
-        status: 400,
-        body: {
-          status: 400,
-          errors: [{ message: "A user is already registered with this email.", param: "email" }],
-        },
-      },
+      "GET /api/me": LEARNER,
+      "GET /api/invites/tok": { body: { email: "Ada@Example.org", role: "author" } },
     });
     renderAt("/join/tok", routes);
-    await userEvent.type(await screen.findByLabelText("Password"), "a long password");
-    await userEvent.click(screen.getByRole("button", { name: "Create your account" }));
-    expect(
-      await screen.findByText("A user is already registered with this email."),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Accept" })).toBeInTheDocument();
   });
 
-  it("speaks of providers only when there are some", async () => {
+  it("offers sign-out to an account with another address", async () => {
     answering({
-      "GET /api/me": SIGNED_OUT,
-      "GET /api/invites/tok": INVITE,
-      "GET /_allauth/browser/v1/config": { body: { data: {} } },
+      "GET /api/me": LEARNER,
+      "GET /api/invites/tok": { body: { email: "grace@example.org", role: "author" } },
     });
     renderAt("/join/tok", routes);
-    await screen.findByLabelText("Password");
-    expect(screen.queryByText(/With a provider/)).toBeNull();
+    expect(await screen.findByText(/This invite is for another address/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
   });
 
-  it("asks a signed-in member to sign out first, and comes back to the invite", async () => {
-    const fake = answering({
-      "GET /api/me": signedInAs("operator"),
-      "GET /api/invites/tok": INVITE,
-      "DELETE /_allauth/browser/v1/auth/session": { status: 401, body: { status: 401 } },
-    });
+  it("sends a signed-out visitor to sign in or sign up, and back to the invite", async () => {
+    answering({ "GET /api/me": SIGNED_OUT, "GET /api/invites/tok": INVITE });
     renderAt("/join/tok", routes);
-    expect(
-      await screen.findByText(
-        "You’re signed in as ada@example.org. Sign out to accept this invite.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Password")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    await waitFor(() => expect(leave).toHaveBeenCalledWith("/join/tok"));
-    expect(fake.mock.calls.some(([url]) => url.endsWith("/accept"))).toBe(false);
+    const back = encodeURIComponent("/join/tok");
+    const signIns = await screen.findAllByRole("link", { name: "Sign in" });
+    for (const link of signIns) expect(link).toHaveAttribute("href", `/sign-in?next=${back}`);
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      `/sign-up?next=${back}`,
+    );
   });
 
   it("shows the API's sentence for a spent invite", async () => {
@@ -109,9 +85,9 @@ describe("JoinPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("does not sign up when the invite was spent meanwhile", async () => {
-    const fake = answering({
-      "GET /api/me": SIGNED_OUT,
+  it("shows the API's sentence when accepting is refused", async () => {
+    answering({
+      "GET /api/me": LEARNER,
       "GET /api/invites/tok": INVITE,
       "POST /api/invites/tok/accept": {
         status: 410,
@@ -119,9 +95,7 @@ describe("JoinPage", () => {
       },
     });
     renderAt("/join/tok", routes);
-    await userEvent.type(await screen.findByLabelText("Password"), "a long password");
-    await userEvent.click(screen.getByRole("button", { name: "Create your account" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Accept" }));
     expect(await screen.findByText("This invite has been used already.")).toBeInTheDocument();
-    expect(fake.mock.calls.some(([url]) => url.endsWith("/auth/signup"))).toBe(false);
   });
 });

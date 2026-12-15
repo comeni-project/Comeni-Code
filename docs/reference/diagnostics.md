@@ -2042,13 +2042,13 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** An invite is single-use, so a forwarded link cannot make a second account (M4A.2).
 
-#### CA0107 — the address already has an account
+#### CA0107 — the address's account already holds a Studio role
 
 *Refuses.*
 
-**Fix.** Change the member's role on the team instead of inviting them.
+**Fix.** Change the member's role on the Team page instead of inviting them.
 
-**Why.** One person has one account and one role (M4A.1); an invite makes a new account.
+**Why.** One person has one account and one role (M4A.1). Since M8.1 an invite grants a role to an account without one (a learner); a member's role is changed, not granted twice.
 
 #### CA0108 — the change would leave Studio without an active operator
 
@@ -2073,6 +2073,38 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Accept the invite from Code's own page, which sends the token from its csrftoken cookie.
 
 **Why.** Accepting changes the session, so a third-party page must not be able to do it on a visitor's behalf (#163).
+
+#### CA0111 — accepting an invite needs a signed-in account
+
+*Refuses.*
+
+**Fix.** Sign in, or create an account, with the address the invite was sent to, then accept.
+
+**Why.** An invite grants its role to an account (M8.1 D3); it no longer creates one.
+
+#### CA0112 — the invite is for another address
+
+*Refuses.*
+
+**Fix.** Sign out, then sign in or create an account with the address the invite was sent to.
+
+**Why.** Only the account that verified the invite's address may take its role (M8.1 D3), so a forwarded link grants nothing.
+
+#### CA0113 — deleting an account needs a recent sign-in
+
+*Refuses.*
+
+**Fix.** Sign in again with your password, then delete the account within a few minutes.
+
+**Why.** Deleting cannot be undone (M8.1 D4), so a session left open on a shared computer must not be enough to do it.
+
+#### CA0114 — confirming 13 or older needs the CSRF token
+
+*Refuses.*
+
+**Fix.** Tick the box on Code's own sign-up page, which sends the token from its csrftoken cookie.
+
+**Why.** The confirmation is kept in the session until GitHub's sign-up reads it (M8.1 D2), so a third-party page must not be able to set it on a visitor's behalf.
 
 ### CA0200–CA0299 · drafts
 

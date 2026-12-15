@@ -46,6 +46,8 @@ class Env(BaseSettings):
     github_client_id: str | None = None
     github_client_secret: SecretStr | None = None
     # Mail goes to the console unless an SMTP host is set.
+    # The proxies in front of the API, so allauth's rate limits key on the client (M8.1 D1).
+    trusted_proxy_count: int = 1
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str = ""
