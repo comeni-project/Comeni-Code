@@ -12,11 +12,13 @@ import { useNode, useRoute } from "../api/queries";
 import type { NodeOut } from "../api/schema";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { useEvidence, useKnown } from "../learner/useEvidence";
 import { useRouteParams, withRoute } from "../url";
 import { type Around, Aside, aroundCount } from "./Aside";
 import { Body } from "./Body";
 import { headingsOf } from "./body";
 import { FirstSteps } from "./FirstSteps";
+import { Known } from "./Known";
 import { LearnIt } from "./LearnIt";
 import { imageUrl } from "./Picture";
 import { RouteStrip } from "./RouteStrip";
@@ -79,7 +81,17 @@ function Contents({ sections }: { sections: { id: string; text: string }[] }) {
   );
 }
 
-function Needs({ node, goals, known }: { node: NodeOut; goals: string[]; known: string[] }) {
+function Needs({
+  node,
+  goals,
+  known,
+  held,
+}: {
+  node: NodeOut;
+  goals: string[];
+  known: string[];
+  held: string[];
+}) {
   if (node.needs.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -94,7 +106,7 @@ function Needs({ node, goals, known }: { node: NodeOut; goals: string[]; known: 
               title={need.reason}
               className="inline-flex items-center gap-1.5 rounded-pill border border-border-2 bg-surface px-[11px] py-1 text-[13px] hover:border-sel"
             >
-              {known.includes(need.id) ? (
+              {held.includes(need.id) ? (
                 <svg width="12" height="12" viewBox="0 0 12 12" role="img" aria-label="known">
                   <path
                     d="M2 6.5l2.5 2.5 5.5-6"
@@ -142,8 +154,19 @@ function useRail(): [boolean, () => void] {
   return [open, toggle];
 }
 
-function Page({ node, goals, known }: { node: NodeOut; goals: string[]; known: string[] }) {
+function Page({
+  node,
+  goals,
+  known,
+  held,
+}: {
+  node: NodeOut;
+  goals: string[];
+  known: string[];
+  held: string[];
+}) {
   const [open, toggle] = useRail();
+  const { append } = useEvidence();
   const around: Around = {
     deeper: node.goes_deeper,
     related: node.related,
@@ -191,7 +214,7 @@ function Page({ node, goals, known }: { node: NodeOut; goals: string[]; known: s
           </span>
           <p className="mt-1.5 text-[17px] leading-[1.45] font-medium">{node.claim}</p>
         </section>
-        <Needs node={node} goals={goals} known={known} />
+        <Needs node={node} goals={goals} known={known} held={held} />
         <LearnIt resources={node.resources} />
         <Body
           blocks={node.blocks}
@@ -203,7 +226,9 @@ function Page({ node, goals, known }: { node: NodeOut; goals: string[]; known: s
               ? { shown: node.problem, live: { node: node.id, version: node.problem.version } }
               : undefined
           }
+          onEvent={(event) => append(node.id, event)}
         />
+        <Known node={node} />
       </article>
       <Aside around={around} goals={goals} known={known} open={open} onToggle={toggle} />
     </main>
@@ -212,10 +237,12 @@ function Page({ node, goals, known }: { node: NodeOut; goals: string[]; known: s
 
 export function NodePage() {
   const { id = "" } = useParams();
+  // `known` is the URL's, which links carry; `held` adds what the learner's evidence says.
   const { goals, known } = useRouteParams();
+  const held = useKnown(known);
   const node = useNode(id);
   // The Route page's own question, so a node opened from the map reuses the route it drew.
-  const route = useRoute(goals, known);
+  const route = useRoute(goals, held);
 
   // What comes after this stop, in the order the weaver gave (M3P6.2).
   const stops = route.data?.stops ?? [];
@@ -258,7 +285,7 @@ export function NodePage() {
       node.data.level === FIRST_STEPS ? (
         <FirstSteps node={node.data} goals={goals} known={known} next={nextStop} />
       ) : (
-        <Page node={node.data} goals={goals} known={known} />
+        <Page node={node.data} goals={goals} known={known} held={held} />
       )}
     </div>
   );

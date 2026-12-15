@@ -3,8 +3,10 @@
 // KaTeX, a worked example as a titled panel (M6MX.4), an image and a figure, numbered in one
 // sequence (M6IM.5, M6FG.6). A kind it
 // does not know yet draws nothing.
+
 import type { FigureOut, QuestionOut } from "../api/schema";
 import { Figure } from "../figures/Figure";
+import type { Event } from "../learner/log";
 import type { Block } from "./body";
 import { Callout } from "./Callout";
 import { Example } from "./Example";
@@ -22,6 +24,7 @@ export function Body({
   pictures,
   figures = [],
   problem,
+  onEvent,
 }: {
   blocks: Block[];
   questions: QuestionOut[];
@@ -32,6 +35,8 @@ export function Body({
   figures?: FigureOut[];
   /** The node's problem, drawn at its block; `live` only on a learner's page (M6LP.5). */
   problem?: { shown: ProblemShown; live?: ProblemLive } | undefined;
+  /** Each answer and reveal, for the evidence log (M8.2 D1); a learner's page passes it. */
+  onEvent?: ((event: Event) => void) | undefined;
 }) {
   const drawn = new Map(figures.map((figure) => [figure.stem, figure]));
   const byId = new Map(questions.map((question) => [question.id, question]));
@@ -127,7 +132,13 @@ export function Body({
         if (block.kind === "problem") {
           if (problem === undefined) return null;
           return (
-            <Problem key="problem" problem={problem.shown} live={problem.live} named={named} />
+            <Problem
+              key="problem"
+              problem={problem.shown}
+              live={problem.live}
+              named={named}
+              onEvent={onEvent}
+            />
           );
         }
         if (block.kind !== "try") return null; // a kind this page does not draw yet
@@ -142,6 +153,7 @@ export function Body({
             big={big}
             figure={question.figure ? drawn.get(question.figure) : undefined}
             figures={figures}
+            onEvent={onEvent}
           />
         );
       })}

@@ -9,6 +9,7 @@ import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { useKnown } from "../learner/useEvidence";
 import { shownLevel, shownStops, shownTime } from "../start/format";
 import { useRouteParams } from "../url";
 import { RouteWords } from "./ConnectingWords";
@@ -96,7 +97,9 @@ function Legend() {
 
 export function RoutePage() {
   const [params, setParams] = useSearchParams();
-  const { goals, known } = useRouteParams();
+  const { goals, known: urlKnown } = useRouteParams();
+  // The URL's known and what the learner's evidence adds (M8.2 D2).
+  const known = useKnown(urlKnown);
   const selected = params.get("stop");
   const view = params.get("view") === "list" ? "list" : "map";
   const query = useRoute(goals, known);

@@ -2,12 +2,14 @@
 // Return, the sample the kit computed, hints one at a time, and, on a learner's page only, a dataset
 // made for this browser and one answer the server checks. Nothing about the learner is kept: after a
 // reload the problem is unanswered again.
+
 import { useQueryClient } from "@tanstack/react-query";
 import { type ChangeEvent, useId, useState } from "react";
 import { ApiUnreachable, sentenceOf } from "../api/client";
 import { ANSWER_BYTES, browserSeed, fetchDataset, sendAnswer, tooLong } from "../api/problem";
 import { queryKeys } from "../api/queries";
 import type { AnswerOut, CalloutBlockOut, LearnerProblemOut } from "../api/schema";
+import { type Event, PROBLEM } from "../learner/log";
 import { componentsFor, Prose } from "./prose";
 import { RUNGS } from "./rungs";
 import { Tag } from "./tags";
@@ -37,10 +39,13 @@ export function Problem({
   problem,
   live,
   named = new Map(),
+  onEvent,
 }: {
   problem: ProblemShown;
   live?: ProblemLive | undefined;
   named?: Map<string, NamedCallout>;
+  /** The kit's verdict, for the evidence log (M8.2 D1). */
+  onEvent?: ((event: Event) => void) | undefined;
 }) {
   const heading = useId();
   const components = componentsFor(false);
@@ -75,7 +80,7 @@ export function Problem({
           </span>
         </div>
       ) : (
-        <Answering problem={problem} live={live} named={named} />
+        <Answering problem={problem} live={live} named={named} hints={hints} onEvent={onEvent} />
       )}
     </section>
   );
@@ -135,10 +140,14 @@ function Answering({
   problem,
   live,
   named,
+  hints,
+  onEvent,
 }: {
   problem: ProblemShown;
   live: ProblemLive;
   named: Map<string, NamedCallout>;
+  hints: number;
+  onEvent: ((event: Event) => void) | undefined;
 }) {
   const client = useQueryClient();
   const field = useId();
@@ -197,7 +206,9 @@ function Answering({
     }
     setSending(true);
     try {
-      setFound(await sendAnswer(live.node, { seed, version: live.version, answer }));
+      const verdict = await sendAnswer(live.node, { seed, version: live.version, answer });
+      setFound(verdict);
+      onEvent?.({ kind: "answer", check: PROBLEM, right: verdict.right, hints });
     } catch (error) {
       setFound(null);
       failed(error);

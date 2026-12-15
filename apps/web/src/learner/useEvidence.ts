@@ -124,3 +124,13 @@ export async function signOutAfterSending(owner: string | null): Promise<void> {
 export async function forgetAccount(owner: string): Promise<void> {
   await (await learnerStore()).forget(owner);
 }
+
+/** What a page treats as known: the URL's, then what the log adds, so shared links keep working.
+ * Links a page writes carry only the URL's own (M8.2 D2). */
+export function useKnown(urlKnown: readonly string[]): string[] {
+  const { known } = useEvidence();
+  return useMemo(
+    () => [...urlKnown, ...[...known].filter((id) => !urlKnown.includes(id)).sort()],
+    [urlKnown, known],
+  );
+}

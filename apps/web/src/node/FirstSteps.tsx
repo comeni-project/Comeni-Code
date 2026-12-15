@@ -7,10 +7,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import type { NodeOut, ResourceOut, StopOut } from "../api/schema";
+import { useEvidence } from "../learner/useEvidence";
 import { withRoute } from "../url";
 import { Body } from "./Body";
 import { splitReading } from "./body";
 import { playerSrc } from "./embed";
+import { Known } from "./Known";
 import { imageUrl } from "./Picture";
 import { LevelTag } from "./tags";
 
@@ -115,6 +117,7 @@ export function FirstSteps({
   next: StopOut | undefined;
 }) {
   const { blocks, reading } = splitReading(node.blocks);
+  const { append } = useEvidence();
   const video = node.resources.find(
     (resource) => resource.display === "embed" && resource.video !== null,
   );
@@ -148,7 +151,10 @@ export function FirstSteps({
               ? { shown: node.problem, live: { node: node.id, version: node.problem.version } }
               : undefined
           }
+          onEvent={(event) => append(node.id, event)}
         />
+
+        <Known node={node} big />
 
         {next !== undefined ? <Next stop={next} goals={goals} known={known} /> : null}
 
