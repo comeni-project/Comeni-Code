@@ -36,7 +36,7 @@ first; this plan names files, signatures and tests, not the reasons.
 
 1. **IndexedDB unavailable** (private window, `indexedDB.open` throws or errors): pages still mark
    and show *known* for the tab. Test in Task 6.
-2. **Two tabs open**: an answer in one shows as known in the other without a reload. Test in Task 6
+2. **Two tabs open**: an answer in one shows as known in the other without a reload. Test in Task 7
    (BroadcastChannel message invalidates the other client's cache).
 3. **A resend after a timeout** (server stored the batch, browser never saw the 200): nothing is
    duplicated and the browser marks them sent next time. Test in Task 3 and Task 7.
