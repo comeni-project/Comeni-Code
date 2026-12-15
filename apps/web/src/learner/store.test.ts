@@ -84,6 +84,17 @@ describe.each([
     expect(await store.owned("grace")).toHaveLength(1);
   });
 
+  it("forgets how far other owners had fetched when their sent entries go", async () => {
+    const store = await open();
+    await store.setSeen("ada", 5);
+    await store.setSeen("grace", 7);
+    await store.dropSent("grace");
+    expect(await store.seen("ada")).toBe(0);
+    expect(await store.seen("grace")).toBe(7);
+    await store.forget("grace");
+    expect(await store.seen("grace")).toBe(0);
+  });
+
   it("keeps the last seq seen per owner, 0 at first", async () => {
     const store = await open();
     expect(await store.seen("ada")).toBe(0);

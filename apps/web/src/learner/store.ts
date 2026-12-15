@@ -15,9 +15,10 @@ export interface Store {
   markSent(ids: readonly string[]): Promise<void>;
   /** The signed-out entries become `owner`'s. */
   adopt(owner: string): Promise<void>;
-  /** Delete every sent entry not owned by `except`: the server holds them. */
+  /** Delete every sent entry not owned by `except`: the server holds them. Each other owner's
+   * seen goes back to 0, so its next sign-in fetches its log again. */
   dropSent(except: string | null): Promise<void>;
-  /** Delete every entry of `owner`. */
+  /** Delete every entry of `owner`, and how far it had fetched. */
   forget(owner: string): Promise<void>;
   /** The last seq fetched for `owner`; 0 before any. */
   seen(owner: string): Promise<number>;
@@ -59,9 +60,11 @@ export function memoryStore(): Store {
     },
     async dropSent(except) {
       where((entry) => !entry.sent || entry.owner === except);
+      for (const owner of [...seen.keys()]) if (owner !== except) seen.delete(owner);
     },
     async forget(owner) {
       where((entry) => entry.owner !== owner);
+      seen.delete(owner);
     },
     async seen(owner) {
       return seen.get(owner) ?? 0;
@@ -120,6 +123,15 @@ function indexedStore(db: IDBDatabase): Store {
     }
     await finished(transaction);
   }
+  // Delete the seen marks the test picks.
+  async function forgetSeen(pick: (key: string) => boolean) {
+    const transaction = db.transaction(META, "readwrite");
+    const meta = transaction.objectStore(META);
+    for (const key of await done(meta.getAllKeys())) {
+      if (typeof key === "string" && key.startsWith("seen:") && pick(key)) meta.delete(key);
+    }
+    await finished(transaction);
+  }
   return {
     async add(list) {
       const transaction = db.transaction(ENTRIES, "readwrite");
@@ -149,9 +161,11 @@ function indexedStore(db: IDBDatabase): Store {
     async dropSent(except) {
       const kept = except ?? NOBODY;
       await each((row) => (row.sent && row.owner !== kept ? "delete" : "keep"));
+      await forgetSeen((key) => key !== `seen:${except}`);
     },
     async forget(owner) {
       await each(() => "delete", owner);
+      await forgetSeen((key) => key === `seen:${owner}`);
     },
     async seen(owner) {
       const store = db.transaction(META).objectStore(META);

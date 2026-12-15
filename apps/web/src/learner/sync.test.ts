@@ -146,6 +146,28 @@ describe("reconcile", () => {
   });
 });
 
+describe("signing out and back in (final review)", () => {
+  it("brings the account's log back on the same browser", async () => {
+    const store = memoryStore();
+    const elsewhere = [entry(), entry(), entry()];
+    const { api } = server(elsewhere);
+    await reconcile(store, "ada", 3, api);
+    await reconcile(store, null, null, api); // signed out: the sent entries go
+    expect(await store.owned("ada")).toEqual([]);
+    await reconcile(store, "ada", 3, api); // the server is no newer than before
+    expect(ids(await store.owned("ada"))).toEqual(ids(elsewhere));
+  });
+
+  it("brings it back after another account signed in here", async () => {
+    const store = memoryStore();
+    const ada = server([entry(), entry()]);
+    await reconcile(store, "ada", 2, ada.api);
+    await reconcile(store, "grace", null, server().api);
+    await reconcile(store, "ada", 2, ada.api);
+    expect(await store.owned("ada")).toHaveLength(2);
+  });
+});
+
 describe("flush", () => {
   it("answers whether everything went up", async () => {
     const store: Store = memoryStore();
