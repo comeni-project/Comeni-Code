@@ -722,6 +722,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** An option is drawn as what it holds; one that holds both would be read two ways (M6FA.3).
 
+#### CS0340 — a node has no try questions
+
+*Warns; never blocks.*
+
+**Fix.** Add a try question; until then learners can mark the node known only on their own word.
+
+**Why.** A node becomes known when its try questions and problem are answered right; with none, the page offers "I've got this" instead, and the learner's own word is all the evidence there is (M8.2 D2, D6). A warning: a node may land before its questions are written.
+
 ### CS0400–CS0499 · body
 
 #### CS0401 — body.md is empty

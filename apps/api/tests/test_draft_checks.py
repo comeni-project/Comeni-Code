@@ -81,7 +81,8 @@ def exam_question(n: int) -> dict[str, Any]:
 def test_an_untouched_draft_verifies_clean(client: Client) -> None:
     draft = opened(client, {"node_id": "tpm"})
     body = call(client, "get", f"/api/studio/drafts/{draft}/verify").json()
-    assert body == {"clean": True, "problems": []}
+    assert body["clean"] is True
+    assert [p["code"] for p in body["problems"]] == ["CS0340"]  # TPM has no try question
 
 
 def test_a_link_to_a_node_nowhere_is_reported(client: Client) -> None:
@@ -282,3 +283,19 @@ def test_a_warning_fails_one_item_of_one_question(client: Client) -> None:
     assert failed == [(far["id"], "Level within one step of the node's")]
     (item,) = [i for i in _checks_of(body, far["id"]) if not i["passed"]]
     assert "advanced" in item["detail"]
+
+
+def test_verify_advises_cs0340_on_a_node_with_no_try_questions(client: Client) -> None:
+    # TPM holds no try question (M8.2 D6): a warning, so the draft is still clean.
+    draft = opened(client, {"node_id": "tpm"})
+    body = call(client, "get", f"/api/studio/drafts/{draft}/verify").json()
+    assert body["clean"] is True
+    assert [(p["file"], p["line"], p["code"]) for p in body["problems"]] == [
+        ("transcriptomics/tpm/node.yaml", 1, "CS0340")
+    ]
+
+
+def test_a_node_with_try_questions_is_not_advised(client: Client) -> None:
+    draft = opened(client, {"node_id": "de-bruijn-graphs"})
+    body = call(client, "get", f"/api/studio/drafts/{draft}/verify").json()
+    assert "CS0340" not in [p["code"] for p in body["problems"]]

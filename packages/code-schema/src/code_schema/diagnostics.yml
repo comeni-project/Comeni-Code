@@ -1026,6 +1026,18 @@ codes:
     explanation: |
       An option is drawn as what it holds; one that holds both would be read two ways (M6FA.3).
 
+  CS0340:
+    emitted_by: schema
+    concern: questions
+    says: a node has no try questions
+    refuses: false
+    fix: |
+      Add a try question; until then learners can mark the node known only on their own word.
+    explanation: |
+      A node becomes known when its try questions and problem are answered right; with none, the
+      page offers "I've got this" instead, and the learner's own word is all the evidence there is
+      (M8.2 D2, D6). A warning: a node may land before its questions are written.
+
   # ── CS0400–CS0499 · the body ────────────────────────────────────────────────────────────────
 
   CS0401:

@@ -9,8 +9,10 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
+from code_schema.advice import advice
 from code_schema.content import Content, read_content
 from code_schema.diagnostics import BANDS, DIAGNOSTICS, closest
 from code_schema.problems import Problem
@@ -44,6 +46,18 @@ def github_line(problem: Problem) -> str:
     command = "::error" if problem.refuses else "::warning"
     head = f"{command} " + ",".join(properties)
     return f"{head}::{_escape_data(str(problem))}"
+
+
+def advised(content: Content) -> Content:
+    """The content with each node's advice among its problems, in order (M8.2 D6)."""
+    found = [
+        problem
+        for node_id, node in sorted(content.nodes.items())
+        for problem in advice(node, where=f"{content.folders[node_id]}/")
+    ]
+    return replace(
+        content, problems=tuple(sorted([*content.problems, *found], key=Problem.sort_key))
+    )
 
 
 def summary(content: Content) -> str:
@@ -109,7 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not root.is_dir():
         print(f"code-schema: CS0701 no such folder: {root}", file=sys.stderr)
         return 2
-    content = read_content(root)
+    content = advised(read_content(root))
     for problem in content.problems:
         print(github_line(problem) if arguments.format == "github" else str(problem))
     print(summary(content))

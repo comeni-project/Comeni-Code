@@ -30,6 +30,7 @@ from code_api.studio.ai_origins import snapshot as origin_snapshot
 from code_api.studio.log import record
 from code_api.studio.models import LIVE_STATES, Asset, Draft, DraftEvent, Revision
 from code_schema import Level, Node, Problem, parse_node_files
+from code_schema.advice import advice
 from code_schema.edits import without_unplaced_figures
 from code_schema.figures import figure_texts
 from code_schema.graph import graph_problems
@@ -492,6 +493,8 @@ def _checked(draft: Draft) -> tuple[Node | None, list[Problem]]:
         )
         for kind, target in unlanded_links(node, set(indexed), live)
     ]
+    # Advice on what a learner gets, never an error (M8.2 D6).
+    shown += advice(node, where=own)
     return node, sorted([*problems, *shown], key=Problem.sort_key)
 
 

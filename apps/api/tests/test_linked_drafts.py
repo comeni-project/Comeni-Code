@@ -47,7 +47,12 @@ def link(draft: Draft, kind: str, *targets: str, by: User) -> None:
 
 
 def codes(problems: list[Problem]) -> list[str]:
-    return [problem.code for problem in problems]
+    return [problem.code for problem in about_links(problems)]
+
+
+def about_links(problems: list[Problem]) -> list[Problem]:
+    """Without CS0340: these drafts hold no try question, and that advice is not about links."""
+    return [problem for problem in problems if problem.code != "CS0340"]
 
 
 def test_a_link_to_a_live_draft_is_a_warning(ada: User) -> None:
@@ -118,7 +123,7 @@ def test_a_live_draft_of_an_indexed_node_is_just_a_node(ada: User) -> None:
     drafts.open_existing("tpm", by=ada)
     b = new("node-b", ada)
     link(b, "needs", "tpm", by=ada)
-    assert drafts.verify(b) == []
+    assert about_links(drafts.verify(b)) == []
 
 
 def test_a_draft_that_does_not_read_stays_out(ada: User) -> None:
@@ -147,7 +152,7 @@ def test_another_drafts_typo_never_blocks_this_one(ada: User) -> None:
     other = new("other-node", ada)
     link(other, "goes-deeper", "zebra-read", by=ada)
     assert "closest is `zebra-reads`" in " ".join(p.message for p in drafts.verify(other))
-    assert drafts.verify(zebra) == []
+    assert about_links(drafts.verify(zebra)) == []
 
 
 def test_a_draft_that_does_not_read_is_no_target(ada: User) -> None:

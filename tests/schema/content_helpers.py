@@ -29,6 +29,26 @@ def make_node(
     return path
 
 
+# A try question and the body that asks it: a node with one is given no advice (M8.2 D6).
+TRY = """try:
+  - id: kmer-count
+    kind: number
+    ask: How many 5-mers does a 100-base read contain?
+    answer: 96
+    hints:
+      - Every position where a window of width k still fits gives one k-mer.
+    rationale: A read of length L has L − k + 1 k-mers.
+"""
+ASKED = "Prose.\n\n:::{try} kmer-count\n:::\n"
+
+
+def make_asked_node(root: Path, folder: str, *, title: str = "Salmon") -> Path:
+    """A node with a try question, so `code-schema validate` advises nothing about it."""
+    path = make_node(root, folder, title=title, links=TRY)
+    (path / "body.md").write_text(ASKED, encoding="utf-8")
+    return path
+
+
 def link(kind: str, target: str, reason: str = "A reason written for the test.") -> str:
     return f"{kind}:\n  - node: {target}\n    reason: {reason}\n"
 
