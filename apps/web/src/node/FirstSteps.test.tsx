@@ -161,3 +161,15 @@ describe("a First steps node", () => {
     expect(footer).toHaveTextContent("Wikipedia");
   });
 });
+
+describe("a First steps node passed (final review)", () => {
+  it("keeps its own route, so Next stays once the node is known", async () => {
+    const stub = answering();
+    open("/node/dna-and-genes?goal=salmon");
+    await userEvent.click(await screen.findByRole("button", { name: /T \(thymine\)/ }));
+    expect(await screen.findByText("Known")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Next on your route" })).toBeInTheDocument();
+    const routes = stub.mock.calls.map(([url]) => String(url)).filter((u) => u.startsWith("/api/routes?"));
+    expect(routes.some((url) => url.includes("known=dna-and-genes"))).toBe(false);
+  });
+});

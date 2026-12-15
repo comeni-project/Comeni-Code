@@ -6,7 +6,7 @@ import { GoalWords } from "../route/ConnectingWords";
 // What the board also shows — progress, review, the problem, figures, "Not yet reviewed" —
 // needs learner records (T7), problems (M6) or reviewers (M4), and is not drawn.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useNode, useRoute } from "../api/queries";
 import type { NodeOut } from "../api/schema";
@@ -241,8 +241,10 @@ export function NodePage() {
   const { goals, known } = useRouteParams();
   const held = useKnown(known);
   const node = useNode(id);
-  // The Route page's own question, so a node opened from the map reuses the route it drew.
-  const route = useRoute(goals, held);
+  // The route around this node: everything held but the node itself, which stays on its own
+  // route while it is read, so passing it keeps Next (final review).
+  const around = useMemo(() => held.filter((known) => known !== id), [held, id]);
+  const route = useRoute(goals, around);
 
   // What comes after this stop, in the order the weaver gave (M3P6.2).
   const stops = route.data?.stops ?? [];
