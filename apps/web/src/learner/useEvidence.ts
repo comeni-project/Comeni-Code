@@ -27,11 +27,17 @@ function channel(): BroadcastChannel | null {
   return typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
 }
 
-/** Whoever is signed in now; undefined while /api/me is still asked. */
-function useOwner(): string | null | undefined {
-  const me = useMe();
-  if (me.isPending) return undefined;
+type Me = ReturnType<typeof useMe>;
+
+/** Whoever is signed in now; undefined while /api/me is asked, or when it failed: an unanswered
+ * question is not "signed out", which would drop an account's entries here (final review). */
+function ownerOf(me: Me): string | null | undefined {
+  if (me.isPending || me.isError) return undefined;
   return me.data?.user?.public_id ?? null;
+}
+
+function useOwner(): string | null | undefined {
+  return ownerOf(useMe());
 }
 
 export function useEvidence(): {
@@ -76,7 +82,7 @@ export function useEvidence(): {
 export function EvidenceSync() {
   const me = useMe();
   const client = useQueryClient();
-  const owner = me.isPending ? undefined : (me.data?.user?.public_id ?? null);
+  const owner = ownerOf(me);
   const serverSeq = me.data?.evidence_seq ?? null;
 
   useEffect(() => {

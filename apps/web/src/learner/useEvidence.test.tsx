@@ -87,6 +87,19 @@ function OtherKnown() {
   return <>{[...useEvidence().known].join(",")}</>;
 }
 
+describe("when /api/me fails (final review)", () => {
+  it("is not taken for signed out: the account's entries stay and nothing is adopted", async () => {
+    const store = await learnerStore();
+    const sent = { ...entryOf("k-mers", { kind: "known", source: "checks" }), owner: "u-1", sent: true };
+    await store.add([sent]);
+    answering({ "GET /api/me": { status: 503, body: {} } });
+    mounted();
+    await new Promise((settle) => setTimeout(settle, 300));
+    expect(await store.owned("u-1")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "mark" })).not.toBeNull();
+  });
+});
+
 describe("signOutAfterSending", () => {
   it("sends the unsent entries before signing out", async () => {
     const store = await learnerStore();
