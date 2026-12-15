@@ -595,6 +595,20 @@
         "title": "AssistantTurnOut",
         "type": "object"
       },
+      "BatchIn": {
+        "properties": {
+          "entries": {
+            "items": {},
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "BatchIn",
+        "type": "object"
+      },
       "BlockIn": {
         "description": "A block as the node's JSON shows it: `text` (markdown), `try` (question), `callout`\n(callout, title, markdown), `sequence` (letters), `math` (tex) or `example` (title,\nmarkdown).",
         "properties": {
@@ -3821,6 +3835,35 @@
         "title": "OptionOut",
         "type": "object"
       },
+      "PageOut": {
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "entries",
+          "next"
+        ],
+        "title": "PageOut",
+        "type": "object"
+      },
       "PartScore": {
         "additionalProperties": false,
         "properties": {
@@ -6781,6 +6824,26 @@
         "title": "StopOut",
         "type": "object"
       },
+      "StoredOut": {
+        "properties": {
+          "seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seq"
+          }
+        },
+        "required": [
+          "seq"
+        ],
+        "title": "StoredOut",
+        "type": "object"
+      },
       "StubMapping": {
         "properties": {
           "action": {
@@ -8151,6 +8214,99 @@
         "summary": "Delete",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/account/evidence": {
+      "get": {
+        "operationId": "code_api_learning_evidence_api_fetch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Fetch",
+        "tags": [
+          "learning"
+        ]
+      },
+      "post": {
+        "operationId": "code_api_learning_evidence_api_send",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Send",
+        "tags": [
+          "learning"
         ]
       }
     },

@@ -26,6 +26,7 @@ export interface ApiSchemas {
   AssistantSessionOut: AssistantSessionOut;
   AssistantTurnIn: AssistantTurnIn;
   AssistantTurnOut: AssistantTurnOut;
+  BatchIn: BatchIn;
   BlockIn: BlockIn;
   BuildOut: BuildOut;
   BulkIn: BulkIn;
@@ -101,6 +102,7 @@ export interface ApiSchemas {
   OpenIn: OpenIn;
   OptionIn: OptionIn;
   OptionOut: OptionOut;
+  PageOut: PageOut;
   PartScore: PartScore;
   PendingInviteOut: PendingInviteOut;
   PersonUsageOut: PersonUsageOut;
@@ -162,6 +164,7 @@ export interface ApiSchemas {
   SpanOut: SpanOut;
   StartWorkIn: StartWorkIn;
   StopOut: StopOut;
+  StoredOut: StoredOut;
   StubMapping: StubMapping;
   StubProposal: StubProposal;
   StudioExamQuestionOut: StudioExamQuestionOut;
@@ -686,6 +689,9 @@ export interface AssistantTurnOut {
 export interface AssistantTurnIn {
   request_id: string;
   text: string;
+}
+export interface BatchIn {
+  entries: unknown[];
 }
 /**
  * A block as the node's JSON shows it: `text` (markdown), `try` (question), `callout`
@@ -1261,6 +1267,12 @@ export interface ProviderOut {
 export interface OpenIn {
   new?: NewNodeIn | null;
   node_id: string;
+}
+export interface PageOut {
+  entries: {
+    [k: string]: unknown;
+  }[];
+  next: number | null;
 }
 export interface PartScore {
   reason: string;
@@ -1925,6 +1937,9 @@ export interface StartWorkIn {
   node_id: string;
   region: string;
   version: number;
+}
+export interface StoredOut {
+  seq: number | null;
 }
 export interface SubmitIn {
   revision: number;

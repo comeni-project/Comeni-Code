@@ -2801,6 +2801,29 @@ codes:
       The confirmation is kept in the session until GitHub's sign-up reads it (M8.1 D2), so a
       third-party page must not be able to set it on a visitor's behalf.
 
+  CA0115:
+    emitted_by: api
+    concern: accounts
+    says: an evidence batch is too long or holds an entry that is not evidence
+    refuses: true
+    fix: |
+      Send at most 100 entries, each in a version and kind the server reads; the detail names the
+      first entry refused. Nothing in the batch was kept, so send it again once it is fixed.
+    explanation: |
+      A batch is all or nothing, so a browser can mark exactly what was acknowledged as sent
+      (M8.2 D4, D5). Entries are checked per version and kind; the node need not be in the index.
+
+  CA0116:
+    emitted_by: api
+    concern: accounts
+    says: an account sent more than 60 evidence batches in a minute
+    refuses: true
+    fix: |
+      Wait a minute and send again; the browser keeps what it has not sent.
+    explanation: |
+      The browser sends a batch two seconds after the last answer, when the page is hidden and at
+      sign-in (M8.2 D5), far fewer than 60 a minute; more is a loop or a script.
+
   # ── CA0200–CA0299 · drafts ──────────────────────────────────────────────────────────────────
 
   CA0201:

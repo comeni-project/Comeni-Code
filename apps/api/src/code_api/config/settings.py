@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "code_api.content",
     "code_api.studio",
     "code_api.ai",
+    "code_api.learning",
 ]
 
 MIDDLEWARE = [

@@ -2114,6 +2114,22 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** The confirmation is kept in the session until GitHub's sign-up reads it (M8.1 D2), so a third-party page must not be able to set it on a visitor's behalf.
 
+#### CA0115 — an evidence batch is too long or holds an entry that is not evidence
+
+*Refuses.*
+
+**Fix.** Send at most 100 entries, each in a version and kind the server reads; the detail names the first entry refused. Nothing in the batch was kept, so send it again once it is fixed.
+
+**Why.** A batch is all or nothing, so a browser can mark exactly what was acknowledged as sent (M8.2 D4, D5). Entries are checked per version and kind; the node need not be in the index.
+
+#### CA0116 — an account sent more than 60 evidence batches in a minute
+
+*Refuses.*
+
+**Fix.** Wait a minute and send again; the browser keeps what it has not sent.
+
+**Why.** The browser sends a batch two seconds after the last answer, when the page is hidden and at sign-in (M8.2 D5), far fewer than 60 a minute; more is a loop or a script.
+
 ### CA0200–CA0299 · drafts
 
 #### CA0201 — no draft, or no open draft, has this id
