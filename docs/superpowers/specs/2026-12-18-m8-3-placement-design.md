@@ -1,7 +1,8 @@
 # M8.3 — Placement (L2)
 
-Part of M8 (#523, this part #526). **Approved by the operator, 2026-12-18**, with the two
-calls marked *my call*.
+Part of M8 (#523, this part #526). **Approved by the operator, 2026-12-18**, then revised
+the same day on their review of the boards: one question could not settle a topic, and the screens
+said too much (P2, P3, P6).
 
 ## Why
 
@@ -12,14 +13,15 @@ the learner shows they know.
 
 ## Goals
 
-- From Start or the Route page, a learner answers **at most one question per stop** and the route
-  shortens as they answer.
-- A stop is dropped **only by a right answer**. "I don't know this yet" keeps it.
-- **"You told us"** changes which questions come first, and never marks a node known.
+- From Start or the Route page, a learner answers a few questions and the route shortens as they
+  answer.
+- A stop is dropped **only by two right answers**. "I don't know" keeps it.
+- **What they say they already know** changes which questions come first, and never marks a node
+  known.
 - It works signed out, and can be left at any point with everything answered so far kept.
 
-*Done when:* placement on the Salmon fixtures drops known stops, and never marks one from a hint
-alone.
+*Done when:* placement on the Salmon fixtures drops known stops, and never marks one from the
+level they chose alone.
 
 **Non-goals:** testing out of the goal or of a whole route (M8.7), results per node (M8.7), seeded
 questions (M8.6), step backs (M8.4), Home's way in and the placement history (M8.8).
@@ -42,58 +44,59 @@ the learner was not asked about.
    Rejected.
 
 - **Which one:** the pool question this learner has answered least often, by their log, then the
-  first in the pool's order. Taking placement again asks something new.
-- **A stop with no pool is not asked** and stays on the route. The page says so: *no question yet*.
+  first in the pool's order. A topic's next question, and placement taken again, ask something new.
+- **A stop with fewer than three questions is not asked** and stays on the route: settling a topic
+  can take three (P2).
 
-### P2. Which stop is asked next
+### P2. How a stop is settled, and which is asked next
 
-This answers W13's first open question. The stops that can be asked are the route's, without its
-goals and without any stop already settled in this placement.
+**Best of three.** A topic's questions come one after another until it is settled:
 
-- **A right answer** makes that stop known, and the weaver drops it and everything only it needed.
-- **"I don't know this yet", or a wrong answer,** settles that stop and **every stop that needs
-  it**: they stay and are not asked. A *need* is what understanding the claim requires, so someone
-  without *k-mers* is not asked about *Mapping reads to a reference*. Nothing is recorded for the
-  stops not asked.
-- **With no hint, ask from the bottom:** the lowest level first, then the stop with the fewest needs
-  beneath it, then route order.
-- **With a hint** (P3), while any stop at or below the hinted level can be asked, ask the one whose
-  right answer would drop the most. Then carry on from the bottom.
+- **two right answers**: the stop is known, and the weaver drops it and everything only it needed;
+- **two wrong answers, or "I don't know" once**: the stop stays, and so does **every stop that needs
+  it**, unasked. A *need* is what understanding the claim requires, so someone without *k-mers* is
+  not asked about *Mapping reads to a reference*. Nothing is recorded for the stops not asked.
 
-Simulated on the 17-stop Salmon fixture route, for a learner who knows every stop up to a level,
-supposing every stop has a pool. Each cell is the number of questions asked:
+One question per topic was the first version. The operator found it odd, and it was: a lucky guess
+dropped a topic, and a slip kept one. Two right answers is also what a self-test asks before it says
+*confirmed* (T7.1).
 
-| The learner knows | Route after | No hint | A hint that fits | One question for every stop |
+**Which stop comes next** (W13's first open question). The stops that can be asked are the route's,
+without its goals and without any already settled.
+
+- Take the level the learner said they know (P3), or the lowest level left to ask if that is higher.
+- Among the stops at or below it, ask the one whose removal would drop the most; ties by route order.
+
+Simulated on the 17-stop Salmon fixture route, for a learner who knows every stop up to a level and
+says "I don't know" to the rest, supposing every stop can be asked:
+
+| The learner knows | Route after | Topics asked | Questions, saying so | Questions, saying *First steps* |
 |---|---|---|---|---|
-| nothing | 17 | 2 | – | 16 |
-| First steps | 12 | 10 | 10 | 16 |
-| up to Foundations | 6 | 14 | 9 | 16 |
-| up to Introductory | 2 | 16 | 7 | 16 |
-| everything but the goal | 1 | 16 | 6 | 16 |
+| First steps | 12 | 11 | 16 | 16 |
+| up to Foundations | 6 | 9 | 15 | 23 |
+| up to Introductory | 2 | 7 | 13 | 29 |
+| everything but the goal | 1 | 6 | 12 | 30 |
 
-The order changes the number of questions, never the route reached. A hint that is too high costs
-questions: a learner who knows nothing but hints *Foundations* is asked 9 instead of 2.
+Because saying so matters this much, it is the first screen and not an option in a menu. The order
+changes the number of questions, never the route reached.
 
 Rejected:
 
-- *Every stop, in route order.* 16 questions whoever you are.
-- *Always halve what is left.* It asks an expert 7, but a beginner 11, and nearly all of those end
-  in "I don't know this yet". A beginner's first minute matters more.
-- *Two questions before dropping a stop.* Safer against a lucky guess, and twice as long. A guess
-  costs little: the page is one link away, with *I've forgotten this* on it. Self-tests, which do
-  confirm, ask two (T7.1).
+- *Every stop, in route order.* At least 16 questions whoever you are.
+- *Always halve what is left, asking nobody what they know.* Someone who knows only First steps is
+  asked 13 topics instead of 11, mostly to say "I don't know".
 
-### P3. "You told us" is a level, picked from a list
+### P3. What the learner already knows is one choice, made first
 
-**Expect to know already: Nothing yet · First steps · Foundations · Introductory …**, up to the
-highest level among the stops that can be asked. It sits above the first question, is optional, and
-can be changed at any time.
+The first screen asks ***What do you already know?***: *I'm new to this*, then each content level on
+the route that has a stop to ask, **named with up to three of its topics** (*Foundations: k-mers,
+Likelihood, Transcripts and isoforms*), so nobody has to know what our levels mean.
 
 - The tutor spec's example is a typed "a biology degree" (T10.1). Reading that needs a model, which
-  would be a new declared site (invariant 7), or a table of degrees, which would be guesswork. The
-  content levels already exist and learners already see them on every route (*my call*).
-- The hint lives in the URL (`hint=foundations`). It is not evidence, is not sent to the server, and
-  is not stored, because the learner has no level (T10.1).
+  would be a new declared site (invariant 7), or a table of degrees, which would be guesswork.
+- ***I'm new to this* goes straight to the route.** Someone who just said so is not quizzed.
+- The choice lives in the URL (`level=foundations`), so Back returns to it. It is not evidence, is not sent to the server, and is not stored, because the
+  learner has no level (T10.1).
 
 ### P4. What is recorded
 
@@ -101,9 +104,9 @@ Each goes in the evidence log (M8.2) as it happens:
 
 | The learner | Entries |
 |---|---|
-| answers right | `answer` (`right: true`), then `known` with **`source: "placement"`** |
+| answers right | `answer` (`right: true`); the second for a topic adds `known` with **`source: "placement"`** |
 | answers wrong | `answer` (`right: false`), with the misconception the chosen option names |
-| says "I don't know this yet" | a new kind, **`unsure`**: `{ check }` |
+| says "I don't know" | a new kind, **`unsure`**: `{ check }` |
 
 - `check` is the exam question's id. It cannot collide with a try question's: CS0811 refuses an id
   used in both pools. So placement's answers never count towards passing the page's checks.
@@ -124,7 +127,7 @@ Each goes in the evidence log (M8.2) as it happens:
     part corrects it.
   - A figure only an exam question places still stays out of `/api/nodes/{id}` (#411).
 - **Requests:** one pool per stop asked, fetched ahead while the learner reads the question before
-  it, and one route after a right answer. "I don't know this yet" asks for no new route.
+  it, and one route after a topic is dropped. Nothing else asks for a route.
 - *One endpoint that picks the next question* was rejected: a round trip per answer, and the server
   would need the learner's evidence, which signed-out learners never send.
 - *Every pool with the route* was rejected: up to 40 questions and their figures for each stop, to
@@ -132,32 +135,33 @@ Each goes in the evidence log (M8.2) as it happens:
 
 ### P6. The rule and the page
 
-- **`apps/web/src/placement/next.ts`**, pure: `next(route, settled, hint)` gives the stop to ask, or
-  none. It walks `RouteOut`'s `needed_by` links **only to choose a question**. The route shown is
-  always the weaver's answer.
-- **`/placement?goal=…&known=…&hint=…`**, with W6.1's focused bar: close, and progress.
-  - The question is drawn by `TestQuestion`, with no hints, no right or wrong verdict and no
-    rationale. The route getting shorter is the only feedback.
-  - The side panel lists the stops the route began with: *you know this · dropped*, *no longer
-    needed* (only a known stop needed it: the learner was not asked, so it is not called known),
-    *asking now*, *not asked yet*, *stays on your route*, *no question yet*.
-  - Progress reads *Question 4 · at most 6 more*. The board's "about 3 min left" goes: nothing
-    measures it.
-  - **Finish** shows the route before and after in stops and time, and *Go to your route*. Closing
-    early goes to the same route.
-- **Settled stops live in the page's memory.** A reload keeps every dropped stop, which the log
-  holds, and may ask a kept one again, with another question. Storing a session for at most 16
-  questions was rejected (*my call*).
-- **The ways in:** *Place me first* on Start's preview, as its board draws it, and *Place me* on the
-  Route page. Both are hidden when no stop can be asked. Start's line "usually removes 2–4 nodes"
-  is dropped: nothing measured it.
+- **`apps/web/src/placement/next.ts`**, pure: which stop to ask, and whether a topic is settled. It
+  walks `RouteOut`'s `needed_by` links **only to choose a question**. The route shown is always the
+  weaver's answer.
+- **`/placement?goal=…&known=…&level=…`**, four states, each with one job:
+  1. *What do you already know?* (P3) and *Continue*.
+  2. **A question**: the topic's name, the question, the answers, *I don't know* and *Check*. Nothing
+     else is in the page.
+  3. **Finished**: *12 stops to go*, *5 skipped · about 2 h 16 min*, and *Go to your route*.
+  4. Nothing to ask: one sentence and *Go to your route*.
+- **The bar** holds close, the goal's name, how much of the route is settled as a thin unnumbered
+  line, and a **stops menu** (*13 stops*). The menu lists the route as it began: a known stop struck
+  through with a check, a stop only a known one needed struck through without one, and the one being
+  asked marked. Screen readers hear *known*, *not needed* and *asking now*.
+- **No sentence on the page explains the rules**, and an answer gets no verdict: the stop count in
+  the bar moves, or it does not.
+- **The stops settled so far live in the page's memory.** A reload keeps every dropped stop, which
+  the log holds, and may ask a kept one again, with other questions.
+- **The way in is called *Skip what I know***, on Start's preview and on the Route page, and is hidden
+  when no stop can be asked. "Placement" is our word and appears nowhere a learner reads. Start's
+  line about what placement does is dropped.
 - **Links carry only the URL's own `known`** (M8.2 D2).
-- **Boards first:** Placement gains the level list, its finish, the new progress, and the light and
-  dark versions; Route gains *Place me*. They are shown on the canvas before the page is built.
+- **Boards first:** `PlacementStart`, `Placement`, `PlacementMenu`, `PlacementDone`, `PlacementDark`,
+  and the way in on Start and Route.
 
 ### P7. Fixtures
 
-Of the route's 17 stops, only *TPM* has a pool, so placement could ask one question. **Eight more
+Of the route's 17 stops, only *TPM* has a pool, so placement could ask about one topic. **Eight more
 fixture nodes get a pool** of four questions, spread over the levels and covering choice, number,
 sequence and order. They are test data and never go to `comeni-code-content`. Four, as landing
 asks: a smaller pool warns (CS0813), and the fixtures are held to no problems.
@@ -165,7 +169,7 @@ asks: a smaller pool warns (CS0813), and the fixtures are held to no problems.
 ## How it is checked
 
 - `next.ts`: each rule of P2, and the table above reproduced over the fixture route.
-- A hint alone, at every level, leaves `known` empty: the *done when*, as a test.
+- Choosing a level, any level, leaves `known` empty: the *done when*, as a test.
 - The endpoint: a miss, no pool, the figures of a stem and of an option, its query count, and that
   `/api/nodes/{id}` still leaves exam figures out.
 - The evidence API accepts `unsure` at `v: 2`, refuses it at `v: 1`, and exports it.
@@ -176,4 +180,4 @@ asks: a smaller pool warns (CS0813), and the fixtures are held to no problems.
 
 - A placement history (L9) can be read from `source: "placement"` by date, but not by route. M8.8
   decides whether that is enough.
-- M8.7 decides whether one right placement answer counts towards *confirmed*.
+- M8.7 decides whether placement's two right answers count as *confirmed*.
