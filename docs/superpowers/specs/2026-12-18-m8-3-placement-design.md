@@ -1,7 +1,7 @@
 # M8.3 — Placement (L2)
 
-Part of M8 (#523, this part #526). **Status: proposed, waiting for the operator.** The calls that
-are the operator's to overturn are marked *my call*.
+Part of M8 (#523, this part #526). **Approved by the operator, 2026-12-18**, with the two
+calls marked *my call*.
 
 ## Why
 
@@ -138,8 +138,9 @@ Each goes in the evidence log (M8.2) as it happens:
 - **`/placement?goal=…&known=…&hint=…`**, with W6.1's focused bar: close, and progress.
   - The question is drawn by `TestQuestion`, with no hints, no right or wrong verdict and no
     rationale. The route getting shorter is the only feedback.
-  - The side panel lists the stops: *you know this · dropped*, *asking now*, *not asked yet*,
-    *stays on your route*, *no question yet*.
+  - The side panel lists the stops the route began with: *you know this · dropped*, *no longer
+    needed* (only a known stop needed it: the learner was not asked, so it is not called known),
+    *asking now*, *not asked yet*, *stays on your route*, *no question yet*.
   - Progress reads *Question 4 · at most 6 more*. The board's "about 3 min left" goes: nothing
     measures it.
   - **Finish** shows the route before and after in stops and time, and *Go to your route*. Closing
@@ -157,9 +158,9 @@ Each goes in the evidence log (M8.2) as it happens:
 ### P7. Fixtures
 
 Of the route's 17 stops, only *TPM* has a pool, so placement could ask one question. **Eight more
-fixture nodes get a pool** of one or two questions, spread over the levels and covering choice,
-number, sequence and order. They are test data and never go to `comeni-code-content`. Pools under
-four questions warn (CS0813) and refuse nothing.
+fixture nodes get a pool** of four questions, spread over the levels and covering choice, number,
+sequence and order. They are test data and never go to `comeni-code-content`. Four, as landing
+asks: a smaller pool warns (CS0813), and the fixtures are held to no problems.
 
 ## How it is checked
 
