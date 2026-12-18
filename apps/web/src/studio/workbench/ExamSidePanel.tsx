@@ -35,6 +35,7 @@ export function ExamSidePanel({
   // The figures a stem places are the draft's own, from the GET the workbench already made.
   const draft = useDraft(draftId).data;
   const figures = draft?.node?.figures ?? [];
+  const held = draft?.node?.exam.find((q) => q.id === question.id);
   const items = saved
     ? (asked.data?.questions?.find((q) => q.id === question.id)?.items ?? [])
     : [];
@@ -108,7 +109,7 @@ export function ExamSidePanel({
           >
             {question.variants ? (
               // Only the server draws one, from what is saved (M8.6 spec, V4).
-              !saved ? (
+              !held?.variants ? (
                 <p className="text-[13px] text-ink-2">Drawn once saved.</p>
               ) : (
                 <>

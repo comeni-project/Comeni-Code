@@ -143,6 +143,14 @@ describe("varying a question (M8.6 V6)", () => {
     expect(within(preview).getByText("Answer: 8")).toBeInTheDocument();
   });
 
+  it("draws nothing for a question that varies only in the editor so far", async () => {
+    renderPool([examQuestion("a", "draft", "number")], API);
+    await userEvent.click(await screen.findByRole("button", { name: "Vary this question" }));
+    const preview = screen.getByRole("region", { name: "Preview as in a test" });
+    expect(within(preview).getByText("Drawn once saved.")).toBeInTheDocument();
+    expect(within(preview).queryByRole("button", { name: "Show another" })).toBeNull();
+  });
+
   it("says nothing of varying on a question the reader cannot edit", async () => {
     renderPool([examQuestion("a", "draft", "number")], API, { state: "submitted" });
     await screen.findByLabelText("Title");
