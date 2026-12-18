@@ -10,7 +10,7 @@ from ninja import Router, Status
 
 from code_api.content import problems, reads
 from code_api.content.models import Node, NodeProblem
-from code_api.content.schemas import AnswerIn, AnswerOut, Message, NodeOut
+from code_api.content.schemas import AnswerIn, AnswerOut, ExamPoolOut, Message, NodeOut
 from code_schema.problem_file import ProblemFile
 
 router = Router(tags=["content"])
@@ -23,6 +23,16 @@ router = Router(tags=["content"])
 )
 def node(request: HttpRequest, node_id: str) -> Status[NodeOut] | Status[Message]:
     found = reads.node(node_id)
+    return reads.missing([node_id]) if found is None else Status(200, found)
+
+
+@router.get(
+    "/{node_id}/exam",
+    response={200: ExamPoolOut, 404: Message, 503: Message},
+    summary="A node's exam pool",
+)
+def exam(request: HttpRequest, node_id: str) -> Status[ExamPoolOut] | Status[Message]:
+    found = reads.exam(node_id)
     return reads.missing([node_id]) if found is None else Status(200, found)
 
 

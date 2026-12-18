@@ -9,13 +9,16 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
+from django.db.models import Count
 from ninja import Status
 
 from code_api.content import problems
 from code_api.content.models import (
+    ExamQuestion,
     IndexBuild,
     Link,
     Node,
+    NodeFigure,
     NodeImage,
     NodeProblem,
     Question,
@@ -26,7 +29,10 @@ from code_api.content.numbers import number_from
 from code_api.content.schemas import (
     AnyBlockOut,
     CalloutBlockOut,
+    ExamOptionOut,
     ExampleBlockOut,
+    ExamPoolOut,
+    ExamQuestionOut,
     FigureBlockOut,
     FigureOut,
     FigureSourceOut,
@@ -137,6 +143,13 @@ def _block(stored: dict[str, Any]) -> AnyBlockOut:
     raise AssertionError(f"a block kind the page cannot send: {stored['kind']}")
 
 
+def _answer(question: Question | ExamQuestion) -> float | str | None:
+    """A sequence's text or a number; another kind's answer is in its options, steps or figure."""
+    if question.kind == "sequence":
+        return question.answer
+    return number_from(question.answer) if question.kind == "number" else None
+
+
 def _question(question: Question) -> QuestionOut:
     """Each kind sends only its own answer, so the page knows which it is reading (M4Q.5)."""
     kind = question.kind
@@ -145,13 +158,7 @@ def _question(question: Question) -> QuestionOut:
         kind=kind,
         ask=question.ask,
         options=[OptionOut(**option) for option in question.options] if kind == "choice" else None,
-        answer=(
-            question.answer
-            if kind == "sequence"
-            else number_from(question.answer)
-            if kind == "number"
-            else None
-        ),
+        answer=_answer(question),
         unit=question.unit or None,
         tolerance=number_from(question.tolerance),
         accept=list(question.accept) if kind == "sequence" else [],
@@ -203,30 +210,98 @@ def node(node_id: str) -> NodeOut | None:
         needed_by=[_card(link.source, link.reason) for link in needed_by],
         resources=[_resource(resource) for resource in resources],
         questions=[_question(question) for question in questions],
-        images=[
-            ImageRecordOut(
-                file=image.file,
-                alt=image.alt,
-                author=image.author,
-                source=image.source,
-                licence=image.licence,
-            )
-            for image in found.images.defer("data").order_by("position")
-        ],
+        images=[_image(image) for image in found.images.defer("data").order_by("position")],
         figures=[
-            FigureOut(
-                stem=figure.stem,
-                component=figure.component,
-                alt=figure.alt,
-                data=figure.data,
-                derived=figure.derived,
-                source=None if figure.source is None else FigureSourceOut(**figure.source),
-                interact=figure.interact,
-            )
+            _figure(figure)
             for figure in found.figures.defer("text").order_by("position")
             if figure.stem in drawn
         ],
         problem=_problem(found),
+    )
+
+
+def _image(image: NodeImage) -> ImageRecordOut:
+    return ImageRecordOut(
+        file=image.file,
+        alt=image.alt,
+        author=image.author,
+        source=image.source,
+        licence=image.licence,
+    )
+
+
+def _figure(figure: NodeFigure) -> FigureOut:
+    return FigureOut(
+        stem=figure.stem,
+        component=figure.component,
+        alt=figure.alt,
+        data=figure.data,
+        derived=figure.derived,
+        source=None if figure.source is None else FigureSourceOut(**figure.source),
+        interact=figure.interact,
+    )
+
+
+def exam(node_id: str) -> ExamPoolOut | None:
+    """A node's exam pool in its file's order, with the figures and images it places, in four
+    queries; None on a miss (M8.3 P5)."""
+    found = Node.objects.only("id", "level").filter(id=node_id).first()
+    if found is None:
+        return None
+    questions = list(found.exam.order_by("position"))
+    stems = [block for question in questions for block in question.stem]
+    drawn = {block["file"] for block in stems if block["kind"] == "figure"}
+    drawn |= {
+        option["figure"]
+        for question in questions
+        for option in question.options
+        if option.get("figure")
+    }
+    shown = {block["file"] for block in stems if block["kind"] == "image"}
+    return ExamPoolOut(
+        questions=[_exam_question(question, found.level) for question in questions],
+        figures=[
+            _figure(figure)
+            for figure in found.figures.defer("text").order_by("position")
+            if figure.stem in drawn
+        ],
+        images=[
+            _image(image)
+            for image in found.images.defer("data").order_by("position")
+            if image.file in shown
+        ],
+    )
+
+
+def _exam_question(question: ExamQuestion, level: str) -> ExamQuestionOut:
+    kind = question.kind
+    return ExamQuestionOut(
+        id=question.question_id,
+        kind=kind,
+        title=question.title,
+        claim=question.claim,
+        stem=[_block(block) for block in question.stem],
+        options=(
+            [
+                ExamOptionOut(
+                    text=option["text"],
+                    right=option["right"],
+                    figure=option.get("figure"),
+                    misconception=option.get("misconception") or None,
+                )
+                for option in question.options
+            ]
+            if kind == "choice"
+            else None
+        ),
+        answer=_answer(question),
+        unit=question.unit or None,
+        tolerance=number_from(question.tolerance),
+        accept=list(question.accept) if kind == "sequence" else [],
+        exact=question.exact,
+        steps=list(question.steps) if kind == "order" else None,
+        level=question.level or level,
+        rationale=question.rationale,
     )
 
 
@@ -251,8 +326,11 @@ def image(node_id: str, file: str) -> tuple[bytes, str] | None:
     return None if found is None else (bytes(found.data), found.media_type)
 
 
-def _index() -> tuple[dict[str, Node], dict[str, Region], Graph]:
-    """The index as rows plus the weaver's graph, in three queries.
+Index = tuple[dict[str, Node], dict[str, Region], Graph, dict[str, int]]
+
+
+def _index() -> Index:
+    """The index as rows, the weaver's graph and each exam pool's size, in four queries.
 
     The whole index per request is the MVP's bargain (M2P4.3), to be replaced by a cache per index
     digest or by weaving in the database when the content grows.
@@ -268,7 +346,8 @@ def _index() -> tuple[dict[str, Node], dict[str, Region], Graph]:
         for row in nodes.values()
     ]
     levels = [level.value for level in Level]
-    return nodes, regions, Graph(topics, list(regions), levels)
+    held = ExamQuestion.objects.values_list("node_id").annotate(held=Count("id")).order_by()
+    return nodes, regions, Graph(topics, list(regions), levels), dict(held)
 
 
 def route(goals: Sequence[str], known: Sequence[str]) -> RouteOut:
@@ -291,12 +370,8 @@ def routes(asked: Sequence[tuple[Sequence[str], Sequence[str]]]) -> list[RouteOu
     return woven
 
 
-def _route(
-    index: tuple[dict[str, Node], dict[str, Region], Graph],
-    goals: Sequence[str],
-    known: Sequence[str],
-) -> RouteOut:
-    nodes, regions, graph = index
+def _route(index: Index, goals: Sequence[str], known: Sequence[str]) -> RouteOut:
+    nodes, regions, graph, pools = index
     woven = weave(graph, goals, known=known)
     held = [topic for topic in dict.fromkeys(known) if topic in nodes and topic not in woven.goals]
     stops = [
@@ -316,6 +391,7 @@ def _route(
                 )
                 for entry in woven.needed_by[stop]
             ],
+            exam=pools.get(stop, 0),
         )
         for stop in woven.stops
     ]

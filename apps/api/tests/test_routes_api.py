@@ -11,6 +11,7 @@ import pytest
 from django.test import Client
 from pytest_django import DjangoAssertNumQueries
 
+from code_api.content import reads
 from code_api.content.index import rebuild_index
 from code_api.content.models import Link
 from code_schema import read_content
@@ -93,6 +94,7 @@ def test_salmon_comes_back_as_cards_with_its_span_and_minutes(client: Client, in
                 "reason": "Alignment compares DNA sequences letter by letter.",
             },
         ],
+        "exam": 4,
     }
 
 
@@ -147,13 +149,27 @@ def test_an_empty_index_is_503(client: Client) -> None:
     assert body == {"detail": "The index has not been built yet.", "code": "CA0001"}
 
 
-def test_a_route_costs_three_queries(
+def test_a_route_costs_four_queries(
     client: Client, index: None, django_assert_num_queries: DjangoAssertNumQueries
 ) -> None:
-    with django_assert_num_queries(3):
+    """The nodes, the needs links, the regions and the sizes of the exam pools (M8.3 P5)."""
+    with django_assert_num_queries(4):
         client.get("/api/routes?goal=salmon")
-    with django_assert_num_queries(3):
+    with django_assert_num_queries(4):
         client.get("/api/routes?goal=salmon&goal=tpm")
+
+
+def test_many_routes_cost_what_one_does(
+    index: None, django_assert_num_queries: DjangoAssertNumQueries
+) -> None:
+    with django_assert_num_queries(4):
+        assert len(reads.routes([(["salmon"], []), (["tpm"], []), (["kallisto"], [])])) == 3
+
+
+def test_a_stop_says_how_many_exam_questions_it_has(client: Client, index: None) -> None:
+    _, body = route(client, "goal=salmon")
+    sizes = {stop["id"]: stop["exam"] for stop in body["stops"]}
+    assert (sizes["tpm"], sizes["k-mers"], sizes["splicing"]) == (6, 4, 0)
 
 
 def test_the_api_and_the_command_agree(

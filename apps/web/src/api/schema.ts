@@ -55,7 +55,10 @@ export interface ApiSchemas {
   EventOut: EventOut;
   EvidenceRefusedOut: EvidenceRefusedOut;
   ExamIn: ExamIn;
+  ExamOptionOut: ExamOptionOut;
+  ExamPoolOut: ExamPoolOut;
   ExamQuestionIn: ExamQuestionIn;
+  ExamQuestionOut: ExamQuestionOut;
   ExampleBlockOut: ExampleBlockOut;
   FieldsIn: FieldsIn;
   FigureAssociationIn: FigureAssociationIn;
@@ -954,13 +957,19 @@ export interface OptionIn {
   right?: boolean;
   text?: string;
 }
-export interface FieldsIn {
-  claim?: string | null;
-  level?: Level | null;
-  minutes?: number | null;
-  region?: string | null;
-  revision: number;
-  title?: string | null;
+export interface ExamOptionOut {
+  figure?: string | null;
+  misconception: string | null;
+  right: boolean;
+  text: string;
+}
+/**
+ * A node's exam pool, with the figures and images its stems and options place.
+ */
+export interface ExamPoolOut {
+  figures: FigureOut[];
+  images: ImageRecordOut[];
+  questions: ExamQuestionOut[];
 }
 /**
  * A figure's file, read: its component, alt text and data, and what its component computes
@@ -980,6 +989,44 @@ export interface FigureOut {
   } | null;
   source: FigureSourceOut | null;
   stem: string;
+}
+/**
+ * A question of a node's exam pool, its answer included: exam answers are not a secret in v1,
+ * so the browser grades (M4E.6, M8.3 P5). Its answer fields are a try question's.
+ */
+export interface ExamQuestionOut {
+  accept: string[];
+  answer: number | string | null;
+  claim: string;
+  exact: boolean;
+  id: string;
+  kind: string;
+  level: string;
+  options: ExamOptionOut[] | null;
+  rationale: string;
+  stem: (
+    | TextBlockOut
+    | TryBlockOut
+    | CalloutBlockOut
+    | SequenceBlockOut
+    | MathBlockOut
+    | ExampleBlockOut
+    | ImageBlockOut
+    | FigureBlockOut
+    | ProblemBlockOut
+  )[];
+  steps: string[] | null;
+  title: string;
+  tolerance: number | null;
+  unit: string | null;
+}
+export interface FieldsIn {
+  claim?: string | null;
+  level?: Level | null;
+  minutes?: number | null;
+  region?: string | null;
+  revision: number;
+  title?: string | null;
 }
 export interface FigureTextIn {
   ai_proposal?: FigureAssociationIn | null;
@@ -1227,8 +1274,7 @@ export interface SideCardOut {
  *
  * `options` for a choice; `answer`, a number with its unit and tolerance or a sequence's text
  * with what else it accepts; `steps` for an order, in the right order — the page shuffles them
- * (M4.8c spec, M4Q.5). Exam questions (T7.1) are scored, and their answers never leave the
- * server.
+ * (M4.8c spec, M4Q.5). An exam question is an `ExamQuestionOut`.
  */
 export interface QuestionOut {
   accept: string[];
@@ -1602,6 +1648,7 @@ export interface SpanOut {
  */
 export interface StopOut {
   claim: string;
+  exam?: number;
   id: string;
   level: string;
   minutes: number;

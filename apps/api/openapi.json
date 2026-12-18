@@ -2129,6 +2129,80 @@
         "title": "ExamIn",
         "type": "object"
       },
+      "ExamOptionOut": {
+        "properties": {
+          "figure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Figure"
+          },
+          "misconception": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Misconception"
+          },
+          "right": {
+            "title": "Right",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "right",
+          "misconception"
+        ],
+        "title": "ExamOptionOut",
+        "type": "object"
+      },
+      "ExamPoolOut": {
+        "description": "A node's exam pool, with the figures and images its stems and options place.",
+        "properties": {
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/FigureOut"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/ImageRecordOut"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ExamQuestionOut"
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions",
+          "figures",
+          "images"
+        ],
+        "title": "ExamPoolOut",
+        "type": "object"
+      },
       "ExamQuestionIn": {
         "properties": {
           "accept": {
@@ -2262,6 +2336,177 @@
           "rationale"
         ],
         "title": "ExamQuestionIn",
+        "type": "object"
+      },
+      "ExamQuestionOut": {
+        "description": "A question of a node's exam pool, its answer included: exam answers are not a secret in v1,\nso the browser grades (M4E.6, M8.3 P5). Its answer fields are a try question's.",
+        "properties": {
+          "accept": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accept",
+            "type": "array"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "exact": {
+            "title": "Exact",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExamOptionOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "stem": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "callout": "#/components/schemas/CalloutBlockOut",
+                  "example": "#/components/schemas/ExampleBlockOut",
+                  "figure": "#/components/schemas/FigureBlockOut",
+                  "image": "#/components/schemas/ImageBlockOut",
+                  "math": "#/components/schemas/MathBlockOut",
+                  "problem": "#/components/schemas/ProblemBlockOut",
+                  "sequence": "#/components/schemas/SequenceBlockOut",
+                  "text": "#/components/schemas/TextBlockOut",
+                  "try": "#/components/schemas/TryBlockOut"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextBlockOut"
+                },
+                {
+                  "$ref": "#/components/schemas/TryBlockOut"
+                },
+                {
+                  "$ref": "#/components/schemas/CalloutBlockOut"
+                },
+                {
+                  "$ref": "#/components/schemas/SequenceBlockOut"
+                },
+                {
+                  "$ref": "#/components/schemas/MathBlockOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ExampleBlockOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ImageBlockOut"
+                },
+                {
+                  "$ref": "#/components/schemas/FigureBlockOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ProblemBlockOut"
+                }
+              ]
+            },
+            "title": "Stem",
+            "type": "array"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tolerance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerance"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "claim",
+          "stem",
+          "options",
+          "answer",
+          "unit",
+          "tolerance",
+          "accept",
+          "exact",
+          "steps",
+          "level",
+          "rationale"
+        ],
+        "title": "ExamQuestionOut",
         "type": "object"
       },
       "ExampleBlockOut": {
@@ -4359,7 +4604,7 @@
         "type": "object"
       },
       "QuestionOut": {
-        "description": "A try question, its answer included: it is formative, and the page checks it (M3P1.4).\n\n`options` for a choice; `answer`, a number with its unit and tolerance or a sequence's text\nwith what else it accepts; `steps` for an order, in the right order — the page shuffles them\n(M4.8c spec, M4Q.5). Exam questions (T7.1) are scored, and their answers never leave the\nserver.",
+        "description": "A try question, its answer included: it is formative, and the page checks it (M3P1.4).\n\n`options` for a choice; `answer`, a number with its unit and tolerance or a sequence's text\nwith what else it accepts; `steps` for an order, in the right order — the page shuffles them\n(M4.8c spec, M4Q.5). An exam question is an `ExamQuestionOut`.",
         "properties": {
           "accept": {
             "items": {
@@ -6827,6 +7072,11 @@
             "title": "Claim",
             "type": "string"
           },
+          "exam": {
+            "default": 0,
+            "title": "Exam",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -8661,6 +8911,58 @@
           }
         },
         "summary": "A node and its neighbours",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/nodes/{node_id}/exam": {
+      "get": {
+        "operationId": "code_api_content_api_exam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamPoolOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "A node's exam pool",
         "tags": [
           "content"
         ]
