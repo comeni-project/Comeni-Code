@@ -1,0 +1,26 @@
+{
+  "$comment": "The sequence a walk of k-mers spells (M8.6 spec, V2): k, and how many k-mers from a range.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "k": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 6
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 8
+      }
+    }
+  },
+  "required": [
+    "k",
+    "steps"
+  ]
+}
