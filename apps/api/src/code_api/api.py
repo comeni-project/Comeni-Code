@@ -15,6 +15,7 @@ from code_api.content.goals import router as goals_router
 from code_api.content.routes import router as routes_router
 from code_api.content.search import router as search_router
 from code_api.health.api import router as health_router
+from code_api.learning.evidence_api import router as evidence_router
 from code_api.studio.ai_api import router as drafting_router
 from code_api.studio.api import router as studio_router
 from code_api.studio.assistant_api import router as assistant_router
@@ -34,6 +35,7 @@ api = NinjaAPI(title="Comeni Code API", version="0.1.0")
 install_access_handlers(api)
 api.add_router("", accounts_router)
 api.add_router("/account", account_router)
+api.add_router("/account/evidence", evidence_router)
 api.add_router("/health", health_router)
 api.add_router("/nodes", content_router)
 api.add_router("/routes", routes_router)

@@ -1,0 +1,119 @@
+"""Storing and reading an account's evidence (M8.2 D4). The server derives nothing from it."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from django.db import transaction
+from django.db.models import Max
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+
+from code_api.accounts.models import User
+from code_api.learning.models import Evidence
+
+BATCH = 100  # entries a batch may hold
+PAGE = 1000  # entries a read hands back
+AHEAD = timedelta(days=1)  # how far the browser's clock may run ahead of the server's
+
+Name = Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class _Entry(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    id: UUID
+    v: Literal[1]
+    at: AwareDatetime  # a time with no zone could be anyone's: refused, never compared naive
+    node: Name
+
+
+class AnswerIn(_Entry):
+    kind: Literal["answer"]
+    check: Name
+    right: bool
+    hints: Annotated[int, Field(ge=0, le=20)]
+    misconception: Annotated[str, Field(max_length=200)] | None
+    step_back: Name | None = Field(alias="stepBack")
+
+
+class ShownIn(_Entry):
+    kind: Literal["shown"]
+    check: Name
+
+
+class KnownIn(_Entry):
+    kind: Literal["known"]
+    source: Literal["checks", "own-word"]
+
+
+class ForgottenIn(_Entry):
+    kind: Literal["forgotten"]
+
+
+EntryIn = Annotated[AnswerIn | ShownIn | KnownIn | ForgottenIn, Field(discriminator="kind")]
+_ENTRY: TypeAdapter[EntryIn] = TypeAdapter(EntryIn)
+
+
+class Refused(Exception):
+    """A batch that is not stored, the sentence that says why, and the entry it names, if one."""
+
+    def __init__(self, sentence: str, entry: int | None = None) -> None:
+        super().__init__(sentence)
+        self.entry = entry
+
+
+def read(raw: list[Any]) -> list[EntryIn]:
+    """The batch's entries, each checked by its version and kind; the first bad one refuses all."""
+    if len(raw) > BATCH:
+        raise Refused(f"a batch holds at most {BATCH} entries; this one holds {len(raw)}")
+    latest = datetime.now(UTC) + AHEAD
+    entries: list[EntryIn] = []
+    for index, item in enumerate(raw):
+        try:
+            entry = _ENTRY.validate_python(item)
+        except ValidationError as wrong:
+            first = wrong.errors()[0]
+            where = ".".join(str(part) for part in first["loc"])
+            sentence = f"entry {index} is not evidence: {where}: {first['msg']}"
+            raise Refused(sentence, index) from wrong
+        if entry.at > latest:
+            raise Refused(f"entry {index} is dated more than a day ahead", index)
+        entries.append(entry)
+    return entries
+
+
+def store(user: User, entries: list[EntryIn]) -> int | None:
+    """Keep the entries not held yet; the account's highest seq after."""
+    rows = [
+        Evidence(
+            user=user,
+            client_id=entry.id,
+            at=entry.at,
+            node=entry.node,
+            kind=entry.kind,
+            payload=entry.model_dump(mode="json", by_alias=True),
+        )
+        for entry in entries
+    ]
+    with transaction.atomic():
+        Evidence.objects.bulk_create(rows, ignore_conflicts=True)
+    return highest(user)
+
+
+def highest(user: User) -> int | None:
+    """The account's highest seq, or None when it holds none."""
+    found: int | None = Evidence.objects.filter(user=user).aggregate(top=Max("seq"))["top"]
+    return found
+
+
+def after(user: User, seq: int, limit: int = PAGE) -> tuple[list[dict[str, Any]], int | None]:
+    """The entries newer than `seq`, in order, and the seq to ask after next when more remain."""
+    rows = list(Evidence.objects.filter(user=user, seq__gt=seq).order_by("seq")[: limit + 1])
+    more = len(rows) > limit
+    page = rows[:limit]
+    return [as_entry(row) for row in page], (page[-1].seq if more else None)
+
+
+def as_entry(row: Evidence) -> dict[str, Any]:
+    """The entry as the browser wrote it."""
+    payload: dict[str, Any] = row.payload
+    return payload

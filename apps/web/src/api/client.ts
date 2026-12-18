@@ -104,6 +104,8 @@ export async function sendJson<T>(
   url: string,
   body?: unknown,
   accept: readonly number[] = [],
+  // Outlives the page: a write sent as the tab is hidden or closed (M8.2 D5).
+  keepalive = false,
 ): Promise<T> {
   let response: Response;
   try {
@@ -115,6 +117,7 @@ export async function sendJson<T>(
         "X-CSRFToken": csrfToken(),
       },
       body: body === undefined ? null : JSON.stringify(body),
+      ...(keepalive ? { keepalive } : {}),
     });
   } catch {
     throw new ApiUnreachable("network error");

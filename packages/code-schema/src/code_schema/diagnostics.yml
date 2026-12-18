@@ -1026,6 +1026,18 @@ codes:
     explanation: |
       An option is drawn as what it holds; one that holds both would be read two ways (M6FA.3).
 
+  CS0340:
+    emitted_by: schema
+    concern: questions
+    says: a node has no try questions
+    refuses: false
+    fix: |
+      Add a try question; until then learners can mark the node known only on their own word.
+    explanation: |
+      A node becomes known when its try questions and problem are answered right; with none, the
+      page offers "I've got this" instead, and the learner's own word is all the evidence there is
+      (M8.2 D2, D6). A warning: a node may land before its questions are written.
+
   # ── CS0400–CS0499 · the body ────────────────────────────────────────────────────────────────
 
   CS0401:
@@ -2788,6 +2800,29 @@ codes:
     explanation: |
       The confirmation is kept in the session until GitHub's sign-up reads it (M8.1 D2), so a
       third-party page must not be able to set it on a visitor's behalf.
+
+  CA0115:
+    emitted_by: api
+    concern: accounts
+    says: an evidence batch is too long or holds an entry that is not evidence
+    refuses: true
+    fix: |
+      Send at most 100 entries, each in a version and kind the server reads; the detail names the
+      first entry refused. Nothing in the batch was kept, so send it again once it is fixed.
+    explanation: |
+      A batch is all or nothing, so a browser can mark exactly what was acknowledged as sent
+      (M8.2 D4, D5). Entries are checked per version and kind; the node need not be in the index.
+
+  CA0116:
+    emitted_by: api
+    concern: accounts
+    says: an account sent more than 60 evidence batches in a minute
+    refuses: true
+    fix: |
+      Wait a minute and send again; the browser keeps what it has not sent.
+    explanation: |
+      The browser sends a batch two seconds after the last answer, when the page is hidden and at
+      sign-in (M8.2 D5), far fewer than 60 a minute; more is a loop or a script.
 
   # ── CA0200–CA0299 · drafts ──────────────────────────────────────────────────────────────────
 

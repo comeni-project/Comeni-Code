@@ -3,6 +3,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { entryOf } from "../learner/log";
+import { learnerStore } from "../learner/shared";
 import { RoutePage } from "./RoutePage";
 import { SALMON } from "./salmon.fixture";
 
@@ -207,6 +209,37 @@ describe("the selected stop", () => {
     expect(await screen.findByRole("link", { name: "Open page" })).toHaveAttribute(
       "href",
       "/node/k-mers?goal=salmon&known=tpm",
+    );
+  });
+});
+
+describe("the route and the learner's evidence (M8.2 D2)", () => {
+  const knownHere = async (node: string) => {
+    const entry = entryOf(node, { kind: "known", source: "checks" });
+    await (await learnerStore()).add([{ ...entry, owner: null, sent: false }]);
+  };
+
+  it("asks for the route with what the evidence knows, after the URL's own", async () => {
+    await knownHere("read-mapping");
+    const stub = answering(SALMON);
+    open("/route?goal=salmon&known=tpm");
+    await vi.waitFor(() =>
+      expect(stub).toHaveBeenCalledWith(
+        "/api/routes?goal=salmon&known=tpm&known=read-mapping",
+        expect.anything(),
+      ),
+    );
+  });
+
+  it("links a stop with the URL's known only, never what the evidence added", async () => {
+    await knownHere("read-mapping");
+    answering({ ...SALMON, known: ["tpm", "read-mapping"] });
+    open("/route?goal=salmon&known=tpm&stop=k-mers");
+    await vi.waitFor(async () =>
+      expect(await screen.findByRole("link", { name: "Open page" })).toHaveAttribute(
+        "href",
+        "/node/k-mers?goal=salmon&known=tpm",
+      ),
     );
   });
 });

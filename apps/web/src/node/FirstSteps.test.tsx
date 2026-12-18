@@ -14,7 +14,9 @@ const json = (body: unknown, status = 200) =>
 
 function answering(nodes: NodeOut[] = [DNA, DE_BRUIJN]) {
   const stub = vi.fn(async (url: string) => {
-    if (url.startsWith("/api/routes")) return json(SALMON);
+    // The route, not its connecting text (/api/routes/text), which this stub never answers.
+    if (url.startsWith("/api/routes/text")) return new Promise<Response>(() => {});
+    if (url.startsWith("/api/routes?")) return json(SALMON);
     const node = nodes.find((one) => url === `/api/nodes/${one.id}`);
     return node ? json(node) : json({ detail: "No topic with id 'x'." }, 404);
   });
@@ -116,8 +118,9 @@ describe("a First steps node", () => {
       },
     ]);
     open("/node/dna-and-genes");
-    expect(await screen.findByRole("heading", { name: "1 · What DNA is" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "2 · Why it matters" })).toBeInTheDocument();
+    // Found, not held: the page draws again once the evidence log is read.
+    await screen.findByRole("heading", { name: "1 · What DNA is" });
+    await screen.findByRole("heading", { name: "2 · Why it matters" });
     const footer = screen.getByRole("region", { name: "Where this comes from" });
     expect(within(footer).getByRole("link", { name: "A" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Further reading/ })).toBeNull();
@@ -156,5 +159,19 @@ describe("a First steps node", () => {
     const footer = await screen.findByRole("region", { name: "Where this comes from" });
     expect(within(footer).getByRole("link", { name: "DNA" })).toBeInTheDocument();
     expect(footer).toHaveTextContent("Wikipedia");
+  });
+});
+
+describe("a First steps node passed (final review)", () => {
+  it("keeps its own route, so Next stays once the node is known", async () => {
+    const stub = answering();
+    open("/node/dna-and-genes?goal=salmon");
+    await userEvent.click(await screen.findByRole("button", { name: /T \(thymine\)/ }));
+    expect(await screen.findByText("Known")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Next on your route" })).toBeInTheDocument();
+    const routes = stub.mock.calls
+      .map(([url]) => String(url))
+      .filter((u) => u.startsWith("/api/routes?"));
+    expect(routes.some((url) => url.includes("known=dna-and-genes"))).toBe(false);
   });
 });

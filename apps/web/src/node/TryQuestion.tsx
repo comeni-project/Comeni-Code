@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { FigureOut, QuestionOut } from "../api/schema";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
+import type { Event } from "../learner/log";
 import { accepted, type Given, isRight, pairsInOrder } from "./grading";
 import { OrderAnswer, shuffled } from "./OrderAnswer";
 import { SequenceAnswer } from "./SequenceAnswer";
@@ -55,6 +56,7 @@ export function TryQuestion({
   shuffle = shuffled,
   figure,
   figures = [],
+  onEvent,
 }: {
   question: QuestionOut;
   number: number;
@@ -65,6 +67,8 @@ export function TryQuestion({
   figures?: FigureOut[];
   /** How an order's steps are dealt: shuffled, and fixed in tests. */
   shuffle?: (steps: string[]) => string[];
+  /** What the learner did, for the evidence log (M8.2 D1); a learner's page passes it. */
+  onEvent?: ((event: Event) => void) | undefined;
 }) {
   // First steps asks one question at a time, in the open (T10.2): there is nothing to unfold.
   const [open, setOpen] = useState(big);
@@ -90,10 +94,14 @@ export function TryQuestion({
 
   function check(value: Given) {
     if (right) return;
-    if (isRight(question, value, asked)) setRight(true);
+    const isRightNow = isRight(question, value, asked);
+    onEvent?.({ kind: "answer", check: question.id, right: isRightNow, hints });
+    if (isRightNow) setRight(true);
     else {
       setWrong(wrong + 1);
       setCheckedWrong(true);
+      // The last try shows the answer: a reveal, not a pass.
+      if (wrong + 1 >= TRIES) onEvent?.({ kind: "shown", check: question.id });
     }
   }
 
@@ -330,7 +338,10 @@ export function TryQuestion({
           {!done ? (
             <button
               type="button"
-              onClick={() => setShown(true)}
+              onClick={() => {
+                setShown(true);
+                onEvent?.({ kind: "shown", check: question.id });
+              }}
               className="px-1 py-1 text-ink-3 underline hover:text-ink"
             >
               Show the answer

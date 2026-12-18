@@ -106,7 +106,7 @@ def test_a_deactivated_members_github_signs_nobody_in(client: Client) -> None:
     User.objects.update(is_active=False)
     again = Client()
     sign_in_with_github(again)
-    assert again.get("/api/me").json() == {"user": None}
+    assert again.get("/api/me").json() == {"user": None, "evidence_seq": None}
     assert User.objects.count() == 1
 
 

@@ -26,6 +26,7 @@ export interface ApiSchemas {
   AssistantSessionOut: AssistantSessionOut;
   AssistantTurnIn: AssistantTurnIn;
   AssistantTurnOut: AssistantTurnOut;
+  BatchIn: BatchIn;
   BlockIn: BlockIn;
   BuildOut: BuildOut;
   BulkIn: BulkIn;
@@ -52,6 +53,7 @@ export interface ApiSchemas {
   EvaluationPartOut: EvaluationPartOut;
   EvaluationScoreOut: EvaluationScoreOut;
   EventOut: EventOut;
+  EvidenceRefusedOut: EvidenceRefusedOut;
   ExamIn: ExamIn;
   ExamQuestionIn: ExamQuestionIn;
   ExampleBlockOut: ExampleBlockOut;
@@ -101,6 +103,7 @@ export interface ApiSchemas {
   OpenIn: OpenIn;
   OptionIn: OptionIn;
   OptionOut: OptionOut;
+  PageOut: PageOut;
   PartScore: PartScore;
   PendingInviteOut: PendingInviteOut;
   PersonUsageOut: PersonUsageOut;
@@ -162,6 +165,7 @@ export interface ApiSchemas {
   SpanOut: SpanOut;
   StartWorkIn: StartWorkIn;
   StopOut: StopOut;
+  StoredOut: StoredOut;
   StubMapping: StubMapping;
   StubProposal: StubProposal;
   StudioExamQuestionOut: StudioExamQuestionOut;
@@ -687,6 +691,9 @@ export interface AssistantTurnIn {
   request_id: string;
   text: string;
 }
+export interface BatchIn {
+  entries: unknown[];
+}
 /**
  * A block as the node's JSON shows it: `text` (markdown), `try` (question), `callout`
  * (callout, title, markdown), `sequence` (letters), `math` (tex) or `example` (title,
@@ -908,6 +915,15 @@ export interface EventOut {
   self_approved: boolean;
   wrong: number | null;
 }
+/**
+ * CA0115: nothing was kept; `entry` is the batch's index of the entry refused, if one was,
+ * so the browser stops resending it (final review).
+ */
+export interface EvidenceRefusedOut {
+  code: string;
+  detail: string;
+  entry: number | null;
+}
 export interface ExamIn {
   question: ExamQuestionIn;
   revision: number;
@@ -1124,6 +1140,7 @@ export interface LinksIn {
   revision: number;
 }
 export interface MeOut {
+  evidence_seq?: number | null;
   user: MemberOut | null;
 }
 /**
@@ -1261,6 +1278,12 @@ export interface ProviderOut {
 export interface OpenIn {
   new?: NewNodeIn | null;
   node_id: string;
+}
+export interface PageOut {
+  entries: {
+    [k: string]: unknown;
+  }[];
+  next: number | null;
 }
 export interface PartScore {
   reason: string;
@@ -1925,6 +1948,9 @@ export interface StartWorkIn {
   node_id: string;
   region: string;
   version: number;
+}
+export interface StoredOut {
+  seq: number | null;
 }
 export interface SubmitIn {
   revision: number;

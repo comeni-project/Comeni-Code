@@ -722,6 +722,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** An option is drawn as what it holds; one that holds both would be read two ways (M6FA.3).
 
+#### CS0340 — a node has no try questions
+
+*Warns; never blocks.*
+
+**Fix.** Add a try question; until then learners can mark the node known only on their own word.
+
+**Why.** A node becomes known when its try questions and problem are answered right; with none, the page offers "I've got this" instead, and the learner's own word is all the evidence there is (M8.2 D2, D6). A warning: a node may land before its questions are written.
+
 ### CS0400–CS0499 · body
 
 #### CS0401 — body.md is empty
@@ -2105,6 +2113,22 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Tick the box on Code's own sign-up page, which sends the token from its csrftoken cookie.
 
 **Why.** The confirmation is kept in the session until GitHub's sign-up reads it (M8.1 D2), so a third-party page must not be able to set it on a visitor's behalf.
+
+#### CA0115 — an evidence batch is too long or holds an entry that is not evidence
+
+*Refuses.*
+
+**Fix.** Send at most 100 entries, each in a version and kind the server reads; the detail names the first entry refused. Nothing in the batch was kept, so send it again once it is fixed.
+
+**Why.** A batch is all or nothing, so a browser can mark exactly what was acknowledged as sent (M8.2 D4, D5). Entries are checked per version and kind; the node need not be in the index.
+
+#### CA0116 — an account sent more than 60 evidence batches in a minute
+
+*Refuses.*
+
+**Fix.** Wait a minute and send again; the browser keeps what it has not sent.
+
+**Why.** The browser sends a batch two seconds after the last answer, when the page is hidden and at sign-in (M8.2 D5), far fewer than 60 a minute; more is a loop or a script.
 
 ### CA0200–CA0299 · drafts
 

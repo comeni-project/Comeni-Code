@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from schema.content_helpers import SMALL_POOL, content_root, make_node
+from schema.content_helpers import SMALL_POOL, content_root, make_asked_node, make_node
 
 from code_schema.cli import github_line, main
 from code_schema.problems import Problem
@@ -13,7 +13,7 @@ Captured = pytest.CaptureFixture[str]
 
 def test_clean_content_exits_0_with_a_summary(tmp_path: Path, capsys: Captured) -> None:
     root = content_root(tmp_path)
-    make_node(root, "salmon")
+    make_asked_node(root, "salmon")
     assert main(["validate", str(root)]) == 0
     assert capsys.readouterr().out == "1 node, no problems\n"
 
@@ -26,7 +26,7 @@ def test_an_empty_root_is_zero_nodes(tmp_path: Path, capsys: Captured) -> None:
 def test_problems_exit_1_are_printed_and_counted(tmp_path: Path, capsys: Captured) -> None:
     root = content_root(tmp_path)
     make_node(root, "salmon", level="expert")
-    make_node(root, "k-mers", title="K-mers")
+    make_asked_node(root, "k-mers", title="K-mers")
     assert main(["validate", str(root)]) == 1
     assert capsys.readouterr().out.splitlines() == [
         'salmon/node.yaml:5: level: CS0012 "expert" is not a level '
@@ -37,7 +37,7 @@ def test_problems_exit_1_are_printed_and_counted(tmp_path: Path, capsys: Capture
 
 def test_a_problem_outside_the_nodes_is_said_so(tmp_path: Path, capsys: Captured) -> None:
     root = content_root(tmp_path)
-    make_node(root, "salmon")
+    make_asked_node(root, "salmon")
     (root / "stray").mkdir()
     (root / "stray" / "body.md").write_text("A body.\n", encoding="utf-8")
     assert main(["validate", str(root)]) == 1
@@ -49,7 +49,7 @@ def test_a_folder_named_like_another_nodes_prefix_is_not_counted_twice(
 ) -> None:
     root = content_root(tmp_path)
     make_node(root, "salmon", level="expert")
-    make_node(root, "salmon-index", title="Index")
+    make_asked_node(root, "salmon-index", title="Index")
     assert main(["validate", str(root)]) == 1
     assert capsys.readouterr().out.splitlines()[-1] == "1 problem in 1 of 2 nodes"
 
@@ -115,7 +115,7 @@ def test_an_annotation_about_a_folder_still_carries_its_code() -> None:
 
 def test_a_warning_alone_exits_0(tmp_path: Path, capsys: Captured) -> None:
     root = content_root(tmp_path)
-    (make_node(root, "salmon") / "exam.yaml").write_text(SMALL_POOL, encoding="utf-8")
+    (make_asked_node(root, "salmon") / "exam.yaml").write_text(SMALL_POOL, encoding="utf-8")
     assert main(["validate", str(root)]) == 0
     assert capsys.readouterr().out.splitlines() == [
         "salmon/exam.yaml:1: exam: CS0813 the pool has 3 questions "
@@ -126,7 +126,7 @@ def test_a_warning_alone_exits_0(tmp_path: Path, capsys: Captured) -> None:
 
 def test_a_warning_beside_an_error_is_counted_apart(tmp_path: Path, capsys: Captured) -> None:
     root = content_root(tmp_path)
-    (make_node(root, "salmon") / "exam.yaml").write_text(SMALL_POOL, encoding="utf-8")
+    (make_asked_node(root, "salmon") / "exam.yaml").write_text(SMALL_POOL, encoding="utf-8")
     make_node(root, "k-mers", title="K-mers", level="expert")
     assert main(["validate", str(root)]) == 1
     assert capsys.readouterr().out.splitlines()[-1] == "1 problem in 1 of 2 nodes, 1 warning"

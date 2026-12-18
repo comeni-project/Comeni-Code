@@ -88,7 +88,8 @@ def test_the_fixtures_have_no_problems(content: Content) -> None:
 
 def test_the_command_accepts_them(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["validate", str(ROOT)]) == 0
-    assert capsys.readouterr().out == "26 nodes, no problems\n"
+    # 24 of the 26 hold no try question: CS0340, a warning (M8.2 D6).
+    assert capsys.readouterr().out.splitlines()[-1] == "26 nodes, no problems, 24 warnings"
 
 
 def test_every_node_yaml_is_canonical(content: Content) -> None:

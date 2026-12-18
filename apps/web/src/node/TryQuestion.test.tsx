@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { QuestionOut } from "../api/schema";
 import { ERROR_BUBBLE, OPTIONS, PATH, TRACE_PATH } from "../figures/answer/answers.fixture";
+import type { Event } from "../learner/log";
 import { TryQuestion } from "./TryQuestion";
 
 const COUNT: QuestionOut = {
@@ -279,5 +280,47 @@ describe("a figure try's meta and focus (#414)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^TCA$/ }));
     await userEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(document.activeElement).toHaveTextContent(/^Right — TCA\./);
+  });
+});
+
+describe("a try question's evidence (M8.2 D1)", () => {
+  const answered = async (onEvent: (event: Event) => void) => {
+    render(<TryQuestion question={COUNT} number={1} onEvent={onEvent} />);
+    await userEvent.click(screen.getByRole("button", { name: /Try it/ }));
+  };
+  const typeAndCheck = async (value: string) => {
+    const box = screen.getByRole("spinbutton");
+    await userEvent.clear(box);
+    await userEvent.type(box, value);
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  };
+
+  it("records a right answer with the hints it used", async () => {
+    const onEvent = vi.fn();
+    await answered(onEvent);
+    await userEvent.click(screen.getByRole("button", { name: "Show a hint" }));
+    await typeAndCheck("5");
+    expect(onEvent.mock.calls).toEqual([
+      [{ kind: "answer", check: "kmers-per-read", right: true, hints: 1 }],
+    ]);
+  });
+
+  it("records each wrong answer, then the answer shown after the last try", async () => {
+    const onEvent = vi.fn();
+    await answered(onEvent);
+    await typeAndCheck("4");
+    await typeAndCheck("6");
+    expect(onEvent.mock.calls).toEqual([
+      [{ kind: "answer", check: "kmers-per-read", right: false, hints: 0 }],
+      [{ kind: "answer", check: "kmers-per-read", right: false, hints: 0 }],
+      [{ kind: "shown", check: "kmers-per-read" }],
+    ]);
+  });
+
+  it("records the answer shown when asked", async () => {
+    const onEvent = vi.fn();
+    await answered(onEvent);
+    await userEvent.click(screen.getByRole("button", { name: "Show the answer" }));
+    expect(onEvent.mock.calls).toEqual([[{ kind: "shown", check: "kmers-per-read" }]]);
   });
 });

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { RouteOut, StopOut } from "../api/schema";
 import { shownLevel } from "../start/format";
-import { withRoute } from "../url";
+import { useRouteParams, withRoute } from "../url";
 import type { Layout } from "./layout";
 
 function Names({
@@ -72,6 +72,8 @@ export function StopPanel({
   follow?: boolean;
 }) {
   const titles = new Map(route.stops.map((one) => [one.id, one.title]));
+  // Links carry the URL's own known, never what the evidence added to the route (M8.2 D2).
+  const { known: urlKnown } = useRouteParams();
   const { box, more, check } = useMoreBelow(stop?.id);
 
   if (stop === undefined) {
@@ -145,7 +147,7 @@ export function StopPanel({
         </div>
         <div className="px-[18px] pt-2 pb-[18px]">
           <Link
-            to={withRoute(`/node/${stop.id}`, route.goals, route.known)}
+            to={withRoute(`/node/${stop.id}`, route.goals, urlKnown)}
             className="inline-block rounded-control bg-btn px-[22px] py-2.5 text-[14px] font-semibold text-btn-ink shadow-[0_3px_0_0_var(--btn-sh)] hover:brightness-110"
           >
             Open page

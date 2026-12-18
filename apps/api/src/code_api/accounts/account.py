@@ -10,6 +10,7 @@ from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from code_api.accounts.models import Invite, User
+from code_api.learning import evidence
 
 UNVERIFIED_FOR = timedelta(days=7)
 
@@ -34,8 +35,8 @@ def methods(user: User) -> list[str]:
 
 
 def export(user: User) -> dict[str, Any]:
-    """Everything Code keeps for this person, and nothing about anyone else (D4). M8.2 adds the
-    evidence log under "evidence"."""
+    """Everything Code keeps for this person, and nothing about anyone else (D4), with the
+    evidence log under "evidence", in seq order (M8.2 D4)."""
     accepted = Invite.objects.filter(accepted_by=user).order_by("accepted_at")
     return {
         "format": 1,
@@ -55,6 +56,7 @@ def export(user: User) -> dict[str, Any]:
             for invite in accepted
             if invite.accepted_at is not None
         ],
+        "evidence": [evidence.as_entry(row) for row in user.evidence.order_by("seq")],
     }
 
 
@@ -65,6 +67,7 @@ def anonymise(user: User) -> None:
     end: the password hash changes and the account is inactive."""
     EmailAddress.objects.filter(user=user).delete()
     SocialAccount.objects.filter(user=user).delete()
+    user.evidence.all().delete()  # the learner's record goes with them (M8.2 D4)
     user.email = f"deleted-{user.public_id}@invalid"
     user.name = ""
     user.role = ""

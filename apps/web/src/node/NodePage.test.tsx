@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NodeOut } from "../api/schema";
+import { learnerStore } from "../learner/shared";
+import { RoutePage } from "../route/RoutePage";
 import { SALMON } from "../route/salmon.fixture";
 import { DE_BRUIJN } from "./debruijn.fixture";
 import { NodePage } from "./NodePage";
@@ -26,7 +28,9 @@ const READ_MAPPING: NodeOut = {
 /** One stub for both endpoints; a node the map doesn't hold is the API's 404. */
 function answering(nodes: NodeOut[] = [DE_BRUIJN, READ_MAPPING]) {
   const stub = vi.fn(async (url: string) => {
-    if (url.startsWith("/api/routes")) return json(SALMON);
+    // The route, not its connecting text (/api/routes/text), which this stub never answers.
+    if (url.startsWith("/api/routes?")) return json(SALMON);
+    if (url.startsWith("/api/routes/text")) return new Promise<Response>(() => {});
     const node = nodes.find((one) => url === `/api/nodes/${one.id}`);
     return node
       ? json(node)
@@ -294,5 +298,76 @@ describe("the problem", () => {
     const region = await screen.findByRole("region", { name: "Construct a de Bruijn graph" });
     expect(within(region).getByRole("button", { name: "Download" })).toBeInTheDocument();
     expect(within(region).getByRole("textbox", { name: "Your answer" })).toBeInTheDocument();
+  });
+});
+
+describe("the Node page and evidence (M8.2 D7)", () => {
+  const ONE_TRY: NodeOut = {
+    ...READ_MAPPING,
+    questions: [
+      {
+        id: "where",
+        kind: "choice",
+        ask: "Where does a read go?",
+        options: [
+          { text: "On the reference", right: true },
+          { text: "Nowhere", right: false },
+        ],
+        answer: null,
+        unit: null,
+        tolerance: null,
+        accept: [],
+        exact: false,
+        steps: null,
+        hints: [],
+        rationale: "It is placed where it matches.",
+      },
+    ],
+    blocks: [
+      { kind: "text", markdown: "Reads are placed on a reference.\n" },
+      { kind: "try", question: "where" },
+    ],
+  };
+
+  it("offers I've got this at the end of a node with no checks", async () => {
+    answering();
+    open("/node/read-mapping?goal=salmon");
+    expect(await screen.findByRole("button", { name: "I've got this" })).toBeInTheDocument();
+  });
+
+  it("shows nothing at the end until a node's checks are passed", async () => {
+    answering();
+    open("/node/de-bruijn-graphs?goal=salmon");
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("button", { name: "I've got this" })).toBeNull();
+    expect(screen.queryByText("Known")).toBeNull();
+  });
+
+  it("done when: answering a node's checks drops it from its route, across a reload", async () => {
+    const stub = answering([DE_BRUIJN, ONE_TRY]);
+    const page = open("/node/read-mapping?goal=salmon");
+    await userEvent.click(await screen.findByRole("button", { name: /Try it/ }));
+    await userEvent.click(screen.getByRole("button", { name: "On the reference" }));
+    expect(await screen.findByText("Known")).toBeInTheDocument();
+    page.unmount();
+
+    // A reload: a fresh query client, the same browser store.
+    expect(await (await learnerStore()).owned(null)).not.toHaveLength(0);
+    stub.mockClear();
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={["/route?goal=salmon"]}>
+          <RoutePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() =>
+      expect(stub).toHaveBeenCalledWith(
+        "/api/routes?goal=salmon&known=read-mapping",
+        expect.anything(),
+      ),
+    );
   });
 });

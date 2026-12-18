@@ -32,7 +32,15 @@ const CALLOUT: CalloutBlockOut = {
 const ANSWER = "/api/nodes/de-bruijn-graphs/problem/answer";
 const DATASET = `/api/nodes/de-bruijn-graphs/problem/dataset?seed=42&version=${PROBLEM.version}`;
 
-function draw({ live = true, rung = 3 }: { live?: boolean; rung?: number } = {}) {
+function draw({
+  live = true,
+  rung = 3,
+  onEvent,
+}: {
+  live?: boolean;
+  rung?: number;
+  onEvent?: (event: unknown) => void;
+} = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(client, "invalidateQueries");
   const shown = { ...PROBLEM, rung };
@@ -41,6 +49,7 @@ function draw({ live = true, rung = 3 }: { live?: boolean; rung?: number } = {})
       <Body
         blocks={[CALLOUT, { kind: "problem" }]}
         questions={[]}
+        onEvent={onEvent}
         problem={
           live ? { shown, live: { node: "de-bruijn-graphs", version: PROBLEM.version } } : { shown }
         }
@@ -263,4 +272,23 @@ describe("in Studio", () => {
 it("a body with no problem draws none", () => {
   render(<Body blocks={[{ kind: "text", markdown: "Hi.\n" }]} questions={[]} />);
   expect(screen.queryByRole("region")).toBeNull();
+});
+
+describe("the problem's evidence (M8.2 D1)", () => {
+  it("records the kit's verdict as the problem's answer, with the hints open", async () => {
+    answering(verdict({ right: false, said: "Not quite.", callouts: [], rationale: null }));
+    const onEvent = vi.fn();
+    const { region } = draw({ onEvent });
+    await userEvent.click(within(region).getByRole("button", { name: /Show a hint/ }));
+    await userEvent.type(within(region).getByRole("textbox", { name: "Your answer" }), "x");
+    await userEvent.click(within(region).getByRole("button", { name: "Submit answer" }));
+    await vi.waitFor(() =>
+      expect(onEvent).toHaveBeenCalledWith({
+        kind: "answer",
+        check: "problem",
+        right: false,
+        hints: 1,
+      }),
+    );
+  });
 });
