@@ -218,6 +218,7 @@ decided part by part (R5).
   returns to the same question), placement's **"you told us" hint** (asks lower levels first,
   never marks known), and the **level filter** in Explore. **Done when** also includes: a step
   back returns the learner to the question it came from.*
+- *2026-12-18 (operator): **step backs are skipped for v1** (#527), and their **done when** with them.*
 
 ### M9 — The Salmon demo
 - *2026-11-16 (operator): starts after the operator walkthrough, its fixes and M4.9d's real landing.*

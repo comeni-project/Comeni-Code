@@ -191,6 +191,8 @@ embedded from it.
 
 ### T6.1 Step back
 
+*Skipped for v1 (operator, 2026-12-18; #527). Nothing in M8 depends on it.*
+
 A `callout` of kind `misconception` gains an optional `step_back_to` field naming a node the
 misconception shows is missing. It must be one of the node's *needs* ancestors. When a wrong
 answer matches that misconception:
