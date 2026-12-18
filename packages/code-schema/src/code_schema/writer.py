@@ -28,8 +28,10 @@ from code_schema.questions import (
     OrderAnswer,
     SequenceAnswer,
     TryQuestion,
+    Varied,
 )
 from code_schema.resources import RESOURCE_FIELD, Resource
+from code_schema.variants import VARIANTS
 
 # PyYAML folds long strings at 80 columns by default; a claim or a reason must stay on one line.
 _NO_FOLDING = 1_000_000
@@ -116,6 +118,8 @@ def _answer(answer: Answer) -> dict[str, object]:
             return {"steps": list(steps)}
         case FigureAnswer():
             return {}  # a try names its figure, an exam stem places it (M6FA.3)
+        case Varied(kit=kit, params=params):
+            return {VARIANTS: {"kit": kit, "params": dict(params)}}
 
 
 def _question(question: TryQuestion) -> dict[str, object]:

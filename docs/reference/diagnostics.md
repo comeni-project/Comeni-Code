@@ -1350,6 +1350,46 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** An option is drawn as what it holds; one that holds both would be read two ways (M6FA.3).
 
+#### CS0826 — an exam question's variants cannot be read
+
+*Refuses.*
+
+**Fix.** Write `variants:` as a `kit` and its `params`, on a question of the kind the kit answers, and leave out the answer's own fields.
+
+**Why.** A varied question's values and answer are drawn by a kit from a seed (M8.6 spec, V1), so an answer written beside it would be a second one.
+
+#### CS0827 — a varied question names a value its kit does not draw
+
+*Refuses.*
+
+**Fix.** Use one of the values the message lists, as `{{name}}`. `{{answer}}` belongs in the rationale.
+
+**Why.** `{{name}}` is replaced by a value the kit draws and nothing is evaluated (M8.6 spec, V1). A name it does not draw would be shown to the learner as written.
+
+#### CS0828 — a varied question's params do not fit its kit
+
+*Refuses.*
+
+**Fix.** Change the param the message names.
+
+**Why.** Each kit declares what its params may be, so that every seed can be drawn (M8.6 spec, V3).
+
+#### CS0829 — a varied question goes wrong at a seed
+
+*Refuses.*
+
+**Fix.** Change the params; if they look right, the kit has a bug, so open an issue naming the seed.
+
+**Why.** For seeds 0 to 19 the question is drawn and its answer worked out again: exactly one right option, no two alike, every figure sound (M8.6 spec, V3).
+
+#### CS0830 — a varied question draws too few different questions
+
+*Refuses.*
+
+**Fix.** Widen the ranges in the params.
+
+**Why.** Of 20 seeds at least 12 must give different questions, or a second try repeats the first (M8.6 spec, V3).
+
 ### CS0900–CS0999 · images
 
 #### CS0901 — the images field is not a list

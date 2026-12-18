@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from code_schema.exam import ExamQuestion
 from code_schema.problems import Problem
+from code_schema.questions import Varied
 
 
 @dataclass(frozen=True)
@@ -68,12 +69,20 @@ QUESTION_RULES = (
 )
 
 
+# A varied question answers by its kit: these take the place of the rules on a written answer.
+VARIED_RULES = (
+    Rule("A kit, its params and its values", _EVERY, frozenset({"CS0826", "CS0827", "CS0828"})),
+    Rule("One right answer over 20 seeds", _EVERY, frozenset({"CS0829", "CS0830"})),
+)
+
+
 def question_checks(question: ExamQuestion, problems: Sequence[Problem]) -> list[RuleCheck]:
     """The rules for the question's kind, each failed by a problem found in it."""
     own = [problem for problem in problems if problem.question == question.id]
     checks = []
-    for rule in QUESTION_RULES:
-        if rule.kinds and question.kind not in rule.kinds:
+    varied = isinstance(question.answer, Varied)
+    for rule in (*QUESTION_RULES, *VARIED_RULES) if varied else QUESTION_RULES:
+        if rule.kinds and (varied or question.kind not in rule.kinds):
             continue
         broken = [problem for problem in own if problem.code in rule.codes]
         checks.append(RuleCheck(rule.says, not broken, "; ".join(p.message for p in broken)))

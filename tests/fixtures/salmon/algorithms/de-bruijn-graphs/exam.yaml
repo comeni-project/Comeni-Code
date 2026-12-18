@@ -15,28 +15,41 @@ exam:
     claim: tells a bubble from a tip, a clean path and a repeat
     kind: choice
     stem: |
-      Each graph was built from reads with k = 3. In which one does a read have a single wrong base in its middle?
-    options:
-      - figure: options-tip
-        plain: true
-      - figure: options-bubble
-        right: true
-      - figure: options-clean
-        plain: true
-      - figure: options-loop
-        plain: true
+      Each graph was built from reads with k = {{k}}. In which one does a read have a single wrong base in its middle?
+    variants:
+      kit: graph-artifact
+      params:
+        asks: bubble
+        k: 3
+        length:
+          - 7
+          - 10
     rationale: A wrong base mid-read leaves the path and rejoins it, a bubble; an error near the end dead-ends, a tip, and a loop is a repeat, not an error.
   - id: kmers-of-a-read
-    title: How many 3-mers does a read of 10 hold?
+    title: How many k-mers does a read hold?
     kind: number
     stem: |
-      How many 3-mers does a read of 10 bases hold?
-    answer: 8
-    rationale: A read of length L holds L − k + 1 k-mers, so 10 − 3 + 1 = 8.
+      How many {{k}}-mers does a read of {{length}} bases hold?
+    variants:
+      kit: kmer-count
+      params:
+        length:
+          - 8
+          - 20
+        k:
+          - 3
+          - 6
+    rationale: A read of length L holds L − k + 1 k-mers, so {{length}} − {{k}} + 1 = {{answer}}.
   - id: spell-a-walk
-    title: Spell a walk of 3-mers
+    title: Spell a walk of k-mers
     kind: sequence
     stem: |
-      What does the walk ACG → CGT → GTA spell?
-    answer: ACGTA
-    rationale: The first k-mer whole, then the last letter of each next one, ACG + T + A.
+      What does the walk {{walk}} spell?
+    variants:
+      kit: kmer-walk
+      params:
+        k: 3
+        steps:
+          - 3
+          - 5
+    rationale: The first k-mer whole, then the last letter of each next one, which spells {{answer}}.

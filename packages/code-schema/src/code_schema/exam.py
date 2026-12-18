@@ -27,6 +27,7 @@ from code_schema.questions import (
     repeated,
 )
 from code_schema.records import Entry, Field
+from code_schema.variants import VARIANTS, read_varied
 from code_schema.yaml_lines import load_mapping
 
 if TYPE_CHECKING:
@@ -44,6 +45,7 @@ _KEYS = (
     "kind",
     "level",
     "stem",
+    "variants",
     "options",
     "answer",
     "unit",
@@ -201,7 +203,11 @@ def parse_exam(
         stem = _read_stem(entry, name, file=file)
         if entry.check("level", _level, prefix=f"the level of {name} ") and node is not None:
             _level_distance(entry, name, written.get("level"), node.level)
-        answer = read_answer(entry, name, kind, field, rules=_OPTIONS)
+        answer = (
+            read_varied(entry, name, kind)
+            if VARIANTS in written
+            else read_answer(entry, name, kind, field, rules=_OPTIONS)
+        )
         rationale = read_rationale(entry, name)
         if isinstance(answer, FigureAnswer) and stem is not None:
             answer = _stem_figure(entry, name, stem, file=file)

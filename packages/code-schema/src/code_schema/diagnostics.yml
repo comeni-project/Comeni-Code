@@ -1839,6 +1839,61 @@ codes:
     explanation: |
       An option is drawn as what it holds; one that holds both would be read two ways (M6FA.3).
 
+  CS0826:
+    emitted_by: schema
+    concern: exam
+    says: an exam question's variants cannot be read
+    refuses: true
+    fix: |
+      Write `variants:` as a `kit` and its `params`, on a question of the kind the kit answers, and
+      leave out the answer's own fields.
+    explanation: |
+      A varied question's values and answer are drawn by a kit from a seed (M8.6 spec, V1), so an
+      answer written beside it would be a second one.
+
+  CS0827:
+    emitted_by: schema
+    concern: exam
+    says: a varied question names a value its kit does not draw
+    refuses: true
+    fix: |
+      Use one of the values the message lists, as `{{name}}`. `{{answer}}` belongs in the rationale.
+    explanation: |
+      `{{name}}` is replaced by a value the kit draws and nothing is evaluated (M8.6 spec, V1). A
+      name it does not draw would be shown to the learner as written.
+
+  CS0828:
+    emitted_by: schema
+    concern: exam
+    says: a varied question's params do not fit its kit
+    refuses: true
+    fix: |
+      Change the param the message names.
+    explanation: |
+      Each kit declares what its params may be, so that every seed can be drawn (M8.6 spec, V3).
+
+  CS0829:
+    emitted_by: schema
+    concern: exam
+    says: a varied question goes wrong at a seed
+    refuses: true
+    fix: |
+      Change the params; if they look right, the kit has a bug, so open an issue naming the seed.
+    explanation: |
+      For seeds 0 to 19 the question is drawn and its answer worked out again: exactly one right
+      option, no two alike, every figure sound (M8.6 spec, V3).
+
+  CS0830:
+    emitted_by: schema
+    concern: exam
+    says: a varied question draws too few different questions
+    refuses: true
+    fix: |
+      Widen the ranges in the params.
+    explanation: |
+      Of 20 seeds at least 12 must give different questions, or a second try repeats the first
+      (M8.6 spec, V3).
+
   # ── CW0001–CW0099 · routes ──────────────────────────────────────────────────────────────────
 
   CW0001:

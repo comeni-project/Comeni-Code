@@ -152,7 +152,7 @@ def test_an_unknown_key_is_refused(tmp_path: Path) -> None:
     pool = POOL.replace("    level: foundations\n", "    hint: a hint\n")
     assert lines(tmp_path, pool) == [
         "tpm/exam.yaml:6: exam: CS0806 unknown key `hint` in an exam question "
-        "(id, title, claim, kind, level, stem, options, answer, unit, tolerance, accept, exact, "
+        "(id, title, claim, kind, level, stem, variants, options, answer, unit, tolerance, accept, exact, "
         "steps, rationale)"
     ]
 

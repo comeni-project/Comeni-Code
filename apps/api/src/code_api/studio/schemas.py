@@ -52,6 +52,7 @@ from code_schema import (
     Text,
     Try,
     TryQuestion,
+    Varied,
 )
 from code_schema.blocks import ProblemBlock
 from code_schema.problem_file import ProblemFile
@@ -336,8 +337,8 @@ def _answer_out(answer: Answer) -> dict[str, object]:
             return empty | {"answer": text, "accept": list(accept), "exact": exact}
         case OrderAnswer(steps=steps):
             return empty | {"steps": list(steps)}
-        case FigureAnswer():
-            return empty  # its figure computes it, and the figure carries it (M6FA.3)
+        case FigureAnswer() | Varied():
+            return empty  # its figure or its kit computes it (M6FA.3, M8.6 V1)
 
 
 def _block_out(block: Block) -> AnyBlockOut:

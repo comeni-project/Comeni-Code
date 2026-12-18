@@ -40,10 +40,6 @@ def test_the_index_keeps_each_figure_with_its_text() -> None:
         "kmer-path",  # M6.6a's domain figures, kept in file order
         "kmer-window",
         "kmers-by-k",
-        "options-bubble",
-        "options-clean",
-        "options-loop",
-        "options-tip",
         "primer-on-exon",
         "read-tiling",
         "salmon-steps",

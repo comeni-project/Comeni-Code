@@ -388,10 +388,6 @@ def test_a_folder_is_written_with_its_figures_as_they_were_written(tmp_path: Pat
         "kmer-path.yaml",  # M6.6a's domain figures
         "kmer-window.yaml",
         "kmers-by-k.yaml",
-        "options-bubble.yaml",
-        "options-clean.yaml",
-        "options-loop.yaml",
-        "options-tip.yaml",
         "primer-on-exon.yaml",
         "read-tiling.yaml",
         "salmon-steps.yaml",

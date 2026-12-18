@@ -70,8 +70,11 @@ def test_code_figures_writes_only_the_figures_band() -> None:
     assert all(DIAGNOSTICS[code].concern == "figures" for code in CODES)
 
 
-def test_code_problems_writes_only_the_problems_band() -> None:
-    from code_problems import CODES
+def test_code_problems_writes_only_its_kits_codes() -> None:
+    """A problem kit's in the problems band; a question kit's in the exam's, where its question is
+    written (M8.6 spec, V3)."""
+    from code_problems import CODES, QUESTION_CODES
 
-    assert written(SOURCES["CS  "]) == set(CODES)
+    assert written(SOURCES["CS  "]) == set(CODES | QUESTION_CODES)
     assert all(DIAGNOSTICS[code].concern == "problems" for code in CODES)
+    assert all(DIAGNOSTICS[code].concern == "exam" for code in QUESTION_CODES)
