@@ -100,7 +100,9 @@ export function TestQuestion({
       )}
       <div
         className={`flex flex-col gap-2 font-semibold ${
-          plain ? "pb-4 text-[26px] leading-[1.3] tracking-[-0.01em]" : "text-[15px] leading-[1.35]"
+          plain
+            ? "pb-4 [&_p]:text-[24px] [&_p]:leading-[1.3] [&_p]:tracking-[-0.01em] [&_p]:text-ink sm:[&_p]:text-[28px]"
+            : "text-[15px] leading-[1.35]"
         }`}
       >
         <Body blocks={stem} questions={[]} figures={figures} pictures={pictures} />

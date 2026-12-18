@@ -59,7 +59,7 @@ export function StopsMenu({
       {open && (
         <ul
           aria-label="Stops"
-          className="absolute top-full right-0 z-10 mt-2 flex max-h-[70vh] w-[min(340px,calc(100vw-32px))] flex-col overflow-y-auto rounded-panel border border-border bg-surface py-2 shadow-[var(--float)]"
+          className="absolute top-full right-0 z-10 mt-2 flex max-h-[calc(100vh-76px)] w-[min(340px,calc(100vw-32px))] flex-col overflow-y-auto rounded-panel border border-border bg-surface py-2 shadow-[var(--float)]"
         >
           {began.stops.map((stop) => {
             const said = state(stop.id);
