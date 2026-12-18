@@ -11,6 +11,7 @@ import { Specimen } from "./identity/Specimen";
 import { TopBar } from "./layout/TopBar";
 import { EvidenceSync } from "./learner/useEvidence";
 import { NodePage } from "./node/NodePage";
+import { PlacementPage } from "./placement/PlacementPage";
 import { RequestPage } from "./requests/RequestPage";
 import { RoutePage } from "./route/RoutePage";
 import { StartPage } from "./start/StartPage";
@@ -60,6 +61,7 @@ export function App() {
         <Route path="/tracks" element={<CataloguePage />} />
         <Route path="/request" element={<RequestPage />} />
         <Route path="/route" element={<RoutePage />} />
+        <Route path="/placement" element={<PlacementPage />} />
         <Route path="/node/:id" element={<NodePage />} />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/sign-in/error" element={<SignInErrorPage />} />

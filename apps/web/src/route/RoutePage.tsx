@@ -15,6 +15,7 @@ import { useRouteParams } from "../url";
 import { RouteWords } from "./ConnectingWords";
 import { layout } from "./layout";
 import { NextUp } from "./NextUp";
+import { NoGoal } from "./NoGoal";
 import { RouteList } from "./RouteList";
 import { RouteMap } from "./RouteMap";
 import { StopPanel } from "./StopPanel";
@@ -132,16 +133,7 @@ export function RoutePage() {
       <TopBar />
       <main className="mx-auto flex max-w-[1440px] flex-col gap-[18px] px-4 py-6 sm:px-9">
         {goals.length === 0 ? (
-          <section className="flex flex-col gap-2">
-            <h1 className="text-[30px] font-semibold tracking-[-0.02em]">No goal yet</h1>
-            <p className="text-[15px] text-ink-2">
-              A route needs somewhere to go.{" "}
-              <a className="text-sel underline" href="/">
-                Start by naming what you want to learn
-              </a>
-              .
-            </p>
-          </section>
+          <NoGoal />
         ) : query.isPending ? (
           <p className="text-[15px] text-ink-2">Weaving your route…</p>
         ) : query.isError ? (
