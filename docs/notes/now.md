@@ -10,9 +10,9 @@ line is in [the archive](journal/archive/).
 ## Where the work is
 
 - **Done**: M0–M3 (#79); M4 but its landing (#74); M6 (#325); M5 (#445); M7 (#481). (to 12-03)
-- **Now: M8, the learner loop (#523), in ten parts.** M8.1 accounts and M8.2 evidence are merged.
-  Then: M8.3 placement (#526), review (step backs, #527, are skipped for v1, 12-18), seeded variants, self-tests, Home and Your
-  knowledge, Explore and the level filter, acceptance (#527–#533). (12-03, 12-15)
+- **Now: M8, the learner loop (#523).** Merged: accounts, evidence, placement (#526). Next, in order:
+  seeded variants (#529), self-tests, Home and Your knowledge, Explore, acceptance (#530–#533).
+  **Step backs (#527) and review (#528) are skipped for v1** (operator). (12-03 to 12-18)
 - **After M8: operator walkthrough and fixes → M4.9d's real landing → M9.** Build everything first;
   walk the screens and fix in rounds at the end. DNA is the first content candidate. (operator, 11-17)
 
