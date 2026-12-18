@@ -60,8 +60,7 @@ class QuestionOut(Schema):
 
     `options` for a choice; `answer`, a number with its unit and tolerance or a sequence's text
     with what else it accepts; `steps` for an order, in the right order — the page shuffles them
-    (M4.8c spec, M4Q.5). Exam questions (T7.1) are scored, and their answers never leave the
-    server.
+    (M4.8c spec, M4Q.5). An exam question is an `ExamQuestionOut`.
     """
 
     id: str
@@ -251,6 +250,38 @@ class NodeOut(Schema):
     problem: LearnerProblemOut | None = None  # where its block sits in `blocks` (M6LP.2)
 
 
+class ExamOptionOut(OptionOut):
+    misconception: str | None  # the callout a wrong option names; None when right or plain
+
+
+class ExamQuestionOut(Schema):
+    """A question of a node's exam pool, its answer included: exam answers are not a secret in v1,
+    so the browser grades (M4E.6, M8.3 P5). Its answer fields are a try question's."""
+
+    id: str
+    kind: str
+    title: str
+    claim: str
+    stem: list[BlockOut]
+    options: list[ExamOptionOut] | None
+    answer: float | str | None
+    unit: str | None
+    tolerance: float | None
+    accept: list[str]
+    exact: bool
+    steps: list[str] | None
+    level: str  # the node's own when the question names none
+    rationale: str
+
+
+class ExamPoolOut(Schema):
+    """A node's exam pool, with the figures and images its stems and options place."""
+
+    questions: list[ExamQuestionOut]
+    figures: list[FigureOut]
+    images: list[ImageRecordOut]
+
+
 class Message(Schema):
     """An error answer: the sentence a person reads, and its diagnostic code (spec M4D.4)."""
 
@@ -269,6 +300,7 @@ class StopOut(Schema):
     minutes: int
     region: RegionOut
     needed_by: list[NeighbourOut]
+    exam: int = 0  # how many exam questions it holds: what placement can ask (M8.3 P5)
 
 
 class SpanOut(Schema):

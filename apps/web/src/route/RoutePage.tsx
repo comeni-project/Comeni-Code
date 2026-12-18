@@ -7,14 +7,17 @@ import { useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
+import { SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
 import { useKnown } from "../learner/useEvidence";
+import { SkipKnown } from "../placement/SkipKnown";
 import { shownLevel, shownStops, shownTime } from "../start/format";
 import { useRouteParams } from "../url";
 import { RouteWords } from "./ConnectingWords";
 import { layout } from "./layout";
 import { NextUp } from "./NextUp";
+import { NoGoal } from "./NoGoal";
 import { RouteList } from "./RouteList";
 import { RouteMap } from "./RouteMap";
 import { StopPanel } from "./StopPanel";
@@ -132,16 +135,7 @@ export function RoutePage() {
       <TopBar />
       <main className="mx-auto flex max-w-[1440px] flex-col gap-[18px] px-4 py-6 sm:px-9">
         {goals.length === 0 ? (
-          <section className="flex flex-col gap-2">
-            <h1 className="text-[30px] font-semibold tracking-[-0.02em]">No goal yet</h1>
-            <p className="text-[15px] text-ink-2">
-              A route needs somewhere to go.{" "}
-              <a className="text-sel underline" href="/">
-                Start by naming what you want to learn
-              </a>
-              .
-            </p>
-          </section>
+          <NoGoal />
         ) : query.isPending ? (
           <p className="text-[15px] text-ink-2">Weaving your route…</p>
         ) : query.isError ? (
@@ -181,7 +175,7 @@ export function RoutePage() {
                   </p>
                 ))}
               </div>
-              <div className="flex items-center gap-2.5 pt-[26px]">
+              <div className="flex flex-wrap items-center gap-2.5 pt-[26px]">
                 <div className="flex gap-0.5 rounded-control border border-border bg-bg p-[3px]">
                   {(["map", "list"] as const).map((which) => (
                     <button
@@ -199,10 +193,8 @@ export function RoutePage() {
                     </button>
                   ))}
                 </div>
-                <a
-                  href="/"
-                  className="rounded-control border border-border-2 bg-surface px-3.5 py-2 text-[13px] font-medium hover:border-sel"
-                >
+                <SkipKnown route={route} known={urlKnown} className={SECONDARY} />
+                <a href="/" className={SECONDARY}>
                   Change goal
                 </a>
               </div>

@@ -1,13 +1,14 @@
 // A question as a self-test asks it (M4.8d spec, M4P.7): its place, the stem as the page draws
 // blocks, and the kind's control — no hints, no feedback, no rationale. The builder previews it;
 // the self-test (M8) asks it.
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { FigureOut } from "../api/schema";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
 import { Body } from "./Body";
 import type { Block } from "./body";
 import { OrderAnswer, shuffled } from "./OrderAnswer";
+import type { Pictures } from "./Picture";
 
 export interface TestAsk {
   stem: Block[];
@@ -34,10 +35,14 @@ export function TestQuestion({
   onAnswer,
   busy = false,
   figures = [],
+  pictures,
+  plain = false,
+  onGiven,
 }: {
   ask: TestAsk;
-  number: number;
-  of: number;
+  /** Its place, said above it; a plain question has none. */
+  number?: number;
+  of?: number;
   phone?: boolean;
   /** How an order's steps are dealt: shuffled, and fixed in tests. */
   shuffle?: (steps: string[]) => string[];
@@ -46,11 +51,17 @@ export function TestQuestion({
   busy?: boolean;
   /** The figures a stem places, by stem (M6FG.1). */
   figures?: FigureOut[];
+  pictures?: Pictures | undefined;
+  /** The question and its answers alone, large; the page has the buttons (M8.3 P6). */
+  plain?: boolean;
+  /** What is answered as it stands, null while nothing is. */
+  onGiven?: (given: number | string | string[] | null) => void;
 }) {
   const field = useId();
   const [picked, setPicked] = useState<number | null>(null);
   const [given, setGiven] = useState("");
   const [selection, setSelection] = useState<string[]>([]);
+  const [order, setOrder] = useState<string[] | null>(null);
   const record = (stem: string | null | undefined) =>
     stem ? figures.find((f) => f.stem === stem) : undefined;
   const answering = ask.kind === "figure" ? record(ask.figure) : undefined;
@@ -67,23 +78,35 @@ export function TestQuestion({
   const steps = places.map((at) => ask.steps[at] ?? "");
   const answerOf = (): number | string | string[] | null => {
     if (ask.kind === "choice") return picked;
+    if (ask.kind === "order") return order; // null as dealt, which is never right
     if (ask.kind === "figure") return selection.length > 0 ? selection : null;
     if (given.trim() === "") return null;
-    if (ask.kind === "number") {
+    // A plain question hands a number over as typed; the page reads it (M8.3).
+    if (ask.kind === "number" && !plain) {
       const read = Number(given);
       return Number.isFinite(read) ? read : null;
     }
     return given.trim();
   };
   const ready = answerOf();
+  const told = JSON.stringify(ready);
+  useEffect(() => onGiven?.(JSON.parse(told)), [told, onGiven]);
   return (
     <section className="flex flex-col gap-2.5 text-ink">
-      <span className="text-[11px] text-ink-3">
-        Question {number} of {of} ·{" "}
-        {onAnswer === undefined ? "no hints in a test" : "answer before you see the key"}
-      </span>
-      <div className="flex flex-col gap-2 text-[15px] leading-[1.35] font-semibold">
-        <Body blocks={stem} questions={[]} figures={figures} />
+      {!plain && (
+        <span className="text-[11px] text-ink-3">
+          Question {number} of {of} ·{" "}
+          {onAnswer === undefined ? "no hints in a test" : "answer before you see the key"}
+        </span>
+      )}
+      <div
+        className={`flex flex-col gap-2 font-semibold ${
+          plain
+            ? "pb-4 [&_p]:text-[24px] [&_p]:leading-[1.3] [&_p]:tracking-[-0.01em] [&_p]:text-ink sm:[&_p]:text-[28px]"
+            : "text-[15px] leading-[1.35]"
+        }`}
+      >
+        <Body blocks={stem} questions={[]} figures={figures} pictures={pictures} />
       </div>
       {ask.kind === "figure" ? (
         answering === undefined ? (
@@ -92,7 +115,7 @@ export function TestQuestion({
           <FigureAnswer record={answering} selection={selection} onSelect={setSelection} />
         )
       ) : ask.kind === "choice" ? (
-        <div className={`grid gap-1.5 ${phone ? "" : "grid-cols-2"}`}>
+        <div className={`grid ${plain ? "gap-2.5" : phone ? "gap-1.5" : "grid-cols-2 gap-1.5"}`}>
           {ask.options.map((text, at) => (
             <button
               // biome-ignore lint/suspicious/noArrayIndexKey: two options may say the same while typed
@@ -100,11 +123,15 @@ export function TestQuestion({
               type="button"
               aria-pressed={picked === at}
               onClick={() => setPicked(at)}
-              className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[13.5px] ${
-                picked === at ? "border-sel bg-sel-soft" : "border-border-2 bg-surface"
-              }`}
+              className={`flex items-center gap-2 border text-left ${
+                plain ? "rounded-xl px-5 py-4 text-[16px]" : "rounded-lg px-2.5 py-2 text-[13.5px]"
+              } ${picked === at ? "border-sel bg-sel-soft" : "border-border-2 bg-surface"}`}
             >
-              <span className="font-mono text-[11px] text-ink-3">{LETTERS[at]}</span>{" "}
+              {!plain && (
+                <>
+                  <span className="font-mono text-[11px] text-ink-3">{LETTERS[at]}</span>{" "}
+                </>
+              )}
               {ask.optionFigures?.[at] ? (
                 <span className="min-w-0 flex-1">
                   <Figure
@@ -125,6 +152,7 @@ export function TestQuestion({
           key={steps.join("\u0000")}
           steps={steps}
           disabled={busy}
+          onMove={setOrder}
           {...(onAnswer === undefined ? {} : { onCheck: (order: string[]) => onAnswer(order) })}
         />
       ) : (

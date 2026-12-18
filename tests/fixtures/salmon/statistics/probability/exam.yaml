@@ -1,0 +1,43 @@
+exam:
+  - id: two-heads
+    title: Two heads in a row
+    kind: number
+    stem: |
+      A fair coin is flipped twice. What is the probability of two heads, as a decimal?
+    answer: 0.25
+    tolerance: 0.001
+    rationale: The flips are independent, so the probabilities multiply, giving 0.5 × 0.5.
+  - id: what-is-left
+    title: What is left over
+    kind: number
+    stem: |
+      A read comes from transcript A with probability 0.2, from B with probability 0.5, and otherwise from C. What is the probability that it comes from C?
+    answer: 0.3
+    tolerance: 0.001
+    rationale: The probabilities of all the outcomes add up to 1.
+  - id: given-that
+    title: Reading a conditional
+    kind: choice
+    stem: |
+      What does P(A | B) mean?
+    options:
+      - text: The chance that A or B happens
+        plain: true
+      - text: The chance of A once you know that B happened
+        right: true
+      - text: The chance that A and B both happen
+        plain: true
+    rationale: The bar is read as "given".
+  - id: one-or-the-other
+    title: One or the other
+    kind: choice
+    stem: |
+      A fair die is rolled once. What is the probability of a 1 or a 2?
+    options:
+      - text: 1/36
+        plain: true
+      - text: 1/6
+        plain: true
+      - text: 1/3
+        right: true
+    rationale: The two cannot both happen, so their probabilities add, giving 1/6 + 1/6.

@@ -342,4 +342,24 @@ describe("what comes next", () => {
     expect(container.querySelectorAll("[data-rail] .bg-line")).toHaveLength(0);
     expect(container.querySelectorAll("[data-rail] .bg-border-2")).toHaveLength(17);
   });
+
+  it("leads to skipping what is known, with the URL's own known and not the log's (M8.3)", async () => {
+    const store = await learnerStore();
+    await store.add([
+      { ...entryOf("k-mers", { kind: "known", source: "checks" }), owner: null, sent: false },
+    ]);
+    answering({ ...SALMON, stops: SALMON.stops.map((stop) => ({ ...stop, exam: 4 })) });
+    open("/route?goal=salmon&known=tpm");
+    expect(await screen.findByRole("link", { name: "Skip what I know" })).toHaveAttribute(
+      "href",
+      "/placement?goal=salmon&known=tpm",
+    );
+  });
+
+  it("offers no skipping when no stop can be asked about", async () => {
+    answering(SALMON);
+    open();
+    await screen.findByText("17 stops");
+    expect(screen.queryByRole("link", { name: "Skip what I know" })).toBeNull();
+  });
 });

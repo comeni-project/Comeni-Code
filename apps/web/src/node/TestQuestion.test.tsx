@@ -124,4 +124,28 @@ describe("a test question answered by the figure (M6.6b spec, M6FA.4)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Answer" }));
     expect(onAnswer).toHaveBeenCalledWith(1);
   });
+
+  it("plain: the question and its answers alone, and tells the page what is given (M8.3 P6)", () => {
+    const onGiven = vi.fn();
+    const { rerender } = render(<TestQuestion plain ask={choice} onGiven={onGiven} />);
+    expect(screen.queryByText(/Question|hints|key/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Answer" })).toBeNull();
+    expect(onGiven).toHaveBeenLastCalledWith(null);
+    fireEvent.click(screen.getByRole("button", { name: "A tip" }));
+    expect(onGiven).toHaveBeenLastCalledWith(1);
+
+    const order = { ...choice, kind: "order" as const, options: [], steps: ["one", "two"] };
+    rerender(
+      <TestQuestion
+        key="order"
+        plain
+        ask={order}
+        onGiven={onGiven}
+        shuffle={(steps) => [...steps].reverse()}
+      />,
+    );
+    expect(onGiven).toHaveBeenLastCalledWith(null); // as dealt: never right, so not an answer
+    fireEvent.click(screen.getByRole("button", { name: "Move one up" }));
+    expect(onGiven).toHaveBeenLastCalledWith(["one", "two"]);
+  });
 });

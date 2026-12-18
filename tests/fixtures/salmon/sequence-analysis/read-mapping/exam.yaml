@@ -1,0 +1,51 @@
+exam:
+  - id: mapping-steps
+    title: Put the steps of mapping in order
+    kind: order
+    stem: |
+      Put the steps a mapper takes for one read in order.
+    steps:
+      - Take the read's k-mers
+      - Look them up in the index of the reference
+      - Align the read at the candidate places
+      - Keep the places that score well
+    rationale: The index finds a few candidates quickly, and only those are aligned.
+  - id: why-an-index
+    title: Why a mapper uses an index
+    kind: choice
+    stem: |
+      Why does a mapper look up k-mers before it aligns?
+    options:
+      - text: Aligning every read against the whole reference would take too long
+        right: true
+      - text: Alignment only works on sequences of length k
+        plain: true
+      - text: The index corrects errors in the reads
+        plain: true
+    rationale: The lookup leaves a few places where the slow, careful step is worth doing.
+  - id: salmons-reference
+    title: What Salmon maps to
+    kind: choice
+    stem: |
+      Which reference does Salmon map reads to?
+    options:
+      - text: The genome
+        plain: true
+      - text: The set of all proteins
+        plain: true
+      - text: The transcriptome
+        right: true
+    rationale: Salmon maps to known transcripts, and calls it selective alignment.
+  - id: several-good-places
+    title: A read that fits several transcripts
+    kind: choice
+    stem: |
+      A read fits three transcripts equally well. What does Salmon keep?
+    options:
+      - text: The first one it finds
+        plain: true
+      - text: All three
+        right: true
+      - text: None of them
+        plain: true
+    rationale: It keeps every transcript the read fits well, and shares the read among them later.

@@ -1,0 +1,43 @@
+exam:
+  - id: what-a-gene-is
+    title: What is a gene?
+    kind: choice
+    stem: |
+      What is a gene?
+    options:
+      - text: A single base in a DNA molecule
+        plain: true
+      - text: A stretch of DNA whose sequence a cell uses as instructions
+        right: true
+      - text: A protein that copies DNA
+        plain: true
+      - text: The whole of a cell's DNA
+        plain: true
+    rationale: A gene is a region of DNA that a cell reads, most often to make a protein.
+  - id: opposite-strand
+    title: Read the other strand
+    kind: sequence
+    stem: |
+      One strand of DNA reads `ATGC`. Which bases pair with them, written in the same left-to-right order?
+    answer: TACG
+    rationale: A pairs with T and G pairs with C, base by base.
+  - id: where-information-is
+    title: Where DNA keeps information
+    kind: choice
+    stem: |
+      What carries the information in a DNA molecule?
+    options:
+      - text: The order of its bases
+        right: true
+      - text: The number of its strands
+        plain: true
+      - text: The length of the molecule
+        plain: true
+    rationale: Like letters in a sentence, the order of the bases is what is read.
+  - id: how-many-letters
+    title: Count DNA's letters
+    kind: number
+    stem: |
+      How many different bases is DNA written in?
+    answer: 4
+    rationale: They are A, C, G and T.

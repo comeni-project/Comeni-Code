@@ -701,7 +701,8 @@ nodes drafted from skeletons, and ends at a runnable Labs pipeline.*
 
 ## W13. Open questions
 
-1. **Placement's shape** — adaptive, or one question per threshold on the route?
+1. **Placement's shape** — adaptive, or one question per threshold on the route? *(Decided
+   2026-12-18: adaptive, [M8.3](2026-12-18-m8-3-placement-design.md) P2.)*
 2. ~~**Which inline questions count toward settling a node**~~ — *answered 2026-09-17 for v1
    (tutor spec T7): a node is known when its `try` checks are answered and its problem is
    solved.*

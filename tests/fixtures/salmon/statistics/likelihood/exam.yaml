@@ -1,0 +1,48 @@
+exam:
+  - id: what-likelihood-says
+    title: What a likelihood says
+    kind: choice
+    stem: |
+      What is the likelihood of a model?
+    options:
+      - text: How probable the model was before you saw any data
+        plain: true
+      - text: How probable the model makes the data you saw
+        right: true
+      - text: How many parameters the model has
+        plain: true
+    rationale: The data are fixed, and the likelihood says how well each model explains them.
+  - id: best-coin
+    title: The best-fitting coin
+    kind: number
+    stem: |
+      A coin lands heads 8 times in 10. Which probability of heads has the highest likelihood?
+    answer: 0.8
+    tolerance: 0.001
+    rationale: The share of heads seen is the maximum-likelihood estimate.
+  - id: which-varies
+    title: What is fixed and what varies
+    kind: choice
+    stem: |
+      When you look for the model with the highest likelihood, what varies?
+    options:
+      - text: The data
+        plain: true
+      - text: Both the data and the model
+        plain: true
+      - text: The model
+        right: true
+    rationale: The data are what you saw, and you compare models against them.
+  - id: compare-two-models
+    title: Compare two models
+    kind: choice
+    stem: |
+      Model A gives your data a probability of 0.02, and model B gives them 0.05. Which fits better?
+    options:
+      - text: A
+        plain: true
+      - text: B
+        right: true
+      - text: Neither can be preferred
+        plain: true
+    rationale: B makes the data you saw more probable, so it has the higher likelihood.

@@ -4,6 +4,7 @@ Reads only the part 4 fixtures, or copies of them in tmp_path (R1). Needs Compos
 """
 
 import shutil
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -425,14 +426,13 @@ def test_the_tpm_exam_pool_is_indexed_as_parsed() -> None:
                 assert (row.steps, row.answer) == (list(steps), None)
 
 
-def test_two_nodes_have_a_pool_and_a_rebuild_replaces_them() -> None:
+def test_the_pools_are_stored_and_a_rebuild_replaces_them() -> None:
     rebuild_index(FIXTURES)
     rebuild_index(FIXTURES)
-    assert ExamQuestion.objects.count() == 10  # TPM's six, de Bruijn's four (M6.6b)
-    assert set(ExamQuestion.objects.values_list("node_id", flat=True)) == {
-        "de-bruijn-graphs",
-        "tpm",
-    }
+    pools = {name: len(node.exam) for name, node in read_content(FIXTURES).nodes.items()}
+    held = Counter(ExamQuestion.objects.values_list("node_id", flat=True))
+    assert held == {name: size for name, size in pools.items() if size}
+    assert held["tpm"] == 6
 
 
 def test_a_refused_build_leaves_the_exam_pool_standing(tmp_path: Path) -> None:

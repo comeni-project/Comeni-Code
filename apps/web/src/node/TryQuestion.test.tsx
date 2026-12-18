@@ -58,12 +58,12 @@ describe("a try question", () => {
       "aria-expanded",
       "false",
     );
-    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("says right, and why, for the right count", async () => {
     await opened(COUNT);
-    await userEvent.type(screen.getByRole("spinbutton", { name: "Your answer" }), "5");
+    await userEvent.type(screen.getByRole("textbox", { name: "Your answer" }), "5");
     await userEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(screen.getByText("Right — 5.")).toBeInTheDocument();
     expect(screen.getByText(COUNT.rationale)).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe("a try question", () => {
 
   it("says not quite for a wrong count, and keeps why back until a second try", async () => {
     await opened(COUNT);
-    const field = screen.getByRole("spinbutton", { name: "Your answer" });
+    const field = screen.getByRole("textbox", { name: "Your answer" });
     await userEvent.type(field, "6");
     await userEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(screen.getByText(/Not quite/)).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe("a try question", () => {
   it("accepts a count within its tolerance", async () => {
     await opened({ ...COUNT, answer: 0.5, tolerance: 0.05, unit: "TPM" });
     expect(screen.getByText("TPM")).toBeInTheDocument();
-    await userEvent.type(screen.getByRole("spinbutton", { name: "Your answer" }), "0.53");
+    await userEvent.type(screen.getByRole("textbox", { name: "Your answer" }), "0.53");
     await userEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(screen.getByText("Right — 0.5 TPM.")).toBeInTheDocument();
   });
@@ -289,7 +289,7 @@ describe("a try question's evidence (M8.2 D1)", () => {
     await userEvent.click(screen.getByRole("button", { name: /Try it/ }));
   };
   const typeAndCheck = async (value: string) => {
-    const box = screen.getByRole("spinbutton");
+    const box = screen.getByRole("textbox");
     await userEvent.clear(box);
     await userEvent.type(box, value);
     await userEvent.click(screen.getByRole("button", { name: "Check" }));

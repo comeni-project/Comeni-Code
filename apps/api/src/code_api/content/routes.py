@@ -1,6 +1,7 @@
 """GET /api/routes: a woven route from the index (spec M2P4).
 
-Three queries, whatever the route's size: the nodes, the needs links and the regions.
+Four queries, whatever the route's size: the nodes, the needs links, the regions and the sizes of
+the exam pools.
 """
 
 from typing import Annotated

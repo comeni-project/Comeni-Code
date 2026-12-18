@@ -21,11 +21,14 @@ export function OrderAnswer({
   steps,
   disabled,
   onCheck,
+  onMove,
 }: {
   steps: string[];
   disabled: boolean;
   /** Without it there is no Check: a test checks nothing until the end (M4P.7). */
   onCheck?: (order: string[]) => void;
+  /** The steps as they stand after each move. */
+  onMove?: (order: string[]) => void;
 }) {
   const [order, setOrder] = useState(steps);
   const [moved, setMoved] = useState<{ step: string; by: number } | null>(null);
@@ -34,6 +37,7 @@ export function OrderAnswer({
     const next = [...order];
     [next[at], next[at + by]] = [next[at + by] as string, next[at] as string];
     setOrder(next);
+    onMove?.(next);
     setMoved({ step: next[at + by] as string, by });
   };
   // A step moved to an end disables the button pressed; focus goes to its other one.

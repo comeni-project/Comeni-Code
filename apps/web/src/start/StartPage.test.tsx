@@ -232,4 +232,22 @@ describe("the route preview", () => {
     open(chosen);
     expect(await screen.findByText(/No topic with id 'salmon'/)).toBeInTheDocument();
   });
+
+  it("offers to skip what is known when the route has something to ask (M8.3)", async () => {
+    const woven = route();
+    answering(found([salmon]), { ...woven, stops: woven.stops.map((s) => ({ ...s, exam: 4 })) });
+    open("/?q=salmon&goal=salmon");
+    expect(await screen.findByRole("link", { name: "Skip what I know" })).toHaveAttribute(
+      "href",
+      "/placement?goal=salmon",
+    );
+    expect(screen.getByRole("link", { name: "Start from the beginning" })).toBeInTheDocument();
+  });
+
+  it("offers only the beginning when it has not", async () => {
+    answering(found([salmon]), route());
+    open("/?q=salmon&goal=salmon");
+    await screen.findByRole("link", { name: "Start from the beginning" });
+    expect(screen.queryByRole("link", { name: "Skip what I know" })).toBeNull();
+  });
 });

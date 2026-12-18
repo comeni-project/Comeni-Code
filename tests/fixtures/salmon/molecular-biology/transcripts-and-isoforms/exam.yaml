@@ -1,0 +1,43 @@
+exam:
+  - id: what-isoforms-are
+    title: What isoforms are
+    kind: choice
+    stem: |
+      What are the isoforms of a gene?
+    options:
+      - text: Copies of the gene in other species
+        plain: true
+      - text: The different transcripts that the gene can produce
+        right: true
+      - text: The two strands of its DNA
+        plain: true
+    rationale: Splicing joins different sets of exons, and each result is an isoform.
+  - id: why-hard-to-tell-apart
+    title: Why isoforms are hard to tell apart
+    kind: choice
+    stem: |
+      Why can it be hard to say which isoform a short piece of RNA came from?
+    options:
+      - text: Isoforms are too long to sequence
+        plain: true
+      - text: Isoforms are never in the same cell
+        plain: true
+      - text: Isoforms of one gene share long stretches of sequence
+        right: true
+    rationale: A piece from a shared exon fits every isoform that holds that exon.
+  - id: all-transcripts
+    title: The set of all transcripts
+    kind: sequence
+    stem: |
+      What is the set of all transcripts called? One word.
+    answer: transcriptome
+    accept:
+      - the transcriptome
+    rationale: The transcriptome is to transcripts what the genome is to DNA.
+  - id: shared-exon
+    title: A read from a shared exon
+    kind: number
+    stem: |
+      A gene has three isoforms. Exon 2 is in all three. From how many of them could a read that lies inside exon 2 have come?
+    answer: 3
+    rationale: The read holds nothing that tells the three apart.

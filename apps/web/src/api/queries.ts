@@ -18,7 +18,7 @@ import { suggestGoals } from "./goals";
 import { fetchHealth } from "./health";
 import { fetchKits } from "./kits";
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
-import { fetchNode } from "./nodes";
+import { fetchExam, fetchNode } from "./nodes";
 import { fetchReceipt, fetchRequestFacets, fetchRequests, fetchRequestTargets } from "./requests";
 import { fetchQueue, fetchReview } from "./review";
 import { fetchRoute } from "./routes";
@@ -51,6 +51,7 @@ export const QUERIES = { staleTime: 60_000 };
 export const queryKeys = {
   health: ["health"] as const,
   node: (id: string) => ["node", id] as const,
+  exam: (id: string) => ["exam", id] as const,
   route: (goals: readonly string[], known: readonly string[]) =>
     ["route", { goals: [...goals], known: [...known] }] as const,
   search: (words: string) => ["search", words] as const,
@@ -101,6 +102,15 @@ export const useNode = (id: string) =>
   useQuery({
     queryKey: queryKeys.node(id),
     queryFn: ({ signal }) => fetchNode(id, signal),
+    retry: false,
+  });
+
+/** A node's exam pool; nothing is asked for null. */
+export const useExam = (id: string | null) =>
+  useQuery({
+    queryKey: queryKeys.exam(id ?? ""),
+    queryFn: ({ signal }) => fetchExam(id ?? "", signal),
+    enabled: id !== null,
     retry: false,
   });
 

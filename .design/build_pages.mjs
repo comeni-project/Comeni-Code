@@ -7,7 +7,9 @@ import { T, head, foot, logo, chip, primary, secondary, panel, label, seg, gridB
 import { draftingBoards } from './_m5_drafting.mjs';
 
 const D = new URL('.', import.meta.url).pathname;
-const c = T.light;
+let c = T.light;
+/** Draws a board in the dark tokens: every helper reads `c` as it is called. */
+const inDark = (draw) => { c = T.dark; try { return draw(); } finally { c = T.light; } };
 
 // ── small shared pieces ─────────────────────────────────────────
 const page = (w, h, inner) => `${head(c)}
@@ -159,11 +161,11 @@ function start() {
         <div style="${gridBg(c)};border:1px solid ${c.border};border-radius:10px;padding:8px 12px">${routeMetro({ sel: null, fresh: true })}</div>
         <div style="display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:10px;background:${c.bg}">
           <div style="display:flex;flex-direction:column;gap:2px;flex:1">
-            <span style="font-size:14px;font-weight:600">You probably know some of this already</span>
-            <span style="font-size:13px;color:${c.ink2}">A 4-minute placement asks one question per node and drops what you know. It usually removes 2–4 nodes.</span>
+            
+            
           </div>
           ${secondary(c, 'Start from the beginning')}
-          ${primary(c, 'Place me first', '')}
+          ${primary(c, 'Skip what I know', '')}
         </div>
       </div>
     </div>
@@ -326,7 +328,7 @@ function route() {
         <div style="display:flex;gap:8px;flex-wrap:wrap">${levelTag('First steps → Advanced · starts at Introductory for you')}${greyTag('Ends in a Comeni Labs pipeline')}</div>
         <span style="font-size:16px;color:${c.ink};max-width:70ch;line-height:1.5"><b style="font-weight:600">At the end you can</b> estimate transcript expression from your own RNA-seq reads with Salmon, and explain each step it takes.</span>
       </div>
-      <div style="display:flex;gap:10px;align-items:center;padding-top:26px">${seg(c, ['Map', 'List'], 0)}${secondary(c, 'Test yourself')}${secondary(c, 'Change goal')}</div>
+      <div style="display:flex;gap:10px;align-items:center;padding-top:26px">${seg(c, ['Map', 'List'], 0)}${secondary(c, 'Skip what I know')}${secondary(c, 'Test yourself')}${secondary(c, 'Change goal')}</div>
     </div>
 
     <div style="${panel(c)};padding:14px 20px;display:flex;align-items:center;gap:28px">
@@ -1874,43 +1876,29 @@ function models() {
 }
 
 // ── L2 Placement — the first station of the tutor loop ─────────
-function placement() {
-  const cand = [['Living things carry instructions', 'known'], ['DNA and genes', 'known'], ['Gene expression', 'known'], ['Sequencing reads', 'now'], ['FASTQ on disk', 'wait'], ['RNA-seq experiments', 'wait'], ['k-mers', 'wait'], ['Reference transcriptome', 'wait'], ['Sequence alignment', 'wait'], ['Expectation–maximisation', 'learn']];
-  const candRow = ([n, st]) => {
-    const tag = st === 'known' ? `<span style="font-size:12px;color:${c.ink2}">you know this · dropped</span>` : st === 'learn' ? `<span style="font-size:12px;color:${c.sel}">stays on your route</span>` : st === 'now' ? blueTag('asking now') : `<span style="font-size:12px;color:${c.ink3}">not asked yet</span>`;
-    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid ${c.border}">${dot(st === 'known' ? 'settled' : st === 'now' || st === 'learn' ? 'next' : 'open')}<span style="font-size:13.5px;flex:1;${st === 'known' ? `text-decoration:line-through;color:${c.ink3}` : ''}">${n}</span>${tag}</div>`;
-  };
-  const opt = (s, on) => `<div style="display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;font-size:15px;${on ? `border:2px solid ${c.sel};background:${c.selSoft}` : `border:1px solid ${c.border2};background:${c.surface}`}"><span style="width:18px;height:18px;border-radius:50%;flex:none;${on ? `border:5px solid ${c.sel};background:${c.surface}` : `border:1.5px solid ${c.border2}`}"></span>${s}</div>`;
-  return page(1440, 800, `${focusBar('Placement · Learn Salmon', progress(3, 3, 10), `<span style="font-size:13px;color:${c.ink2}">about 3 min left</span>`)}
-  <main style="flex:1;display:grid;grid-template-columns:minmax(0, 1fr) 380px;gap:36px;padding:40px 56px;min-height:0">
-    <section style="display:flex;flex-direction:column;gap:20px;max-width:760px">
-      <div style="display:flex;flex-direction:column;gap:6px">
-        <span style="${label(c)}">Checking: Sequencing reads</span>
-        ${h1('A sequencer returns 20 million reads of 150 bases from one RNA sample. What is each read?', 28)}
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px">
-        ${opt('A copy of one whole transcript')}
-        ${opt('A short piece copied from a random position of some transcript', true)}
-        ${opt('The expression level of one gene')}
-        ${opt('A k-mer from the reference transcriptome')}
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:6px">
-        ${secondary(c, 'I don’t know this yet')}
-        ${primary(c, 'Check', '')}
-      </div>
-      <div style="display:flex;gap:12px;padding:14px 16px;border-radius:12px;background:${c.bg};font-size:13px;line-height:1.55;color:${c.ink2}">
-        <span style="flex:1">One question per stop, no hints, no score. A right answer drops the stop and everything only it needed; “I don’t know this yet” keeps it on your route. You can always come back and test out later.</span>
-      </div>
-    </section>
-    <aside style="${panel(c)};padding:18px 20px;display:flex;flex-direction:column;gap:10px;align-self:start">
-      <span style="${label(c)}">Your route so far</span>
-      <div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:30px;font-weight:600;letter-spacing:-.02em">10 stops</span><span style="font-size:14px;color:${c.ink3};text-decoration:line-through">13</span></div>
-      <span style="font-size:13px;color:${c.ink2}">about 2 h 40 min · shorter as you answer</span>
-      <div style="display:flex;flex-direction:column;margin-top:6px">${cand.map(candRow).join('')}</div>
-      <div style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;margin-top:6px;border-radius:9px;background:${c.bg};font-size:12.5px;line-height:1.45;color:${c.ink2}"><span style="font-weight:600;color:${c.ink}">You told us: a biology degree</span><span>So we ask about First steps and Foundations pages first, expecting you to know them. A hint never marks a page known — you still answer.</span></div>
-      <span style="font-size:12px;color:${c.ink3};line-height:1.45;padding-top:6px">This route spans First steps → Advanced. Salmon, Selective alignment and de Bruijn graphs aren’t asked: nobody tests out of the goal itself.</span>
-    </aside>
-  </main>`);
+function placement(view = 'ask') {
+  const list = [['DNA and genes', 'known'], ['Gene expression', 'off'], ['Splicing', 'off'], ['Transcripts and isoforms', 'known'], ['Short-read sequencing'], ['FASTQ and quality scores'], ['RNA-seq reads and libraries'], ['k-mers', 'now'], ['Sequence alignment and scoring'], ['Mapping reads to a reference'], ['Reads that map to several places'], ['Probability'], ['Likelihood'], ['Mixture models'], ['The EM algorithm'], ['What TPM measures'], ['Salmon']];
+  const menu = `<div style="position:absolute;right:24px;top:56px;width:340px;${panel(c)};padding:8px 0;box-shadow:0 12px 32px rgba(0,0,0,.14)">${list.map(([n, st]) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 18px;font-size:13.5px;${st === 'known' || st === 'off' ? `color:${c.ink3};text-decoration:line-through` : st === 'now' ? `color:${c.sel};font-weight:600` : ''}"><span style="flex:1">${n}</span>${st === 'known' ? ic.check(c.ink2) : ''}</div>`).join('')}</div>`;
+  const count = (n) => `<span style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:9px;border:1px solid ${view === 'menu' ? c.sel : c.border};font-size:13.5px;color:${c.ink}">${n} stops ${ic.chevron}</span>`;
+  const bar = (f) => `<div style="width:320px;height:6px;border-radius:3px;background:${c.border2};overflow:hidden"><div style="width:${f}%;height:6px;background:${c.ink}"></div></div>`;
+  const opt = (s, on) => `<div style="padding:17px 20px;border-radius:12px;font-size:16px;${on ? `border:2px solid ${c.sel};background:${c.selSoft}` : `border:1px solid ${c.border2};background:${c.surface}`}">${s}</div>`;
+  const level = (n, ex, on) => `<div style="display:flex;flex-direction:column;gap:3px;padding:15px 20px;border-radius:12px;${on ? `border:2px solid ${c.sel};background:${c.selSoft}` : `border:1px solid ${c.border2};background:${c.surface}`}"><span style="font-size:16px;font-weight:500">${n}</span>${ex ? `<span style="font-size:13.5px;color:${c.ink2}">${ex}</span>` : ''}</div>`;
+  const start = `${h1('What do you already know?', 30)}
+    <div style="display:flex;flex-direction:column;gap:10px">
+      ${level('I’m new to this', '')}
+      ${level('First steps', 'DNA and genes, Gene expression, Probability')}
+      ${level('Foundations', 'k-mers, Likelihood, Transcripts and isoforms', true)}
+      ${level('Introductory', 'Mapping reads to a reference, What TPM measures')}
+      ${level('Intermediate', 'The EM algorithm')}
+    </div>
+    <div style="display:flex;justify-content:flex-end">${primary(c, 'Continue', '')}</div>`;
+  const ask = `<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;color:${c.ink2}">k-mers</span>${h1('A read is 12 bases long. How many 5-mers does it contain?', 30)}</div>
+    <div style="display:flex;flex-direction:column;gap:10px">${opt('5')}${opt('7')}${opt('8', true)}${opt('12')}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center">${secondary(c, 'I don’t know')}${primary(c, 'Check', '')}</div>`;
+  const finish = `<div style="display:flex;flex-direction:column;gap:8px">${h1('12 stops to go', 40)}<span style="font-size:17px;color:${c.ink2}">5 skipped · about 2 h 16 min</span></div>
+    <div style="display:flex">${primary(c, 'Go to your route', '')}</div>`;
+  return page(1440, 800, `<div style="position:relative;flex:1;display:flex;flex-direction:column">${focusBar('Learn Salmon', view === 'start' || view === 'done' ? '' : bar(45), view === 'start' ? count(17) : view === 'done' ? count(12) : count(13))}
+  <main style="flex:1;display:flex;justify-content:center;padding:72px 24px 0"><section style="width:640px;display:flex;flex-direction:column;gap:28px">${view === 'start' ? start : view === 'done' ? finish : ask}</section></main>${view === 'menu' ? menu : ''}</div>`);
 }
 
 // ── S6 Review — approve blocks, sorted by the judge's score ────
@@ -3417,7 +3405,11 @@ function aiUsageM5() {
 const LEARN = [
   ['Main', 'L3 · Home — the overview', home(), 1440, 1120, 'Reached from: the logo, every return visit, closing a page.\nLeads to: Continue, the route shown (last opened), a ready node, Review, the weekly problem, Your whole network.\nOnly the route you last opened is drawn here; the full network lives on Your knowledge.'],
   ['Start', 'L1 · Start — what do you want to learn?', start(), 1440, 1300, 'Reached from: first visit, “Learn something new”, “Ask for a goal”, a search with no match.\nLeads to: placement, or the route.\nTargets are suggested and confirmed by the learner; the route is computed from what each page needs.'],
-  ['Placement', 'L2 · Placement — the first station of the tutor loop', placement(), 1440, 800, 'Reached from: Start (“Place me first”), Route, Home.\nLeads to: the shortened route.\nOne question per candidate stop, no hints, no score (tutor spec T3). A right answer drops the stop and what only it needed; “I don’t know this yet” keeps it. The side panel shows the route shortening as you go. The goal itself is never tested out of.'],
+  ['PlacementStart', 'L2 · Placement — what do you already know?', placement('start'), 1440, 800, 'M8.3. Reached from: “Skip what I know” on Start and Route.\nOne choice, named by topics on this route. It decides which questions come first, and drops nothing.'],
+  ['Placement', 'L2 · Placement — a question', placement(), 1440, 800, 'M8.3. Two right answers drop a topic; two wrong, or “I don’t know”, keep it. The bar is how much of the route is settled. The stops are in the menu.'],
+  ['PlacementMenu', 'L2 · Placement — the stops menu', placement('menu'), 1440, 800, 'M8.3. Checked: shown known. Struck with no check: only a known topic needed it.'],
+  ['PlacementDone', 'L2 · Placement — finished', placement('done'), 1440, 800, 'M8.3. Closing early goes to the same route.'],
+  ['PlacementDark', 'L2 · Placement — dark', inDark(() => placement('menu')), 1440, 800, 'The same page in the dark tokens.'],
   ['Route', 'L4 · Route — map, selected stop, next up, detours, milestones', route(), 1440, 1300, 'Reached from: Home, Start, Explore.\nLeads to: any ready node, following a missing node, the Labs pipeline at the end.\nTop: the outcome, honest time left with a pace estimate, progress per line (near goals keep people going). Map + selected-stop panel (the roadmap.sh pattern). Bottom: what can start now (max 4), a suggested step back when an answer revealed a gap (tutor spec T6.1 — a visit, not a change of order), and milestones — a problem per line, the Labs pipeline at the end. The route shows its level span and where it starts for you (T10.1) — levels describe pages, never you, and never change the route.'],
   ['Node', 'L5 · Node — learn it, blocks, questions with hints, a step back', node(), 1440, 5560, 'Reached from: a route, Continue, search, Needed-by / Goes-deeper links, Labs.\nLeads to: needs (back), goes deeper / related (sideways), needed by (forward), the problem, back to the route.\nA block document: every dark tag names the block type the AI wrote through the Studio API (toggle “showBlocks”). Learn it (tutor spec T4): Read / Watch, an embedded outside video playing only the part it covers, and linked readings and tutorials, each with provider and licence. Checks carry hints and a rationale; a wrong answer that reveals a gap offers a step back to the prerequisite (T6). Figures are library components filled with data; the image carries author and licence. Try-it questions return in review; the Rosalind-style problem settles the node.'],
   ['NodeFirstSteps', 'L5 · Node at First steps — design-round draft', firstStepsNode(), 1440, 2120, 'Reached from: a route that starts at First steps, search.\nTutor spec T10.2: First steps is in the MVP, and its pages get their own design round before M3. This draft keeps the identity, the route strip, provenance and the tutor loop, and changes only what the level needs: one column, larger type (19–21 px body), short numbered sections, one idea each, big answer buttons, Read / Watch, and the next stop with its level. No points, no mascots, no streaks — the same rules as every level.'],

@@ -33,6 +33,29 @@ describe("entryOf", () => {
     });
   });
 
+  it("keeps the misconception a wrong answer matched", () => {
+    const entry = entryOf("tpm", {
+      kind: "answer",
+      check: "q1",
+      right: false,
+      hints: 0,
+      misconception: "TPM is not a count of reads",
+    });
+    expect(entry).toMatchObject({ v: 1, misconception: "TPM is not a count of reads" });
+  });
+
+  it("writes unsure, a kind added later, at version 2 (M8.3 P4)", () => {
+    const entry = entryOf("tpm", { kind: "unsure", check: "q1" }, new Date(0), "an-id");
+    expect(entry).toEqual({
+      id: "an-id",
+      v: 2,
+      at: "1970-01-01T00:00:00.000Z",
+      node: "tpm",
+      kind: "unsure",
+      check: "q1",
+    });
+  });
+
   it("makes a fresh id when none is given", () => {
     const [a, b] = [entryOf("tpm", { kind: "forgotten" }), entryOf("tpm", { kind: "forgotten" })];
     expect(a.id).not.toBe(b.id);
@@ -51,6 +74,14 @@ describe("known", () => {
 
   it("never makes a node known from answers alone", () => {
     expect(known(log(["tpm", right("q1")]))).toEqual(new Set());
+  });
+
+  it("counts a node placement found known, and nothing from unsure", () => {
+    const entries = log(
+      ["tpm", { kind: "known", source: "placement" }],
+      ["k-mers", { kind: "unsure", check: "q1" }],
+    );
+    expect([...known(entries)]).toEqual(["tpm"]);
   });
 
   it("orders by time, then by id, not by place in the log", () => {

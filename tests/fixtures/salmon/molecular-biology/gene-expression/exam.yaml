@@ -1,0 +1,46 @@
+exam:
+  - id: what-transcription-makes
+    title: What transcription makes
+    kind: choice
+    stem: |
+      What does a cell make when it transcribes a gene?
+    options:
+      - text: A second copy of the gene's DNA
+        plain: true
+      - text: A protein
+        plain: true
+      - text: An RNA copy of the gene
+        right: true
+    rationale: Transcription copies DNA into RNA; ribosomes make the protein later, from that RNA.
+  - id: liver-and-neuron
+    title: One genome, two cells
+    kind: choice
+    stem: |
+      A liver cell and a neuron from one person carry the same DNA. What makes them differ?
+    options:
+      - text: Which genes they transcribe, and how much
+        right: true
+      - text: Which genes they have lost
+        plain: true
+      - text: The order of the bases in their genes
+        plain: true
+    rationale: They hold the same genes and express them differently.
+  - id: gene-to-protein
+    title: From gene to protein
+    kind: order
+    stem: |
+      Put the steps from a gene to its protein in order.
+    steps:
+      - The gene's DNA is copied into RNA
+      - A ribosome reads the messenger RNA
+      - The protein is built
+    rationale: The RNA copy comes first, and the ribosome builds the protein as it reads it.
+  - id: base-in-place-of-t
+    title: RNA's own letter
+    kind: sequence
+    stem: |
+      Which base does RNA use where DNA has T? Give its letter.
+    answer: U
+    accept:
+      - uracil
+    rationale: RNA is written in A, C, G and U.

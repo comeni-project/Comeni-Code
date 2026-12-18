@@ -2,11 +2,15 @@
 // It is the same map the Route page draws; picking a stop opens the route with that stop chosen.
 import { useNavigate } from "react-router";
 import type { RouteOut } from "../api/schema";
+import { PRIMARY, SECONDARY } from "../layout/buttons";
+import { askable } from "../placement/next";
+import { SkipKnown } from "../placement/SkipKnown";
 import { RouteMap } from "../route/RouteMap";
 import { shownLevel, shownStops, shownTime } from "./format";
 
 export function RoutePreview({ route, href }: { route: RouteOut; href: string }) {
   const navigate = useNavigate();
+  const skips = askable(route, new Map()).length > 0;
   const goals = new Set(route.goals);
   const titles = route.stops
     .filter((stop) => goals.has(stop.id))
@@ -40,12 +44,10 @@ export function RoutePreview({ route, href }: { route: RouteOut; href: string })
       />
 
       <div className="flex items-center justify-end gap-3.5 rounded-[10px] bg-bg px-4 py-3">
-        <a
-          href={href}
-          className="inline-block rounded-control bg-btn px-[26px] py-2.5 text-[14.5px] font-semibold text-btn-ink shadow-[0_3px_0_0_var(--btn-sh)] hover:brightness-110"
-        >
+        <a href={href} className={skips ? SECONDARY : PRIMARY}>
           Start from the beginning
         </a>
+        <SkipKnown route={route} className={PRIMARY} />
       </div>
     </section>
   );
