@@ -21,12 +21,15 @@ Name = Annotated[str, Field(min_length=1, max_length=200)]
 class _Entry(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     id: UUID
-    v: Literal[1]
     at: AwareDatetime  # a time with no zone could be anyone's: refused, never compared naive
     node: Name
 
 
-class AnswerIn(_Entry):
+class _V1(_Entry):
+    v: Literal[1]
+
+
+class AnswerIn(_V1):
     kind: Literal["answer"]
     check: Name
     right: bool
@@ -35,21 +38,31 @@ class AnswerIn(_Entry):
     step_back: Name | None = Field(alias="stepBack")
 
 
-class ShownIn(_Entry):
+class ShownIn(_V1):
     kind: Literal["shown"]
     check: Name
 
 
-class KnownIn(_Entry):
+class KnownIn(_V1):
     kind: Literal["known"]
-    source: Literal["checks", "own-word"]
+    source: Literal["checks", "own-word", "placement"]
 
 
-class ForgottenIn(_Entry):
+class ForgottenIn(_V1):
     kind: Literal["forgotten"]
 
 
-EntryIn = Annotated[AnswerIn | ShownIn | KnownIn | ForgottenIn, Field(discriminator="kind")]
+class UnsureIn(_Entry):
+    """*I don't know*, said to an exam question: a kind added later, so a later v (M8.3 P4)."""
+
+    v: Literal[2]
+    kind: Literal["unsure"]
+    check: Name
+
+
+EntryIn = Annotated[
+    AnswerIn | ShownIn | KnownIn | ForgottenIn | UnsureIn, Field(discriminator="kind")
+]
 _ENTRY: TypeAdapter[EntryIn] = TypeAdapter(EntryIn)
 
 

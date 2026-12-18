@@ -47,6 +47,8 @@ export function useEvidence(): {
   entries: Entry[];
   known: Set<string>;
   append(node: string, event: Event): void;
+  /** Whether the log has been read: until then, nothing is known yet, whoever is here. */
+  ready: boolean;
 } {
   const owner = useOwner();
   const client = useQueryClient();
@@ -77,7 +79,7 @@ export function useEvidence(): {
     },
     [client, owner],
   );
-  return { entries, known, append };
+  return { entries, known, append, ready: query.isSuccess };
 }
 
 /** Mounted once beside the routes: reconciles when who is signed in, or the server's newest

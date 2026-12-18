@@ -220,3 +220,43 @@ def test_a_time_with_no_zone_is_refused_not_a_500(ada: Client) -> None:
     answered = post(ada, [answer(at="2026-12-15T10:00:00")])
     assert answered.status_code == 422
     assert answered.json()["code"] == "CA0115"
+
+
+def unsure(**overrides: Any) -> dict[str, Any]:
+    """*I don't know*, said to an exam question in placement (M8.3 P4): a new kind, so a new v."""
+    entry = {
+        "id": str(uuid.uuid4()),
+        "v": 2,
+        "at": "2026-12-18T10:00:00.000Z",
+        "node": "k-mers",
+        "kind": "unsure",
+        "check": "count-k-mers",
+    }
+    return entry | overrides
+
+
+def test_unsure_is_kept_handed_back_and_exported_as_written(ada: Client) -> None:
+    entry = unsure()
+    assert post(ada, [entry]).status_code == 200
+    [back] = ada.get(f"{URL}?after=0").json()["entries"]
+    [exported] = ada.get("/api/account/export").json()["evidence"]
+    for held in (back, exported):
+        assert {key: held[key] for key in entry if key != "at"} == {
+            key: entry[key] for key in entry if key != "at"
+        }
+
+
+def test_unsure_is_refused_at_version_1(ada: Client) -> None:
+    assert post(ada, [unsure(v=1)]).json()["code"] == "CA0115"
+
+
+def test_placement_can_make_a_node_known(ada: Client) -> None:
+    entry = {
+        "id": str(uuid.uuid4()),
+        "v": 1,
+        "at": "2026-12-18T10:00:00.000Z",
+        "node": "k-mers",
+        "kind": "known",
+        "source": "placement",
+    }
+    assert post(ada, [entry]).status_code == 200

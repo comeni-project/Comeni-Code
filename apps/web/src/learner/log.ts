@@ -2,32 +2,33 @@
 // no React, no storage, no fetch. A new field or kind is a new `v`; readers accept every `v`
 // ever written, so old entries are never migrated.
 
-export type Source = "checks" | "own-word";
+export type Source = "checks" | "own-word" | "placement";
 
 /** What happened, before it is stamped with an id, a version and a time. */
 export type Event =
-  | { kind: "answer"; check: string; right: boolean; hints: number }
+  | { kind: "answer"; check: string; right: boolean; hints: number; misconception?: string | null }
+  | { kind: "shown"; check: string }
+  | { kind: "known"; source: Source }
+  | { kind: "forgotten" }
+  | { kind: "unsure"; check: string }; // "I don't know", said to an exam question (M8.3 P4)
+
+type Stamp = { id: string; at: string; node: string };
+
+/** One entry, as the browser writes it and the server keeps it. */
+export type Entry = Stamp & (({ v: 1 } & EntryV1) | { v: 2; kind: "unsure"; check: string });
+
+type EntryV1 =
+  | {
+      kind: "answer";
+      check: string; // a try question's id, or "problem"
+      right: boolean;
+      hints: number; // how many were open when the answer was given
+      misconception: string | null; // the misconception a wrong answer matched
+      stepBack: string | null; // the node a learner was sent back to (M8.4)
+    }
   | { kind: "shown"; check: string }
   | { kind: "known"; source: Source }
   | { kind: "forgotten" };
-
-type Stamp = { id: string; v: 1; at: string; node: string };
-
-/** One entry, as the browser writes it and the server keeps it. */
-export type Entry = Stamp &
-  (
-    | {
-        kind: "answer";
-        check: string; // a try question's id, or "problem"
-        right: boolean;
-        hints: number; // how many were open when the answer was given
-        misconception: string | null; // the misconception a wrong answer matched
-        stepBack: string | null; // the node a learner was sent back to (M8.4)
-      }
-    | { kind: "shown"; check: string }
-    | { kind: "known"; source: Source }
-    | { kind: "forgotten" }
-  );
 
 /** The check id a node's problem is answered under. */
 export const PROBLEM = "problem";
@@ -39,8 +40,9 @@ export function entryOf(
   now: Date = new Date(),
   id: string = crypto.randomUUID(),
 ): Entry {
-  const stamp: Stamp = { id, v: 1, at: now.toISOString(), node };
+  const stamp: Stamp = { id, at: now.toISOString(), node };
+  if (event.kind === "unsure") return { ...stamp, v: 2, ...event };
   return event.kind === "answer"
-    ? { ...stamp, ...event, misconception: null, stepBack: null }
-    : { ...stamp, ...event };
+    ? { ...stamp, v: 1, misconception: null, ...event, stepBack: null }
+    : { ...stamp, v: 1, ...event };
 }

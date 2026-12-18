@@ -9,10 +9,11 @@ import { learnerStore } from "./shared";
 import { EvidenceSync, signOutAfterSending, useEvidence } from "./useEvidence";
 
 function Known() {
-  const { known, append } = useEvidence();
+  const { known, append, ready } = useEvidence();
   return (
     <div>
       <span data-testid="known">{[...known].sort().join(",")}</span>
+      <span data-testid="ready">{String(ready)}</span>
       <button type="button" onClick={() => append("tpm", { kind: "known", source: "own-word" })}>
         mark
       </button>
@@ -39,6 +40,15 @@ describe("useEvidence", () => {
     await userEvent.click(await screen.findByRole("button", { name: "mark" }));
     expect(known()).toBe("tpm");
     expect(await (await learnerStore()).owned(null)).toHaveLength(1);
+  });
+
+  it("says when the log has been read, and not before", async () => {
+    answering({}); // /api/me never answers
+    const client = mounted();
+    expect(screen.getByTestId("ready").textContent).toBe("false");
+    answering({ "GET /api/me": SIGNED_OUT });
+    await client.resetQueries();
+    await waitFor(() => expect(screen.getByTestId("ready").textContent).toBe("true"));
   });
 
   it("tells another tab, which then shows it too", async () => {
