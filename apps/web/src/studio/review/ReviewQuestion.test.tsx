@@ -73,3 +73,49 @@ describe("ReviewQuestion — a figure question", () => {
     expect(theKey(options)).toBe("B · the figure options-bubble");
   });
 });
+
+describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
+  const COUNT: ReviewQuestionOut = {
+    ...TRACE,
+    id: "count",
+    pool: "exam",
+    kind: "number",
+    stem: [{ kind: "text", markdown: "How many 3-mers in 8 bases?\n" }],
+    figure: null,
+    hints: [],
+    variants: { kit: "kmer-count", params: { length: [8, 20], k: 3 } },
+  };
+
+  it("is answered at its first drawing, and shows no other until then", () => {
+    answering({});
+    show(COUNT, []);
+    expect(screen.getByText("How many 3-mers in 8 bases?")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show another" })).toBeNull();
+  });
+
+  it("once answered, says what it is drawn by and draws others", async () => {
+    const asked = { ...COUNT, title: "", claim: "", options: null, accept: [], exact: false };
+    const fake = answering({
+      "GET /api/studio/drafts/d-1/exam/count/drawn?seed=1": {
+        body: {
+          questions: [
+            {
+              ...asked,
+              stem: [{ kind: "text", markdown: "How many 3-mers in 12 bases?\n" }],
+              answer: 10,
+              level: "foundations",
+              rationale: "",
+            },
+          ],
+          figures: [],
+          images: [],
+        },
+      },
+    });
+    show({ ...COUNT, given: 6, right: true, value: 6, rationale: "8 − 3 + 1 = 6." }, []);
+    expect(screen.getByText("kmer-count · length 8–20 · k 3")).toBeInTheDocument();
+    expect(await screen.findByText("How many 3-mers in 12 bases?")).toBeInTheDocument();
+    expect(screen.getByText("Answer: 10")).toBeInTheDocument();
+    expect(fake).toHaveBeenCalled();
+  });
+});

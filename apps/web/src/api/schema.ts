@@ -118,6 +118,7 @@ export interface ApiSchemas {
   ProviderOut: ProviderOut;
   PublishTrackIn: PublishTrackIn;
   QuestionChecksOut: QuestionChecksOut;
+  QuestionKitOut: QuestionKitOut;
   QuestionOut: QuestionOut;
   QueueKeyOut: QueueKeyOut;
   QueuedDraftOut: QueuedDraftOut;
@@ -185,6 +186,8 @@ export interface ApiSchemas {
   TryQuestionIn: TryQuestionIn;
   UpdateBlockIn: UpdateBlockIn;
   UsageOut: UsageOut;
+  VariantsIn: VariantsIn;
+  VariantsOut: VariantsOut;
   VerdictIn: VerdictIn;
   VerdictsIn: VerdictsIn;
   VerifyOut: VerifyOut;
@@ -435,6 +438,7 @@ export interface StudioExamQuestionOut {
   title: string;
   tolerance: number | null;
   unit: string;
+  variants?: VariantsOut | null;
 }
 export interface StudioOptionOut {
   figure?: string | null;
@@ -442,6 +446,15 @@ export interface StudioOptionOut {
   plain: boolean;
   right: boolean;
   text: string;
+}
+/**
+ * The kit a question is drawn by, and the params it draws within (M8.6 spec, V1).
+ */
+export interface VariantsOut {
+  kit: string;
+  params: {
+    [k: string]: unknown;
+  };
 }
 /**
  * A figure as the workbench edits it: read, and its file's text as written (M6FG.5).
@@ -946,6 +959,7 @@ export interface ExamQuestionIn {
   title: string;
   tolerance?: number | null;
   unit?: string;
+  variants?: VariantsIn | null;
 }
 /**
  * An option's text, or a figure's stem (M6FA.3): one or the other.
@@ -956,6 +970,15 @@ export interface OptionIn {
   plain?: boolean;
   right?: boolean;
   text?: string;
+}
+/**
+ * A question drawn from a seed: its kit, and the params it draws within (M8.6 spec, V1).
+ */
+export interface VariantsIn {
+  kit: string;
+  params: {
+    [k: string]: unknown;
+  };
 }
 export interface ExamOptionOut {
   figure?: string | null;
@@ -1369,6 +1392,21 @@ export interface ProblemKitOut {
 export interface PublishTrackIn {
   name: string;
 }
+/**
+ * A question kit, as the exam builder offers it (M8.6 spec, V6).
+ */
+export interface QuestionKitOut {
+  about: string;
+  example: {
+    [k: string]: unknown;
+  };
+  kind: string;
+  name: string;
+  params_schema: {
+    [k: string]: unknown;
+  };
+  slots: string[];
+}
 export interface QueueKeyOut {
   answered: boolean | null;
   key: string;
@@ -1553,6 +1591,7 @@ export interface ReviewQuestionOut {
   tolerance: number | null;
   unit: string;
   value: number | string | null;
+  variants?: VariantsOut | null;
 }
 /**
  * One key of your review (M4V.4): its content, your verdict and note, and what it was before

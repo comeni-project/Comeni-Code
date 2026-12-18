@@ -4,7 +4,12 @@
 // entry: Start's goals salmon and kallisto are not the Route page's goal salmon with kallisto known
 // (#137). The same question from two pages is one entry, on purpose: Start's preview is the route
 // with nothing known, which the Route page reuses.
-import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { fetchAccount } from "./account";
 import { fetchInvite, fetchInvites, fetchMe, fetchMembers } from "./accounts";
@@ -16,7 +21,7 @@ import { fetchProposal, fetchProposals } from "./drafting";
 import { type DraftState, fetchChecks, fetchDraft, fetchDrafts } from "./drafts";
 import { suggestGoals } from "./goals";
 import { fetchHealth } from "./health";
-import { fetchKits } from "./kits";
+import { fetchDrawn, fetchKits, fetchQuestionKits } from "./kits";
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
 import { fetchExam, fetchNode } from "./nodes";
 import { fetchReceipt, fetchRequestFacets, fetchRequests, fetchRequestTargets } from "./requests";
@@ -77,6 +82,9 @@ export const queryKeys = {
   landings: ["land", "landings"] as const,
   landing: (id: string) => ["land", "landing", id] as const,
   problemKits: ["problem-kits"] as const,
+  questionKits: ["question-kits"] as const,
+  drawnQuestion: (draftId: string, id: string, revision: number, seed: number) =>
+    ["drawn-question", draftId, id, revision, seed] as const,
   proposals: (draft: string, target: string) => ["draft", draft, "proposals", target] as const,
   proposal: (draft: string, identity: string) => ["draft", draft, "proposal", identity] as const,
   ai: ["ai", "settings"] as const,
@@ -419,6 +427,24 @@ export const useProblemKits = () =>
     queryKey: queryKeys.problemKits,
     queryFn: ({ signal }) => fetchKits(signal),
     staleTime: Number.POSITIVE_INFINITY,
+  });
+
+/** The question kits, asked once for the same reason (M8.6). */
+export const useQuestionKits = () =>
+  useQuery({
+    queryKey: queryKeys.questionKits,
+    queryFn: ({ signal }) => fetchQuestionKits(signal),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+/** A saved question drawn at a seed; the last drawing stays while the next one comes. */
+export const useDrawnQuestion = (draftId: string, id: string, revision: number, seed: number) =>
+  useQuery({
+    queryKey: queryKeys.drawnQuestion(draftId, id, revision, seed),
+    queryFn: ({ signal }) => fetchDrawn(draftId, id, seed, signal),
+    staleTime: Number.POSITIVE_INFINITY,
+    placeholderData: keepPreviousData,
+    retry: false,
   });
 
 /** The AI page's state; writes answer it whole, so they set it rather than refetch (M5G.7). */

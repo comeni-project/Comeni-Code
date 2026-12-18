@@ -62,6 +62,7 @@ export function ParamsForm({
           />
         );
         const current = value[name];
+        const among = own.enum as string[] | undefined;
         return (
           <div key={name} className="flex min-w-0 flex-col gap-1">
             <span className="font-mono text-[12.5px] font-medium">{name}</span>
@@ -78,6 +79,21 @@ export function ParamsForm({
                   (current as unknown[] | undefined)?.[1],
                 )}
               </div>
+            ) : among ? (
+              <select
+                aria-label={`${named}${name}`}
+                data-root={where}
+                disabled={disabled}
+                value={String(current)}
+                onChange={(event) => onSet([...root, name], event.target.value)}
+                className={CONTROL}
+              >
+                {among.map((one) => (
+                  <option key={one} value={one}>
+                    {one}
+                  </option>
+                ))}
+              </select>
             ) : (
               input(name, [...root, name], current)
             )}

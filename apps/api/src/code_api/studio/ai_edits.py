@@ -58,7 +58,12 @@ def payload(node: Node, target: str) -> dict[str, Any]:
         return cast(dict[str, Any], shown["resources"][at])
     if target.startswith("exam/"):
         question = next(q for q in shown["exam"] if q["id"] == target[5:])
-        return {k: v for k, v in question.items() if k in ExamQuestionIn.model_fields}
+        shown_exam = {k: v for k, v in question.items() if k in ExamQuestionIn.model_fields}
+        # Only a question that varies says so: a score is bound to this payload's digest, and a
+        # key added to every question would unbind the scores there are (M5.3, M8.6).
+        if shown_exam["variants"] is None:
+            del shown_exam["variants"]
+        return shown_exam
     if target == "problem" and node.problem is not None:
         return {"text": node.problem.text}
     if target.startswith("figure/"):
@@ -107,6 +112,8 @@ def apply_candidate(node: Node, target: str, value: dict[str, Any]) -> Node:
         given_exam = checked(ExamQuestionIn, value)
         if given_exam.id != target[5:]:
             raise DraftingError("CA0500", "The proposal must keep this exam question's id.")
+        if value.get("variants") != payload(node, target).get("variants"):
+            raise DraftingError("CA0500", "A redraft keeps how a question varies.")
         return update_exam_question(node, given_exam.id, _exam_question(given_exam))
     if target == "problem" and node.problem is not None and set(value) == {"text"}:
         result = set_problem(node, value["text"])

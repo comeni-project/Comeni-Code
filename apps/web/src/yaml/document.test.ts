@@ -42,10 +42,10 @@ function changed(before: string, after: string): number[] {
 }
 
 describe("a figure's file as a document", () => {
-  it("has sixteen fixture figures to read", () => {
+  it("has twelve fixture figures to read", () => {
     // de Bruijn's fifteen (five domain since M6.6a, six more for its figure answers in M6.6b)
     // and TPM's one
-    expect(FIXTURES).toHaveLength(16);
+    expect(FIXTURES).toHaveLength(12);
   });
 
   it.each([

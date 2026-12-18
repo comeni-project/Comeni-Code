@@ -1,0 +1,163 @@
+"""A question that varies, in Studio (M8.6 spec, V6): saved, drawn for the preview, answered in
+review, and kept by an AI redraft. Needs Compose's Postgres."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from django.test import Client
+
+from code_api.accounts.models import User
+from code_api.content.index import rebuild_index
+from code_api.studio import drafts, review
+from code_api.studio.ai_edits import apply_candidate, payload
+from code_api.studio.ai_schemas import DraftingError
+
+FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
+PARAMS = {"length": [10, 40], "k": [3, 8]}
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _indexed() -> None:
+    rebuild_index(FIXTURES)
+
+
+def signed_in(user: User) -> Client:
+    client = Client()
+    client.force_login(user)
+    return client
+
+
+def varied(**overrides: Any) -> dict[str, Any]:
+    return {
+        "id": "count-kmers",
+        "kind": "number",
+        "title": "How many k-mers does a read hold?",
+        "stem": [{"kind": "text", "markdown": "How many {{k}}-mers in {{length}} bases?\n"}],
+        "variants": {"kit": "kmer-count", "params": PARAMS},
+        "rationale": "{{length}} − {{k}} + 1 = {{answer}}.",
+    } | overrides
+
+
+def opened(client: Client, node: str) -> str:
+    made = client.post("/api/studio/drafts", {"node_id": node}, content_type="application/json")
+    assert made.status_code == 201, made.content
+    return str(made.json()["public_id"])
+
+
+def add(client: Client, draft: str, question: dict[str, Any]) -> Any:
+    return client.post(
+        f"/api/studio/drafts/{draft}/exam",
+        {"revision": 1, "question": question},
+        content_type="application/json",
+    )
+
+
+def test_the_kits_are_listed_for_the_builder(ada: User) -> None:
+    body = signed_in(ada).get("/api/studio/question-kits").json()
+    assert [(kit["name"], kit["kind"]) for kit in body] == [
+        ("kmer-count", "number"),
+        ("kmer-walk", "sequence"),
+        ("graph-artifact", "choice"),
+    ]
+    assert body[0]["slots"] == ["length", "k"]
+    assert body[0]["example"] == {"length": [8, 20], "k": [3, 6]}
+    assert set(body[0]["params_schema"]["properties"]) == {"length", "k"}
+    assert Client().get("/api/studio/question-kits").status_code == 401
+
+
+def test_a_varied_question_is_saved_and_read_back(ada: User) -> None:
+    client = signed_in(ada)
+    draft = opened(client, "k-mers")
+    saved = add(client, draft, varied())
+    assert saved.status_code == 200, saved.content
+    question = client.get(f"/api/studio/drafts/{draft}").json()["node"]["exam"][-1]
+    assert question["variants"] == {"kit": "kmer-count", "params": PARAMS}
+    assert (question["answer"], question["options"]) == (None, None)
+    plain = client.get(f"/api/studio/drafts/{draft}").json()["node"]["exam"][0]
+    assert plain["variants"] is None
+
+
+def test_the_preview_draws_the_saved_question_at_a_seed(ada: User) -> None:
+    client = signed_in(ada)
+    draft = opened(client, "de-bruijn-graphs")
+    url = f"/api/studio/drafts/{draft}/exam/which-graph/drawn"
+    one, again, two = (client.get(f"{url}?seed={seed}").json() for seed in (1, 1, 2))
+    assert one == again != two
+    (question,) = one["questions"]
+    assert question["id"] == "which-graph"
+    assert [figure["stem"] for figure in one["figures"]] == [
+        o["figure"] for o in question["options"]
+    ]
+    assert client.get(f"{url}?seed=x").status_code == 422
+    assert client.get(url.replace("which-graph", "nope")).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"variants": {"kit": "sudoku", "params": {}}}, "CS0826"),
+        ({"variants": {"kit": "kmer-count", "params": {"length": [8, 20]}}}, "CS0828"),
+        ({"rationale": "So {{size}}."}, "CS0827"),
+    ],
+)
+def test_a_save_that_cannot_vary_is_refused_with_its_code(
+    ada: User, change: dict[str, Any], code: str
+) -> None:
+    client = signed_in(ada)
+    refused = add(client, opened(client, "k-mers"), varied(**change))
+    assert refused.status_code == 422, refused.content
+    assert code in [problem["code"] for problem in refused.json()["problems"]]
+
+
+def test_an_answer_beside_variants_is_refused(ada: User) -> None:
+    client = signed_in(ada)
+    refused = add(client, opened(client, "k-mers"), varied(answer=8))
+    assert refused.status_code == 422
+    assert "kit gives the answer" in refused.json()["detail"]
+
+
+def test_a_reviewer_answers_the_first_drawing(ada: User, grace: User) -> None:
+    draft = drafts.open_existing("de-bruijn-graphs", by=ada)
+    review.submit(draft, revision=1, by=ada)
+    client = signed_in(grace)
+    sheet = client.get(f"/api/studio/drafts/{draft.public_id}/review").json()
+    items = {item["key"]: item for item in sheet["items"]}
+    asked = items["exam/which-graph"]
+    assert asked["question"]["variants"]["kit"] == "graph-artifact"
+    assert asked["question"]["option_figures"] == [f"which-graph--{n}" for n in (1, 2, 3, 4)]
+    assert [figure["stem"] for figure in asked["figures"]] == asked["question"]["option_figures"]
+    assert items["exam/error-bubble"]["question"]["variants"] is None
+    drawn = client.get(
+        f"/api/studio/drafts/{draft.public_id}/exam/which-graph/drawn?seed=0"
+    ).json()["questions"][0]
+    right = next(at for at, option in enumerate(drawn["options"]) if option["right"])
+    for given, graded in ((right, True), ((right + 1) % 4, False)):
+        answered = review.answer(draft, "which-graph", given, by=grace)
+        assert answered.right is graded
+    count = client.get(
+        f"/api/studio/drafts/{draft.public_id}/exam/kmers-of-a-read/drawn?seed=0"
+    ).json()["questions"][0]
+    assert review.answer(draft, "kmers-of-a-read", count["answer"], by=grace).right is True
+
+
+def test_a_redraft_may_change_the_words_and_never_the_kit(ada: User) -> None:
+    node, _ = drafts.node_of(drafts.open_existing("de-bruijn-graphs", by=ada))
+    assert node is not None
+    target = "exam/kmers-of-a-read"
+    current = payload(node, target)
+    reworded = apply_candidate(node, target, current | {"title": "Count the k-mers"})
+    assert next(q for q in reworded.exam if q.id == "kmers-of-a-read").title == "Count the k-mers"
+    for variants in (None, current["variants"] | {"params": PARAMS}):
+        with pytest.raises(DraftingError) as refused:
+            apply_candidate(node, target, current | {"variants": variants, "answer": None})
+        assert refused.value.code == "CA0500"
+
+
+def test_a_written_question_reads_to_a_model_as_before(ada: User) -> None:
+    """A score is bound to what was judged (M5.3): a key every question gained would unbind it."""
+    node, _ = drafts.node_of(drafts.open_existing("tpm", by=ada))
+    assert node is not None
+    assert "variants" not in payload(node, "exam/tpm-sums-to")

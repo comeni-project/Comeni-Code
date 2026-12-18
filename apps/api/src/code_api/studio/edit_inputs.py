@@ -1,6 +1,6 @@
 """Validated edit inputs shared by Studio's routes and drafting adapters."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from ninja import Schema
 
@@ -24,6 +24,7 @@ from code_schema import (
     Text,
     Try,
     TryQuestion,
+    Varied,
 )
 from code_schema.edits import EditError, write_faithfully
 
@@ -82,6 +83,13 @@ class TryQuestionIn(AnswerIn):
     figure: str | None = None  # a figure's stem, drawn above the ask (M6FG.1)
 
 
+class VariantsIn(Schema):
+    """A question drawn from a seed: its kit, and the params it draws within (M8.6 spec, V1)."""
+
+    kit: str
+    params: dict[str, Any]
+
+
 class ExamQuestionIn(AnswerIn):
     id: str
     title: str
@@ -89,6 +97,7 @@ class ExamQuestionIn(AnswerIn):
     stem: list[BlockIn]  # blocks, as on a page; code-schema writes the MyST (M4P.3)
     level: Level | None = None
     rationale: str
+    variants: VariantsIn | None = None  # in place of the answer's fields
 
 
 class ResourceIn(Schema):
@@ -196,10 +205,18 @@ def _exam_question(given: ExamQuestionIn) -> ExamQuestion:
         title=given.title,
         claim=given.claim,
         stem=write_faithfully([_block(block) for block in given.stem], file="exam.yaml"),
-        answer=_answer(given, _stem_figure(given.stem)),
+        answer=_answer(given, _stem_figure(given.stem))
+        if given.variants is None
+        else _varied(given, given.variants),
         level=given.level,
         rationale=given.rationale,
     )
+
+
+def _varied(given: ExamQuestionIn, variants: VariantsIn) -> Varied:
+    if given.answer is not None or given.options or given.steps:
+        raise EditError("a question with variants has no answer: its kit gives the answer")
+    return Varied(kind=given.kind, kit=variants.kit, params=variants.params)
 
 
 def _stem_figure(stem: list[BlockIn]) -> str | None:

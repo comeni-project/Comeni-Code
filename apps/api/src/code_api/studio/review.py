@@ -31,9 +31,10 @@ from code_api.studio.models import (
     Revision,
     Verdict,
 )
-from code_schema import ExamQuestion, Figure, TryQuestion
+from code_schema import ExamQuestion, Figure, FigureFile, TryQuestion, Varied
 from code_schema.grading import is_right
 from code_schema.provenance import digest
+from code_schema.variants import draw
 
 State = Draft.State
 Kind = DraftEvent.Kind
@@ -220,6 +221,10 @@ class Asked:
     id: str
     pool: Literal["try", "exam"]
     question: TryQuestion | ExamQuestion
+    # A varied question is asked as its first drawing (M8.6 spec, V6): `question` is that, with
+    # the figures it drew, and `varied` what it is drawn by.
+    figures: tuple[FigureFile, ...] = ()
+    varied: Varied | None = None
 
 
 @dataclass(frozen=True)
@@ -241,7 +246,9 @@ def question_of(key: Key) -> Asked | None:
     if isinstance(key.content, TryQuestion):
         return Asked(key.content.id, "try", key.content)
     if isinstance(key.content, ExamQuestion):
-        return Asked(key.content.id, "exam", key.content)
+        drawn, answer = draw(key.content, 0), key.content.answer
+        varied = answer if isinstance(answer, Varied) else None
+        return Asked(key.content.id, "exam", drawn.question, drawn.figures, varied)
     return None
 
 

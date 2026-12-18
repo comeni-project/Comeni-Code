@@ -2,16 +2,17 @@
 params' schema, its mistakes with a line each, and an example with its sample computed. Read from
 code-problems' registry, the one place kits are declared."""
 
-from code_problems import Case, Rng, registry
+from code_problems import QUESTION_KITS, Case, Rng, registry
 from code_problems.kit import Kit
 from django.http import HttpRequest
 from ninja import Router
 
 from code_api.accounts.access import studio
 from code_api.accounts.roles import Role
-from code_api.studio.schemas import KitMistakeOut, ProblemKitOut
+from code_api.studio.schemas import KitMistakeOut, ProblemKitOut, QuestionKitOut
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
+questions = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
 
 def _kit_out(kit: Kit) -> ProblemKitOut:
@@ -36,3 +37,20 @@ def _kit_out(kit: Kit) -> ProblemKitOut:
 )
 def problem_kits(request: HttpRequest) -> list[ProblemKitOut]:
     return [_kit_out(kit) for kit in registry.KITS.values()]
+
+
+@questions.get(
+    "", response=list[QuestionKitOut], summary="The question kits, as the exam builder offers them"
+)
+def question_kits(request: HttpRequest) -> list[QuestionKitOut]:
+    return [
+        QuestionKitOut(
+            name=kit.name,
+            kind=kit.kind,
+            about=kit.about,
+            slots=list(kit.slots),
+            params_schema=dict(kit.schema),
+            example=dict(kit.example),
+        )
+        for kit in QUESTION_KITS.values()
+    ]

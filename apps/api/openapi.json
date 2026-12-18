@@ -2326,6 +2326,16 @@
             "default": "",
             "title": "Unit",
             "type": "string"
+          },
+          "variants": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VariantsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4603,6 +4613,50 @@
         "title": "QuestionChecksOut",
         "type": "object"
       },
+      "QuestionKitOut": {
+        "description": "A question kit, as the exam builder offers it (M8.6 spec, V6).",
+        "properties": {
+          "about": {
+            "title": "About",
+            "type": "string"
+          },
+          "example": {
+            "additionalProperties": true,
+            "title": "Example",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params_schema": {
+            "additionalProperties": true,
+            "title": "Params Schema",
+            "type": "object"
+          },
+          "slots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "about",
+          "slots",
+          "params_schema",
+          "example"
+        ],
+        "title": "QuestionKitOut",
+        "type": "object"
+      },
       "QuestionOut": {
         "description": "A try question, its answer included: it is formative, and the page checks it (M3P1.4).\n\n`options` for a choice; `answer`, a number with its unit and tolerance or a sequence's text\nwith what else it accepts; `steps` for an order, in the right order — the page shuffles them\n(M4.8c spec, M4Q.5). An exam question is an `ExamQuestionOut`.",
         "properties": {
@@ -6057,6 +6111,16 @@
               }
             ],
             "title": "Value"
+          },
+          "variants": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VariantsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7377,6 +7441,16 @@
           "unit": {
             "title": "Unit",
             "type": "string"
+          },
+          "variants": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VariantsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8077,6 +8151,46 @@
           "recent"
         ],
         "title": "UsageOut",
+        "type": "object"
+      },
+      "VariantsIn": {
+        "description": "A question drawn from a seed: its kit, and the params it draws within (M8.6 spec, V1).",
+        "properties": {
+          "kit": {
+            "title": "Kit",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kit",
+          "params"
+        ],
+        "title": "VariantsIn",
+        "type": "object"
+      },
+      "VariantsOut": {
+        "description": "The kit a question is drawn by, and the params it draws within (M8.6 spec, V1).",
+        "properties": {
+          "kit": {
+            "title": "Kit",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kit",
+          "params"
+        ],
+        "title": "VariantsOut",
         "type": "object"
       },
       "VerdictIn": {
@@ -11616,6 +11730,84 @@
         ]
       }
     },
+    "/api/studio/drafts/{public_id}/exam/{question_id}/drawn": {
+      "get": {
+        "description": "The saved question (M8.6 spec, V6), in the shape a learner's page gets a pool in.",
+        "operationId": "code_api_studio_api_exam_drawn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seed",
+            "required": false,
+            "schema": {
+              "default": "0",
+              "title": "Seed",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamPoolOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "An exam question as a test asks it, drawn from a seed",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
     "/api/studio/drafts/{public_id}/fields": {
       "patch": {
         "operationId": "code_api_studio_api_edit_fields",
@@ -14016,6 +14208,37 @@
           }
         ],
         "summary": "The problem kits, as the builder offers them",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/question-kits": {
+      "get": {
+        "operationId": "code_api_studio_kits_api_question_kits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionKitOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "The question kits, as the exam builder offers them",
         "tags": [
           "studio"
         ]

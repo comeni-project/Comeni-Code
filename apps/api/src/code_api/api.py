@@ -22,6 +22,7 @@ from code_api.studio.assistant_api import router as assistant_router
 from code_api.studio.connecting_api import router as connecting_router
 from code_api.studio.implementing_api import router as implementing_router
 from code_api.studio.index_api import router as index_router
+from code_api.studio.kits_api import questions as question_kits_router
 from code_api.studio.kits_api import router as kits_router
 from code_api.studio.landing_api import router as landing_router
 from code_api.studio.request_api import public as request_public
@@ -47,6 +48,7 @@ api.add_router("/studio/assistant", assistant_router)
 api.add_router("/studio/landings", landing_router)
 api.add_router("/studio/index", index_router)
 api.add_router("/studio/problem-kits", kits_router)
+api.add_router("/studio/question-kits", question_kits_router)
 api.add_router("/studio/ai", ai_router)
 api.add_router("/studio/review", review_router)
 api.add_router("/requests", request_public)

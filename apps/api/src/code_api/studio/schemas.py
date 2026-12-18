@@ -108,6 +108,21 @@ class StudioFigureOut(FigureOut):
     text: str
 
 
+class VariantsOut(Schema):
+    """The kit a question is drawn by, and the params it draws within (M8.6 spec, V1)."""
+
+    kit: str
+    params: dict[str, Any]
+
+
+def variants_out(answer: Answer) -> VariantsOut | None:
+    return (
+        VariantsOut(kit=answer.kit, params=dict(answer.params))
+        if isinstance(answer, Varied)
+        else None
+    )
+
+
 class StudioExamQuestionOut(Schema):
     """An exam question as the builder edits it (M4Q.5): its stem as blocks and as the text the
     file holds, and whether the live index holds it unchanged."""
@@ -128,6 +143,7 @@ class StudioExamQuestionOut(Schema):
     exact: bool
     steps: list[str] | None
     rationale: str
+    variants: VariantsOut | None = None
 
 
 class MappedMistakeOut(Schema):
@@ -162,6 +178,17 @@ def problem_out(problem: ProblemFile | None) -> NodeProblemOut | None:
 class KitMistakeOut(Schema):
     name: str
     says: str
+
+
+class QuestionKitOut(Schema):
+    """A question kit, as the exam builder offers it (M8.6 spec, V6)."""
+
+    name: str
+    kind: str
+    about: str
+    slots: list[str]
+    params_schema: dict[str, Any]
+    example: dict[str, Any]
 
 
 class ProblemKitOut(Schema):
@@ -407,6 +434,7 @@ def _exam_out(question: ExamQuestion, live: Mapping[str, ExamQuestion]) -> Studi
         state="approved" if live.get(question.id) == question else "draft",
         level=None if question.level is None else question.level.value,
         rationale=question.rationale,
+        variants=variants_out(question.answer),
         **_answer_out(question.answer),  # type: ignore[arg-type]
     )
 
@@ -504,6 +532,7 @@ class ReviewQuestionOut(Schema):
     value: float | int | str | None
     tolerance: float | int | None
     rationale: str | None
+    variants: VariantsOut | None = None  # it varies: what is asked is its first drawing (M8.6)
 
 
 def review_question_out(answered: Answered) -> ReviewQuestionOut:
@@ -559,6 +588,7 @@ def review_question_out(answered: Answered) -> ReviewQuestionOut:
         value=value,
         tolerance=tolerance,
         rationale=question.rationale if shown else None,
+        variants=None if answered.asked.varied is None else variants_out(answered.asked.varied),
     )
 
 
@@ -681,7 +711,8 @@ def _content(key: Key, given: object | None) -> ReviewContentOut:
             licence=record.licence,
         ),
         figures=[
-            figure_out(figure, keyed=asked is None or given is not None) for figure in key.figures
+            figure_out(figure, keyed=asked is None or given is not None)
+            for figure in (*key.figures, *(() if asked is None else asked.figures))
         ],
         problem=problem_out(content) if isinstance(content, ProblemFile) else None,
     )

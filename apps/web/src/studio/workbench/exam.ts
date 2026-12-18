@@ -54,6 +54,7 @@ export function examIn(out: StudioExamQuestionOut): ExamQuestionIn {
     exact: out.exact,
     steps: out.steps,
     rationale: out.rationale,
+    ...(out.variants ? { variants: out.variants } : {}),
   };
 }
 

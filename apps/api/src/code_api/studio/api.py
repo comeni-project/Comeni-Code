@@ -18,7 +18,10 @@ from code_api.accounts.access import studio
 from code_api.accounts.api import MemberOut
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.schemas import Message
+from code_api.content.api import NOT_A_SEED
+from code_api.content.problems import seed_of
+from code_api.content.reads import pool_out
+from code_api.content.schemas import ExamPoolOut, Message
 from code_api.content.snapshot import node_from_index
 from code_api.studio import commons, drafts, landing, review
 from code_api.studio.ai_schemas import FigureAssociationIn
@@ -133,6 +136,7 @@ from code_schema.edits import (
 )
 from code_schema.grading import NotAnAnswer
 from code_schema.images import MAX_IMAGE_BYTES, free_name, sniff
+from code_schema.variants import draw
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -862,6 +866,31 @@ def exam_delete(
         lambda node: delete_exam_question(node, question_id),
         f"deleted exam question {question_id}",
     )
+
+
+@router.get(
+    "/{public_id}/exam/{question_id}/drawn",
+    response={200: ExamPoolOut, 404: Message, 422: Message},
+    summary="An exam question as a test asks it, drawn from a seed",
+)
+def exam_drawn(
+    request: HttpRequest, public_id: UUID, question_id: str, seed: str = "0"
+) -> Status[ExamPoolOut] | Status[Message]:
+    """The saved question (M8.6 spec, V6), in the shape a learner's page gets a pool in."""
+    drawn = seed_of(seed)
+    if drawn is None:
+        return NOT_A_SEED
+    draft = find(public_id)
+    if draft is None:
+        return Status(404, _NO_DRAFT)
+    node = drafts.node_of(draft)[0]
+    question = None if node is None else next((q for q in node.exam if q.id == question_id), None)
+    if node is None or question is None:
+        said = f"This draft has no exam question {question_id}."
+        return Status(404, Message(detail=said, code="CA0201"))
+    shown = node_out(node)
+    made = [draw(question, drawn)]
+    return Status(200, pool_out(made, shown.level, shown.figures, shown.images))
 
 
 # ── Verify and the checklist (M4W.5) ─────────────────────────────────────────────────────────────
