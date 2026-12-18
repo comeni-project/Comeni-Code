@@ -1,9 +1,10 @@
 // One question about one topic: the answers, I don't know, and Check (M8.3 P6). It says nothing
 // of whether the answer was right; the route gets shorter, or it does not.
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import type { ExamPoolOut, StopOut } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import type { Entry, Event } from "../learner/log";
+import { readings } from "../node/grading";
 import { imageUrl } from "../node/Picture";
 import { TestQuestion } from "../node/TestQuestion";
 import { type Given, grade, pick, testAsk } from "./grade";
@@ -36,6 +37,7 @@ export function Ask({
   );
   const [ask] = useState(() => question && testAsk(question));
   const [given, setGiven] = useState<Given | null>(null);
+  const [unread, setUnread] = useState(false);
   const top = useRef<HTMLElement>(null);
   useEffect(() => {
     if (question === null) onNone();
@@ -45,41 +47,58 @@ export function Ask({
 
   const { id } = question;
   /** The second click of a double click lands on the next question: it is not an answer to it. */
-  const once = (act: () => void) => (event: MouseEvent) => {
-    if (event.detail <= 1) act();
-  };
-  const unsure = () => onAnswer(id, "unsure", { kind: "unsure", check: id });
-  const check = () => {
+  const again = (event: MouseEvent) => event.detail > 1;
+  const check = (submitted: FormEvent) => {
+    submitted.preventDefault();
     if (given === null) return;
+    if (question.kind === "number" && readings(String(given)).length === 0) {
+      setUnread(true);
+      return;
+    }
     const { right, misconception } = grade(question, given, pool.figures);
     const event: Event = { kind: "answer", check: id, right, hints: 0, misconception };
     onAnswer(id, right ? "right" : "wrong", event);
   };
   return (
-    <section
-      ref={top}
-      tabIndex={-1}
-      aria-label={stop.title}
-      className="flex flex-col gap-7 outline-none"
-    >
-      <div className="flex flex-col gap-2">
-        <span className="text-[14px] text-ink-2">{stop.title}</span>
-        <TestQuestion
-          plain
-          ask={ask}
-          figures={pool.figures}
-          pictures={{ records: pool.images, url: (file) => imageUrl(stop.id, file) }}
-          onGiven={setGiven}
-        />
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={once(unsure)} className={SECONDARY}>
-          I don't know
-        </button>
-        <button type="button" disabled={given === null} onClick={once(check)} className={PRIMARY}>
-          Check
-        </button>
-      </div>
+    <section ref={top} tabIndex={-1} aria-label={stop.title} className="outline-none">
+      <form onSubmit={check} className="flex flex-col gap-7">
+        <div className="flex flex-col gap-2">
+          <span className="text-[14px] text-ink-2">{stop.title}</span>
+          <TestQuestion
+            plain
+            ask={ask}
+            figures={pool.figures}
+            pictures={{ records: pool.images, url: (file) => imageUrl(stop.id, file) }}
+            onGiven={setGiven}
+          />
+          {unread && (
+            <p role="alert" className="text-[14px] text-open">
+              Enter a number, such as 0.8
+            </p>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={(event) => {
+              if (!again(event)) onAnswer(id, "unsure", { kind: "unsure", check: id });
+            }}
+            className={SECONDARY}
+          >
+            I don't know
+          </button>
+          <button
+            type="submit"
+            disabled={given === null}
+            onClick={(event) => {
+              if (again(event)) event.preventDefault();
+            }}
+            className={PRIMARY}
+          >
+            Check
+          </button>
+        </div>
+      </form>
     </section>
   );
 }

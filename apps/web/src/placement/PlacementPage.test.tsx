@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route } from "react-router";
+import { MemoryRouter, Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExamPoolOut, ExamQuestionOut, RouteOut, StopOut } from "../api/schema";
 import { entryOf } from "../learner/log";
@@ -368,5 +369,85 @@ describe("when the API fails", () => {
     broken = false;
     await userEvent.click(again);
     expect(await screen.findByText("2 stops to go")).toBeInTheDocument();
+  });
+});
+
+describe("from the final review", () => {
+  const number: ExamQuestionOut = {
+    ...question("n1"),
+    kind: "number",
+    options: null,
+    answer: 0.8,
+    tolerance: 0.001,
+  };
+  const numbers = {
+    ...API,
+    "GET /api/nodes/b/exam": { body: { ...pool("b"), questions: [number, question("b2")] } },
+  };
+
+  it.each([["0,8"], ["0.8"], [" .8 "]])(
+    "takes %j as it is typed, and Enter checks it",
+    async (typed) => {
+      answering(numbers);
+      at("/placement?goal=goal&level=foundations");
+      await userEvent.type(await screen.findByLabelText("Your answer"), `${typed}{Enter}`);
+      expect(await screen.findByText("Ask b2?")).toBeInTheDocument();
+      expect(await log()).toMatchObject([{ kind: "answer", check: "n1", right: true }]);
+    },
+  );
+
+  it("asks for a number when what is typed is not one, and records nothing", async () => {
+    answering(numbers);
+    at("/placement?goal=goal&level=foundations");
+    await userEvent.type(await screen.findByLabelText("Your answer"), "lots");
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a number, such as 0.8");
+    expect(screen.getByLabelText("Your answer")).toHaveValue("lots");
+    expect(await log()).toEqual([]);
+  });
+
+  it("keeps the question and what is typed when a refresh fails behind it", async () => {
+    let broken = false;
+    answering({
+      ...numbers,
+      "GET /api/routes?goal=goal": () =>
+        broken ? { status: 500, body: {} } : { body: route([A, B, C, GOAL]) },
+      "GET /api/nodes/b/exam": () =>
+        broken ? { status: 500, body: {} } : numbers["GET /api/nodes/b/exam"],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/placement?goal=goal&level=foundations"]}>
+          <PlacementPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await userEvent.type(await screen.findByLabelText("Your answer"), "0.8");
+    broken = true;
+    await act(async () => {
+      await client.refetchQueries();
+      await new Promise((drawn) => setTimeout(drawn, 50));
+    });
+    expect(client.getQueryState(["exam", "b"])?.status).toBe("error");
+    expect(screen.getByLabelText("Your answer")).toHaveValue("0.8");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("moves focus to the end, so it is heard when the stop count has not changed", async () => {
+    answering(API);
+    at("/placement?goal=goal&level=first-steps");
+    await screen.findByText("Ask a1?");
+    await userEvent.click(screen.getByRole("button", { name: "I don't know" }));
+    expect(await screen.findByRole("heading", { name: "4 stops to go" })).toHaveFocus();
+  });
+
+  it("moves focus to the error that takes a question's place", async () => {
+    answering({ ...API, "GET /api/nodes/a/exam": { status: 500, body: {} } });
+    at("/placement?goal=goal&level=foundations");
+    await screen.findByText("Ask b1?");
+    await userEvent.click(screen.getByRole("button", { name: "I don't know" }));
+    await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByRole("alert")).toHaveFocus();
   });
 });

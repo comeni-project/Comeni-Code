@@ -3,7 +3,7 @@
 //
 // The goals, the known topics and the level are in the URL. What was answered in this sitting is
 // the page's own; what it shows goes in the evidence log as it happens.
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useExam, useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
@@ -59,6 +59,51 @@ function Bar({
       </div>
       <div className="flex justify-end">{menu}</div>
     </header>
+  );
+}
+
+/** What takes a question's place takes its focus too, so it is heard and the keyboard is not lost. */
+function useFocusHere<T extends HTMLElement>() {
+  const here = useRef<T>(null);
+  useEffect(() => here.current?.focus(), []);
+  return here;
+}
+
+function Failed({ error, out, onRetry }: { error: Error; out: string; onRetry: () => void }) {
+  const here = useFocusHere<HTMLDivElement>();
+  return (
+    <div className="flex flex-col gap-5">
+      <div ref={here} role="alert" tabIndex={-1} className="outline-none">
+        <ErrorNotice error={error} />
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="button" className={SECONDARY} onClick={onRetry}>
+          Try again
+        </button>
+        <Link to={out} className={SECONDARY}>
+          Go to your route
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function Finished({ route, skipped }: { route: RouteOut; skipped: number }) {
+  const here = useFocusHere<HTMLHeadingElement>();
+  return (
+    <div className="flex flex-col gap-2">
+      <h1
+        ref={here}
+        tabIndex={-1}
+        className="text-[40px] font-semibold tracking-[-0.02em] outline-none"
+      >
+        {shownStops(route.stops.length)} to go
+      </h1>
+      <p className="text-[17px] text-ink-2">
+        {skipped > 0 ? `${skipped} skipped · ` : ""}
+        {shownTime(route.minutes)}
+      </p>
+    </div>
   );
 }
 
@@ -120,27 +165,12 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
       Go to your route
     </Link>
   );
-  const failed = query.error ?? (stop ? pool.error : null);
+  // A refresh that fails behind a question leaves what there is; only a missing answer is a failure.
+  const missing = [query, ...(stop ? [pool] : [])].find((asking) => asking.isLoadingError);
 
   function body(): ReactNode {
-    if (failed)
-      return (
-        <div className="flex flex-col gap-5">
-          <ErrorNotice error={failed} />
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className={SECONDARY}
-              onClick={() => void (query.error ? query : pool).refetch()}
-            >
-              Try again
-            </button>
-            <Link to={out} className={SECONDARY}>
-              Go to your route
-            </Link>
-          </div>
-        </div>
-      );
+    if (missing?.error)
+      return <Failed error={missing.error} out={out} onRetry={() => void missing.refetch()} />;
     if (!route || !began) return null;
     if (said.size === 0 && askable(route, said).length === 0)
       return (
@@ -176,18 +206,9 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
           onNone={onNone}
         />
       ) : null;
-    const skipped = began.stops.length - route.stops.length;
     return (
       <div className="flex flex-col gap-7">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-[40px] font-semibold tracking-[-0.02em]">
-            {shownStops(route.stops.length)} to go
-          </h1>
-          <p className="text-[17px] text-ink-2">
-            {skipped > 0 ? `${skipped} skipped · ` : ""}
-            {shownTime(route.minutes)}
-          </p>
-        </div>
+        <Finished route={route} skipped={began.stops.length - route.stops.length} />
         {goal}
       </div>
     );

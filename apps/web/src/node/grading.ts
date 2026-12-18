@@ -13,6 +13,30 @@ export type Gradable = Pick<
   "kind" | "options" | "answer" | "tolerance" | "accept" | "exact" | "steps"
 >;
 
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
+/** What a typed number may mean. A comma is a decimal point in some countries and parts thousands
+ * in others, and a point the other way about, so `750,000` has two readings and either may be the
+ * one meant; nothing when it is not a number. */
+export function readings(typed: string): number[] {
+  const text = typed.replace(/\s+/g, "");
+  const found = new Set<number>();
+  for (const [point, thousands] of [
+    [".", ","],
+    [",", "."],
+  ] as const) {
+    const [whole = "", ...rest] = text.split(point);
+    if (rest.length > 1) continue;
+    const groups = whole.split(thousands);
+    const grouped =
+      /^[+-]?\d{1,3}$/.test(groups[0] ?? "") && groups.slice(1).every((g) => /^\d{3}$/.test(g));
+    if (groups.length > 1 && !grouped) continue;
+    const plain = [groups.join(""), ...rest].join(".");
+    if (DECIMAL.test(plain)) found.add(Number(plain));
+  }
+  return [...found].sort((a, b) => a - b);
+}
+
 const loose = (text: string) => text.replace(/\s+/g, "").toLowerCase();
 
 /** The selections a figure's task makes right, from what its component computed. */
@@ -52,9 +76,10 @@ export function score(question: Gradable, given: Given, figure?: FigureOut): num
     const forms = [String(question.answer ?? ""), ...question.accept].map(key);
     return given.trim() !== "" && forms.includes(key(given)) ? 1 : 0;
   }
-  const value = Number(given.replace(",", "."));
-  if (given.trim() === "" || Number.isNaN(value) || typeof question.answer !== "number") return 0;
-  return Math.abs(value - question.answer) <= (question.tolerance ?? 0) + 1e-9 ? 1 : 0;
+  const { answer, tolerance } = question;
+  if (typeof answer !== "number") return 0;
+  const near = (value: number) => Math.abs(value - answer) <= (tolerance ?? 0) + 1e-9;
+  return readings(given).some(near) ? 1 : 0;
 }
 
 export const isRight = (question: Gradable, given: Given, figure?: FigureOut): boolean =>

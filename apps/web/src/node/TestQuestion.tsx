@@ -81,7 +81,8 @@ export function TestQuestion({
     if (ask.kind === "order") return order; // null as dealt, which is never right
     if (ask.kind === "figure") return selection.length > 0 ? selection : null;
     if (given.trim() === "") return null;
-    if (ask.kind === "number") {
+    // A plain question hands a number over as typed; the page reads it (M8.3).
+    if (ask.kind === "number" && !plain) {
       const read = Number(given);
       return Number.isFinite(read) ? read : null;
     }

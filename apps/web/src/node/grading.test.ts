@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QuestionOut } from "../api/schema";
-import { isRight, score } from "./grading";
+import { isRight, readings, score } from "./grading";
 
 const base = { id: "q", ask: "?", hints: [], rationale: "", unit: null, tolerance: null };
 const sequence: QuestionOut = {
@@ -94,5 +94,34 @@ describe("a figure question (M6.6b spec, M6FA.3)", () => {
     };
     expect(isRight(options, "plain-a")).toBe(true);
     expect(isRight(options, "plain-b")).toBe(false);
+  });
+});
+
+describe("readings: what a typed number may mean", () => {
+  it.each<[string, number[]]>([
+    ["0.8", [0.8]],
+    [" 12 ", [12]],
+    ["-3", [-3]],
+    ["1e6", [1000000]],
+    ["0,8", [0.8]],
+    ["1,000,000", [1000000]],
+    ["1 000 000", [1000000]],
+    ["1.000.000", [1000000]],
+    ["1,234.5", [1234.5]],
+    ["750,000", [750, 750000]], // a decimal comma, or thousands: either may be meant
+    ["750.000", [750, 750000]],
+    ["", []],
+    ["lots", []],
+    ["8/10", []],
+    ["1,2,3", []],
+  ])("%j", (typed, expected) => {
+    expect(readings(typed)).toEqual(expected);
+  });
+
+  it("is right when either reading is", () => {
+    const number: QuestionOut = { ...sequence, kind: "number", answer: 750000, tolerance: 1 };
+    expect(isRight(number, "750,000")).toBe(true);
+    expect(isRight({ ...number, answer: 750 }, "750,000")).toBe(true);
+    expect(isRight(number, "75,000")).toBe(false);
   });
 });
