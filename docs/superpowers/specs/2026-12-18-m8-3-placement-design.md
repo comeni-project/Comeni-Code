@@ -65,7 +65,8 @@ dropped a topic, and a slip kept one. Two right answers is also what a self-test
 without its goals and without any already settled.
 
 - Take the level the learner said they know (P3), or the lowest level left to ask if that is higher.
-- Among the stops at or below it, ask the one whose removal would drop the most; ties by route order.
+- Among the stops at or below it, ask the one whose removal would drop the most of those still
+  to ask; ties by route order.
 
 Simulated on the 17-stop Salmon fixture route, for a learner who knows every stop up to a level and
 says "I don't know" to the rest, supposing every stop can be asked:
@@ -126,8 +127,8 @@ Each goes in the evidence log (M8.2) as it happens:
     a secret in v1 (M4E.6). `QuestionOut`'s docstring still says they never leave the server; this
     part corrects it.
   - A figure only an exam question places still stays out of `/api/nodes/{id}` (#411).
-- **Requests:** one pool per stop asked, fetched ahead while the learner reads the question before
-  it, and one route after a topic is dropped. Nothing else asks for a route.
+- **Requests:** one pool per stop asked, and the pool of the stop asked next if this one is kept,
+  fetched while the learner reads (it goes unused when the topic turns out known), and one route after a topic is dropped. Nothing else asks for a route.
 - *One endpoint that picks the next question* was rejected: a round trip per answer, and the server
   would need the learner's evidence, which signed-out learners never send.
 - *Every pool with the route* was rejected: up to 40 questions and their figures for each stop, to
@@ -148,6 +149,8 @@ Each goes in the evidence log (M8.2) as it happens:
   line, and a **stops menu** (*13 stops*). The menu lists the route as it began: a known stop struck
   through with a check, a stop only a known one needed struck through without one, and the one being
   asked marked. Screen readers hear *known*, *not needed* and *asking now*.
+- **A number is read as people type it**: `0.8`, `0,8`, `1,000,000`. Where a comma could be either,
+  either reading may be right. Enter checks an answer.
 - **No sentence on the page explains the rules**, and an answer gets no verdict: the stop count in
   the bar moves, or it does not.
 - **The stops settled so far live in the page's memory.** A reload keeps every dropped stop, which

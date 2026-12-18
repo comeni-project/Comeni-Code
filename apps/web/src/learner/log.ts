@@ -20,7 +20,7 @@ export type Entry = Stamp & (({ v: 1 } & EntryV1) | { v: 2; kind: "unsure"; chec
 type EntryV1 =
   | {
       kind: "answer";
-      check: string; // a try question's id, or "problem"
+      check: string; // a try or exam question's id, or "problem"
       right: boolean;
       hints: number; // how many were open when the answer was given
       misconception: string | null; // the misconception a wrong answer matched
