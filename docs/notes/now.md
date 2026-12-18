@@ -5,25 +5,22 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the compaction rules](compaction.md). Each line cites the entry it came from; the long form of any
 line is in [the archive](journal/archive/).
 
-**Compacted through: 2026-11-17** (M5 and M7 merged). Old `CLAUDE.md`: `git show 23da290:CLAUDE.md`.
+**Compacted through: 2026-12-15** (M8.2 merged). Old `CLAUDE.md`: `git show 23da290:CLAUDE.md`.
 
 ## Where the work is
 
-- **Done**: M0–M3 (#79); M4 but its landing (#74: #119–#126, #272, #281, #306); M6 (#325); **M5
-  (#445) and M7 (#481), merged into `main` at `6b81fcd`**. (2026-09-29 to 11-17)
-- **Next: M8 → operator walkthrough and fixes → M4.9d's real landing → M9** (operator, 11-16).
-  **Build everything first; walk the screens and fix in rounds at the end** (operator, 11-17). DNA
-  is the first content candidate. M7's local acceptance is a request-to-approved-draft test. (11-17)
+- **Done**: M0–M3 (#79); M4 but its landing (#74); M6 (#325); M5 (#445); M7 (#481). (to 12-03)
+- **Now: M8, the learner loop (#523), in ten parts.** M8.1 accounts and M8.2 evidence are merged.
+  Then: M8.3 placement (#526), step backs, review, seeded variants, self-tests, Home and Your
+  knowledge, Explore and the level filter, acceptance (#527–#533). (12-03, 12-15)
+- **After M8: operator walkthrough and fixes → M4.9d's real landing → M9.** Build everything first;
+  walk the screens and fix in rounds at the end. DNA is the first content candidate. (operator, 11-17)
 
 ## How work is done now
 
-- **Every defect gets an issue first**, `mechanical` or `protocol` (`docs/internals/walking.md`);
-  the plan is a sub-issue tree; deferred minors go in one `deferred` issue. (2026-09-29)
-- **A phase is split into parts; each is spec → plan → test-first build → journal entry** (R5),
-  the operator approving each; a fresh reviewer over the branch. **Merge only on the operator's yes.** (09-17, 09-29)
-- **A quality pass between parts**, when asked: recommend, don't survey; agreed mechanical work is
-  built without stopping, issues and tests first. **New screens are drawn as boards** and shown on
-  a Design canvas before any spec. (2026-10-05, 10-07)
+- `CLAUDE.md` holds the loop. Besides it: a part's deferred minors go in one `deferred` issue, a
+  fresh reviewer reads each branch, **merges wait for the operator's yes**, and a new screen is a
+  board on the canvas before it is built. A quality pass between parts, when asked. (09-17 to 10-07)
 - **The app before the pages**: content and polish wait for the MVP's end; screens still match their
   boards. **Only what the operator wrote or checked goes to `comeni-code-content`**: nothing
   seeded from fixtures or a model; Salmon is not the first route. (2026-09-29, 10-16)
@@ -49,13 +46,11 @@ line is in [the archive](journal/archive/).
 - **Formulas** (`code_schema.math`): `$…$` in text, callouts, examples and stems, found as
   remark-math finds them (`tests/fixtures/math-cases.json`, run by pytest and vitest); refused when
   unbalanced, linking, colouring or defining macros (CS0419–CS0425). (2026-10-16)
-- **Every problem has a declared code** in `code_schema/diagnostics.yml` (bands of 100, never
-  renumbered), a test naming it, `code-schema explain` and `docs/reference/diagnostics.md`. (09-29)
+- **Every problem has a declared code** in `diagnostics.yml`, never renumbered, and a test. (09-29)
 - **Three link kinds, each with a reason**: *needs*, *goes deeper*, *related* (both ways, at most
   four); *helps* and *any-of* refused until needed. **A need is what understanding the claim
   requires**, never a tool: *de Bruijn graphs* sits below *Salmon*, not on its route. (09-18, 09-19)
-- `code-schema validate` exits 0/1/2; **edits are pure** (`code_schema.edits`). (09-18, 10-05)
-- **A text block ends its last line** (#173); two side by side are one (#258). (10-09)
+- **Edits are pure** (`code_schema.edits`). Two text blocks side by side are one (#258). (10-09)
 - **Registries are content**: `regions.yaml`, `providers.yaml`; a video names `youtube:<id>`. (09-21)
 - **A question composes an answer** (choice, number, sequence, order, figure) in a `TryQuestion`
   (ask, hints, optional `figure:`) or an `ExamQuestion` (title, claim, a stem of blocks). A figure
@@ -64,16 +59,15 @@ line is in [the archive](journal/archive/).
 - **An exam pool** (`code_schema.exam`, CS08xx): at most 40, ids apart from try questions; under 4
   is a *warning* (left out of self-tests). **Exam answers are not a secret in v1** (M4E.6). (10-05)
 - **Warnings never refuse** (M4E.4); one block codec (`block_json` / `block_from_json`). (10-05)
-- `tests/fixtures/salmon/`: 26 real nodes, a 17-stop route to *Salmon*; TPM and de Bruijn hold pools.
-  Tests never read the real content repository. (2026-09-19, 2026-10-05)
+- `tests/fixtures/salmon/`: 26 real nodes, a 17-stop route to *Salmon*; TPM and de Bruijn hold pools. (10-05)
 
 ## The index and the API (`apps/api`)
 
 - **The index is rebuilt all or nothing**, one `IndexBuild` row per attempt (its commit, its source's
   kind); outside it a node is named by id, never a foreign key. (2026-09-19, 2026-10-06)
-- `GET /api/nodes/{id}` (neighbours, *needed by*, resources, questions, and the body as `blocks`,
-  never `body`), `/api/routes`, `/api/search`, `/api/health`; 404 for a miss, 503 before any build;
-  error bodies carry a `code`. (2026-09-19 to 2026-09-29)
+- `GET /api/nodes/{id}` (neighbours, resources, questions, the body as `blocks`), `/api/routes`
+  (what exists, and `missing_goals`), `/api/search`, `/api/health`; 404 for a miss, 503 before any
+  build; error bodies carry a `code`. (09-19 to 11-16)
 - **`code_api/content/reads.py` holds every read, `code_api/content/schemas.py` every schema.**
   Exam pools are their own table; **no endpoint sends them** until the self-test spec. (2026-10-05)
 - **Index numbers are text** (jsonb drops exponents); `content.snapshot` reads rows back. Images
@@ -86,11 +80,26 @@ line is in [the archive](journal/archive/).
 ## Accounts (`code_api.accounts`)
 
 - **django-allauth, headless** (`/_allauth/`, providers a table; GitHub off until set); `/api/me`
-  hands out the CSRF cookie (#234). A user: email, a `public_id` UUID, one role, author < reviewer
-  < operator (`can_act_as`); the integer key never leaves the database. (2026-10-05, 10-07)
-- **Sign-up only through an invite** (hashed, single-use, seven days); `invite_operator` makes the
-  first. **`studio(min_role)`** gates Studio: 401 `CA0101` (before CSRF), 403 `CA0102`; learner
-  routes take no auth; the last active operator stays one. (2026-10-05)
+  hands out the CSRF cookie (#234). A user: email, a `public_id` UUID, and no role (a learner) or
+  one, author < reviewer < operator; the integer key never leaves the database. (10-05 to 12-03)
+- **Sign-up is open, 13+ confirmed**, by a six-digit mailed code or GitHub (its verified address
+  only). **An invite grants a role** to its address (hashed, single-use, seven days);
+  `invite_operator` makes the first. Unverified accounts go after seven days. (10-05, 12-03)
+- **`studio(min_role)`** gates Studio: 401 `CA0101` (before CSRF), 403 `CA0102`; learning needs no
+  account; the last active operator stays one. (2026-10-05)
+- **`/api/account`**: rename, export, delete; deleting anonymises the row, after a real recent
+  sign-in by any method (CA0113). The client address is the last proxy's word. (12-03)
+
+## Learner evidence (`code_api.learning`, `apps/web/src/learner/`)
+
+- **An append-only log, written in the browser first** (IndexedDB, else memory) and synced to the
+  account: batches of 100, idempotent by entry id, adopted at sign-in; `/api/me`'s `evidence_seq`
+  says when to fetch. Entries: answer, shown, known, forgotten; a new kind is a new `v`. (12-15)
+- **Only the browser derives `known`** (`known.ts`); the server stores and validates. Known means
+  every check answered right, or *I've got this* on a node with none (CS0340 advises the author);
+  it ends only with *I've forgotten this*. Links carry only the URL's `known`. (12-15)
+- A page reads only the entries of whoever is signed in; a failed `/api/me` reads the signed-out
+  log and syncs nothing. A test keeps Studio from importing `learning` (invariant 9). (12-15)
 
 ## Drafts (`code_api.studio`)
 
@@ -106,32 +115,27 @@ line is in [the archive](journal/archive/).
   resource and exam question; `Verdict` rows), approves the draft once every key is approved, or
   **sends it back** with requests per block or a reason; reject is gone. Each transition takes the
   row lock; `DraftEvent`, the append-only log, replays to `Draft.state`. (2026-10-06, 10-14)
-- **Approving needs every question answered** (wrong counts, never blocks); nobody approves their own,
-  but an operator with a reason (`self_approved`). (10-06)
+- **Approving needs every question answered**, right or wrong. (10-06)
 
 ## Landing (`code_api/studio/landing.py`)
 
 - **An operator lands approved drafts as one commit and one pull request**, opened by the GitHub App
-  through the Git Data API with **no checkout anywhere**: the batch is checked in place against the
-  index, any worker lands it, beat polls it. Provenance: `@login` or a display name, never an
-  email; auto-merge on. Off unless `CODE_GITHUB_APP_*` are set. Images land as blobs, figures as
-  their files. (2026-10-06 to 10-21)
+  through the Git Data API with **no checkout anywhere**: checked in place against the index, landed
+  by any worker, polled by beat, auto-merge on. Provenance: `@login` or a display name, never an
+  email. Off unless `CODE_GITHUB_APP_*` are set. (2026-10-06 to 10-21)
 - **A draft is in one live landing**; a stale one is dropped (CA0306–CA0308); a failed landing
-  holds its drafts until closed, ended in words; a claim token parts recovery and a slow worker. (10-06)
-- **A batch carries every draft its links need**, else CA0312, *tick it too*; Ready rows name what
-  they `needs`. **The GitHub App is `comeni-code-studio`**, its settings in the local `.env` only;
-  the content repository holds `providers.yaml` and the app's login (*studio-app*). (2026-10-16)
+  holds its drafts until closed; a claim token parts recovery and a slow worker. (10-06)
+- **A batch carries every draft its links need**, else CA0312; Ready rows name what they `needs`.
+  **The App is `comeni-code-studio`**; the content repository holds its login (*studio-app*). (10-16)
 
 ## Following `main` (`code_api/studio/follow.py`)
 
 - **One reconciler, `follow(source)`**: if `main`'s head differs from the live build, build from its
-  tarball (no checkout); merged landings in the live build mark their drafts **`landed`**. One
-  try-lock. Sources: `GitHubSource` and `FolderSource` (`configured_source()`); beat (5 minutes),
-  the landing poller and `rebuild_index` (`--root`: a folder) all call it. (2026-10-06)
+  tarball; merged landings in the live build mark their drafts **`landed`**. One try-lock. Sources:
+  `GitHubSource`, `FolderSource`; beat, the landing poller and `rebuild_index` all call it. (10-06)
 - **`main` wins**: a stray folder build is put back next round; a refused head falls back to
   `main`'s last good build; the command exits 2 (CA0007) when its source cannot be read. (10-06)
-- **`GET /api/studio/index`**: the live build, the latest attempt, `main`'s head, `behind`; `/nodes`
-  lists nodes and live drafts for links. (2026-10-16)
+- **`GET /api/studio/index`**: the live build, the latest attempt, `main`'s head, `behind`. (10-16)
 
 ## AI (`code_api.ai`, M5.1)
 
@@ -139,9 +143,8 @@ line is in [the archive](journal/archive/).
   per-site models/caps/settings, encrypted connection keys, operator Models/Usage page. (11-15)
 - `.env` locks the default. Keyless hosted calls refuse; other non-plan calls send `none` so
   LiteLLM cannot borrow a host key. Learner records discard identity; no prompt/reply logs. (11-15)
-- **ChatGPT tokens belong to Code**: shared folder, atomic writes, Redis refresh/poll locks;
-  the page polls once at a time. Tests pin private library methods and prohibit model calls. (11-15)
-- **#461 stays deferred; live ChatGPT sign-in is unverified and not a gate.** (11-15)
+- **ChatGPT tokens belong to Code**: shared folder, atomic writes, Redis locks. Live sign-in is
+  unverified and not a gate (#461 deferred). Tests prohibit model calls. (11-15)
 - **Drafting (M5.2)**: Redraft, Suggest a resource and figure Ask run as jobs and make proposals;
   nothing changes a draft before the author's Keep; human edits replay, overlap is a conflict.
   The public provenance file survives landing and rebuilds; excerpts and authors stay in Studio. (11-16)
@@ -156,12 +159,13 @@ line is in [the archive](journal/archive/).
 
 - **Requests**: learners submit an unresolved search (opaque idempotent receipt, hourly bound); a
   person accepts, merges (into a node or a live request, its demand moving), declines or snoozes,
-  version checked and logged. **Grouping only suggests.** S7: facets, saved views, keys. (11-16)
+  version checked and logged. **Grouping only suggests.** Asking again after a decline is a new
+  request that links the old one (#505). (11-16, 12-03)
 - **Implementing (S8)**: assign an author and a reviewer, start a normal draft; stages follow the
   draft, and approved is never live; ranked by route attempts blocked, then demand. (11-16)
-- **Connecting text**: bound to a route snapshot (≤ 40 stops, 80 texts), labelled unreviewed,
-  hidden on a graph change. **Tracks (S9)**: a reviewer passes each text; stale tracks leave the
-  catalogue. `/api/routes` with missing goals returns what exists and `missing_goals`. (11-16)
+- **Connecting text**: one bundle per goals, with no learner state (#506, #507), labelled unreviewed,
+  hidden on a graph change; a failure is retried after 15 minutes. **Tracks (S9)**: a reviewer
+  passes each text but their own; stale tracks leave the catalogue. GETs never write. (to 12-03)
 - **Skeletons (S18)**: a pasted outline with source, version and licence; ≤ 20 stubs, ≤ 4 needs
   each; a judge scores 1–5, one redraft, ≤ 4 calls; a person maps stubs and sends them to Requests. (11-16)
 
@@ -173,9 +177,9 @@ line is in [the archive](journal/archive/).
 ## The web app (`apps/web`)
 
 - React Router: `/` Start (L1), `/route` (L4), `/node/:id` (L5; First steps its own, Read · Watch),
-  `/health`, `/identity`, the account pages, `/studio/*`. Page state lives in the URL. (09-21, 10-07)
-- **Accounts**: a button per provider; `NotYet` without an invite; `safeNext` keeps returns on the
-  site. **Studio has one gate**: `STUDIO_PAGES` lists each page and its role. (10-07 to 10-15)
+  the account pages, `/studio/*`. Page state lives in the URL. (09-21, 10-07)
+- **Accounts**: sign-up, `/account`, Join's three states; `safeNext` keeps returns on the site.
+  **Studio has one gate**: `STUDIO_PAGES` lists each page and its role. (10-07 to 12-03)
 - **The workbench (S3)**: `edits.ts` commands sent by `useDraftEdit` (one GET, one write a save);
   editors save when left; a click during a save waits (#255); Checks asked only while shown. (10-09 to 10-16)
 - **Review (S6)**: the queue, a colourless word diff, a verdict per key, bulk approval. **Land
@@ -193,35 +197,32 @@ line is in [the archive](journal/archive/).
 
 ## The stack, CI and guardrails
 
-- `docker compose up -d --wait` runs Postgres 18 (:5433), Redis 8 (:6380), migrate, the API, the
-  worker, beat and web on 127.0.0.1:8090; `ops/stack-check.sh` checks it. A Content Security
+- The Compose stack runs on 127.0.0.1:8090; `ops/stack-check.sh` checks it. A Content Security
   Policy on the app's pages, not `/api/`; no `form-action` (GitHub sign-in). (2026-09-21, 10-21)
-- CI runs `python`, `web` and `stack`; `main` here and in `comeni-code-content` takes only green
-  pull requests, with no bypass. There, `review` passes Studio's app and `MAINTAINERS`; anyone
-  else needs a maintainer's approval (#102). Test names stop at 300 characters (#435). (09-17 to 11-13)
+- CI runs `python`, `web` and `stack`. In `comeni-code-content`, `review` passes Studio's app and
+  `MAINTAINERS`; anyone else needs a maintainer (#102). Test names stop at 300 characters. (to 11-13)
 
 ## Decided, and not to reopen
 
-- **#451: same judge model, fresh conversation**, settings and agreement recorded (built, M5.3). (11-13)
-- Code organises existing teaching, pointing outward, and never scrapes; skeletons come from open
-  outlines. **Khan Academy is linked, never embedded** (#76). (2026-09-17, 2026-09-29)
+- **Khan Academy is linked, never embedded** (#76); skeletons come from open outlines. (09-17, 09-29)
 - **Five content levels** describe nodes, never learners; accounts 13+ until a consent spec; First
   steps is in the MVP. **Self-tests** from exam pools are v1's mastery system, per node. (09-17)
-- **M4**: blocks thin; back end first; invite-only email and GitHub sign-in; Studio lands as a
-  GitHub App; a sign-in shared with Labs (#101) kept open; #102 decided (above). (2026-09-29)
-- One colour per meaning (W10): teal your route, blue selected; regions spend none. (09-20, 09-21)
+- A sign-in shared with Labs (#101) is kept open. (2026-09-29)
+- **An invariant written before the building may change when it is stale** and the product is better
+  without it (operator); invariant 8 was, and 9 stands. (12-03)
 
 ## Open
 
 - **First landing (#324)** follows M8 and the walkthrough; the operator narrows the app to
-  `comeni-code-content`. The local `.env` is gone: the App's key must be found or reissued. (11-16, 11-17)
-- **Unplaced**: citations (W5.1's `cite`, S3's Sources; no phase owns them), `step_back_to` before
-  M8, the Graph screen (S2). A rate limit on the problem routes before the site is public.
-  Pruning `IndexBuild` rows; three light chip pairs under 4.5 : 1; R8's open questions. (09-29 to 11-13)
-- **For self-tests** (M4E.7): a cap per node in one exam, unseen questions first; whether grading
-  runs in the browser; whether exam rows keep an empty `misconception`. (2026-10-05)
+  `comeni-code-content`. The App's key is lost: find or reissue it. (11-16 to 12-03)
+- **Before production**: `CODE_SMTP_*`, and a GitHub OAuth client for learners. **The canvas** lacks
+  M8.2's two boards; republishing is the operator's call. Walk S7's *asked before* line, route
+  bridges, the Account page, signed-in Join, GitHub sign-up and CS0340 in Checks. (12-03, 12-15)
+- **Unplaced**: citations (W5.1's `cite`, S3's Sources), the Graph screen (S2), a rate limit on the
+  problem routes before the site is public, pruning `IndexBuild` rows, R8's questions. (to 11-13)
+- **For self-tests** (M4E.7): a cap per node, unseen questions first, browser grading. (10-05)
 - **Deferred**: #131, #134, #176, #188, #189, #203, #204, #216, #217, #234, #235, PR #139's minors;
-  **#260 … #407, #421, #426, #433, #442 at the end of the MVP's first loop**. (to 11-13)
+  **#260 … #407, #421, #426, #433, #442, #539 at the end of the MVP's first loop**. (to 12-15)
 
 ## Known traps
 
@@ -232,19 +233,18 @@ line is in [the archive](journal/archive/).
   `pkill -f`. Concurrent pytest runs collide. Check ports with `ss -ltnp`. (09-17 to 11-13)
 - **`comeni-code-content` holds no nodes yet**; its `code-schema validate` is pinned at `38d09dc`,
   moved only by a pull request there. (2026-09-18, 2026-10-05)
-- **Stacked PRs**: retarget each to `main` before merging; its green checks carry over. Canvas
-  links are account-bound; M6.8: https://claude.ai/artifact/XBAFuB5b2X7WKG8SdAgx3i. (11-13, 11-17)
+- **Stacked PRs**: retarget each to `main` before merging; its green checks carry over. (11-13)
 - **A walk that must not reach GitHub**: `runserver` with an `.env` leaving the app out, Compose's
   worker and beat stopped; tests turn the app off unless one sets it (#337). (10-16)
-- **Browser walks**: CDP on port 0 with `DevToolsActivePort`, Node 24 `WebSocket`; `force_login`
-  (container `SERVER_NAME="localhost"`); Enter is `text: "\r"`; use multi-node drafts (CA0202);
-  Dark Reader alters colours, so screenshot headless. Stubbed web tests miss schema errors. (10-16 to 11-13)
-- zsh: `echo` interprets `\n`, an unquoted `$var` never splits. `Closes #1, #2` closes only #1. CI
-  may need a PR reopen; nginx forwards `Host $http_host` for CSRF. GitHub compares ≤ 300 files. (10-05, 10-06)
+- **Browser walks**: CDP on port 0 with `DevToolsActivePort`; `force_login` (container
+  `SERVER_NAME="localhost"`); Enter is `text: "\r"`; use multi-node drafts (CA0202); screenshot
+  headless (Dark Reader). Stubbed web tests miss schema errors. (10-16 to 11-13)
+- zsh: an unquoted `$var` never splits. `Closes #1, #2` closes only #1. CI may need a PR reopen;
+  nginx forwards `Host $http_host` for CSRF. GitHub compares ≤ 300 files. (10-05, 10-06)
 - Celery acknowledges delivery; `on_commit` needs `robust=True`; importlib mode omits test folders;
   tarfile `data` drops a leading `/`. Rebuild breaks `vite preview`. (10-06, 10-07)
 - **`useBlocker` needs the data router** (page tests use `renderAt`); `userEvent.type` reads `[`, `{`
   as keys: double them. React Router moves in a transition. (10-07 to 11-06)
-- Pin `accounts` in migration tests. Schema codes, messages, lines and order are pinned; no
-  `functools`; API source names no CS code. Tailwind 4: third-party CSS in `layer(base)`; Biome
-  ignores generated schemas; Ninja fixed routes precede `{param}` routes. (10-05 to 10-21)
+- Pin `accounts` in migration tests. Schema codes, messages and order are pinned. Tailwind 4:
+  third-party CSS in `layer(base)`; Ninja fixed routes precede `{param}` routes. Ninja silently
+  replaces a schema of the same name in the OpenAPI document. (10-05 to 12-15)
