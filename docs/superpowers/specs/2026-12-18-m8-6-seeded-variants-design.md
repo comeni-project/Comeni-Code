@@ -1,7 +1,7 @@
 # M8.6 — Seeded variants
 
-Part of M8 (#523, this part #529). **Status: proposed, waiting for the operator.** The calls that
-are the operator's to overturn are marked *my call*.
+Part of M8 (#523, this part #529). **Approved by the operator, 2026-12-18.** The call marked
+*my call* was theirs to overturn.
 
 ## Why
 
@@ -64,7 +64,8 @@ For seeds 0–19, at validation:
 - a choice has **exactly one right option, worked out again from the figure**: `graph-artifact` is
   checked by the code that finds bubbles in any graph, not by what the kit meant to draw;
 - no two options are alike;
-- at least 18 of the 20 variants differ.
+- at least 12 of the 20 variants differ. (A problem asks for 18; a small question draws from few
+  values, and 20 draws from 50 repeat a few by chance.)
 
 A failure names its seed and refuses the content, as a problem's does. New codes follow CS0825.
 
@@ -87,8 +88,9 @@ results read which question was answered, not which numbers it had.
 
 - **The exam builder** gains *Vary this question*: the kit, and its params as fields made from its
   schema, as the problem builder does. The answer fields give way to the kit's.
-- **The preview has *Show another*,** which draws the next seed. Review has the same button; a verdict
-  covers the question, not one drawing of it.
+- **The preview has *Show another*,** which draws the next seed from the question as last saved. A
+  reviewer answers the first drawing and has the same button; a verdict covers the question, not one
+  drawing of it.
 - An AI redraft may change the words and never the kit or its params.
 
 ## How it is checked

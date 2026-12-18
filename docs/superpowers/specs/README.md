@@ -20,7 +20,7 @@ decision records.
 | [2026-11-16 — M7.5 weave review and tracks](2026-11-16-m7-tracks-design.md) | part design | versioned human text review, publication gate and canonical-goal catalogue |
 | [2026-11-16 — M7.6 Skeletons](2026-11-16-m7-skeletons-design.md) | part design | source-bound scored stub proposals and human mapping into Requests |
 | [2026-12-18 — M8.3 placement](2026-12-18-m8-3-placement-design.md) | part design | one exam-pool question per stop, the order they are asked in, the level hint, and what placement records |
-| [2026-12-18 — M8.6 seeded variants](2026-12-18-m8-6-seeded-variants-design.md) | part design, proposed | an exam question written once and drawn anew from a seed: question kits, the 20-seed check, and the server drawing |
+| [2026-12-18 — M8.6 seeded variants](2026-12-18-m8-6-seeded-variants-design.md) | part design | an exam question written once and drawn anew from a seed: question kits, the 20-seed check, and the server drawing |
 
 **Finished specs** (the parts of M0–M3 and of M4, one per part, and the docs compaction of
 2026-09-29) are in [`archive/`](archive/). Each records what it decided and rejected;
