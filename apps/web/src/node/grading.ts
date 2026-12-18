@@ -7,6 +7,12 @@ import type { FigureOut, QuestionOut } from "../api/schema";
 
 export type Given = string | string[];
 
+/** What grading reads of a question: a try question's fields and an exam question's alike. */
+export type Gradable = Pick<
+  QuestionOut,
+  "kind" | "options" | "answer" | "tolerance" | "accept" | "exact" | "steps"
+>;
+
 const loose = (text: string) => text.replace(/\s+/g, "").toLowerCase();
 
 /** The selections a figure's task makes right, from what its component computed. */
@@ -15,7 +21,7 @@ export function accepted(record: FigureOut | undefined): string[][] {
   return answer?.accept ?? [];
 }
 
-export function score(question: QuestionOut, given: Given, figure?: FigureOut): number {
+export function score(question: Gradable, given: Given, figure?: FigureOut): number {
   if (question.kind === "figure") {
     if (!Array.isArray(given)) return 0;
     const picked = given.join(" ");
@@ -51,7 +57,7 @@ export function score(question: QuestionOut, given: Given, figure?: FigureOut): 
   return Math.abs(value - question.answer) <= (question.tolerance ?? 0) + 1e-9 ? 1 : 0;
 }
 
-export const isRight = (question: QuestionOut, given: Given, figure?: FigureOut): boolean =>
+export const isRight = (question: Gradable, given: Given, figure?: FigureOut): boolean =>
   score(question, given, figure) === 1;
 
 /** The pairs an order got right, for its feedback: "3 of 6 pairs in order." */

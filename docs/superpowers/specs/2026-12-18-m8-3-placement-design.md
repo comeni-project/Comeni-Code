@@ -73,7 +73,7 @@ says "I don't know" to the rest, supposing every stop can be asked:
 | The learner knows | Route after | Topics asked | Questions, saying so | Questions, saying *First steps* |
 |---|---|---|---|---|
 | First steps | 12 | 11 | 16 | 16 |
-| up to Foundations | 6 | 9 | 15 | 23 |
+| up to Foundations | 6 | 10 | 17 | 23 |
 | up to Introductory | 2 | 7 | 13 | 29 |
 | everything but the goal | 1 | 6 | 12 | 30 |
 
