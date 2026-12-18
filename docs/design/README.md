@@ -65,7 +65,9 @@ S1 Inbox and the smaller settings pages.
 
 **Where the canvas is published.** The current canvas, every board plus an Audit page, is
 https://claude.ai/artifact/1NUmoDUfo1x2oZ7ywhvCxx (a private Design artifact on the operator's account). Earlier canvases are on the
-operator's previous accounts. Every canvas is a view; the generator is the source. When
+operator's previous accounts. Every canvas is a view; the generator is the source.
+M8's changed boards are at https://claude.ai/artifact/DF2Gcxh8nNynmLCyhj44UC (private, 2026-12-18),
+as the canvas could not be reached from that session's account. When
 republishing, copy each board and add a `<script data-dc-script>` block only to a board the
 generator writes without one (Node and Graph carry their own logic; a second block would override
 it).
