@@ -7,7 +7,7 @@ import type { FigureOut, QuestionOut } from "../api/schema";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
 import type { Event } from "../learner/log";
-import { accepted, type Given, isRight, pairsInOrder } from "./grading";
+import { accepted, type Given, isRight, NOT_A_NUMBER, pairsInOrder, readings } from "./grading";
 import { OrderAnswer, shuffled } from "./OrderAnswer";
 import { SequenceAnswer } from "./SequenceAnswer";
 
@@ -78,6 +78,7 @@ export function TryQuestion({
   const [right, setRight] = useState(false);
   const [shown, setShown] = useState(false);
   const [hints, setHints] = useState(0);
+  const [unread, setUnread] = useState(false);
   const field = useId();
   const [orderSteps] = useState(() => shuffle(question.steps ?? []));
   const [lastOrder, setLastOrder] = useState<string[] | null>(null);
@@ -277,7 +278,10 @@ export function TryQuestion({
           className="flex flex-wrap items-center gap-2.5"
           onSubmit={(event) => {
             event.preventDefault();
-            check(given);
+            // Not a number is not a wrong answer: it takes no try and is not recorded.
+            const read = readings(given).length > 0;
+            setUnread(!read);
+            if (read) check(given);
           }}
         >
           <label htmlFor={field} className="sr-only">
@@ -285,9 +289,9 @@ export function TryQuestion({
           </label>
           <input
             id={field}
-            type="number"
-            step="any"
             inputMode="decimal"
+            spellCheck={false}
+            autoComplete="off"
             value={given}
             disabled={right}
             onChange={(event) => setGiven(event.target.value)}
@@ -301,6 +305,11 @@ export function TryQuestion({
           >
             Check
           </button>
+          {unread && (
+            <p role="alert" className="basis-full text-[13.5px] text-open">
+              {NOT_A_NUMBER}
+            </p>
+          )}
         </form>
       )}
 

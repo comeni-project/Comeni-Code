@@ -4,7 +4,7 @@ import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "re
 import type { ExamPoolOut, StopOut } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import type { Entry, Event } from "../learner/log";
-import { readings } from "../node/grading";
+import { NOT_A_NUMBER, readings } from "../node/grading";
 import { imageUrl } from "../node/Picture";
 import { TestQuestion } from "../node/TestQuestion";
 import { type Given, grade, pick, testAsk } from "./grade";
@@ -73,7 +73,7 @@ export function Ask({
           />
           {unread && (
             <p role="alert" className="text-[14px] text-open">
-              Enter a number, such as 0.8
+              {NOT_A_NUMBER}
             </p>
           )}
         </div>

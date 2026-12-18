@@ -13,6 +13,9 @@ export type Gradable = Pick<
   "kind" | "options" | "answer" | "tolerance" | "accept" | "exact" | "steps"
 >;
 
+/** Said when what is typed has no reading. */
+export const NOT_A_NUMBER = "Enter a number, such as 0.8";
+
 const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 
 /** What a typed number may mean. A comma is a decimal point in some countries and parts thousands
