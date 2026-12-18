@@ -15,6 +15,11 @@ from code_schema.problem_file import ProblemFile
 
 router = Router(tags=["content"])
 
+NOT_A_SEED = Status(
+    422,
+    Message(detail="A seed is a whole number below 2**64, written in digits.", code="CA0011"),
+)
+
 
 @router.get(
     "/{node_id}",
@@ -28,11 +33,18 @@ def node(request: HttpRequest, node_id: str) -> Status[NodeOut] | Status[Message
 
 @router.get(
     "/{node_id}/exam",
-    response={200: ExamPoolOut, 404: Message, 503: Message},
+    response={200: ExamPoolOut, 404: Message, 422: Message, 503: Message},
     summary="A node's exam pool",
 )
-def exam(request: HttpRequest, node_id: str) -> Status[ExamPoolOut] | Status[Message]:
-    found = reads.exam(node_id)
+def exam(
+    request: HttpRequest, node_id: str, seed: str = "0"
+) -> Status[ExamPoolOut] | Status[Message]:
+    """A question that varies is drawn from the seed: the same one always gives the same pool
+    (M8.6 spec, V4)."""
+    drawn = problems.seed_of(seed)
+    if drawn is None:
+        return NOT_A_SEED
+    found = reads.exam(node_id, drawn)
     return reads.missing([node_id]) if found is None else Status(200, found)
 
 
@@ -70,8 +82,7 @@ def _problem(
         return Status(404, Message(detail=f"{node_id} has no problem.", code="CA0009"))
     found = problems.seed_of(seed)
     if found is None:
-        said = "A seed is a whole number below 2**64, written in digits."
-        return Status(422, Message(detail=said, code="CA0011"))
+        return NOT_A_SEED
     if answer is not None and len(answer.encode("utf-8", "surrogatepass")) > ANSWER_BYTES:
         said = "An answer can be at most 1 MB."
         return Status(422, Message(detail=said, code="CA0012"))

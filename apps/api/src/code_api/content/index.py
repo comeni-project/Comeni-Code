@@ -8,6 +8,7 @@ the folder: the caller passes both.
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 from django.db import connection, transaction
@@ -36,6 +37,7 @@ from code_schema import (
     OrderAnswer,
     SequenceAnswer,
     TryQuestion,
+    Varied,
     block_json,
     read_content,
 )
@@ -215,6 +217,9 @@ def _fill_answer(row: Question | ExamQuestion, answer: Answer, *, exam: bool) ->
             row.steps = list(steps)
         case FigureAnswer(figure=figure, accept=accept):
             row.answer, row.accept = figure, [list(selection) for selection in accept]
+        case Varied(kit=kit, params=params):
+            assert isinstance(row, ExamQuestion)  # only an exam question varies (M8.6)
+            row.variants = json.dumps({"kit": kit, "params": params})
 
 
 def _question_row(node_id: str, position: int, question: TryQuestion) -> Question:

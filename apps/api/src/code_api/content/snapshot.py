@@ -6,6 +6,8 @@ with `regions_from_index` and `providers_from_index`, as CI checks the files. It
 every fixture node reads back byte for byte (tests/test_snapshot.py).
 """
 
+import json
+
 from code_api.content import models
 from code_api.content.numbers import number_from
 from code_schema import (
@@ -25,6 +27,7 @@ from code_schema import (
     Resource,
     SequenceAnswer,
     TryQuestion,
+    Varied,
     block_from_json,
     write_blocks,
 )
@@ -53,7 +56,9 @@ def providers_from_index() -> dict[str, Provider]:
 
 
 def _answer(row: models.Question | models.ExamQuestion) -> Answer:
-    """A row's answer, by its kind (M4Q.5)."""
+    """A row's answer, by its kind (M4Q.5); a varied question's is its kit and params (M8.6)."""
+    if isinstance(row, models.ExamQuestion) and row.variants is not None:
+        return Varied(kind=row.kind, **json.loads(row.variants))
     match row.kind:
         case "choice":
             return ChoiceAnswer(
@@ -172,19 +177,20 @@ def node_from_index(node_id: str) -> Node | None:
             for question in row.questions.order_by("position")
         ),
         figures=_figures(row),
-        exam=tuple(
-            ExamQuestion(
-                id=question.question_id,
-                title=question.title,
-                claim=question.claim,
-                stem=write_blocks([block_from_json(block) for block in question.stem]),
-                answer=_answer(question),
-                level=None if question.level is None else Level(question.level),
-                rationale=question.rationale,
-            )
-            for question in row.exam.order_by("position")
-        ),
+        exam=tuple(exam_question(question) for question in row.exam.order_by("position")),
         problem=_problem(row),
+    )
+
+
+def exam_question(row: models.ExamQuestion) -> ExamQuestion:
+    return ExamQuestion(
+        id=row.question_id,
+        title=row.title,
+        claim=row.claim,
+        stem=write_blocks([block_from_json(block) for block in row.stem]),
+        answer=_answer(row),
+        level=None if row.level is None else Level(row.level),
+        rationale=row.rationale,
     )
 
 

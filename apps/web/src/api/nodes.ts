@@ -8,6 +8,7 @@ export const nodeUrl = (id: string): string => `/api/nodes/${encodeURIComponent(
 export const fetchNode = (id: string, signal?: AbortSignal): Promise<NodeOut> =>
   getJson<NodeOut>(nodeUrl(id), signal);
 
-/** A node's exam pool, answers included: the browser grades (M8.3 P5). */
-export const fetchExam = (id: string, signal?: AbortSignal): Promise<ExamPoolOut> =>
-  getJson<ExamPoolOut>(`${nodeUrl(id)}/exam`, signal);
+/** A node's exam pool, answers included: the browser grades (M8.3 P5). A question that varies is
+ * drawn from the seed (M8.6). */
+export const fetchExam = (id: string, seed: string, signal?: AbortSignal): Promise<ExamPoolOut> =>
+  getJson<ExamPoolOut>(`${nodeUrl(id)}/exam?seed=${seed}`, signal);

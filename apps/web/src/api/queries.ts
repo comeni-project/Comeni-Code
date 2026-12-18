@@ -51,7 +51,7 @@ export const QUERIES = { staleTime: 60_000 };
 export const queryKeys = {
   health: ["health"] as const,
   node: (id: string) => ["node", id] as const,
-  exam: (id: string) => ["exam", id] as const,
+  exam: (id: string, seed: string) => ["exam", id, seed] as const,
   route: (goals: readonly string[], known: readonly string[]) =>
     ["route", { goals: [...goals], known: [...known] }] as const,
   search: (words: string) => ["search", words] as const,
@@ -105,11 +105,11 @@ export const useNode = (id: string) =>
     retry: false,
   });
 
-/** A node's exam pool; nothing is asked for null. */
-export const useExam = (id: string | null) =>
+/** A node's exam pool, drawn from `seed`; nothing is asked for null. */
+export const useExam = (id: string | null, seed: string) =>
   useQuery({
-    queryKey: queryKeys.exam(id ?? ""),
-    queryFn: ({ signal }) => fetchExam(id ?? "", signal),
+    queryKey: queryKeys.exam(id ?? "", seed),
+    queryFn: ({ signal }) => fetchExam(id ?? "", seed, signal),
     enabled: id !== null,
     retry: false,
   });

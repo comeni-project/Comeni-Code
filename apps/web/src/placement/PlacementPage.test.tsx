@@ -372,6 +372,29 @@ describe("when the API fails", () => {
   });
 });
 
+describe("a seed for the sitting (M8.6)", () => {
+  it("asks every pool with one seed, and keeps it when the page asks again", async () => {
+    const fake = answering(API);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/placement?goal=goal&level=foundations"]}>
+          <PlacementPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Ask b1?");
+    await act(() => client.refetchQueries());
+    const seeds = fake.mock.calls
+      .map(([url]) => new URL(url, "http://x"))
+      .filter((url) => url.pathname.endsWith("/exam"))
+      .map((url) => url.searchParams.get("seed"));
+    expect(seeds.length).toBeGreaterThan(2); // a and b, each asked again
+    expect(new Set(seeds).size).toBe(1);
+    expect(seeds[0]).toMatch(/^\d{1,20}$/);
+  });
+});
+
 describe("from the final review", () => {
   const number: ExamQuestionOut = {
     ...question("n1"),
@@ -429,7 +452,8 @@ describe("from the final review", () => {
       await client.refetchQueries();
       await new Promise((drawn) => setTimeout(drawn, 50));
     });
-    expect(client.getQueryState(["exam", "b"])?.status).toBe("error");
+    const pools = client.getQueryCache().findAll({ queryKey: ["exam", "b"] });
+    expect(pools.map((pool) => pool.state.status)).toEqual(["error"]);
     expect(screen.getByLabelText("Your answer")).toHaveValue("0.8");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });

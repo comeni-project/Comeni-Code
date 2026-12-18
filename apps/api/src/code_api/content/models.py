@@ -181,6 +181,9 @@ class ExamQuestion(models.Model):
     steps = models.JSONField(default=list)
     level = models.TextField(choices=[(level.value, level.value) for level in Level], null=True)
     rationale = models.TextField()
+    # A varied question's kit and params, in place of the answer (M8.6 spec, V1), as JSON text:
+    # jsonb reorders keys, and a file is written back as its author ordered it.
+    variants = models.TextField(null=True)
 
 
 class IndexBuild(models.Model):
