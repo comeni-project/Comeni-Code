@@ -1,0 +1,46 @@
+exam:
+  - id: em-round
+    title: One round of EM
+    kind: order
+    stem: |
+      Put one round of EM in order, starting from a guess at the proportions.
+    steps:
+      - Share each ambiguous read by the current guess
+      - Add up the shares that each transcript received
+      - Re-estimate the proportions from those totals
+      - Compare the new guess with the last one
+    rationale: Sharing is the expectation step, and re-estimating is the maximisation step.
+  - id: share-by-guess
+    title: Share the ambiguous reads
+    kind: number
+    stem: |
+      The current guess is A = 0.75 and B = 0.25. Of 40 reads that fit both, how many does the expectation step give to A?
+    answer: 30
+    unit: reads
+    rationale: Each ambiguous read is shared by the guess, and 0.75 × 40 is 30.
+  - id: when-em-stops
+    title: When EM stops
+    kind: choice
+    stem: |
+      When does EM stop?
+    options:
+      - text: After two rounds
+        plain: true
+      - text: When the guess stops changing
+        right: true
+      - text: When no read is ambiguous
+        plain: true
+    rationale: At that point, sharing the reads by the guess gives the guess back.
+  - id: what-a-round-does
+    title: What each round does to the likelihood
+    kind: choice
+    stem: |
+      What can a round of EM do to the likelihood of the model?
+    options:
+      - text: Raise it or leave it as it was
+        right: true
+      - text: Lower it
+        plain: true
+      - text: Raise it or lower it
+        plain: true
+    rationale: Each round never lowers the likelihood.

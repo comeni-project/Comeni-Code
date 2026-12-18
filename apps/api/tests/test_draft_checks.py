@@ -137,7 +137,7 @@ def test_the_checklist_wants_four_exam_questions(client: Client) -> None:
 
 
 def test_the_checklist_wants_a_resource_and_a_clean_verify(client: Client) -> None:
-    draft = opened(client, {"node_id": "probability"})  # no resources, no exam pool
+    draft = opened(client, {"node_id": "graphs"})  # no resources, no exam pool
     body = call(client, "get", f"/api/studio/drafts/{draft}/checklist").json()
     assert {item["rule"]: item["passed"] for item in body["items"]} == {
         "verifies clean": True,

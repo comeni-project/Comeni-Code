@@ -254,9 +254,29 @@ def test_the_tpm_node_carries_an_exam_pool_of_every_kind(content: Content) -> No
     assert named and set(named) == {"TPM is not a count of reads"}
 
 
+# Placement asks these about a route to Salmon, beside TPM (M8.3 P7).
+PLACED = {
+    "dna-and-genes",
+    "em-algorithm",
+    "gene-expression",
+    "k-mers",
+    "likelihood",
+    "probability",
+    "read-mapping",
+    "transcripts-and-isoforms",
+}
+
+
+def test_placement_has_stops_to_ask(content: Content) -> None:
+    pools = {name: content.nodes[name].exam for name in PLACED}
+    assert {name: len(pool) for name, pool in pools.items()} == dict.fromkeys(PLACED, 4)
+    kinds = {question.kind for pool in pools.values() for question in pool}
+    assert kinds == {"choice", "number", "sequence", "order"}
+
+
 def test_every_exam_yaml_is_canonical(content: Content) -> None:
     pooled = [node_id for node_id, node in content.nodes.items() if node.exam]
-    assert pooled == ["de-bruijn-graphs", "tpm"]
+    assert set(pooled) == {"de-bruijn-graphs", "tpm"} | PLACED
     for node_id in pooled:
         written = (ROOT / content.folders[node_id] / "exam.yaml").read_text(encoding="utf-8")
         assert written == write_exam_yaml(content.nodes[node_id]), node_id

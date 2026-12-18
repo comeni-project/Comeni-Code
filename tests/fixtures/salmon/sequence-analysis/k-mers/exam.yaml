@@ -1,0 +1,43 @@
+exam:
+  - id: count-k-mers
+    title: Count the k-mers
+    kind: number
+    stem: |
+      A read is 12 bases long. How many 5-mers does it contain?
+    answer: 8
+    rationale: A sequence of length n has n − k + 1 k-mers, and 12 − 5 + 1 is 8.
+  - id: second-k-mer
+    title: Find the second k-mer
+    kind: choice
+    stem: |
+      What is the second 4-mer of `ACGTTG`?
+    options:
+      - text: ACGT
+        plain: true
+      - text: TTG
+        plain: true
+      - text: CGTT
+        right: true
+      - text: TTGA
+        plain: true
+    rationale: Each k-mer starts one base after the one before it.
+  - id: why-k-mers-are-keys
+    title: Why k-mers make good keys
+    kind: choice
+    stem: |
+      Why does a 31-mer from a read help to find where the read came from?
+    options:
+      - text: It usually occurs in only a few places, so a table can point to them
+        right: true
+      - text: It is always found in exactly one place
+        plain: true
+      - text: It corrects errors in the read
+        plain: true
+    rationale: There are so many possible 31-mers that one rarely turns up by chance.
+  - id: last-3-mer
+    title: Write the last 3-mer
+    kind: sequence
+    stem: |
+      What is the last 3-mer of `GATTACA`?
+    answer: ACA
+    rationale: The last k-mer ends where the sequence ends.
