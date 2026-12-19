@@ -1,7 +1,7 @@
 # M8.7 — Self-tests (L13)
 
-Part of M8 (#523, this part #530). **Status: proposed, waiting for the operator.** The calls that
-are the operator's to overturn are marked *my call*.
+Part of M8 (#523, this part #530). **Approved by the operator, 2026-12-19**, with the calls
+marked *my call*.
 
 ## Why
 
@@ -31,7 +31,7 @@ the test of how it is going.
 - **Two scopes:** *What I've done so far* (the route's topics the learner knows) and *The whole route*
   (its goals included). The first is hidden when nothing is known yet.
 - **Three lengths: 10, 20 or 30 questions.** Minutes were dropped: nobody has measured how long a question
-  takes. A length the scope cannot fill is not offered.
+  takes. A length the scope cannot fill is not offered; a scope too small for 10 offers all it has.
 - **A topic with fewer than four exam questions is not counted or asked** (CS0813).
 - *One line of the route* (T7.1) was dropped (*my call*): a learner does not think in our regions, and the
   choice would need a second one under it.
@@ -53,7 +53,8 @@ The same scope, log and seed give the same test. The seed also draws the varied 
 - **One question a page:** the question, *I don't know* and *Next*. The topic is not named, since naming it
   is a hint (W4.1). No verdict until the end.
 - **Closing keeps the place.** The test is saved in this browser as it goes, and Route's button reads
-  *Continue your test*. One unfinished test a route; starting another replaces it.
+  *Continue your test*. One unfinished test a route; starting another, from the
+  ⋯ menu, replaces it.
 - It is kept per account and goes when the account signs out, as the log does (M8.2).
 - If the content changed meanwhile, a question that is gone is skipped.
 
@@ -66,7 +67,7 @@ The same scope, log and seed give the same test. The seed also draws the varied 
 | **not yet** | a third right or fewer | it stops being known, and is back on the route |
 
 - *I don't know* counts as not right. A topic always has at least two answers, so one question never
-  decides.
+  decides; one left with a single answer, because its content changed, gets no result.
 - **The page is one list, worst first.** Opening a topic shows its questions, the learner's answers, the
   right ones and why, and a link to the topic. Then *Go to your route* and *Test again*.
 - **It is a list and not a map** (*my call*; T7.1 asked for both). The route itself shows the change, one
