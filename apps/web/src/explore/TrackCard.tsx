@@ -30,7 +30,7 @@ export function TrackCard({
           <Bar done={known} total={total} />
           <span className="text-[12.5px] text-ink-3">
             {known === 0
-              ? `${total} topics`
+              ? `${total} ${total === 1 ? "topic" : "topics"}`
               : known === total
                 ? `You know all ${total}`
                 : `You know ${known} of ${total}`}

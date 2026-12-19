@@ -53,14 +53,20 @@ export function standing(
   };
 }
 
-const has = (text: string, words: string) =>
-  text.toLowerCase().includes(words.trim().toLowerCase());
+/** Whether every word is somewhere in the text, in any order; "rna seq" finds "RNA-seq". */
+function has(text: string, words: string): boolean {
+  const held = text.toLowerCase();
+  return words
+    .toLowerCase()
+    .split(/[\s-]+/)
+    .every((word) => held.includes(word));
+}
 
 export const narrowTopics = (topics: Topics, words: string, level: string | null) =>
   topics.filter(
     (topic) =>
       (level === null || topic.level === level) &&
-      (has(topic.title, words) || has(topic.claim, words)),
+      has(`${topic.title} ${topic.claim} ${topic.region.name}`, words),
   );
 
 /** By name or goals, and by a level when the track has a topic of it. */
@@ -73,8 +79,7 @@ export function narrowTracks(
   const all = byId(topics);
   return tracks.filter(
     (track) =>
-      (has(track.name, words) ||
-        track.goals.some((goal) => has(all.get(goal)?.title ?? "", words))) &&
+      has([track.name, ...track.goals.map((goal) => all.get(goal)?.title)].join(" "), words) &&
       (level === null ||
         walk(track.goals, all, new Set()).some((id) => all.get(id)?.level === level)),
   );

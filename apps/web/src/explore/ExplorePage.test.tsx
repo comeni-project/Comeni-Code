@@ -40,6 +40,7 @@ describe("Explore", () => {
     at();
     const biology = await screen.findByRole("region", { name: "Biology" });
     expect(within(biology).getAllByRole("button")).toHaveLength(2);
+    await screen.findByRole("list", { name: "Tracks" });
     expect(cards()).toEqual(["Quantify", "Read a table"]);
     expect(screen.getByRole("heading", { name: "Topics 9" })).toBeInTheDocument();
     expect(screen.getByText("First steps → Intermediate · about 1 h 40 min")).toBeInTheDocument();
@@ -78,6 +79,7 @@ describe("Explore", () => {
       Array.from({ length: 8 }, (_, n) => track(`Track ${n}`, "tpm")),
     );
     await topic("DNA");
+    await screen.findByRole("list", { name: "Tracks" });
     expect(cards()).toHaveLength(6);
     await userEvent.click(screen.getByRole("button", { name: "All 8 tracks" }));
     expect(cards()).toHaveLength(8);
@@ -158,5 +160,79 @@ describe("a topic picked", () => {
     const opened = await screen.findByRole("group", { name: "The EM algorithm" });
     await userEvent.click(within(opened).getByRole("button", { name: "Salmon" }));
     expect(screen.getByRole("heading", { name: "Topics 2" })).toBeInTheDocument();
+  });
+});
+
+describe("from the review", () => {
+  it("says the words are found at another level, and leads there", async () => {
+    at("/explore?q=likelihood&level=advanced");
+    expect(await screen.findByText(/Nothing at this level for/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Look at every level" }));
+    expect(screen.getByRole("heading", { name: "Topics 1" })).toBeInTheDocument();
+  });
+
+  it("keeps the page when asking again fails", async () => {
+    const answers = {
+      "GET /api/me": SIGNED_OUT,
+      "GET /api/explore": { body: { topics: TOPICS, tracks: TRACKS } },
+    };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    answering(answers);
+    renderAt("/explore", <Route path="/explore" element={<ExplorePage />} />);
+    await topic("DNA");
+    const failing = answering({ ...answers, "GET /api/explore": { status: 502, body: {} } });
+    await vi.advanceTimersByTimeAsync(61_000);
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    await vi.waitFor(() => expect(failing).toHaveBeenCalledWith("/api/explore", expect.anything()));
+    await vi.advanceTimersByTimeAsync(200);
+    vi.useRealTimers();
+    expect(await topic("DNA")).toBeInTheDocument();
+  });
+
+  it("brings the whole of a followed topic into view, and one the URL names", async () => {
+    const scrolled = vi.fn(function (this: Element) {
+      return this.tagName;
+    });
+    Element.prototype.scrollIntoView = scrolled as never;
+    at("/explore?topic=em");
+    const opened = await screen.findByRole("group", { name: "The EM algorithm" });
+    expect(scrolled).toHaveReturnedWith("LI");
+    expect(scrolled.mock.contexts[0]).toContainElement(opened);
+    await userEvent.click(within(opened).getByRole("button", { name: "Likelihood" }));
+    expect(scrolled).toHaveBeenCalledTimes(2);
+    expect(scrolled.mock.contexts[1]).toContainElement(
+      screen.getByRole("group", { name: "Likelihood" }),
+    );
+  });
+
+  it("lets the words go too when a link leads past them", async () => {
+    at("/explore?q=algorithm&topic=em");
+    const opened = await screen.findByRole("group", { name: "The EM algorithm" });
+    await userEvent.click(within(opened).getByRole("button", { name: "Likelihood" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByRole("heading", { name: "Topics 9" })).toBeInTheDocument();
+  });
+
+  it("never lets the words into a route's link", async () => {
+    at("/explore");
+    await userEvent.type(await screen.findByRole("searchbox"), "salmon");
+    expect(screen.getByRole("link", { name: "Start Quantify" })).toHaveAttribute(
+      "href",
+      "/route?goal=salmon",
+    );
+  });
+
+  it("gives its own field the / shortcut", async () => {
+    at();
+    await topic("DNA");
+    await userEvent.keyboard("/");
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+  });
+
+  it("shows no counts when only a track is found, and says one topic as one", async () => {
+    at("/explore?q=lone", [track("Lone", "dna")]);
+    expect(await screen.findByText("1 topic")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All levels" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 track, 0 topics");
   });
 });

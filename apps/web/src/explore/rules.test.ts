@@ -53,6 +53,22 @@ describe("narrowing", () => {
     expect(narrowTopics(TOPICS, "dna", "advanced")).toEqual([]);
   });
 
+  it("takes the words in any order, over title, claim and subject (review)", () => {
+    expect(ids(narrowTopics(TOPICS, "algorithm em", null))).toEqual(["em"]);
+    expect(ids(narrowTopics(TOPICS, "k mers", null))).toEqual(["kmers"]);
+    expect(ids(narrowTopics(TOPICS, "statistics", null))).toEqual([
+      "probability",
+      "likelihood",
+      "em",
+    ]);
+    expect(narrowTopics(TOPICS, "dna zebra", null)).toEqual([]);
+  });
+
+  it("finds a track by words of its name and its goals together", () => {
+    const found = narrowTracks(TRACKS, TOPICS, "tpm table", null);
+    expect(found.map((one) => one.name)).toEqual(["Read a table"]);
+  });
+
   it("finds a track by its name, its goals, or a level it passes through", () => {
     const named = (words: string, level: string | null) =>
       narrowTracks(TRACKS, TOPICS, words, level).map((one) => one.name);

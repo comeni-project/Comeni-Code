@@ -1,11 +1,11 @@
 // Explore (L12; M8.9 spec): what there is to learn, as reviewed tracks and as topics by subject,
 // narrowed by one search and one level. All of it is in the URL, and none of it touches a route.
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useExplore } from "../api/queries";
 import type { ExploreOut, ExploreTopicOut } from "../api/schema";
 import { ErrorNotice } from "../layout/ErrorNotice";
-import { Glass, TopBar } from "../layout/TopBar";
+import { Glass, TopBar, useSlashFocuses } from "../layout/TopBar";
 import { routeKey, routesOf } from "../learner/routes";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
 import { LEVELS } from "../placement/next";
@@ -50,7 +50,8 @@ function Level({
   onPick,
 }: {
   name: string;
-  count: number;
+  /** None when only tracks are found: a zero beside one would say it is not there. */
+  count: number | null;
   on: boolean;
   onPick: () => void;
 }) {
@@ -65,7 +66,7 @@ function Level({
           : "border-border-2 bg-surface text-ink-2 hover:border-sel"
       }`}
     >
-      {name} <span className="text-[12px]">{count}</span>
+      {name} {count !== null && <span className="text-[12px]">{count}</span>}
     </button>
   );
 }
@@ -79,7 +80,7 @@ function Heading({ name, count }: { name: string; count: number }) {
 }
 
 function Tracks({ all, filters }: { all: ExploreOut; filters: Filters }) {
-  const { entries, known } = useEvidence();
+  const { entries, known, ready } = useEvidence();
   const forgotten = new Set(useForgotten(NONE));
   const [every, setEvery] = useState(false);
   const begun = new Set(routesOf(entries).map(routeKey));
@@ -90,7 +91,8 @@ function Tracks({ all, filters }: { all: ExploreOut; filters: Filters }) {
         b.at.known / b.at.total - a.at.known / a.at.total ||
         a.track.name.localeCompare(b.track.name),
     );
-  if (found.length === 0) return null;
+  // Their order is what is known, so they wait for the log and do not move under a pointer.
+  if (found.length === 0 || !ready) return null;
   return (
     <section className="flex flex-col gap-3.5">
       <Heading name="Tracks" count={found.length} />
@@ -122,26 +124,27 @@ function Topics({
   all,
   found,
   filters,
+  goTo,
 }: {
   all: ExploreTopicOut[];
   found: ExploreTopicOut[];
   filters: Filters;
+  goTo: GoTo;
 }) {
   const { known } = useEvidence();
   const { picked, level, put } = filters;
-  const followed = useRef<string | null>(null);
 
-  // A link from one topic to another brings it into view, and the keyboard with it.
+  // The topic a link leads to comes into view whole, and the keyboard with it.
   useEffect(() => {
-    if (followed.current === null || followed.current !== picked) return;
-    followed.current = null;
+    if (picked === null || goTo.current !== picked) return;
+    goTo.current = null;
     const row = document.getElementById(rowId(picked));
     row?.focus({ preventScroll: true });
-    row?.scrollIntoView?.({ block: "nearest" });
-  }, [picked]);
+    row?.closest("li")?.scrollIntoView?.({ block: "nearest" });
+  }, [goTo, picked]);
 
   function follow(id: string) {
-    followed.current = id;
+    goTo.current = id;
     const shown = found.some((topic) => topic.id === id);
     put({ topic: id, ...(shown ? {} : { q: null, level: null }) });
   }
@@ -187,12 +190,19 @@ function Topics({
   );
 }
 
-function Found({ all, filters }: { all: ExploreOut; filters: Filters }) {
+/** The topic to go to once it is drawn: one the URL names on arriving, or one a link leads to. */
+type GoTo = RefObject<string | null>;
+
+function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo: GoTo }) {
   const { words, level, put } = filters;
   const counts = levelCounts(all.topics, words);
   const topics = narrowTopics(all.topics, words, level);
-  const none =
-    topics.length === 0 && narrowTracks(all.tracks, all.topics, words, level).length === 0;
+  const tracks = narrowTracks(all.tracks, all.topics, words, level).length;
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const none = topics.length + tracks === 0;
+  const elsewhere =
+    level !== null && total + narrowTracks(all.tracks, all.topics, words, null).length > 0;
+  const counted = (count: number) => (total === 0 ? null : count);
   return (
     <>
       <fieldset
@@ -201,7 +211,7 @@ function Found({ all, filters }: { all: ExploreOut; filters: Filters }) {
       >
         <Level
           name="All levels"
-          count={counts.reduce((sum, count) => sum + count, 0)}
+          count={counted(total)}
           on={level === null}
           onPick={() => put({ level: null })}
         />
@@ -209,15 +219,25 @@ function Found({ all, filters }: { all: ExploreOut; filters: Filters }) {
           <Level
             key={one}
             name={shownLevel(one)}
-            count={counts[at] ?? 0}
+            count={counted(counts[at] ?? 0)}
             on={level === one}
             onPick={() => put({ level: one })}
           />
         ))}
       </fieldset>
-      {none ? (
+      <p role="status" className="sr-only">
+        {`${tracks} ${tracks === 1 ? "track" : "tracks"}, ${topics.length} ${topics.length === 1 ? "topic" : "topics"}`}
+      </p>
+      {none && elsewhere ? (
         <p className="text-[15px] text-ink-2">
-          Nothing here{words.trim() === "" ? " at this level yet" : ` for “${words.trim()}”`}.{" "}
+          Nothing at this level{words.trim() === "" ? "" : ` for “${words.trim()}”`}.{" "}
+          <button type="button" onClick={() => put({ level: null })} className="text-sel underline">
+            Look at every level
+          </button>
+        </p>
+      ) : none ? (
+        <p className="text-[15px] text-ink-2">
+          Nothing here{words.trim() === "" ? " yet" : ` for “${words.trim()}”`}.{" "}
           {words.trim() !== "" && (
             <Link
               to={`/start?${new URLSearchParams({ q: words.trim() })}`}
@@ -230,7 +250,9 @@ function Found({ all, filters }: { all: ExploreOut; filters: Filters }) {
       ) : (
         <>
           <Tracks all={all} filters={filters} />
-          {topics.length > 0 && <Topics all={all.topics} found={topics} filters={filters} />}
+          {topics.length > 0 && (
+            <Topics all={all.topics} found={topics} filters={filters} goTo={goTo} />
+          )}
         </>
       )}
     </>
@@ -240,6 +262,9 @@ function Found({ all, filters }: { all: ExploreOut; filters: Filters }) {
 export function ExplorePage() {
   const explore = useExplore();
   const filters = useFilters();
+  const goTo = useRef(filters.picked);
+  const field = useRef<HTMLInputElement>(null);
+  useSlashFocuses(field);
   // The field keeps its own words, so that typing never waits on the URL.
   const [typed, setTyped] = useState(filters.words);
   const [seen, setSeen] = useState(filters.words);
@@ -253,27 +278,31 @@ export function ExplorePage() {
       <main className="mx-auto flex max-w-[1352px] flex-col gap-5 px-4 py-6 sm:px-9">
         <div className="flex flex-wrap items-center gap-x-[22px] gap-y-3">
           <h1 className="text-[32px] font-semibold tracking-[-0.02em]">Explore</h1>
-          <label className="flex h-11 min-w-0 flex-1 basis-72 items-center gap-2.5 rounded-control border-[1.5px] border-border-2 bg-surface px-4 text-ink-3 focus-within:border-sel">
-            <Glass />
-            <span className="sr-only">Find a track or a topic</span>
-            <input
-              type="search"
-              value={typed}
-              placeholder="Find a track or a topic"
-              onChange={(event) => {
-                setTyped(event.target.value);
-                filters.put({ q: event.target.value });
-              }}
-              className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
-            />
-          </label>
+          <search className="flex min-w-0 flex-1 basis-72">
+            <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control border-[1.5px] border-border-2 bg-surface px-4 text-ink-3 focus-within:border-sel">
+              <Glass />
+              <span className="sr-only">Find a track or a topic</span>
+              <input
+                ref={field}
+                type="search"
+                value={typed}
+                placeholder="Find a track or a topic"
+                onChange={(event) => {
+                  goTo.current = null; // typing keeps the keyboard
+                  setTyped(event.target.value);
+                  filters.put({ q: event.target.value });
+                }}
+                className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
+              />
+            </label>
+          </search>
         </div>
         {explore.isPending ? (
           <p className="text-[15px] text-ink-2">Loading…</p>
-        ) : explore.isError ? (
+        ) : explore.isLoadingError ? (
           <ErrorNotice error={explore.error} />
         ) : (
-          <Found all={explore.data} filters={filters} />
+          <Found all={explore.data} filters={filters} goTo={goTo} />
         )}
       </main>
     </div>

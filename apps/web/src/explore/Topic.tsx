@@ -57,14 +57,14 @@ export function Topic({
 }) {
   return (
     <li
-      className={`rounded-[10px] border-[1.5px] ${open ? "border-sel bg-sel-soft" : "border-transparent"}`}
+      className={`scroll-my-6 rounded-[10px] border-[1.5px] ${open ? "border-sel bg-sel-soft" : "border-transparent"}`}
     >
       <button
         id={rowId(topic.id)}
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className={`flex w-full scroll-mt-6 items-center gap-[11px] rounded-[9px] px-3 py-2 text-left ${open ? "" : "hover:bg-bg"}`}
+        className={`flex w-full items-center gap-[11px] rounded-[9px] px-3 py-2 text-left ${open ? "" : "hover:bg-bg"}`}
       >
         <StateMark state={known ? "known" : "behind"} />
         <span className={`min-w-0 flex-1 text-[14px] font-medium ${known ? "text-ink-2" : ""}`}>
@@ -77,7 +77,10 @@ export function Topic({
         </span>
       </button>
       {open && (
-        <fieldset aria-label={topic.title} className="flex min-w-0 flex-col gap-3 pr-3.5 pb-4 pl-[43px]">
+        <fieldset
+          aria-label={topic.title}
+          className="flex min-w-0 flex-col gap-3 pr-3.5 pb-4 pl-[43px]"
+        >
           <p className="text-[13.5px] leading-normal text-ink-2">{topic.claim}</p>
           {needs.length + leadsTo.length > 0 && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[13px]">

@@ -50,8 +50,8 @@ Read from search summaries, except roadmap.sh's list, which was opened; Brillian
 
 ### X2. Narrowing
 
-- **One search and one level filter, for both levels.** A topic matches by title or claim, a track by name or
-  goals. A level keeps its own topics, and the tracks that have a topic of that level.
+- **One search and one level filter, for both levels.** Every word has to be there, in any order: a topic's in
+  its title, claim or subject, a track's in its name or goals. A level keeps its own topics, and the tracks that have a topic of that level.
 - Each level says how many topics it has. Both are in the URL, and neither touches a route.
 - **It all happens in the browser.** Nothing found offers Start with the same words, which asks for a route.
 

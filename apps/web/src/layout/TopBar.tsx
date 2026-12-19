@@ -15,7 +15,7 @@ export const Glass = () => (
 export const SEARCH_LABEL = "Search topics, tools and goals";
 
 /** The board's shortcut: `/` puts the cursor in the field, unless a field already has it. */
-function useSlashFocuses(field: React.RefObject<HTMLInputElement | null>) {
+export function useSlashFocuses(field: React.RefObject<HTMLInputElement | null>) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -24,9 +24,11 @@ function useSlashFocuses(field: React.RefObject<HTMLInputElement | null>) {
         active instanceof HTMLInputElement ||
         active instanceof HTMLTextAreaElement ||
         (active instanceof HTMLElement && active.isContentEditable);
-      if (typing) return;
+      const here = field.current;
+      // No field, or one hidden on a phone: the key is the browser's.
+      if (typing || here === null || here.checkVisibility?.() === false) return;
       event.preventDefault();
-      field.current?.focus();
+      here.focus();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -47,42 +49,42 @@ export function TopBar({ children, search = true }: { children?: ReactNode; sear
   }
 
   return (
-    <header className="grid h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-6 border-b border-border bg-bg px-7 md:grid-cols-[1fr_minmax(0,460px)_1fr]">
+    <header className="grid h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-bg px-4 sm:gap-6 sm:px-7 md:grid-cols-[1fr_minmax(0,460px)_1fr]">
       <Mark />
 
-      <search className="flex min-w-0 items-center justify-end">
-        {search && (
-          <>
-            {/* There is no room for a field on a phone: Start has the same one (#551). */}
-            <Link
-              to="/start"
-              aria-label="Search"
-              className="flex size-[38px] items-center justify-center rounded-control border border-border-2 bg-surface text-ink-2 sm:hidden"
-            >
+      {search ? (
+        <search className="flex min-w-0 items-center justify-end">
+          {/* There is no room for a field on a phone: Start has the same one (#551). */}
+          <Link
+            to="/start"
+            aria-label="Search"
+            className="flex size-[38px] shrink-0 items-center justify-center rounded-control border border-border-2 bg-surface text-ink-2 sm:hidden"
+          >
+            <Glass />
+          </Link>
+          <form onSubmit={onSubmit} className="hidden w-full sm:block">
+            <label htmlFor="top-search" className="sr-only">
+              {SEARCH_LABEL}
+            </label>
+            <div className="flex h-[38px] w-full items-center gap-2.5 rounded-control border border-border-2 bg-surface px-3.5 text-ink-3 focus-within:border-sel">
               <Glass />
-            </Link>
-            <form onSubmit={onSubmit} className="hidden w-full sm:block">
-              <label htmlFor="top-search" className="sr-only">
-                {SEARCH_LABEL}
-              </label>
-              <div className="flex h-[38px] w-full items-center gap-2.5 rounded-control border border-border-2 bg-surface px-3.5 text-ink-3 focus-within:border-sel">
-                <Glass />
-                <input
-                  id="top-search"
-                  ref={field}
-                  type="search"
-                  name="q"
-                  placeholder={SEARCH_LABEL}
-                  className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
-                />
-                <kbd className="rounded-[5px] border border-border px-1.5 py-px font-mono text-[11px] text-ink-3">
-                  /
-                </kbd>
-              </div>
-            </form>
-          </>
-        )}
-      </search>
+              <input
+                id="top-search"
+                ref={field}
+                type="search"
+                name="q"
+                placeholder={SEARCH_LABEL}
+                className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
+              />
+              <kbd className="rounded-[5px] border border-border px-1.5 py-px font-mono text-[11px] text-ink-3">
+                /
+              </kbd>
+            </div>
+          </form>
+        </search>
+      ) : (
+        <span />
+      )}
 
       <div className="flex items-center justify-end gap-3">
         {children}
