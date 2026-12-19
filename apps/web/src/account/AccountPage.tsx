@@ -34,7 +34,7 @@ function Section({ title, lead, children }: { title: string; lead?: string; chil
 
 function Row({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[180px_minmax(0,1fr)_auto] items-center gap-4 border-t border-border py-3 text-[14px]">
+    <div className="grid grid-cols-[96px_minmax(0,1fr)_auto] sm:grid-cols-[180px_minmax(0,1fr)_auto] items-center gap-4 border-t border-border py-3 text-[14px]">
       <span className="text-ink-2">{name}</span>
       {children}
     </div>
@@ -116,7 +116,7 @@ function Details() {
       </Section>
       <Section
         title="Your data"
-        lead="Everything Code keeps for you: your account and, from M8.2, what you’ve answered."
+        lead="Everything Code keeps for you: your account, your routes and what you’ve answered."
       >
         <a href={EXPORT_URL} download className={`${SECONDARY} self-start`}>
           Download my data

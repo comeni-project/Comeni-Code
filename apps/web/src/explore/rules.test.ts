@@ -11,7 +11,7 @@ describe("standing: a track to one learner", () => {
   it("is the whole walk back from its goals, with nothing known", () => {
     expect(standing(SALMON, TOPICS, NONE, NONE)).toMatchObject({
       total: 9,
-      known: 0,
+      done: 0,
       minutes: 100,
       levels: ["first-steps", "intermediate"],
     });
@@ -20,7 +20,8 @@ describe("standing: a track to one learner", () => {
   it("leaves out what is known and what only that needed", () => {
     // Splicing goes with tpm; dna stays for k-mers.
     const one = standing(SALMON, TOPICS, new Set(["tpm"]), NONE);
-    expect(one).toMatchObject({ total: 9, known: 1, minutes: 80 });
+    // Both are done with, as Home's tab counts them (#554).
+    expect(one).toMatchObject({ total: 9, done: 2, minutes: 80 });
   });
 
   it("takes back a forgotten topic alone", () => {
@@ -31,13 +32,13 @@ describe("standing: a track to one learner", () => {
 
   it("has nothing left when its goal is known and so is the rest", () => {
     const all = new Set(ids(TOPICS));
-    expect(standing(SALMON, TOPICS, all, NONE)).toMatchObject({ known: 9, minutes: 0 });
+    expect(standing(SALMON, TOPICS, all, NONE)).toMatchObject({ done: 9, minutes: 0 });
   });
 
   it("keeps the way to a goal that is known", () => {
     expect(standing(track("T", "em"), TOPICS, new Set(["em"]), NONE)).toMatchObject({
       total: 3,
-      known: 1,
+      done: 1,
       minutes: 20,
     });
   });

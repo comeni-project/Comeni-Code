@@ -88,10 +88,9 @@ function Tracks({ all, filters }: { all: ExploreOut; filters: Filters }) {
     .map((track) => ({ track, at: standing(track, all.topics, known, forgotten) }))
     .sort(
       (a, b) =>
-        b.at.known / b.at.total - a.at.known / a.at.total ||
-        a.track.name.localeCompare(b.track.name),
+        b.at.done / b.at.total - a.at.done / a.at.total || a.track.name.localeCompare(b.track.name),
     );
-  // Their order is what is known, so they wait for the log and do not move under a pointer.
+  // Their order is what is done, so they wait for the log and do not move under a pointer.
   if (found.length === 0 || !ready) return null;
   return (
     <section className="flex flex-col gap-3.5">

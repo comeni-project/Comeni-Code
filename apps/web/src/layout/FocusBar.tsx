@@ -16,7 +16,7 @@ export function FocusBar({
   menu?: ReactNode;
 }) {
   return (
-    <header className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-border bg-surface px-4 sm:px-6">
+    <header className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_auto] items-center gap-4 border-b border-border bg-surface px-4 sm:grid-cols-[1fr_auto_1fr] sm:px-6">
       <div className="flex min-w-0 items-center gap-3 text-[14px] text-ink-2">
         <Link
           to={out}
@@ -34,7 +34,10 @@ export function FocusBar({
         </Link>
         <span className="truncate">{title}</span>
       </div>
-      <div aria-hidden="true" className="w-[min(320px,24vw)]">
+      <div
+        aria-hidden="true"
+        className={`w-[min(320px,24vw)] ${share === null ? "max-sm:hidden" : ""}`}
+      >
         {share !== null && (
           <div className="h-1.5 overflow-hidden rounded-pill bg-border-2">
             <div className="h-full bg-ink" style={{ width: `${share * 100}%` }} />
