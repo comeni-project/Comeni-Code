@@ -7,8 +7,8 @@ import type { Entry, Event } from "../learner/log";
 import { NOT_A_NUMBER, readings } from "../node/grading";
 import { imageUrl } from "../node/Picture";
 import { TestQuestion } from "../node/TestQuestion";
+import type { Answer } from "../placement/next";
 import { type Given, grade, pick, testAsk } from "./grade";
-import type { Answer } from "./next";
 
 export function Ask({
   stop,
