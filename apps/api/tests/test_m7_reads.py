@@ -158,7 +158,7 @@ def test_the_track_catalogue_loads_the_index_once(
 
     monkeypatch.setattr(reads, "_index", counted)
     assert NamedTrack.objects.count() == 2
-    assert len(client.get("/api/tracks").json()) == 2
+    assert len(client.get("/api/explore").json()["tracks"]) == 2
     assert len(loads) == 1
     client.force_login(grace)
     assert len(client.get("/api/studio/tracks").json()) == 2

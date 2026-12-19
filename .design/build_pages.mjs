@@ -642,52 +642,64 @@ class Component extends DCLogic {
 `;
 }
 
-// ── L12 Explore ─────────────────────────────────────────────────
-function explore() {
-  const facet = (title, opts) => `<div style="display:flex;flex-direction:column;gap:4px;padding:12px 0;border-top:1px solid ${c.border}">
-    <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13.5px;font-weight:600">${title}</span><span style="color:${c.ink3}">${ic.chevron}</span></div>
-    ${opts.map(([n, k, on]) => `<div style="display:flex;align-items:center;gap:9px;padding:4px 0;font-size:13.5px;color:${k === 0 ? c.ink3 : c.ink}"><span style="width:16px;height:16px;border-radius:4px;flex:none;display:flex;align-items:center;justify-content:center;${on ? `background:${c.sel}` : `border:1.5px solid ${c.border2}`}">${on ? ic.check('#FFFFFF') : ''}</span><span style="flex:1">${n}</span><span style="font-size:12px;color:${c.ink3};font-variant-numeric:tabular-nums">${k}</span></div>`).join('')}</div>`;
-  const applied = (s) => `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 11px;border-radius:999px;background:${c.selSoft};color:${c.sel};font-size:12.5px;font-weight:500">${s}<span style="display:flex">${ic.close}</span></span>`;
-  const row = (n, kind, regions, held, total, left, learners, mine) => `<div style="display:grid;grid-template-columns:minmax(0, 1.6fr) 170px 210px 100px;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid ${c.border};${mine ? `background:${c.lineSoft}` : ''}">
-    <div style="display:flex;flex-direction:column;gap:3px;min-width:0"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:14.5px;font-weight:600">${n}</span>${greyTag(kind)}</div><span style="font-size:12px;color:${c.ink3}">${regions}</span></div>
-    <div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;gap:2px">${Array.from({ length: total }, (_, i) => `<span style="flex:1;height:5px;border-radius:2px;background:${i < held ? c.settled : c.border2}"></span>`).join('')}</div><span style="font-size:12px;color:${c.ink2}">You hold ${held} of ${total}</span></div>
-    <span style="font-size:13px;color:${c.ink2}">${left}</span>
-    <div style="display:flex;justify-content:flex-end">${mine ? secondary(c, 'Continue') : `<a style="font-size:13px;font-weight:600">Start</a>`}</div></div>`;
-  return page(1440, 1120, `${learnBar()}
-  <main style="flex:1;display:flex;flex-direction:column;gap:18px;padding:26px 32px;min-height:0">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px">
-      <div style="display:flex;flex-direction:column;gap:6px">${h1('Explore tracks', 32)}<span style="font-size:14px;color:${c.ink2}">64 reviewed tracks. Can’t find one? Ask for a goal and we’ll build a route.</span></div>
-      <div style="display:flex;align-items:center;gap:10px;width:520px;height:44px;padding:0 16px;border-radius:12px;border:1.5px solid ${c.ink};background:${c.surface};font-size:15px;color:${c.ink3}">${ic.search}Search by tool, topic or goal — e.g. “variant calling”</div>
-    </div>
-    <div style="flex:1;display:grid;grid-template-columns:250px minmax(0, 1fr);gap:24px;min-height:0">
-      <aside style="display:flex;flex-direction:column">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;padding-bottom:8px"><span style="font-size:15px;font-weight:600">Filters</span><a style="font-size:12.5px;font-weight:500">Clear all</a></div>
-        ${facet('How much you hold', [['Most of it (over half)', 3], ['At least a third', 7, 1], ['Less than a third', 57]])}
-        ${facet('Ends with', [['A pipeline in Labs', 7, 1], ['A concept', 0]])}
-        ${facet('Region', [['Sequencing', 2], ['Alignment', 1], ['Quantification', 2], ['Variants', 1], ['Assembly', 1], ['Single-cell', 1], ['Statistics', 1]])}
-        ${facet('Reaches down to', [['First steps', 2], ['Foundations', 4], ['Introductory', 1], ['Intermediate', 0]])}
-        ${facet('Goal is a…', [['Tool', 5], ['Method', 2], ['Concept', 0]])}
-        ${facet('Time left for you', [['Under 2 h', 3], ['2–5 h', 4], ['Over 5 h', 0]])}
-      </aside>
-      <section style="display:flex;flex-direction:column;gap:12px;min-width:0">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:14px;font-weight:600">7 of 64 tracks</span>${applied('At least a third held')}${applied('Ends with a pipeline in Labs')}</div>
-          <div style="display:flex;align-items:center;gap:10px"><span style="font-size:13px;color:${c.ink3}">Sort</span><span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:9px;border:1px solid ${c.border2};background:${c.surface};font-size:13px">Most of it already held ${ic.chevron}</span>${seg(c, ['List', 'Network'], 0)}</div>
-        </div>
-        <div style="${panel(c)};overflow:hidden">
-          <div style="display:grid;grid-template-columns:minmax(0, 1.6fr) 170px 210px 100px;gap:16px;padding:9px 16px;font-size:12px;color:${c.ink3}"><span>Track</span><span>Your progress</span><span>Left for you</span><span></span></div>
-          ${row('Quality control of a sequencing run', 'Method', 'Sequencing · Foundations → Intermediate', 5, 6, '1 node · about 15 min', '1,204')}
-          ${row('Learn Salmon', 'Tool', 'Quantification · Algorithms · First steps → Advanced', 6, 13, '7 nodes · about 2 h 20 min', '412', true)}
-          ${row('Learn STAR', 'Tool', 'Alignment · First steps → Advanced', 5, 11, '6 nodes · about 1 h 50 min', '318')}
-          ${row('Differential expression with DESeq2', 'Tool', 'Statistics · Quantification · Foundations → Advanced', 6, 14, '8 nodes · about 3 h', '287')}
-          ${row('Assemble a bacterial genome', 'Method', 'Assembly · Algorithms · Foundations → Advanced', 5, 13, '8 nodes · about 3 h 20 min', '96')}
-          ${row('Call variants with GATK', 'Tool', 'Variants · Alignment · First steps → Advanced', 6, 16, '10 nodes · about 4 h', '203')}
-          ${row('Single-cell RNA-seq basics', 'Method', 'Single-cell · Quantification · Foundations → Advanced', 5, 15, '10 nodes · about 4 h 30 min', '151')}
-        </div>
-        <span style="font-size:12px;color:${c.ink3}">The Network view shows only the tracks that match your filters.</span>
-      </section>
-    </div>
-  </main>`);
+// ── L12 Explore (M8.9) ──────────────────────────────────────────
+// Two levels on one page: tracks, the routes a person has reviewed, and under them every topic by
+// subject. One search and one level filter narrow both. The topics are the Salmon fixtures'.
+const LEVELS = ['First steps', 'Foundations', 'Introductory', 'Intermediate', 'Advanced'];
+const TOPICS = [
+  ['Sequence analysis', [['k-mers', 1, 8], ['Sequence alignment and scores', 1, 12], ['Mapping reads to a reference', 2, 12], ['Reads that map to several places', 2, 10], ['Decoy sequences', 4, 10], ['The pufferfish index', 4, 15]]],
+  ['Statistics', [['Probability', 0, 10, 1], ['Likelihood', 1, 10], ['Mixture models', 2, 12], ['The EM algorithm', 3, 15], ['Uncertainty in abundance', 4, 10], ['Variational Bayesian EM', 4, 15]]],
+  ['Molecular biology', [['DNA and genes', 0, 10, 1], ['Gene expression', 0, 10, 1], ['Splicing', 1, 10, 1], ['Transcripts and isoforms', 1, 10, 1]]],
+  ['Transcriptomics', [['What TPM measures', 2, 10], ['kallisto', 3, 12], ['Salmon', 3, 15], ['Salmon’s bias models', 4, 12]]],
+  ['Sequencing', [['FASTQ and quality scores', 0, 8, 1], ['Short-read sequencing', 0, 10, 1], ['RNA-seq reads and libraries', 1, 12]]],
+  ['Algorithms', [['Graphs', 1, 10], ['Dynamic programming', 1, 12], ['de Bruijn graphs', 3, 15]]],
+];
+const TRACKS = [
+  ['Read a TPM table', 'What TPM measures', 0, 2, 6, 8, '20 min', 1],
+  ['Quantify RNA-seq with Salmon', 'Salmon', 0, 3, 7, 17, '1 h 56 min', 1],
+  ['From reads to de Bruijn graphs', 'de Bruijn graphs', 0, 3, 1, 4, '33 min'],
+];
+function explore({ level = null, words = '', picked = null } = {}) {
+  const fits = (n, l) => (level === null || l === level) && n.toLowerCase().includes(words);
+  const bar = (n, of) => `<div style="display:flex;gap:3px">${Array.from({ length: of }, (_, i) => `<span style="flex:1;height:5px;border-radius:2px;background:${i < n ? c.ink : c.border2}"></span>`).join('')}</div>`;
+  const chip = (n, k, on) => `<span style="display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;font-size:13.5px;white-space:nowrap;${on ? `background:${c.selSoft};border:1.5px solid ${c.sel};color:${c.sel};font-weight:600` : `background:${c.surface};border:1px solid ${c.border2};color:${c.ink2}`}">${n}<span style="font-size:12px;${on ? '' : `color:${c.ink3}`}">${k}</span></span>`;
+  const all = TOPICS.flatMap(([, rows]) => rows);
+  const named = all.filter(([n]) => n.toLowerCase().includes(words));
+  const track = ([n, goal, lo, hi, held, total, time, mine]) => `<section style="${panel(c)};padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;flex-direction:column;gap:3px;flex:1"><span style="font-size:16.5px;font-weight:600">${n}</span><span style="font-size:13px;color:${c.ink2}">${LEVELS[lo]} → ${LEVELS[hi]} · about ${time} left</span></div>
+      <div style="display:flex;align-items:center;gap:14px"><div style="flex:1;display:flex;flex-direction:column;gap:6px">${bar(held, total)}<span style="font-size:12.5px;color:${c.ink3}">You know ${held} of ${total}</span></div>${secondary(c, mine ? 'Continue' : 'Start')}</div></section>`;
+  const pair = (k, v) => `<span style="color:${c.ink3}">${k}</span><span>${v}</span>`;
+  const row = ([n, l, m, known]) => {
+    const line = `<div style="display:flex;align-items:center;gap:11px;padding:8px 12px">${known ? `<span style="width:20px;height:20px;border-radius:50%;background:${c.settled};display:flex;align-items:center;justify-content:center;flex:none">${ic.check(c.surface)}</span>` : `<span style="box-sizing:border-box;width:20px;height:20px;border-radius:50%;flex:none;border:2px solid ${c.border2}"></span>`}<span style="flex:1;font-size:14px;font-weight:500;${known ? `color:${c.ink3}` : ''}">${n}</span><span style="font-size:12px;color:${c.ink3};white-space:nowrap">${level === null ? `${LEVELS[l]} · ` : ''}${m} min</span></div>`;
+    if (n !== picked) return line;
+    return `<div style="border-radius:10px;background:${c.selSoft};border:1.5px solid ${c.sel};margin:2px 0">${line}<div style="display:flex;flex-direction:column;gap:12px;padding:2px 14px 15px 43px">
+      <span style="font-size:13.5px;line-height:1.5;color:${c.ink2}">The EM algorithm fits a mixture model by alternating two steps, sharing each observation among the sources by the current estimate and then re-estimating the proportions from those shares.</span>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13px">${pair('Needs', 'Likelihood, Mixture models')}${pair('Leads to', 'Salmon, kallisto, Variational Bayesian EM')}</div>
+      <div style="display:flex;align-items:center;gap:9px;padding-top:2px">${primary(c, 'Build my route')}${secondary(c, 'Open page')}</div></div></div>`;
+  };
+  const subject = ([n, rows]) => {
+    const shown = rows.filter(([name, l]) => fits(name, l));
+    return shown.length === 0 ? '' : `<section style="${panel(c)};padding:15px 8px 10px;display:flex;flex-direction:column;gap:2px"><div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 12px 7px"><span style="font-size:15px;font-weight:600">${n}</span><span style="font-size:12.5px;color:${c.ink3}">${shown.length}</span></div>${shown.map(row).join('')}</section>`;
+  };
+  const tracks = TRACKS.filter(([n, goal, lo, hi]) => (level === null || (lo <= level && level <= hi)) && `${n} ${goal}`.toLowerCase().includes(words));
+  const heading = (n, k) => `<div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:19px;font-weight:600">${n}</span><span style="font-size:13.5px;color:${c.ink3}">${k}</span></div>`;
+  // Each subject goes to the shortest column as it stands closed, so opening a topic moves nothing else.
+  const columns = [[], [], []], size = [0, 0, 0];
+  for (const one of TOPICS) {
+    const rows = one[1].filter(([n, l]) => fits(n, l)).length;
+    if (rows === 0) continue;
+    const at = size.indexOf(Math.min(...size));
+    columns[at].push(subject(one));
+    size[at] += rows + 2;
+  }
+  const count = all.filter(([n, l]) => fits(n, l)).length;
+  return page(1440, level !== null ? 760 : 1060, `<header style="height:60px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid ${c.border};background:${c.bg}">${logo(c, 'Comeni Code')}${avatar}</header><main style="flex:1;display:flex;justify-content:center;padding:26px 36px 0"><div style="width:1280px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;align-items:center;gap:22px">${h1('Explore', 32)}<div style="display:flex;align-items:center;gap:10px;flex:1;height:44px;padding:0 16px;border-radius:12px;border:1.5px solid ${words ? c.sel : c.border2};background:${c.surface};font-size:15px;color:${words ? c.ink : c.ink3}">${ic.search}${words || 'Find a track or a topic'}</div></div>
+    <div style="display:flex;gap:8px">${chip('All levels', named.length, level === null)}${LEVELS.map((n, i) => chip(n, named.filter(([, l]) => l === i).length, level === i)).join('')}</div>
+    ${tracks.length === 0 ? '' : `${heading('Tracks', tracks.length)}<div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px;margin-top:-6px">${tracks.map(track).join('')}</div>`}
+    ${heading('Topics', count)}
+    <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px;align-items:start;margin-top:-6px">${columns.map((one) => `<div style="display:flex;flex-direction:column;gap:16px">${one.join('')}</div>`).join('')}</div>
+  </div></main>`);
 }
 
 // ── L9 Your knowledge — separate islands, not one forced network ─
@@ -2141,7 +2153,7 @@ function quality() {
 function returning(view) {
   const seg17 = (n, of) => `<div style="display:flex;gap:3px">${Array.from({ length: of }, (_, i) => `<span style="flex:1;height:5px;border-radius:2px;background:${i < n ? c.ink : c.border2}"></span>`).join('')}</div>`;
   const tab = (n, a, of, on) => `<div style="display:flex;flex-direction:column;gap:7px;width:196px;padding:11px 14px;border-radius:11px;${on ? `background:${c.surface};border:1.5px solid ${c.ink}` : `border:1px solid ${c.border2}`}"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}</span><span style="color:${c.ink3};flex:none">${a}/${of}</span></div>${seg17(a, of)}</div>`;
-  const tabs = `<div style="display:flex;align-items:center;gap:10px">${view === 'map' ? tab('Salmon', 6, 13, true) : tab('Salmon', 7, 17, true)}${tab('What TPM measures', 3, 8)}${tab('de Bruijn graphs', 6, 6)}<div style="display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-radius:11px;border:1px dashed ${c.border2};font-size:13.5px;font-weight:500;color:${c.ink2}">+ New route</div></div>`;
+  const tabs = `<div style="display:flex;align-items:center;gap:10px">${view === 'map' ? tab('Salmon', 6, 13, true) : tab('Salmon', 7, 17, true)}${tab('What TPM measures', 3, 8)}${tab('de Bruijn graphs', 6, 6)}<div style="display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-radius:11px;border:1px dashed ${c.border2};font-size:13.5px;font-weight:500;color:${c.ink2}">+ New route</div><span style="font-size:13.5px;font-weight:500;color:${c.ink2};padding:0 6px">Explore</span></div>`;
   const step = (n, meta) => `<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid ${c.border}">${dot('next')}<span style="flex:1;font-size:14.5px;font-weight:500">${n}</span><span style="font-size:12.5px;color:${c.ink3}">${meta}</span></div>`;
   const subject = (n, a, of, w) => `<div style="display:flex;align-items:center;gap:12px;padding:9px 0;font-size:13.5px"><span style="flex:1">${n}</span><span style="width:86px">${seg17(a, of)}</span><span style="width:30px;text-align:right;color:${c.ink3};font-size:12.5px">${a}/${of}</span>${w ? '' : ''}</div>`;
   const rail = `<aside style="display:flex;flex-direction:column;gap:16px">
@@ -3284,7 +3296,10 @@ const LEARN = [
   ['TestResults', 'L13 · Self-test — results', selfTest('results'), 1440, 800, 'M8.7. Worst first. “Not yet” is back on the route.'],
   ['TestAnswers', 'L13 · Self-test — a topic opened', selfTest('open'), 1440, 980, 'M8.7. Your answers, the right ones and why, only when asked for.'],
   ['TestDark', 'L13 · Self-test — dark', inDark(() => selfTest('open')), 1440, 980, 'The same page in the dark tokens.'],
-  ['Explore', 'L12 · Explore — search and filter at scale', explore(), 1440, 1120, 'Reached from: Home, search.\nLeads to: starting or continuing a track; Start to ask for a new goal.\nSearch first; filters with counts; applied filters as removable chips; dense rows sorted by how much you already hold. Network view shows only filtered tracks.'],
+  ['Explore', 'L12 · Explore', explore(), 1440, 1060, 'M8.9. Reached from: Home, Start.\nTwo levels: tracks, reviewed routes with how much of each you know; under them every topic by subject. The search and the level filter narrow both.'],
+  ['ExploreTopic', 'L12 · Explore — a topic picked', explore({ picked: 'The EM algorithm' }), 1440, 1060, 'M8.9. What it is, what it needs and what it leads to, and the two things to do with it.'],
+  ['ExploreLevel', 'L12 · Explore — one level', explore({ level: 1 }), 1440, 760, 'M8.9. Foundations only: the topics of that level, and the tracks that pass through it.'],
+  ['ExploreDark', 'L12 · Explore — dark', inDark(() => explore({ picked: 'The EM algorithm' })), 1440, 1060, 'The same page in the dark tokens.'],
   ['AccountMenu', 'Account menu', account(), 320, 420, 'Opened from the avatar on every learner page: knowledge, solved problems, routes, theme, and Studio for the team.'],
   ['SignIn', 'L14 · Sign in — one button per configured provider', signIn(), 1440, 860, 'Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth\u2019s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account leads to Join.'],
   ['SignUp', 'L16 · Sign up — 13 or older, a code for email', signUp(), 1440, 860, 'Reached from: Create an account on Sign in, Start and the account menu (signed out); the Join page signed out.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked. Staff sign up the same way and accept an invite after.'],

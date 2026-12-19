@@ -196,18 +196,45 @@
     },
     {
       "file": "Explore.dc.html",
-      "title": "L12 · Explore — search and filter at scale",
+      "title": "L12 · Explore",
       "x": 3120,
       "y": 14280,
       "w": 1440,
-      "h": 1120,
+      "h": 1060,
+      "page": "learn"
+    },
+    {
+      "file": "ExploreTopic.dc.html",
+      "title": "L12 · Explore — a topic picked",
+      "x": 0,
+      "y": 15700,
+      "w": 1440,
+      "h": 1060,
+      "page": "learn"
+    },
+    {
+      "file": "ExploreLevel.dc.html",
+      "title": "L12 · Explore — one level",
+      "x": 1560,
+      "y": 15700,
+      "w": 1440,
+      "h": 760,
+      "page": "learn"
+    },
+    {
+      "file": "ExploreDark.dc.html",
+      "title": "L12 · Explore — dark",
+      "x": 3120,
+      "y": 15700,
+      "w": 1440,
+      "h": 1060,
       "page": "learn"
     },
     {
       "file": "AccountMenu.dc.html",
       "title": "Account menu",
       "x": 0,
-      "y": 15760,
+      "y": 17120,
       "w": 320,
       "h": 420,
       "page": "learn"
@@ -216,7 +243,7 @@
       "file": "SignIn.dc.html",
       "title": "L14 · Sign in — one button per configured provider",
       "x": 440,
-      "y": 15760,
+      "y": 17120,
       "w": 1440,
       "h": 860,
       "page": "learn"
@@ -225,7 +252,7 @@
       "file": "SignUp.dc.html",
       "title": "L16 · Sign up — 13 or older, a code for email",
       "x": 2000,
-      "y": 15760,
+      "y": 17120,
       "w": 1440,
       "h": 860,
       "page": "learn"
@@ -234,7 +261,7 @@
       "file": "Join.dc.html",
       "title": "L15 · Join — an invite grants a role",
       "x": 0,
-      "y": 16980,
+      "y": 18340,
       "w": 1440,
       "h": 860,
       "page": "learn"
@@ -243,7 +270,7 @@
       "file": "Account.dc.html",
       "title": "L17 · Account — your data, and deleting the account",
       "x": 1560,
-      "y": 16980,
+      "y": 18340,
       "w": 1440,
       "h": 1000,
       "page": "learn"
@@ -252,7 +279,7 @@
       "file": "FigureKits.dc.html",
       "title": "L5 · Figures — the general kits (M6.4)",
       "x": 3120,
-      "y": 16980,
+      "y": 18340,
       "w": 1440,
       "h": 3060,
       "page": "learn"
@@ -812,13 +839,37 @@
       "x": 3120,
       "y": 14030,
       "w": 620,
-      "text": "Reached from: Home, search.\nLeads to: starting or continuing a track; Start to ask for a new goal.\nSearch first; filters with counts; applied filters as removable chips; dense rows sorted by how much you already hold. Network view shows only filtered tracks.",
+      "text": "M8.9. Reached from: Home, Start.\nTwo levels: tracks, reviewed routes with how much of each you know; under them every topic by subject. The search and the level filter narrow both.",
+      "page": "learn"
+    },
+    {
+      "id": "note-exploretopic",
+      "x": 0,
+      "y": 15450,
+      "w": 620,
+      "text": "M8.9. What it is, what it needs and what it leads to, and the two things to do with it.",
+      "page": "learn"
+    },
+    {
+      "id": "note-explorelevel",
+      "x": 1560,
+      "y": 15450,
+      "w": 620,
+      "text": "M8.9. Foundations only: the topics of that level, and the tracks that pass through it.",
+      "page": "learn"
+    },
+    {
+      "id": "note-exploredark",
+      "x": 3120,
+      "y": 15450,
+      "w": 620,
+      "text": "The same page in the dark tokens.",
       "page": "learn"
     },
     {
       "id": "note-accountmenu",
       "x": 0,
-      "y": 15510,
+      "y": 16870,
       "w": 320,
       "text": "Opened from the avatar on every learner page: knowledge, solved problems, routes, theme, and Studio for the team.",
       "page": "learn"
@@ -826,7 +877,7 @@
     {
       "id": "note-signin",
       "x": 440,
-      "y": 15510,
+      "y": 16870,
       "w": 620,
       "text": "Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth’s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account leads to Join.",
       "page": "learn"
@@ -834,7 +885,7 @@
     {
       "id": "note-signup",
       "x": 2000,
-      "y": 15510,
+      "y": 16870,
       "w": 620,
       "text": "Reached from: Create an account on Sign in, Start and the account menu (signed out); the Join page signed out.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked. Staff sign up the same way and accept an invite after.",
       "page": "learn"
@@ -842,7 +893,7 @@
     {
       "id": "note-join",
       "x": 0,
-      "y": 16730,
+      "y": 18090,
       "w": 620,
       "text": "Reached from: an invite email (/join/<token>).\nM8.1: an invite no longer creates an account; it adds its role to the account signed in with its address. Signed out, it sends you to sign in or sign up and back.",
       "page": "learn"
@@ -850,7 +901,7 @@
     {
       "id": "note-account",
       "x": 1560,
-      "y": 16730,
+      "y": 18090,
       "w": 620,
       "text": "Reached from: Account in the account menu.\nM8.1: name, email, role and sign-in methods; Download my data (JSON); Delete account behind a fresh sign-in: the account is anonymised, Studio history reads Former member; refused only to the last active operator.",
       "page": "learn"
@@ -858,7 +909,7 @@
     {
       "id": "note-figurekits",
       "x": 3120,
-      "y": 16730,
+      "y": 18090,
       "w": 620,
       "text": "M6.4: the four general kits on a node page, each a library component drawn from a data file in the node’s folder (figures/<name>.yaml): table, chart (Vega-Lite, an allowlisted subset), flow (laid out from nodes and edges) and sequence-track. Figures and images share one Figure N. sequence. A try question may show a figure; answering by the figure is M6.6. A figure whose data fails the browser’s own check is never half-drawn: its alt text stands in.\nOne series spends no colour beyond the categorical palette S16 uses; settled spends none.",
       "page": "learn"

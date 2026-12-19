@@ -1,4 +1,4 @@
-"""S9 reviewer controls and the public catalogue of currently eligible named tracks."""
+"""S9 reviewer controls, and Explore: every topic and the currently eligible named tracks."""
 
 from collections.abc import Callable
 from typing import Any, Literal
@@ -12,7 +12,8 @@ from pydantic import Field
 from code_api.accounts.access import studio
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.schemas import Message, RouteOut
+from code_api.content import reads
+from code_api.content.schemas import ExploreTopicOut, Message, RouteOut
 from code_api.studio import connecting, tracks
 from code_api.studio.connecting_api import RouteBundleOut, out
 from code_api.studio.models import NamedTrack, RouteBundle
@@ -28,6 +29,11 @@ class NamedTrackOut(Schema):
     name: str
     goals: list[str]
     bundle_id: UUID
+
+
+class ExploreOut(Schema):
+    topics: list[ExploreTopicOut]
+    tracks: list[NamedTrackOut]
 
 
 class WeaveReviewOut(Schema):
@@ -93,13 +99,23 @@ def handled(action: Callable[[], Any]) -> Any:
         return Status(409, Message(code="CA0600", detail=str(error)))
 
 
-@public.get("", response=list[NamedTrackOut])
-def catalogue(request: HttpRequest) -> Any:
+@public.get("", response={200: ExploreOut, 503: Message}, summary="Every topic and every track")
+def explore(request: HttpRequest) -> Any:
+    """What there is to learn (M8.9 spec, X5); what is known of it is added in the browser."""
+    topics = reads.explore()
+    if not topics and (never := reads.unbuilt()) is not None:
+        return never
+    return ExploreOut(topics=topics, tracks=catalogue())
+
+
+def catalogue() -> list[NamedTrackOut]:
     shelf = list(
         NamedTrack.objects.select_related("bundle")
         .prefetch_related("bundle__texts")
         .order_by("name")[:CATALOGUE]
     )
+    if not shelf:
+        return []  # weaving none would still load the index
     routes = connecting.woven([track.bundle for track in shelf])
     return [
         track_out(track)

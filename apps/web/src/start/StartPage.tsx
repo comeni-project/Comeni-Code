@@ -3,7 +3,7 @@
 // The stages live in the URL — ?q= for the words, ?goal= for each confirmed target — so the back
 // button steps through them, a refresh keeps them, and a half-finished search is a link.
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useGoalSuggestions, useRoute } from "../api/queries";
 import type { ResultOut } from "../api/schema";
 import { ErrorNotice } from "../layout/ErrorNotice";
@@ -170,6 +170,9 @@ export function StartPage() {
               </li>
             ))}
           </ul>
+          <Link to="/explore" className="text-[14px] font-medium text-sel hover:underline">
+            Or explore everything there is
+          </Link>
         </section>
 
         {words.trim() === "" ? null : (

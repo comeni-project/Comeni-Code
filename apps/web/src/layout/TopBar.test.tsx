@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,5 +66,21 @@ describe("TopBar", () => {
     const field = screen.getByLabelText(FIELD);
     await userEvent.type(field, "k/mer");
     expect(field).toHaveValue("k/mer");
+  });
+
+  it("has a button in the field's place for a phone, and neither where a page has its own", () => {
+    bar();
+    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute("href", "/start");
+    expect(screen.queryByRole("link", { name: "Tracks" })).toBeNull();
+    cleanup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <TopBar search={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByLabelText(FIELD)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Search" })).toBeNull();
   });
 });

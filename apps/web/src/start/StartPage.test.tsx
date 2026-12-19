@@ -73,6 +73,12 @@ function route() {
 }
 
 describe("the Start page", () => {
+  it("leads to Explore for someone with nothing to type", () => {
+    answering(found([]));
+    open();
+    expect(screen.getByRole("link", { name: /explore/ })).toHaveAttribute("href", "/explore");
+  });
+
   it("asks the question and offers the board's examples", () => {
     answering(found([]));
     open();

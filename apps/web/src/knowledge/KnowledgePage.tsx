@@ -25,7 +25,7 @@ function Known({ ids }: { ids: string[] }) {
   const { entries } = useEvidence();
   const topics = useTopics(ids);
   const last = lastTested(entries);
-  if (topics.isError) return <ErrorNotice error={topics.error} />;
+  if (topics.isLoadingError) return <ErrorNotice error={topics.error} />;
   if (topics.data === undefined) return <p className="text-[15px] text-ink-2">Loading…</p>;
   return (
     <div className="gap-[18px] sm:columns-2 lg:columns-3">

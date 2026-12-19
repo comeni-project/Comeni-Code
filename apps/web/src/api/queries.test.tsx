@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoutePage } from "../route/RoutePage";
 import { StartPage } from "../start/StartPage";
-import { queryKeys } from "./queries";
+import { queryKeys, weaveChanged } from "./queries";
 import type { RouteOut } from "./schema";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -28,6 +28,15 @@ const both: RouteOut = {
   span: { lowest: "first-steps", highest: "intermediate" },
   minutes: 0,
 };
+
+describe("weaveChanged", () => {
+  it("asks for Explore again, so a published track shows", async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.explore, { topics: [], tracks: [] });
+    await weaveChanged(client);
+    expect(client.getQueryState(queryKeys.explore)?.isInvalidated).toBe(true);
+  });
+});
 
 describe("Start's preview and the Route page", () => {
   it("do not share a route that differs in what is known (#137)", async () => {
