@@ -12,7 +12,7 @@ import { Body } from "../../node/Body";
 import { imageUrl } from "../../node/Picture";
 import { ProblemReview } from "../problem/ProblemReview";
 import { wordDiff } from "./diff";
-import { ReviewQuestion, shownGiven, theKey } from "./ReviewQuestion";
+import { drawnBy, ReviewQuestion, shownGiven, theKey } from "./ReviewQuestion";
 
 function Links({ name, list }: { name: string; list: { node: string; reason: string }[] }) {
   if (list.length === 0) return null;
@@ -24,9 +24,11 @@ function Links({ name, list }: { name: string; list: { node: string; reason: str
   );
 }
 
-/** Each figure the key shows, by its file's text as written: what a reviewer approves (M6FG.5). */
+/** Each figure the key shows, by its file's text as written: what a reviewer approves (M6FG.5).
+ * One a question drew is in no file, and its reads would give the answer away (M8.6). */
 function FigureFiles({ figures }: { figures: StudioFigureOut[] }) {
-  return figures.map((figure) => (
+  const written = figures.filter((figure) => !figure.stem.includes("--"));
+  return written.map((figure) => (
     <div key={figure.stem} className="flex flex-col gap-1">
       <span className="font-mono text-[12px] text-ink-3">{`figures/${figure.stem}.yaml`}</span>
       <pre className="overflow-x-auto rounded-[10px] bg-bg px-3.5 py-3 font-mono text-[12.5px] leading-[1.5]">
@@ -96,6 +98,9 @@ function Asked({ question }: { question: ReviewQuestionOut }) {
       {(question.steps ?? []).map((step) => (
         <span key={step}>{`· ${step}`}</span>
       ))}
+      {question.variants && (
+        <span className="font-mono text-[12px] text-ink-3">{drawnBy(question.variants)}</span>
+      )}
       {question.kind === "number" && question.unit && (
         <span className="text-ink-2">{`in ${question.unit}`}</span>
       )}
@@ -208,6 +213,7 @@ export function BlockPanel({ draft, item }: { draft: QueuedDraftOut; item: Revie
       ) : item.question !== null ? (
         <>
           <ReviewQuestion
+            revision={draft.revision}
             draftId={draft.public_id}
             question={item.question}
             figures={item.figures ?? []}

@@ -42,6 +42,7 @@ from code_schema.questions import (
     OrderAnswer,
     SequenceAnswer,
     TryQuestion,
+    Varied,
 )
 from code_schema.regions import Region, parse_regions, read_regions
 from code_schema.resources import Resource
@@ -78,6 +79,7 @@ __all__ = [
     "Text",
     "Try",
     "TryQuestion",
+    "Varied",
     "UnknownDiagnostic",
     "block_from_json",
     "block_json",

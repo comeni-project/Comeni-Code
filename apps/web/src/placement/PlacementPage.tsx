@@ -5,6 +5,7 @@
 // the page's own; what it shows goes in the evidence log as it happens.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { fresh } from "../api/problem";
 import { useExam, useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
@@ -113,6 +114,8 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { entries, known: logged, append, ready } = useEvidence();
+  // One seed for the sitting, so a question is not redrawn while it is read (M8.6 spec, V4).
+  const [seed] = useState(fresh);
   const [said, setSaid] = useState(NOTHING);
   const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
   const out = withRoute("/route", goals, urlKnown);
@@ -135,11 +138,11 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
 
   const chosen = LEVELS.includes(level);
   const stop = route && chosen ? next(route, said, level) : null;
-  const pool = useExam(stop?.id ?? null);
+  const pool = useExam(stop?.id ?? null, seed);
   // The topic asked next if this one is kept, fetched while this one is read.
   const ahead =
     stop && route ? next(route, new Map([...said, [stop.id, ["unsure"] as const]]), level) : null;
-  useExam(ahead?.id ?? null);
+  useExam(ahead?.id ?? null, seed);
 
   const add = useCallback(
     (id: string, answer: Answer) =>

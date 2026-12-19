@@ -1,6 +1,7 @@
 """What the Studio drafts API answers (M4.4 spec, M4W.4). Studio sees everything about a node,
 answers and the exam pool included: it is the team's, behind `studio(min_role)`."""
 
+import logging
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal, cast
@@ -52,9 +53,12 @@ from code_schema import (
     Text,
     Try,
     TryQuestion,
+    Varied,
 )
 from code_schema.blocks import ProblemBlock
 from code_schema.problem_file import ProblemFile
+
+log = logging.getLogger(__name__)
 
 
 class LinkOut(Schema):
@@ -107,6 +111,21 @@ class StudioFigureOut(FigureOut):
     text: str
 
 
+class VariantsOut(Schema):
+    """The kit a question is drawn by, and the params it draws within (M8.6 spec, V1)."""
+
+    kit: str
+    params: dict[str, Any]
+
+
+def variants_out(answer: Answer) -> VariantsOut | None:
+    return (
+        VariantsOut(kit=answer.kit, params=dict(answer.params))
+        if isinstance(answer, Varied)
+        else None
+    )
+
+
 class StudioExamQuestionOut(Schema):
     """An exam question as the builder edits it (M4Q.5): its stem as blocks and as the text the
     file holds, and whether the live index holds it unchanged."""
@@ -127,6 +146,7 @@ class StudioExamQuestionOut(Schema):
     exact: bool
     steps: list[str] | None
     rationale: str
+    variants: VariantsOut | None = None
 
 
 class MappedMistakeOut(Schema):
@@ -161,6 +181,17 @@ def problem_out(problem: ProblemFile | None) -> NodeProblemOut | None:
 class KitMistakeOut(Schema):
     name: str
     says: str
+
+
+class QuestionKitOut(Schema):
+    """A question kit, as the exam builder offers it (M8.6 spec, V6)."""
+
+    name: str
+    kind: str
+    about: str
+    slots: list[str]
+    params_schema: dict[str, Any]
+    example: dict[str, Any]
 
 
 class ProblemKitOut(Schema):
@@ -336,8 +367,8 @@ def _answer_out(answer: Answer) -> dict[str, object]:
             return empty | {"answer": text, "accept": list(accept), "exact": exact}
         case OrderAnswer(steps=steps):
             return empty | {"steps": list(steps)}
-        case FigureAnswer():
-            return empty  # its figure computes it, and the figure carries it (M6FA.3)
+        case FigureAnswer() | Varied():
+            return empty  # its figure or its kit computes it (M6FA.3, M8.6 V1)
 
 
 def _block_out(block: Block) -> AnyBlockOut:
@@ -406,6 +437,7 @@ def _exam_out(question: ExamQuestion, live: Mapping[str, ExamQuestion]) -> Studi
         state="approved" if live.get(question.id) == question else "draft",
         level=None if question.level is None else question.level.value,
         rationale=question.rationale,
+        variants=variants_out(question.answer),
         **_answer_out(question.answer),  # type: ignore[arg-type]
     )
 
@@ -503,6 +535,7 @@ class ReviewQuestionOut(Schema):
     value: float | int | str | None
     tolerance: float | int | None
     rationale: str | None
+    variants: VariantsOut | None = None  # it varies: what is asked is its first drawing (M8.6)
 
 
 def review_question_out(answered: Answered) -> ReviewQuestionOut:
@@ -558,6 +591,7 @@ def review_question_out(answered: Answered) -> ReviewQuestionOut:
         value=value,
         tolerance=tolerance,
         rationale=question.rationale if shown else None,
+        variants=None if answered.asked.varied is None else variants_out(answered.asked.varied),
     )
 
 
@@ -658,7 +692,11 @@ def _content(key: Key, given: object | None) -> ReviewContentOut:
     """`given` is the reviewer's answer to the current question: the before's key shows only once
     there is one (M4RS.2)."""
     content = key.content
-    asked = question_of(key)
+    try:
+        asked = question_of(key)
+    except Exception:  # noqa: BLE001 — a landed question whose kit is gone; the review still reads
+        log.exception("the question %s cannot be drawn", key.key)
+        asked = None
     block = None
     if isinstance(content, Text | Callout | SequenceBlock | Math | Example | Figure):
         block = _block_out(content)
@@ -680,7 +718,8 @@ def _content(key: Key, given: object | None) -> ReviewContentOut:
             licence=record.licence,
         ),
         figures=[
-            figure_out(figure, keyed=asked is None or given is not None) for figure in key.figures
+            figure_out(figure, keyed=asked is None or given is not None)
+            for figure in (*key.figures, *(() if asked is None else asked.figures))
         ],
         problem=problem_out(content) if isinstance(content, ProblemFile) else None,
     )

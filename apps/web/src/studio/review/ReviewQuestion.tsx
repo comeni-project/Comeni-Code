@@ -7,6 +7,7 @@ import type { FigureOut, ReviewQuestionOut } from "../../api/schema";
 import { Figure } from "../../figures/Figure";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { type TestAsk, TestQuestion } from "../../node/TestQuestion";
+import { DrawnQuestion } from "../workbench/DrawnQuestion";
 
 const LETTERS = "ABCDE";
 
@@ -30,13 +31,25 @@ export const theKey = (q: ReviewQuestionOut) =>
         ? (q.right_steps ?? []).join(" → ")
         : `${q.value ?? ""}${q.unit ? ` ${q.unit}` : ""}${q.tolerance ? ` (± ${q.tolerance})` : ""}`;
 
+/** `kmer-count · length 8–20 · k 3–6`: what a varied question is drawn by (M8.6 spec, V6). */
+export const drawnBy = ({ kit, params }: NonNullable<ReviewQuestionOut["variants"]>) =>
+  [
+    kit,
+    ...Object.entries(params).map(
+      ([name, value]) => `${name} ${Array.isArray(value) ? value.join("–") : value}`,
+    ),
+  ].join(" · ");
+
 export function ReviewQuestion({
   draftId,
+  revision,
   question,
   figures = [],
   changed = false,
 }: {
   draftId: string;
+  /** The submitted one, so a draft sent again is drawn again. */
+  revision: number;
   question: ReviewQuestionOut;
   /** The figures the question shows: a try question's, or those its stem places (M6FG.5). */
   figures?: FigureOut[];
@@ -86,6 +99,12 @@ export function ReviewQuestion({
             {theKey(question)}
           </p>
           {question.rationale && <p className="text-[13.5px] text-ink-2">{question.rationale}</p>}
+          {question.variants && (
+            <>
+              <p className="font-mono text-[12px] text-ink-3">{drawnBy(question.variants)}</p>
+              <DrawnQuestion draftId={draftId} id={question.id} revision={revision} first={1} />
+            </>
+          )}
         </div>
       )}
       {question.hints.length > 0 && (

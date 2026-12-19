@@ -1,0 +1,31 @@
+{
+  "$comment": "How many k-mers a read holds (M8.6 spec, V2): its length and k, each drawn from a range.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "length": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 200
+      }
+    },
+    "k": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 50
+      }
+    }
+  },
+  "required": [
+    "length",
+    "k"
+  ]
+}

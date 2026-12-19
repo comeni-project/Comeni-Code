@@ -7,6 +7,7 @@ import type { ExamQuestionIn } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { TestQuestion } from "../../node/TestQuestion";
 import { CheckItems } from "./CheckItems";
+import { DrawnQuestion } from "./DrawnQuestion";
 import { testAskOf } from "./exam";
 
 type Look = "Desktop" | "Phone" | "Dark";
@@ -32,7 +33,9 @@ export function ExamSidePanel({
   const [look, setLook] = useState<Look>("Desktop");
   const asked = useDraftChecks(draftId, true);
   // The figures a stem places are the draft's own, from the GET the workbench already made.
-  const figures = useDraft(draftId).data?.node?.figures ?? [];
+  const draft = useDraft(draftId).data;
+  const figures = draft?.node?.figures ?? [];
+  const held = draft?.node?.exam.find((q) => q.id === question.id);
   const items = saved
     ? (asked.data?.questions?.find((q) => q.id === question.id)?.items ?? [])
     : [];
@@ -104,14 +107,38 @@ export function ExamSidePanel({
               look === "Phone" ? "max-w-[390px]" : ""
             }`}
           >
-            <TestQuestion
-              key={`${question.id}:${look}`}
-              ask={testAskOf(question)}
-              number={number}
-              of={of}
-              phone={look === "Phone"}
-              figures={figures}
-            />
+            {question.variants ? (
+              // Only the server draws one, from what is saved (M8.6 spec, V4).
+              !held?.variants ? (
+                <p className="text-[13px] text-ink-2">Drawn once saved.</p>
+              ) : (
+                <>
+                  {changed && (
+                    <p className="pb-2 text-[12.5px] text-ink-3">
+                      As last saved; leave the question to draw it again.
+                    </p>
+                  )}
+                  <DrawnQuestion
+                    key={question.id}
+                    draftId={draftId}
+                    id={question.id}
+                    revision={draft?.revision ?? 0}
+                    number={number}
+                    of={of}
+                    phone={look === "Phone"}
+                  />
+                </>
+              )
+            ) : (
+              <TestQuestion
+                key={`${question.id}:${look}`}
+                ask={testAskOf(question)}
+                number={number}
+                of={of}
+                phone={look === "Phone"}
+                figures={figures}
+              />
+            )}
           </div>
         </section>
       )}

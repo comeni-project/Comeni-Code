@@ -59,19 +59,32 @@ from code_api.content.schemas import (
     TextBlockOut,
     TryBlockOut,
 )
+from code_api.content.snapshot import exam_question
+from code_figures import derived
 from code_schema import (
+    Block,
     Callout,
+    ChoiceAnswer,
     Example,
     Figure,
+    FigureFile,
     Image,
     Level,
     Math,
+    NumberAnswer,
+    OrderAnswer,
+    SequenceAnswer,
     SequenceBlock,
     Text,
     Try,
     block_from_json,
 )
+from code_schema import (
+    ExamQuestion as AskedQuestion,
+)
 from code_schema.blocks import ProblemBlock
+from code_schema.figure_answers import option_figures
+from code_schema.variants import Drawn, draw
 from code_weaver.find import Target, find
 from code_weaver.graph import Graph, Need, Topic
 from code_weaver.weave import weave
@@ -121,7 +134,11 @@ log = logging.getLogger(__name__)
 
 
 def _block(stored: dict[str, Any]) -> AnyBlockOut:
-    match block_from_json(stored):
+    return block_out(block_from_json(stored))
+
+
+def block_out(block: Block) -> AnyBlockOut:
+    match block:
         case Text(markdown=markdown):
             return TextBlockOut(kind="text", markdown=markdown)
         case Callout(kind=kind, title=title, markdown=markdown):
@@ -140,10 +157,9 @@ def _block(stored: dict[str, Any]) -> AnyBlockOut:
             return FigureBlockOut(kind="figure", file=file, caption=caption)
         case ProblemBlock():
             return ProblemBlockOut(kind="problem")
-    raise AssertionError(f"a block kind the page cannot send: {stored['kind']}")
 
 
-def _answer(question: Question | ExamQuestion) -> float | str | None:
+def _answer(question: Question) -> float | str | None:
     """A sequence's text or a number; another kind's answer is in its options, steps or figure."""
     if question.kind == "sequence":
         return question.answer
@@ -242,65 +258,95 @@ def _figure(figure: NodeFigure) -> FigureOut:
     )
 
 
-def exam(node_id: str) -> ExamPoolOut | None:
-    """A node's exam pool in its file's order, with the figures and images it places, in four
-    queries; None on a miss (M8.3 P5)."""
+def exam(node_id: str, seed: int) -> ExamPoolOut | None:
+    """A node's exam pool in its file's order, each varied question drawn from `seed` (M8.6 spec,
+    V4), with the figures and images it places, in four queries; None on a miss (M8.3 P5)."""
     found = Node.objects.only("id", "level").filter(id=node_id).first()
     if found is None:
         return None
-    questions = list(found.exam.order_by("position"))
-    stems = [block for question in questions for block in question.stem]
-    drawn = {block["file"] for block in stems if block["kind"] == "figure"}
-    drawn |= {
-        option["figure"]
-        for question in questions
-        for option in question.options
-        if option.get("figure")
-    }
-    shown = {block["file"] for block in stems if block["kind"] == "image"}
+    drawn = [
+        made
+        for row in found.exam.order_by("position")
+        if (made := _drawn(node_id, row, seed)) is not None
+    ]
+    figures = [_figure(figure) for figure in found.figures.defer("text").order_by("position")]
+    images = [_image(image) for image in found.images.defer("data").order_by("position")]
+    return pool_out(drawn, found.level, figures, images)
+
+
+def _drawn(node_id: str, row: ExamQuestion, seed: int) -> Drawn | None:
+    """The question at `seed`; None, and a line in the log, when its kit cannot draw it: a release
+    changed the kit under the index, and the rest of the pool still stands."""
+    try:
+        return draw(exam_question(row), seed)
+    except Exception:  # noqa: BLE001 — the pool answers without it, as a page does its problem (#428)
+        log.exception("the exam question %s of %s cannot be drawn", row.question_id, node_id)
+        return None
+
+
+def pool_out(
+    drawn: Sequence[Drawn],
+    level: str,
+    figures: Sequence[FigureOut],
+    images: Sequence[ImageRecordOut],
+) -> ExamPoolOut:
+    """Questions as a page asks them, with those of `figures` and `images` they place, and the
+    figures they drew."""
+    asked = [one.question for one in drawn]
+    stems = [block for question in asked for block in question.blocks]
+    placed = {block.file for block in stems if isinstance(block, Figure)}
+    placed |= {stem for question in asked for stem in option_figures(question.answer)}
+    shown = {block.file for block in stems if isinstance(block, Image)}
     return ExamPoolOut(
-        questions=[_exam_question(question, found.level) for question in questions],
-        figures=[
-            _figure(figure)
-            for figure in found.figures.defer("text").order_by("position")
-            if figure.stem in drawn
-        ],
-        images=[
-            _image(image)
-            for image in found.images.defer("data").order_by("position")
-            if image.file in shown
-        ],
+        questions=[_exam_question(question, level) for question in asked],
+        figures=[figure for figure in figures if figure.stem in placed]
+        + [drawn_figure(figure) for one in drawn for figure in one.figures],
+        images=[image for image in images if image.file in shown],
     )
 
 
-def _exam_question(question: ExamQuestion, level: str) -> ExamQuestionOut:
-    kind = question.kind
+def drawn_figure(figure: FigureFile) -> FigureOut:
+    return FigureOut(
+        stem=figure.stem,
+        component=figure.component,
+        alt=figure.alt,
+        data=dict(figure.data),
+        derived=derived(figure.component, figure.data),
+        source=None,
+    )
+
+
+def _exam_question(question: AskedQuestion, level: str) -> ExamQuestionOut:
+    """A drawn question, each kind with only its own answer (M4Q.5)."""
+    answer = question.answer
+    number = answer if isinstance(answer, NumberAnswer) else None
+    typed = answer if isinstance(answer, SequenceAnswer) else None
     return ExamQuestionOut(
-        id=question.question_id,
-        kind=kind,
+        id=question.id,
+        kind=question.kind,
         title=question.title,
         claim=question.claim,
-        stem=[_block(block) for block in question.stem],
+        stem=[block_out(block) for block in question.blocks],
         options=(
             [
                 ExamOptionOut(
-                    text=option["text"],
-                    right=option["right"],
-                    figure=option.get("figure"),
-                    misconception=option.get("misconception") or None,
+                    text=option.text,
+                    right=option.right,
+                    figure=option.figure,
+                    misconception=option.misconception or None,
                 )
-                for option in question.options
+                for option in answer.options
             ]
-            if kind == "choice"
+            if isinstance(answer, ChoiceAnswer)
             else None
         ),
-        answer=_answer(question),
-        unit=question.unit or None,
-        tolerance=number_from(question.tolerance),
-        accept=list(question.accept) if kind == "sequence" else [],
-        exact=question.exact,
-        steps=list(question.steps) if kind == "order" else None,
-        level=question.level or level,
+        answer=number.value if number else typed.value if typed else None,
+        unit=(number.unit or None) if number else None,
+        tolerance=number.tolerance if number else None,
+        accept=list(typed.accept) if typed else [],
+        exact=typed.exact if typed else False,
+        steps=list(answer.steps) if isinstance(answer, OrderAnswer) else None,
+        level=question.level.value if question.level else level,
         rationale=question.rationale,
     )
 

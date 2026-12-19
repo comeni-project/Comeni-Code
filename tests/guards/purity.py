@@ -38,6 +38,9 @@ ALLOWED: Mapping[str, frozenset[str]] = {
         {
             "__future__",
             "code_figures.findings",
+            # M8.6: a question kit draws graphs, and its check asks code-figures what they show.
+            "code_figures.graph_artifacts",
+            "code_figures.registry",
             "code_figures.schema",
             "collections.abc",
             "dataclasses",

@@ -136,6 +136,7 @@ def test_the_whole_walk_through_the_api(ada: User, grace: User, ready: Ready) ->
         "value": None,
         "tolerance": None,
         "rationale": None,
+        "variants": None,
     }
     graded = call(grace, "put", at(draft, "/review/answers/tpm-or-count"), {"given": 1}).json()
     assert (graded["given"], graded["right"], graded["right_option"]) == (1, False, 0)

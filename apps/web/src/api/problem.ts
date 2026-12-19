@@ -11,7 +11,8 @@ const DIGITS = /^[0-9]{1,20}$/;
 
 let pageSeed: string | null = null;
 
-const fresh = (): string => {
+/** A new seed, as the API reads one: digits, below 2**64. */
+export const fresh = (): string => {
   const drawn = new BigUint64Array(1);
   crypto.getRandomValues(drawn);
   return String(drawn[0] ?? 0n);

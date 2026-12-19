@@ -14,6 +14,15 @@ PROMPTS = {
 }
 
 
+# Told with an exam question a kit draws, whose answer is null and whose words hold its values.
+VARIES = (
+    "This question is drawn anew from a seed. In its stem and rationale, a name in double braces, "
+    "as {{k}}, is a value its kit fills in, and {{answer}} is the answer, in the rationale only. "
+    "Keep every name in double braces, change no other fact, and leave `variants` and the empty "
+    "answer fields as they are."
+)
+
+
 def build_messages(
     prompt_id: str,
     node: Node,
@@ -50,6 +59,8 @@ def build_messages(
             if target.startswith("try/")
             else ExamQuestionIn
         )
+        if current.get("variants"):
+            context["varies"] = VARIES
         context["item_schema"] = (
             {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
             if target == "problem"

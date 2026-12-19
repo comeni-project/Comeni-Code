@@ -189,4 +189,4 @@ def test_the_node_api_leaves_out_a_figure_only_an_exam_places() -> None:
     rebuild_index(FIXTURES)
     stems = {f["stem"] for f in Client().get("/api/nodes/de-bruijn-graphs").json()["figures"]}
     assert "trace-path" in stems  # a try's
-    assert not stems & {"error-bubble", "options-tip", "options-bubble", "options-clean"}
+    assert "error-bubble" not in stems

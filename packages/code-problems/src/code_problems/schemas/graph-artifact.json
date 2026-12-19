@@ -1,0 +1,36 @@
+{
+  "$comment": "Which of four de Bruijn graphs shows what is asked (M8.6 spec, V2): at most 11 letters, as a page draws 12 k-mers.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "asks": {
+      "type": "string",
+      "enum": [
+        "bubble",
+        "tip",
+        "clean",
+        "repeat"
+      ]
+    },
+    "k": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 5
+    },
+    "length": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 7,
+        "maximum": 11
+      }
+    }
+  },
+  "required": [
+    "asks",
+    "k",
+    "length"
+  ]
+}

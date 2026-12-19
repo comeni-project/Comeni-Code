@@ -15,7 +15,9 @@ export interface Answer {
 
 export function answering(answers: Record<string, Answer | ((init?: RequestInit) => Answer)>) {
   const fake = vi.fn((url: string, init?: RequestInit) => {
-    const found = answers[`${init?.method ?? "GET"} ${url}`];
+    // A pool is listed without its seed, which is drawn anew each time (M8.6).
+    const asked = url.replace(/(\/exam)\?seed=\d+$/, "$1");
+    const found = answers[`${init?.method ?? "GET"} ${asked}`];
     if (found === undefined) return new Promise<Response>(() => {});
     const { status = 200, body = {} } = typeof found === "function" ? found(init) : found;
     const text = status === 204 ? null : JSON.stringify(body);

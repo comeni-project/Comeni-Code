@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from code_problems import QUESTION_KITS
 from django.test import Client
 from pytest_django import DjangoAssertNumQueries
 
@@ -67,12 +68,13 @@ def test_the_pool_holds_the_figures_its_stems_and_options_place(
 ) -> None:
     assert [figure["stem"] for figure in pool(client, "tpm")["figures"]] == ["two-transcripts"]
     stems = {figure["stem"] for figure in pool(client, "de-bruijn-graphs")["figures"]}
+    # One a file holds, and the four its question draws as options (M8.6).
     assert stems == {
         "error-bubble",
-        "options-tip",
-        "options-bubble",
-        "options-clean",
-        "options-loop",
+        "which-graph--1",
+        "which-graph--2",
+        "which-graph--3",
+        "which-graph--4",
     }
 
 
@@ -95,3 +97,62 @@ def test_a_pool_costs_four_queries(
 ) -> None:
     with django_assert_num_queries(4):
         pool(client, "tpm")
+
+
+# ── A question that varies (M8.6 spec, V4) ──────────────────────────────────────────────────────
+
+
+def seeded(client: Client, seed: str) -> Any:
+    response = client.get(f"/api/nodes/de-bruijn-graphs/exam?seed={seed}")
+    assert response.status_code == 200, response.content
+    return response.json()
+
+
+def test_one_seed_always_draws_one_pool_and_another_draws_another(
+    client: Client, index: None
+) -> None:
+    assert seeded(client, "7") == seeded(client, "7")
+    assert seeded(client, "7") != seeded(client, "8")
+    assert pool(client, "de-bruijn-graphs") == seeded(client, "0")
+
+
+def test_a_drawn_question_reads_as_a_written_one(client: Client, index: None) -> None:
+    body = seeded(client, "18446744073709551615")
+    by_id = {question["id"]: question for question in body["questions"]}
+    count = by_id["kmers-of-a-read"]
+    assert count["kind"] == "number"
+    assert count["rationale"].endswith(f"= {count['answer']:.0f}.")
+    graphs = by_id["which-graph"]
+    assert sum(option["right"] for option in graphs["options"]) == 1
+    drawn = {figure["stem"]: figure for figure in body["figures"]}
+    for option in graphs["options"]:
+        figure = drawn[option["figure"]]
+        assert figure["derived"]["edges"] and figure["alt"]
+    assert "{{" not in str(body)
+
+
+def test_a_question_that_does_not_vary_is_the_same_at_every_seed(
+    client: Client, index: None
+) -> None:
+    one, two = (
+        next(q for q in seeded(client, seed)["questions"] if q["id"] == "error-bubble")
+        for seed in ("1", "2")
+    )
+    assert one == two
+
+
+@pytest.mark.parametrize("seed", ["-1", "two", "18446744073709551616", "1.5"])
+def test_a_seed_that_is_no_number_is_ca0011(client: Client, index: None, seed: str) -> None:
+    response = client.get(f"/api/nodes/tpm/exam?seed={seed}")
+    assert response.status_code == 422
+    assert response.json()["code"] == "CA0011"
+
+
+def test_a_question_whose_kit_is_gone_is_left_out_and_the_pool_stands(
+    client: Client, index: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The index outlives a release of the app: one question cannot take the pool with it."""
+    kits = {name: kit for name, kit in QUESTION_KITS.items() if name != "kmer-count"}
+    monkeypatch.setattr("code_schema.variants.QUESTION_KITS", kits)
+    questions = pool(client, "de-bruijn-graphs")["questions"]
+    assert [q["id"] for q in questions] == ["error-bubble", "which-graph", "spell-a-walk"]

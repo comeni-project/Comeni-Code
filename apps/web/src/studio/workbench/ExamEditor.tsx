@@ -5,11 +5,11 @@ import { DraftAI } from "../drafting/DraftAI";
 
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { useDraft } from "../../api/queries";
-import type { BlockIn, ExamQuestionIn, Level } from "../../api/schema";
+import { useDraft, useQuestionKits } from "../../api/queries";
+import type { BlockIn, ExamQuestionIn, Level, QuestionKitOut } from "../../api/schema";
 import { composerPath, useOpenComposer } from "../composer/open";
 import { LEVELS } from "../drafts/NewNodeForm";
-import { AnswerEditor, type AnswerFields, KindSwitch } from "./AnswerEditor";
+import { AnswerEditor, type AnswerFields, KindSwitch, switchedKind } from "./AnswerEditor";
 import { LettersField } from "./BlockEditor";
 import { BOX, LABEL } from "./bench";
 import { addExam, deleteExam, updateExam } from "./edits";
@@ -21,11 +21,13 @@ import { RefusalNotice } from "./RefusalNotice";
 import { refusalOf } from "./refusal";
 import { reloadDraft, useDraftEdit } from "./useDraftEdit";
 import { useLeaveWarning } from "./useLeaveWarning";
+import { VariantsEditor } from "./VariantsEditor";
 
 const PANEL = "flex flex-col rounded-panel border border-border bg-surface";
 const HEAD = "flex items-center gap-2.5 border-b border-border px-3 py-[9px]";
 const CHIP =
   "rounded-[5px] border border-border bg-bg px-[7px] py-px font-mono text-[11px] text-ink-2";
+const VARY = "text-[12.5px] font-medium text-sel hover:text-ink";
 const TOOL = "rounded-[6px] px-1.5 py-0.5 text-[12px] text-ink-2 hover:bg-bg disabled:opacity-30";
 
 /** A figure question's stem figure needs a caption (CS0429); the test draws it as the answer,
@@ -114,6 +116,45 @@ export function ExamEditor({
     });
   };
   if (flush) flush.current = commit;
+  // Varying takes the answer's place (M8.6 spec, V6); what was written comes back if the author
+  // changes their mind before leaving the question.
+  const kits = useQuestionKits().data ?? [];
+  const written = useRef<ExamQuestionIn | null>(null);
+  // Each button goes as it is pressed: focus moves to what took its place, so leaving still saves.
+  const answerHead = useRef<HTMLDivElement>(null);
+  const varies = Boolean(question.variants);
+  const drawnVaries = useRef(varies);
+  useEffect(() => {
+    if (drawnVaries.current === varies) return;
+    drawnVaries.current = varies;
+    answerHead.current?.querySelector("button")?.focus();
+  }, [varies]);
+  const vary = (kit: QuestionKitOut) =>
+    setQuestion((now) => ({
+      ...switchedKind(now as ExamQuestionIn & AnswerFields, kit.kind as AnswerFields["kind"], true),
+      options: null,
+      answer: null,
+      variants: { kit: kit.name, params: kit.example },
+    }));
+  const startVarying = () => {
+    const kit = kits.find((one) => one.kind === question.kind) ?? kits[0];
+    if (kit === undefined) return;
+    written.current = question;
+    vary(kit);
+  };
+  const stopVarying = () =>
+    setQuestion((now) => {
+      const before = written.current;
+      if (before === null) {
+        const kind = now.kind as AnswerFields["kind"];
+        return {
+          ...switchedKind(now as ExamQuestionIn & AnswerFields, kind, true),
+          variants: null,
+        };
+      }
+      const { title, claim, level, stem, rationale } = now;
+      return { ...before, title, claim, level, stem, rationale } as ExamQuestionIn;
+    });
   const remove = () => {
     setConfirming(false);
     if (base === null) return onDeleted();
@@ -307,48 +348,75 @@ export function ExamEditor({
         </section>
 
         <section className={PANEL}>
-          <div className={`${HEAD} justify-between py-1.5`}>
+          <div ref={answerHead} className={`${HEAD} justify-between py-1.5`}>
             <h3 className="text-[12.5px] font-semibold">Answer</h3>
-            <KindSwitch
-              value={question as ExamQuestionIn & AnswerFields}
-              exam
-              onChange={(next) => setQuestion(next)}
-            />
+            {question.variants ? (
+              editable && (
+                <button type="button" onClick={stopVarying} className={VARY}>
+                  Write the answer instead
+                </button>
+              )
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                {editable && kits.length > 0 && (
+                  <button type="button" onClick={startVarying} className={VARY}>
+                    Vary this question
+                  </button>
+                )}
+                <KindSwitch
+                  value={question as ExamQuestionIn & AnswerFields}
+                  exam
+                  onChange={(next) => setQuestion(next)}
+                />
+              </div>
+            )}
           </div>
           <div className="flex flex-col gap-2.5 p-3">
-            <AnswerEditor
-              value={question as ExamQuestionIn & AnswerFields}
-              exam
-              kinds={false}
-              onChange={(next) => setQuestion(next)}
-              figures={{
-                tasked,
-                plain: figures.filter((f) => !f.interact).map((f) => f.stem),
-                chosen: answeredBy,
-                onChoose: (stem) => {
-                  const kept = question.stem
-                    .map((block, at) => [block, keys[at] ?? at] as const)
-                    .filter(([b]) => !(b.kind === "figure" && taskedStems.has(b.file ?? "")));
-                  const added: [BlockIn, number][] = stem
-                    ? [[{ kind: "figure", file: stem, caption: `${ASKED}\n` }, made.current++]]
-                    : [];
-                  const next = [...kept, ...added];
-                  setStem(
-                    next.map(([b]) => b),
-                    next.map(([, k]) => k),
-                  );
-                },
-                ...(base === null
-                  ? {}
-                  : {
-                      onNew: () =>
-                        compose(composerPath(draftId, null, { question: base.id }), () => {
-                          if (!(question.kind === "figure" && answeredBy === null)) commit();
-                        }),
-                    }),
-                onOpen: (stem) => compose(composerPath(draftId, stem), commit),
-              }}
-            />
+            {question.variants ? (
+              <VariantsEditor
+                variants={question.variants}
+                onKit={vary}
+                onParams={(params) =>
+                  setQuestion((now) =>
+                    now.variants ? { ...now, variants: { ...now.variants, params } } : now,
+                  )
+                }
+              />
+            ) : (
+              <AnswerEditor
+                value={question as ExamQuestionIn & AnswerFields}
+                exam
+                kinds={false}
+                onChange={(next) => setQuestion(next)}
+                figures={{
+                  tasked,
+                  plain: figures.filter((f) => !f.interact).map((f) => f.stem),
+                  chosen: answeredBy,
+                  onChoose: (stem) => {
+                    const kept = question.stem
+                      .map((block, at) => [block, keys[at] ?? at] as const)
+                      .filter(([b]) => !(b.kind === "figure" && taskedStems.has(b.file ?? "")));
+                    const added: [BlockIn, number][] = stem
+                      ? [[{ kind: "figure", file: stem, caption: `${ASKED}\n` }, made.current++]]
+                      : [];
+                    const next = [...kept, ...added];
+                    setStem(
+                      next.map(([b]) => b),
+                      next.map(([, k]) => k),
+                    );
+                  },
+                  ...(base === null
+                    ? {}
+                    : {
+                        onNew: () =>
+                          compose(composerPath(draftId, null, { question: base.id }), () => {
+                            if (!(question.kind === "figure" && answeredBy === null)) commit();
+                          }),
+                      }),
+                  onOpen: (stem) => compose(composerPath(draftId, stem), commit),
+                }}
+              />
+            )}
           </div>
         </section>
 

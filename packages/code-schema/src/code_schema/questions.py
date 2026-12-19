@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, TypeGuard
 
@@ -51,6 +51,8 @@ _FIELDS: dict[str, tuple[str, ...]] = {
     "order": ("steps",),
     "figure": (),  # its figure computes the answer (M6.6b spec, M6FA.3); nothing is typed
 }
+# Every field that answers a question of some kind; a varied question writes none of them.
+ANSWER_KEYS = frozenset(key for fields in _FIELDS.values() for key in fields)
 # The refusals M3 already pinned, kept in their words; any other field of another kind is CS0337.
 _PINNED = {
     ("choice", "answer"): "CS0308",
@@ -154,8 +156,18 @@ class FigureAnswer:
     accept: tuple[tuple[str, ...], ...] = dataclasses.field(default=(), compare=False)
 
 
+@dataclass(frozen=True)
+class Varied:
+    """An exam question whose values and answer a kit draws from a seed (M8.6 spec, V1). It takes
+    an answer's place until `variants.draw` gives the question its ordinary one."""
+
+    kind: str  # the kind its kit answers
+    kit: str
+    params: Mapping[str, object]
+
+
 # How a question is answered, whichever pool it is in (spec M4E.2). A new kind joins here, once.
-Answer = ChoiceAnswer | NumberAnswer | SequenceAnswer | OrderAnswer | FigureAnswer
+Answer = ChoiceAnswer | NumberAnswer | SequenceAnswer | OrderAnswer | FigureAnswer | Varied
 
 
 def _same(texts: Sequence[str]) -> bool:
@@ -307,7 +319,7 @@ def _gives_the_answer(hint: str, answer: Answer) -> bool:
             return bool(right) and right.casefold() in hint.casefold()
         case SequenceAnswer(value=value):
             return "".join(value.split()).casefold() in "".join(hint.split()).casefold()
-        case OrderAnswer() | FigureAnswer():
+        case OrderAnswer() | FigureAnswer() | Varied():
             return False
 
 
@@ -333,8 +345,7 @@ def read_answer(
     value: float | int | None = None
     typed: SequenceAnswer | None = None
     steps: tuple[str, ...] = ()
-    answering = {key for fields in _FIELDS.values() for key in fields}
-    for key in [str(key) for key in written if key in answering]:
+    for key in [str(key) for key in written if key in ANSWER_KEYS]:
         if key not in _FIELDS[kind]:
             entry.problem(_PINNED.get((kind, key), "CS0337"), _foreign(kind, name, key), key=key)
     if kind == "choice":

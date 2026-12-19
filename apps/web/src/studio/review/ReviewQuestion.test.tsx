@@ -1,6 +1,7 @@
 // A figure question in review (M6.6b spec, M6FA.7; M4R.4): asked by its figure, the selection
 // sent as the answer, the right path shown once answered.
-import { fireEvent, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReviewQuestionOut } from "../../api/schema";
@@ -37,7 +38,7 @@ const show = (question: ReviewQuestionOut, figures = [TRACE_PATH]) =>
     "/",
     <Route
       path="/"
-      element={<ReviewQuestion draftId="d-1" question={question} figures={figures} />}
+      element={<ReviewQuestion draftId="d-1" revision={4} question={question} figures={figures} />}
     />,
   );
 
@@ -71,5 +72,88 @@ describe("ReviewQuestion — a figure question", () => {
       right_option: 1,
     };
     expect(theKey(options)).toBe("B · the figure options-bubble");
+  });
+});
+
+describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
+  const COUNT: ReviewQuestionOut = {
+    ...TRACE,
+    id: "count",
+    pool: "exam",
+    kind: "number",
+    stem: [{ kind: "text", markdown: "How many 3-mers in 8 bases?\n" }],
+    figure: null,
+    hints: [],
+    variants: { kit: "kmer-count", params: { length: [8, 20], k: 3 } },
+  };
+
+  it("is answered at its first drawing, and shows no other until then", () => {
+    answering({});
+    show(COUNT, []);
+    expect(screen.getByText("How many 3-mers in 8 bases?")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show another" })).toBeNull();
+  });
+
+  it("once answered, says what it is drawn by and draws others", async () => {
+    const asked = { ...COUNT, title: "", claim: "", options: null, accept: [], exact: false };
+    const fake = answering({
+      "GET /api/studio/drafts/d-1/exam/count/drawn?seed=1": {
+        body: {
+          questions: [
+            {
+              ...asked,
+              stem: [{ kind: "text", markdown: "How many 3-mers in 12 bases?\n" }],
+              answer: 10,
+              level: "foundations",
+              rationale: "",
+            },
+          ],
+          figures: [],
+          images: [],
+        },
+      },
+    });
+    show({ ...COUNT, given: 6, right: true, value: 6, rationale: "8 − 3 + 1 = 6." }, []);
+    expect(screen.getByText("kmer-count · length 8–20 · k 3")).toBeInTheDocument();
+    expect(await screen.findByText("How many 3-mers in 12 bases?")).toBeInTheDocument();
+    expect(screen.getByText("Answer: 10")).toBeInTheDocument();
+    expect(fake).toHaveBeenCalled();
+  });
+
+  it("draws afresh for a draft submitted again (#529)", async () => {
+    const pool = (said: string) => ({
+      body: {
+        questions: [
+          {
+            ...COUNT,
+            title: "",
+            claim: "",
+            options: null,
+            accept: [],
+            exact: false,
+            stem: [{ kind: "text", markdown: `${said}\n` }],
+            answer: 1,
+            level: "foundations",
+            rationale: "",
+          },
+        ],
+        figures: [],
+        images: [],
+      },
+    });
+    const answered = { ...COUNT, given: 6, right: true, value: 6 };
+    const drawn = "GET /api/studio/drafts/d-1/exam/count/drawn?seed=1";
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const at = (revision: number) => (
+      <QueryClientProvider client={client}>
+        <ReviewQuestion draftId="d-1" revision={revision} question={answered} />
+      </QueryClientProvider>
+    );
+    answering({ [drawn]: pool("As first sent?") });
+    const { rerender } = render(at(2));
+    await screen.findByText("As first sent?");
+    answering({ [drawn]: pool("As sent again?") });
+    rerender(at(3));
+    expect(await screen.findByText("As sent again?")).toBeInTheDocument();
   });
 });
