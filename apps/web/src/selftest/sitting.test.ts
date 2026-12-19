@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adoptSittings, dropSittings, keepSitting, readSitting, type Sitting } from "./sitting";
 
-const sitting = (seed: string): Sitting => ({
+const sitting = (seed: string, more: Partial<Sitting> = {}): Sitting => ({
   v: 1,
+  at: "2026-12-19T10:00:00.000Z",
   seed,
   length: 10,
   topics: ["a"],
   picks: [{ node: "a", check: "q" }],
   answers: [],
   done: false,
+  ...more,
 });
 
 beforeEach(() => window.localStorage.clear());
@@ -51,5 +53,31 @@ describe("a test's place", () => {
     expect(readSitting("u-9", ["salmon"])?.seed).toBe("9");
     dropSittings("u-9");
     expect(readSitting("u-9", ["salmon"])).toBeNull();
+  });
+
+  it("reads the newest when storage fills on the way", () => {
+    keepSitting("u-1", ["salmon"], sitting("1"));
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    keepSitting("u-1", ["salmon"], sitting("1", { done: true }));
+    expect(readSitting("u-1", ["salmon"])?.done).toBe(true);
+    full.mockRestore();
+    // Nor does a reload, which loses the tab's copy, find the older one.
+    expect(window.localStorage).toHaveLength(0);
+  });
+
+  const early = { at: "2026-12-19T09:00:00.000Z" };
+  it.each<[string, Partial<Sitting>, Partial<Sitting>, string]>([
+    ["an unfinished one over a finished", early, { done: true }, "account"],
+    ["an unfinished one over a finished, the other way", { done: true }, early, "signed out"],
+    ["the later of two unfinished", early, {}, "signed out"],
+    ["the later of two unfinished, the other way", {}, early, "account"],
+  ])("at sign-in keeps %s", (_, account, signedOut, kept) => {
+    keepSitting("u-1", ["salmon"], sitting("account", account));
+    keepSitting(null, ["salmon"], sitting("signed out", signedOut));
+    adoptSittings("u-1");
+    expect(readSitting("u-1", ["salmon"])?.seed).toBe(kept);
+    expect(readSitting(null, ["salmon"])).toBeNull();
   });
 });

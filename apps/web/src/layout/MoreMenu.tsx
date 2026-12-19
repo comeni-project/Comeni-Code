@@ -1,4 +1,5 @@
 // What a page offers and few need each time, behind one button.
+import { Link } from "react-router";
 import { SECONDARY } from "./buttons";
 import { useMenu } from "./useMenu";
 
@@ -24,9 +25,9 @@ export function MoreMenu({ links }: { links: { name: string; href: string }[] })
         <ul className="absolute top-full right-0 z-10 mt-2 flex w-52 flex-col rounded-panel border border-border bg-surface p-2 shadow-[var(--float)]">
           {links.map(({ name, href }) => (
             <li key={name}>
-              <a href={href} className="flex rounded-[8px] px-3.5 py-2.5 text-[14px] hover:bg-bg">
+              <Link to={href} className="flex rounded-[8px] px-3.5 py-2.5 text-[14px] hover:bg-bg">
                 {name}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>

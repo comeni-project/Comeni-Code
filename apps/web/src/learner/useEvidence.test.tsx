@@ -148,7 +148,16 @@ describe("signOutAfterSending", () => {
 });
 
 describe("a self-test's place (M8.7 S3)", () => {
-  const begun = { v: 1, seed: "1", length: 10, topics: [], picks: [], answers: [], done: false };
+  const begun = {
+    v: 1,
+    at: "2026-12-19T10:00:00.000Z",
+    seed: "1",
+    length: 10,
+    topics: [],
+    picks: [],
+    answers: [],
+    done: false,
+  };
 
   it("goes with whoever signs in, and leaves when they sign out", async () => {
     keepSitting(null, ["salmon"], begun as Sitting);
@@ -162,5 +171,28 @@ describe("a self-test's place (M8.7 S3)", () => {
     expect(readSitting(null, ["salmon"])).toBeNull();
     await signOutAfterSending("u-1");
     expect(readSitting("u-1", ["salmon"])).toBeNull();
+  });
+});
+
+describe("when a later /api/me fails", () => {
+  it("stays whoever was signed in: one failed refresh signs nobody out", async () => {
+    let broken = false;
+    answering({
+      "GET /api/me": () =>
+        broken
+          ? { status: 500, body: {} }
+          : { body: { ...(signedInAs("").body as object), evidence_seq: null } },
+    });
+    const store = await learnerStore();
+    await store.add([
+      { ...entryOf("k-mers", { kind: "known", source: "checks" }), owner: "u-1", sent: true },
+    ]);
+    const client = mounted();
+    await waitFor(() => expect(known()).toBe("k-mers"));
+    broken = true;
+    await client.refetchQueries({ queryKey: ["me"] });
+    expect(client.getQueryState(["me"])?.status).toBe("error");
+    await new Promise((settle) => setTimeout(settle, 100));
+    expect(known()).toBe("k-mers");
   });
 });

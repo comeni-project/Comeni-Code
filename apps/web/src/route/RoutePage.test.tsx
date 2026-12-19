@@ -353,6 +353,7 @@ describe("what comes next", () => {
   const begun = (done: boolean) =>
     keepSitting(null, ["salmon"], {
       v: 1,
+      at: "2026-12-19T10:00:00.000Z",
       seed: "1",
       length: 10,
       topics: ["tpm"],

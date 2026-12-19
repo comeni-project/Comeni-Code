@@ -30,18 +30,18 @@ function channel(): BroadcastChannel | null {
 
 type Me = ReturnType<typeof useMe>;
 
-/** Whoever is signed in now; undefined while /api/me is asked, or when it failed: an unanswered
- * question is not "signed out", which would drop an account's entries here (final review). */
+/** Whoever is signed in now; undefined while /api/me is asked, or when it never answered: an
+ * unanswered question is not "signed out", which would drop an account's entries here (final
+ * review). Once it has answered, a refresh that fails changes nobody (M8.7's review). */
 function ownerOf(me: Me): string | null | undefined {
-  if (me.isPending || me.isError) return undefined;
-  return me.data?.user?.public_id ?? null;
+  return me.data === undefined ? undefined : (me.data.user?.public_id ?? null);
 }
 
-/** Whose log a page reads: when /api/me failed, the signed-out one, so the page still works;
+/** Whose log a page reads: when /api/me never answered, the signed-out one, so the page still works;
  * only the reconciler waits for a real answer. */
 function useOwner(): string | null | undefined {
   const me = useMe();
-  return me.isError ? null : ownerOf(me);
+  return me.isLoadingError ? null : ownerOf(me);
 }
 
 export function useEvidence(): {

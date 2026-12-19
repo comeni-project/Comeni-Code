@@ -56,6 +56,9 @@ The same scope, log and seed give the same test. The seed also draws the varied 
   *Continue your test*. One unfinished test a route; starting another, from the
   ⋯ menu, replaces it.
 - It is kept per account and goes when the account signs out, as the log does (M8.2).
+- Two tabs on one test: the one left behind takes the other's place and records nothing.
+- At sign-in, a test begun signed out is kept unless the account has one to go on with: an unfinished
+  test over a finished one, then the later.
 - If the content changed meanwhile, a question that is gone is skipped.
 
 ### S4. Results
@@ -106,5 +109,8 @@ The same scope, log and seed give the same test. The seed also draws the varied 
 - In a browser: a test over what is known, one topic failed, and the route showing it again.
 
 ## Open, outside this part
+
+- **#549:** a *not yet* topic whose later topics are all known does not come back to the route, because the
+  weaver stops at a known topic. The operator decides how it does.
 
 - Whether an institution would want supervised, secret exams is a spec of its own (M4E.6).

@@ -25,6 +25,12 @@ import { TestStart } from "./TestStart";
 
 const NONE: string[] = [];
 
+/** Whether the test in storage is not the one this tab is at: another, or the same further on. */
+const moved = (stored: Sitting, here: Sitting): boolean =>
+  stored.seed !== here.seed ||
+  stored.done !== here.done ||
+  stored.answers.length > here.answers.length;
+
 function Test({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
   const { entries, known: logged, append, owner } = useEvidence();
   const [params, setParams] = useSearchParams();
@@ -43,6 +49,16 @@ function Test({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
     },
     [owner, goals],
   );
+
+  // A tab left open follows the one that is used.
+  useEffect(() => {
+    const follow = () => {
+      const stored = readSitting(owner, goals);
+      if (stored !== null) setHeld((here) => (here && moved(stored, here) ? stored : here));
+    };
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
+  }, [owner, goals]);
 
   // The questions are picked once the pools are here, then kept: the log grows as the test goes.
   const served = pools.data;
@@ -91,6 +107,13 @@ function Test({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
   function onAnswer(answer: Answer, event: Event, given: Given | null) {
     const [now] = left;
     if (now === undefined || sitting === null) return;
+    // Another tab may have gone on with this test, or begun another: take its place, and say
+    // nothing of an answer that is no longer asked for.
+    const stored = readSitting(owner, goals);
+    if (stored !== null && moved(stored, sitting)) {
+      setHeld(stored);
+      return;
+    }
     append(now.node, event);
     const one: Answered = { ...now, right: answer === "right", given };
     const next = { ...sitting, answers: [...sitting.answers, one] };
@@ -104,7 +127,16 @@ function Test({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
     const seed = fresh();
     ended.current = false;
     const covered = topics(stops, entries, length, seed);
-    keep({ v: 1, seed, length, topics: covered, picks: [], answers: [], done: false });
+    keep({
+      v: 1,
+      at: new Date().toISOString(),
+      seed,
+      length,
+      topics: covered,
+      picks: [],
+      answers: [],
+      done: false,
+    });
     const now = new URLSearchParams(params);
     now.delete("new");
     setParams(now, { replace: true });

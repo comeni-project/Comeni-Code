@@ -5,6 +5,7 @@ import type { Answered } from "./results";
 
 export interface Sitting {
   v: 1;
+  at: string; // when it was begun
   seed: string;
   length: number;
   topics: string[];
@@ -22,10 +23,13 @@ const keyOf = (owner: string | null, goals: readonly string[]) =>
   `${accountKey(owner)}${[...goals].sort().join(",")}`;
 
 function read(key: string): string | null {
+  // The tab holds a copy only when storage refused it, so it is the newer.
+  const here = tab.get(key);
+  if (here !== undefined) return here;
   try {
-    return window.localStorage.getItem(key) ?? tab.get(key) ?? null;
+    return window.localStorage.getItem(key);
   } catch {
-    return tab.get(key) ?? null;
+    return null;
   }
 }
 
@@ -34,6 +38,8 @@ function write(key: string, text: string) {
     window.localStorage.setItem(key, text);
     tab.delete(key);
   } catch {
+    // Blocked or full. What is there is older, and a reload must not go back to it.
+    drop(key);
     tab.set(key, text);
   }
 }
@@ -60,12 +66,13 @@ function keys(owner: string | null): string[] {
   return [...found].filter((key) => key.startsWith(accountKey(owner)));
 }
 
-export function readSitting(owner: string | null, goals: readonly string[]): Sitting | null {
+function parsed(key: string): Sitting | null {
   try {
-    const held = JSON.parse(read(keyOf(owner, goals)) ?? "null") as Partial<Sitting> | null;
+    const held = JSON.parse(read(key) ?? "null") as Partial<Sitting> | null;
     const whole =
       held?.v === 1 &&
       typeof held.seed === "string" &&
+      typeof held.at === "string" &&
       [held.topics, held.picks, held.answers].every(Array.isArray);
     return whole ? (held as Sitting) : null;
   } catch {
@@ -73,14 +80,23 @@ export function readSitting(owner: string | null, goals: readonly string[]): Sit
   }
 }
 
+export const readSitting = (owner: string | null, goals: readonly string[]): Sitting | null =>
+  parsed(keyOf(owner, goals));
+
 export const keepSitting = (owner: string | null, goals: readonly string[], sitting: Sitting) =>
   write(keyOf(owner, goals), JSON.stringify(sitting));
 
-/** What was begun signed out becomes the account's at sign-in, as its answers do. */
+/** Whether `one` is kept over `other`: an unfinished test over a finished, then the later. */
+const over = (one: Sitting, other: Sitting | null): boolean =>
+  other === null || (one.done === other.done ? one.at > other.at : other.done);
+
+/** What was begun signed out becomes the account's at sign-in, as its answers do, unless the
+ * account's own is the one to go on with. */
 export function adoptSittings(owner: string) {
   for (const key of keys(null)) {
-    const text = read(key);
-    if (text !== null) write(`${accountKey(owner)}${key.slice(accountKey(null).length)}`, text);
+    const theirs = `${accountKey(owner)}${key.slice(accountKey(null).length)}`;
+    const begun = parsed(key);
+    if (begun !== null && over(begun, parsed(theirs))) write(theirs, JSON.stringify(begun));
     drop(key);
   }
 }

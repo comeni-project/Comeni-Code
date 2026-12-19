@@ -3,7 +3,7 @@
 // Everything is in the URL — goal, known, the selected stop and the view — so a route, a stop and
 // a shortened map are each a link someone can send (M3P3.2).
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
@@ -107,15 +107,16 @@ function Actions({ route, urlKnown }: { route: RouteOut; urlKnown: string[] }) {
   const test = withRoute("/test", route.goals, urlKnown);
   const begun = readSitting(owner, route.goals);
   const unfinished = begun !== null && !begun.done;
-  // What is known has left the route, and is the first thing a test covers.
+  // What is known has left the route, and is the first thing a test covers. Its exam is not
+  // sent, so this may offer a test there is nothing for; the test page then says so (#539).
   const any = testable(route.stops).length > 0 || route.known.length > 0;
   const skip = skipHref(route, urlKnown);
   return (
     <>
       {(any || unfinished) && (
-        <a href={unfinished ? test : `${test}&new=1`} className={SECONDARY}>
+        <Link to={unfinished ? test : `${test}&new=1`} className={SECONDARY}>
           {unfinished ? "Continue your test" : "Test yourself"}
-        </a>
+        </Link>
       )}
       <MoreMenu
         links={[

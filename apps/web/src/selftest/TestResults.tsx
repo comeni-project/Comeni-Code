@@ -117,7 +117,7 @@ function Topic({
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={body}
+        aria-controls={open ? body : undefined}
         onClick={() => setOpen(!open)}
         className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left hover:bg-bg"
       >

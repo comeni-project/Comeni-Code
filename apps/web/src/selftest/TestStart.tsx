@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { StopOut } from "../api/schema";
 import { PRIMARY } from "../layout/buttons";
+import { useFocusHere } from "../layout/Failed";
 import { lengths, testable } from "./assemble";
 
 const shownTopics = (count: number) => `${count} ${count === 1 ? "topic" : "topics"}`;
@@ -22,8 +23,10 @@ export function TestStart({
     { name: "What I've done so far", stops: whole.filter((stop) => known.has(stop.id)) },
     { name: "The whole route", stops: whole },
   ].filter((scope) => scope.stops.length > 0);
-  const [chosen, setChosen] = useState(scopes[0]?.name);
+  // Until one is chosen, the first there is: the log may arrive after the page.
+  const [chosen, setChosen] = useState<string | null>(null);
   const [wanted, setWanted] = useState(0);
+  const here = useFocusHere<HTMLHeadingElement>();
   const scope = scopes.find((one) => one.name === chosen) ?? scopes[0];
   if (scope === undefined) return null;
   const offered = lengths(scope.stops);
@@ -36,7 +39,12 @@ export function TestStart({
         onStart(scope.stops, length);
       }}
     >
-      <h1 id="cover" className="text-[30px] font-semibold tracking-[-0.02em]">
+      <h1
+        ref={here}
+        tabIndex={-1}
+        id="cover"
+        className="text-[30px] font-semibold tracking-[-0.02em] outline-none"
+      >
         Test yourself
       </h1>
       <div role="radiogroup" aria-labelledby="cover" className="flex flex-col gap-2.5">

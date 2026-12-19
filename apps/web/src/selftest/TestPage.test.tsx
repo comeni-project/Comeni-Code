@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExamQuestionOut, RouteOut, StopOut, TopicPoolOut } from "../api/schema";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
+import { EvidenceSync } from "../learner/useEvidence";
 import { type Answer, answering, renderAt, SIGNED_OUT } from "../test-kit";
-import { readSitting } from "./sitting";
+import { keepSitting, readSitting, type Sitting } from "./sitting";
 import { TestPage } from "./TestPage";
 
 // Five topics of four questions, then the goal, with none. Asking for 10 covers all five.
@@ -65,7 +66,14 @@ const API = {
   "GET /api/routes?goal=goal": { body: ROUTE },
   "GET /api/exam": pools,
 };
-const at = (path: string) => renderAt(path, <Route path="/test" element={<TestPage />} />);
+// With the reconciler beside it, as App mounts it.
+const page = (
+  <>
+    <EvidenceSync />
+    <TestPage />
+  </>
+);
+const at = (path: string) => renderAt(path, <Route path="/test" element={page} />);
 const log = async () => (await learnerStore()).owned(null);
 const knows = async (...ids: string[]) =>
   (await learnerStore()).add(
@@ -292,5 +300,56 @@ describe("the results", () => {
     await asked();
     expect(readSitting(null, ["goal"])).toMatchObject({ done: false, answers: [] });
     expect(readSitting(null, ["goal"])?.topics[0]).toBe("c");
+  });
+});
+
+describe("from the final review", () => {
+  it("a tab left behind takes the other's place, and records nothing of its own", async () => {
+    answering(API);
+    at("/test?goal=goal");
+    await start();
+    await asked();
+    const begun = readSitting(null, ["goal"]) as Sitting;
+    const ahead: Sitting = {
+      ...begun,
+      answers: begun.picks.map((pick) => ({ ...pick, right: true, given: 0 })),
+      done: true,
+    };
+    keepSitting(null, ["goal"], ahead); // another tab finished it
+    await answer();
+    expect(await screen.findByText("5 solid")).toBeInTheDocument();
+    expect(await log()).toEqual([]);
+    expect(readSitting(null, ["goal"])?.answers).toHaveLength(10);
+  });
+
+  it("an idle tab follows the one that is used", async () => {
+    answering(API);
+    at("/test?goal=goal");
+    await start();
+    const first = await asked();
+    const begun = readSitting(null, ["goal"]) as Sitting;
+    const [one] = begun.picks;
+    if (!one) throw new Error("a test has questions");
+    keepSitting(null, ["goal"], { ...begun, answers: [{ ...one, right: true, given: 0 }] });
+    act(() => void window.dispatchEvent(new StorageEvent("storage")));
+    expect(await asked()).not.toBe(first);
+  });
+
+  it("chooses what is done so far when the log arrives after the page", async () => {
+    answering(API);
+    at("/test?goal=goal");
+    await screen.findByRole("radio", { name: /The whole route/ });
+    await knows("a", "b", "c");
+    act(() => new BroadcastChannel("code-learner").postMessage("changed"));
+    expect(await screen.findByRole("radio", { name: /done so far/ })).toBeChecked();
+  });
+
+  it("Test again puts the keyboard on the new start", async () => {
+    answering(API);
+    at("/test?goal=goal");
+    await start();
+    for (let n = 0; n < 10; n += 1) await answer();
+    await userEvent.click(await screen.findByRole("link", { name: "Test again" }));
+    expect(await screen.findByRole("heading", { name: "Test yourself" })).toHaveFocus();
   });
 });

@@ -238,6 +238,9 @@ known when its `try` checks are answered and its problem is solved.
 
 ### T7.1 Self-tests
 
+*Built in M8.7, whose spec (`2026-12-19-m8-7-self-tests-design.md`) is newer: results are a list and not a
+map, lengths are in questions, and there is no test of one line.*
+
 *Added 2026-09-17, after the operator asked for an exam system before freezing the design.*
 *Superseded in part on 2026-10-05 by the M4.2 spec (`archive/2026-10-05-m4-exam-pools-design.md`):
 a pool is `exam.yaml`, at least 4 questions and more is better (up to 40), and exam answers are
