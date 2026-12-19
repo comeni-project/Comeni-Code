@@ -2137,25 +2137,45 @@ function quality() {
 // ── L13 Exam — self-tests from node exam pools (tutor spec T7.1) ──
 // part: 'setup' (choose the scope and length) or 'test' (a test in progress).
 // ── L3 Home and L9 Your knowledge (M8.8) ────────────────────────
+// Home is the route: what is next, where it sits in the whole, and what else can start now.
 function returning(view) {
-  const bar = (n, of, w = 120) => `<span style="width:${w}px;height:6px;border-radius:3px;background:${c.border2};overflow:hidden;flex:none"><span style="display:block;width:${(100 * n) / of}%;height:6px;background:${c.ink}"></span></span>`;
-  const next = `<section style="${panel(c)};padding:30px 32px;display:flex;align-items:center;gap:24px">
-      <div style="flex:1;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;color:${c.ink2}">Learn Salmon</span><span style="font-size:32px;font-weight:600;letter-spacing:-.02em">k-mers</span><span style="display:flex;align-items:center;gap:12px;font-size:13.5px;color:${c.ink2}">${bar(6, 17)}6 of 17</span></div>
-      ${primary(c, 'Continue', '')}</section>`;
-  const route = (n, a, b, menu) => `<div style="position:relative;display:flex;align-items:center;gap:16px;padding:15px 20px;border-top:1px solid ${c.border};font-size:15px"><span style="flex:1;font-weight:500">${n}</span><span style="font-size:13.5px;color:${c.ink2}">${a === b ? 'done' : `${a} of ${b}`}</span><span style="color:${c.ink3};font-weight:700;letter-spacing:1px">⋯</span>${menu ? `<div style="position:absolute;right:14px;top:42px;${panel(c)};padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.14);z-index:2"><div style="padding:9px 14px;font-size:14px">Remove</div></div>` : ''}</div>`;
-  const field = `<div style="display:flex;align-items:center;gap:12px;height:54px;padding:0 8px 0 20px;border-radius:14px;border:1px solid ${c.border2};background:${c.surface}"><span style="flex:1;font-size:16px;color:${c.ink3}">Learn something new</span>${secondary(c, 'Build my route')}</div>`;
-  const tag = (s) => (s === 'shaky' ? amberTag('shaky') : s ? greyTag('solid') : '');
-  const topic = (n, s) => `<div style="display:flex;align-items:center;padding:13px 20px;border-top:1px solid ${c.border};font-size:15px"><span style="flex:1">${n}</span>${tag(s)}</div>`;
-  const group = (n, rows) => `<section style="display:flex;flex-direction:column;gap:10px"><span style="font-size:14px;font-weight:600">${n}</span><div style="${panel(c)};overflow:hidden"><div style="margin-top:-1px">${rows.map((r) => topic(...r)).join('')}</div></div></section>`;
-  const home = `${next}
-    <div style="${panel(c)}"><div style="margin-top:-1px">${route('What TPM measures', 3, 8, view === 'menu')}${route('de Bruijn graphs', 6, 6)}</div></div>
-    ${field}
-    <span style="font-size:14px;color:${c.sel};font-weight:500">What you know · 9 topics</span>`;
-  const knows = `${h1('What you know', 32)}
-    ${group('Molecular biology', [['DNA and genes', 'solid'], ['Gene expression', 'solid'], ['Splicing']])}
-    ${group('Sequence analysis', [['k-mers', 'shaky'], ['Sequence alignment and scores']])}
-    ${group('Statistics', [['Probability', 'solid'], ['Likelihood']])}`;
-  return page(1440, view === 'knows' ? 960 : 800, `${learnBar()}<main style="flex:1;display:flex;justify-content:center;padding:56px 24px 0"><div style="width:720px;display:flex;flex-direction:column;gap:24px">${view === 'knows' ? knows : home}</div></main>`);
+  const seg17 = (n, of) => `<div style="display:flex;gap:3px">${Array.from({ length: of }, (_, i) => `<span style="flex:1;height:5px;border-radius:2px;background:${i < n ? c.ink : c.border2}"></span>`).join('')}</div>`;
+  const tab = (n, a, of, on) => `<div style="display:flex;flex-direction:column;gap:7px;width:196px;padding:11px 14px;border-radius:11px;${on ? `background:${c.surface};border:1.5px solid ${c.ink}` : `border:1px solid ${c.border2}`}"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}</span><span style="color:${c.ink3};flex:none">${a}/${of}</span></div>${seg17(a, of)}</div>`;
+  const tabs = `<div style="display:flex;align-items:center;gap:10px">${view === 'map' ? tab('Salmon', 6, 13, true) : tab('Salmon', 7, 17, true)}${tab('What TPM measures', 3, 8)}${tab('de Bruijn graphs', 6, 6)}<div style="display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-radius:11px;border:1px dashed ${c.border2};font-size:13.5px;font-weight:500;color:${c.ink2}">+ New route</div></div>`;
+  const step = (n, meta) => `<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid ${c.border}">${dot('next')}<span style="flex:1;font-size:14.5px;font-weight:500">${n}</span><span style="font-size:12.5px;color:${c.ink3}">${meta}</span></div>`;
+  const subject = (n, a, of, w) => `<div style="display:flex;align-items:center;gap:12px;padding:9px 0;font-size:13.5px"><span style="flex:1">${n}</span><span style="width:86px">${seg17(a, of)}</span><span style="width:30px;text-align:right;color:${c.ink3};font-size:12.5px">${a}/${of}</span>${w ? '' : ''}</div>`;
+  const rail = `<aside style="display:flex;flex-direction:column;gap:16px">
+      ${card(`<span style="font-size:15px;font-weight:600">Also ready</span><div>${step('Sequence alignment', '15 min')}${step('Expectation–maximisation', '20 min')}${step('Reference transcriptome', '10 min')}</div>`)}
+      ${card(`<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:15px;font-weight:600">What you know</span><span style="font-size:13px;font-weight:500;color:${c.sel}">All 11 topics</span></div><div>${subject('Molecular biology', 4, 5)}${subject('Sequencing', 3, 4)}${subject('Sequence analysis', 2, 6)}${subject('Statistics', 2, 7)}</div><div style="display:flex;padding-top:2px">${secondary(c, 'Test yourself')}</div>`)}
+    </aside>`;
+  const upNext = `<section style="${panel(c)};padding:24px 28px;display:flex;align-items:center;gap:28px;border:1.5px solid ${c.sel}">
+      <div style="flex:1;display:flex;flex-direction:column;gap:7px"><span style="font-size:13px;font-weight:600;color:${c.sel}">Up next</span><span style="font-size:27px;font-weight:600;letter-spacing:-.02em">k-mers</span><span style="font-size:15px;line-height:1.5;color:${c.ink2};max-width:62ch">The k-mers of a sequence are all its substrings of length k, and they let a computer find shared sequence by looking words up.</span><span style="font-size:13px;color:${c.ink3}">10 min · 2 questions · unlocks de Bruijn graphs</span></div>
+      ${primary(c, 'Continue', ic.arrow)}</section>`;
+  // The board's map, with only the states Home has: known, ready, later.
+  const settledMap = routeMetro()
+    .replaceAll('>settled<', '><').replaceAll('>review due<', '><').replaceAll('in progress · 2 of 5', 'ready · 10 min')
+    .replaceAll(`fill:${c.measSoft};stroke:${c.measBar}`, `fill:${c.settled};stroke:${c.settled}`);
+  const map = `<section style="${panel(c)};display:flex;flex-direction:column"><div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px 0"><span style="font-size:15px;font-weight:600">Your route to Salmon</span><span style="font-size:13px;color:${c.ink2}">about 2 h 20 min left</span></div><div style="padding:6px 18px 12px">${settledMap}</div></section>`;
+  // B: the same route as an outline, every topic in view.
+  const row = (n, st, min) => `<div style="display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:9px;${st === 'now' ? `background:${c.selSoft};border:1.5px solid ${c.sel}` : 'border:1.5px solid transparent'}">${st === 'known' ? `<span style="width:20px;height:20px;border-radius:50%;background:${c.settled};display:flex;align-items:center;justify-content:center;flex:none">${ic.check(c.surface)}</span>` : `<span style="width:20px;height:20px;border-radius:50%;flex:none;border:2px ${st === 'later' ? `dashed ${c.border2}` : `solid ${c.sel}`}"></span>`}<span style="flex:1;font-size:14px;${st === 'known' || st === 'later' ? `color:${c.ink3}` : `font-weight:600`}">${n}</span>${st === 'now' ? `<span style="font-size:12.5px;font-weight:600;color:${c.sel}">Up next</span>` : st === 'ready' ? `<span style="font-size:12.5px;color:${c.sel}">ready</span>` : ''}<span style="font-size:12px;color:${c.ink3};width:42px;text-align:right">${st === 'known' ? '' : `${min} min`}</span></div>`;
+  const unit = (n, a, of, rows) => `<section style="${panel(c)};padding:16px 14px 12px;display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 12px 8px"><span style="font-size:15px;font-weight:600">${n}</span><span style="font-size:12.5px;color:${c.ink3}">${a}/${of}</span></div>${rows.map((r) => row(...r)).join('')}</section>`;
+  const outline = `<div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px;align-items:start">
+      <div style="display:flex;flex-direction:column;gap:16px">${unit('Molecular biology', 4, 4, [['DNA and genes', 'known'], ['Gene expression', 'known'], ['Splicing', 'known'], ['Transcripts and isoforms', 'known']])}${unit('Sequence analysis', 0, 4, [['k-mers', 'now', 8], ['Sequence alignment', 'ready', 12], ['Mapping reads', 'later', 12], ['Reads in several places', 'later', 10]])}</div>
+      <div style="display:flex;flex-direction:column;gap:16px">${unit('Sequencing', 2, 3, [['Short-read sequencing', 'known'], ['FASTQ and quality scores', 'known'], ['RNA-seq libraries', 'ready', 12]])}${unit('Statistics', 1, 4, [['Probability', 'known'], ['Likelihood', 'ready', 10], ['Mixture models', 'later', 12], ['The EM algorithm', 'later', 15]])}${unit('Your goal', 0, 2, [['What TPM measures', 'later', 10], ['Salmon', 'later', 15]])}</div></div>`;
+  const railB = `<aside style="display:flex;flex-direction:column;gap:16px">
+      <section style="${panel(c)};padding:22px;display:flex;flex-direction:column;gap:10px;border:1.5px solid ${c.sel}"><span style="font-size:13px;font-weight:600;color:${c.sel}">Up next</span><span style="font-size:24px;font-weight:600;letter-spacing:-.02em">k-mers</span><span style="font-size:14px;line-height:1.5;color:${c.ink2}">The k-mers of a sequence are all its substrings of length k, and they let a computer find shared sequence by looking words up.</span><span style="font-size:13px;color:${c.ink3}">8 min · 2 questions · unlocks 2 topics</span><div style="display:flex;padding-top:4px">${primary(c, 'Continue', ic.arrow)}</div></section>
+      ${card(`<span style="font-size:15px;font-weight:600">7 of 17 known</span>${seg17(7, 17)}<span style="font-size:13px;color:${c.ink2}">about 1 h 46 min left</span><div style="display:flex;gap:8px;padding-top:4px">${secondary(c, 'Test yourself')}${secondary(c, 'Map')}</div>`)}
+    </aside>`;
+  // What you know: every subject in view at once.
+  const kn = (n, s) => `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid ${c.border};font-size:14px"><span style="flex:1">${n}</span>${s === 'shaky' ? amberTag('shaky') : s ? greyTag('solid') : ''}</div>`;
+  const ks = (n, a, of, rows) => `<section style="${panel(c)};padding:18px 20px 10px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15.5px;font-weight:600">${n}</span><span style="font-size:12.5px;color:${c.ink3}">${a} of ${of}</span></div>${seg17(a, of)}<div>${rows.map((r) => kn(...r)).join('')}</div></section>`;
+  const knows = `<div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;align-items:baseline;gap:14px">${h1('What you know', 32)}<span style="font-size:15px;color:${c.ink2}">11 topics</span></div>${secondary(c, 'Test yourself')}</div>
+    <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:18px;align-items:start">
+      ${ks('Molecular biology', 4, 4, [['DNA and genes', 'solid'], ['Gene expression', 'solid'], ['Splicing'], ['Transcripts and isoforms', 'solid']])}
+      ${ks('Sequencing', 3, 4, [['Short-read sequencing'], ['FASTQ and quality scores', 'solid'], ['RNA-seq libraries']])}
+      <div style="display:flex;flex-direction:column;gap:18px">${ks('Sequence analysis', 2, 7, [['k-mers', 'shaky'], ['Sequence alignment']])}${ks('Statistics', 2, 6, [['Probability', 'solid'], ['Likelihood']])}</div></div>`;
+  const body = view === 'knows' ? knows : `${tabs}<div style="display:grid;grid-template-columns:minmax(0, 1fr) 340px;gap:18px">${view === 'map' ? `<div style="display:flex;flex-direction:column;gap:18px;min-width:0">${upNext}${map}</div>${rail}` : `${outline}${railB}`}</div>`;
+  return page(1440, view === 'knows' ? 640 : 900, `${learnBar()}<main style="flex:1;display:flex;justify-content:center;padding:24px 36px 0"><div style="width:1280px;display:flex;flex-direction:column;gap:18px">${body}</div></main>`);
 }
 
 // ── L13 Self-tests (M8.7) ───────────────────────────────────────
@@ -3245,10 +3265,10 @@ function aiUsageM5() {
 // ── write everything ────────────────────────────────────────────
 const LEARN = [
   ['Start', 'L1 · Start — what do you want to learn?', start(), 1440, 1300, 'Reached from: first visit, “Learn something new”, “Ask for a goal”, a search with no match.\nLeads to: placement, or the route.\nTargets are suggested and confirmed by the learner; the route is computed from what each page needs.'],
-  ['Main', 'L3 · Home — carry on', returning('home'), 1440, 800, 'M8.8. “/”, once a route has been opened; before that it is Start.\nOne thing first: the next topic on the route last opened. Then the other routes, and a way to begin a new one.'],
-  ['HomeMenu', 'L3 · Home — a route’s menu', returning('menu'), 1440, 800, 'M8.8. Removing a route forgets the route and never what was learned.'],
-  ['Knowledge', 'L9 · What you know', returning('knows'), 1440, 960, 'M8.8. Reached from Home and the account menu.\nEvery topic known, by subject, with what the last self-test showed. A topic opens its page.'],
-  ['HomeDark', 'L3 · Home — dark', inDark(() => returning('home')), 1440, 800, 'The same page in the dark tokens.'],
+  ['Main', 'L3 · Home, A — the map leads', returning('map'), 1440, 900, 'M8.8, direction A. “/” once a route has been opened.\nRoutes as tabs. What is next, then the whole route as the map, done stops filled. Beside it: what else can start now, and what you know by subject.'],
+  ['HomeOutline', 'L3 · Home, B — the outline leads', returning('outline'), 1440, 900, 'M8.8, direction B. The same route as a course outline: every topic in view, by subject, with what is done, next, ready and later. The map is one click away.'],
+  ['Knowledge', 'L9 · What you know', returning('knows'), 1440, 640, 'M8.8. Every subject in view, with what the last self-test showed.'],
+  ['HomeDark', 'L3 · Home, B — dark', inDark(() => returning('outline')), 1440, 900, 'The same page in the dark tokens.'],
   ['PlacementStart', 'L2 · Placement — what do you already know?', placement('start'), 1440, 800, 'M8.3. Reached from: “Skip what I know” on Start and Route.\nOne choice, named by topics on this route. It decides which questions come first, and drops nothing.'],
   ['Placement', 'L2 · Placement — a question', placement(), 1440, 800, 'M8.3. Two right answers drop a topic; two wrong, or “I don’t know”, keep it. The bar is how much of the route is settled. The stops are in the menu.'],
   ['PlacementMenu', 'L2 · Placement — the stops menu', placement('menu'), 1440, 800, 'M8.3. Checked: shown known. Struck with no check: only a known topic needed it.'],

@@ -1,7 +1,9 @@
 # M8.8 — Home (L3) and What you know (L9)
 
-Part of M8 (#523, this part #531). **Status: proposed, waiting for the operator.** The calls that
-are the operator's to overturn are marked *my call*.
+Part of M8 (#523, this part #531). **Status: H2 and H3 are being redrawn.** The operator
+refused the first Home (2026-12-19): it wasted the page and showed nothing of the route. Two directions are
+on the boards, from [the research](../../notes/research/2026-12-19-learner-home-pages.md); this spec follows
+the one chosen.
 
 ## Why
 
