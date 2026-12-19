@@ -86,8 +86,8 @@ def test_a_pool_with_a_varied_question_writes_back_byte_for_byte() -> None:
             "CS0826:7 the variants of count-kmers are a kit and its params",
         ),
         (
-            "{{k}}-mers does",
-            "{{size}}-mers does",
+            "bases hold?",
+            "bases of {{size}} hold?",
             "CS0827:5 {{size}} is not a value of kmer-count (k, length)",
         ),
         (
@@ -112,6 +112,34 @@ def test_what_is_wrong_is_refused_by_name(before: str, after: str, said: str) ->
     questions, found = read(COUNT.replace(before, after))
     assert (questions, found) == ((), [said])
     assert diagnostic(said.split(":")[0]).refuses
+
+
+@pytest.mark.parametrize(
+    ("stem", "said"),
+    [
+        ("How many 3-mers in 8 bases?", ["{{length}}", "{{k}}"]),
+        ("How many {{k}}-mers in 8 bases?", ["{{length}}"]),
+    ],
+)
+def test_a_stem_that_never_says_what_was_drawn_is_refused(stem: str, said: list[str]) -> None:
+    """The final review's first finding: asked the same at every seed, answered differently."""
+    written = "How many {{k}}-mers does a read of {{length}} bases hold?"
+    assert read(COUNT.replace(written, stem)) == (
+        (),
+        [f"CS0827:5 the stem of count-kmers never says {slot}" for slot in said],
+    )
+
+
+def test_a_slot_left_in_a_written_question_is_a_warning() -> None:
+    plain = COUNT[: COUNT.index("    variants")] + "    answer: 3\n    rationale: So.\n"
+    (question,), said = read(plain)
+    assert isinstance(question.answer, NumberAnswer)
+    assert said == [
+        "CS0831:5 count-kmers says {{k}} and does not vary: a learner reads it as written",
+        "CS0831:5 count-kmers says {{length}} and does not vary: a learner reads it as written",
+    ]
+    assert not diagnostic("CS0831").refuses
+    assert read(plain.replace("{{k}}", "{{x}}").replace("{{length}}", "9"))[1] == []
 
 
 def test_ranges_too_narrow_to_vary_are_refused() -> None:
@@ -149,9 +177,11 @@ def test_tex_is_left_alone_and_a_slot_inside_it_is_filled() -> None:
 
 
 def test_braces_mean_nothing_without_variants() -> None:
-    plain = COUNT[: COUNT.index("    variants")] + "    answer: 3\n    rationale: So {{answer}}.\n"
-    question = only(plain)
-    assert "{{k}}" in question.stem
+    stem = "Why is $x_{{y}}$ written so?"
+    written = "How many {{k}}-mers does a read of {{length}} bases hold?"
+    plain = COUNT[: COUNT.index("    variants")] + "    answer: 3\n    rationale: So.\n"
+    question = only(plain.replace(written, stem))
+    assert stem in question.stem
     assert draw(question, 4).question is question
     assert draw(question, 4).figures == ()
 

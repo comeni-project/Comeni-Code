@@ -32,7 +32,7 @@ export const theKey = (q: ReviewQuestionOut) =>
         : `${q.value ?? ""}${q.unit ? ` ${q.unit}` : ""}${q.tolerance ? ` (± ${q.tolerance})` : ""}`;
 
 /** `kmer-count · length 8–20 · k 3–6`: what a varied question is drawn by (M8.6 spec, V6). */
-const drawnBy = ({ kit, params }: NonNullable<ReviewQuestionOut["variants"]>) =>
+export const drawnBy = ({ kit, params }: NonNullable<ReviewQuestionOut["variants"]>) =>
   [
     kit,
     ...Object.entries(params).map(
@@ -42,11 +42,14 @@ const drawnBy = ({ kit, params }: NonNullable<ReviewQuestionOut["variants"]>) =>
 
 export function ReviewQuestion({
   draftId,
+  revision,
   question,
   figures = [],
   changed = false,
 }: {
   draftId: string;
+  /** The submitted one, so a draft sent again is drawn again. */
+  revision: number;
   question: ReviewQuestionOut;
   /** The figures the question shows: a try question's, or those its stem places (M6FG.5). */
   figures?: FigureOut[];
@@ -99,7 +102,7 @@ export function ReviewQuestion({
           {question.variants && (
             <>
               <p className="font-mono text-[12px] text-ink-3">{drawnBy(question.variants)}</p>
-              <DrawnQuestion draftId={draftId} id={question.id} revision={0} first={1} />
+              <DrawnQuestion draftId={draftId} id={question.id} revision={revision} first={1} />
             </>
           )}
         </div>

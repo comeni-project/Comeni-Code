@@ -27,7 +27,7 @@ from code_schema.questions import (
     repeated,
 )
 from code_schema.records import Entry, Field
-from code_schema.variants import VARIANTS, read_varied
+from code_schema.variants import VARIANTS, flag_slots, read_varied
 from code_schema.yaml_lines import load_mapping
 
 if TYPE_CHECKING:
@@ -208,6 +208,8 @@ def parse_exam(
             if VARIANTS in written
             else read_answer(entry, name, kind, field, rules=_OPTIONS)
         )
+        if VARIANTS not in written:
+            flag_slots(entry, name)
         rationale = read_rationale(entry, name)
         if isinstance(answer, FigureAnswer) and stem is not None:
             answer = _stem_figure(entry, name, stem, file=file)

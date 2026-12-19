@@ -30,6 +30,7 @@ KIT = QuestionKit(
     kind="number",
     about="A read's length and k; the answer is how many k-mers the read holds.",
     slots=("length", "k"),
+    needs=("length", "k"),
     schema=schema_of(NAME),
     example={"length": [8, 20], "k": [3, 6]},
     rules=rules,

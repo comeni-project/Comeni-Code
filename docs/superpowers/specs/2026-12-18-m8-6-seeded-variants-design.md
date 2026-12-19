@@ -38,7 +38,9 @@ options. `code-problems` already works this way for problems, with its own seede
 ```
 
 - **The author owns the words, the kit owns the values.** `{{name}}` is replaced by a value the kit
-  declares, and nothing else is evaluated. A name the kit does not declare is refused.
+  declares, and nothing else is evaluated. A name the kit does not declare is refused,
+  and so is a stem that leaves out a value its answer depends on: every seed would ask the same
+  question and expect a different answer.
 - With `variants`, writing `answer`, `options`, `steps`, `unit` or `tolerance` is refused: the kit
   gives them.
 - *Formulas in the YAML* (`answer: length - k + 1`) were rejected. That is a language to write,
@@ -67,7 +69,8 @@ For seeds 0–19, at validation:
 - at least 12 of the 20 variants differ. (A problem asks for 18; a small question draws from few
   values, and 20 draws from 50 repeat a few by chance.)
 
-A failure names its seed and refuses the content, as a problem's does. New codes follow CS0825.
+A failure names its seed and refuses the content, as a problem's does. New codes follow CS0825. One is
+a warning, CS0831: a question that stopped varying still names a kit's value.
 
 ### V4. The server draws, the browser asks
 

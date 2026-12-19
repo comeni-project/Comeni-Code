@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExamPoolOut, ExamQuestionOut, RouteOut, StopOut } from "../api/schema";
+import { OPTIONS } from "../figures/answer/answers.fixture";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
 import { answering, holding, renderAt, SIGNED_OUT } from "../test-kit";
@@ -392,6 +393,48 @@ describe("a seed for the sitting (M8.6)", () => {
     expect(seeds.length).toBeGreaterThan(2); // a and b, each asked again
     expect(new Set(seeds).size).toBe(1);
     expect(seeds[0]).toMatch(/^\d{1,20}$/);
+  });
+});
+
+describe("a pool that changes while it is read (M8.6)", () => {
+  it("keeps the graphs with the question they were asked with", async () => {
+    const [first, second] = OPTIONS;
+    if (!first || !second) throw new Error("the fixture holds four graphs");
+    const graphs = (figure: typeof first): ExamPoolOut => ({
+      questions: [
+        {
+          ...question("b1"),
+          options: [
+            { text: "", right: true, misconception: null, figure: "b1--1" },
+            { text: "", right: false, misconception: null, figure: "b1--2" },
+          ],
+        },
+        ...pool("b").questions.slice(1),
+      ],
+      figures: [
+        { ...figure, stem: "b1--1" },
+        { ...second, stem: "b1--2", alt: "the other graph" },
+      ],
+      images: [],
+    });
+    let served = { ...first, alt: "the graph as asked" };
+    answering({ ...API, "GET /api/nodes/b/exam": () => ({ body: graphs(served) }) });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/placement?goal=goal&level=foundations"]}>
+          <PlacementPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("button", { name: "the graph as asked" });
+    served = { ...first, alt: "a graph drawn since" };
+    await act(async () => {
+      await client.refetchQueries();
+      await new Promise((drawn) => setTimeout(drawn, 50));
+    });
+    expect(screen.getByRole("button", { name: "the graph as asked" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "a graph drawn since" })).toBeNull();
   });
 });
 

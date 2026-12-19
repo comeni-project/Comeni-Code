@@ -1,15 +1,18 @@
 """A question that varies, in Studio (M8.6 spec, V6): saved, drawn for the preview, answered in
 review, and kept by an AI redraft. Needs Compose's Postgres."""
 
+import json
 from pathlib import Path
 from typing import Any
 
 import pytest
+from code_problems import QUESTION_KITS
 from django.test import Client
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.studio import drafts, review
+from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import apply_candidate, payload
 from code_api.studio.ai_schemas import DraftingError
 
@@ -161,3 +164,45 @@ def test_a_written_question_reads_to_a_model_as_before(ada: User) -> None:
     node, _ = drafts.node_of(drafts.open_existing("tpm", by=ada))
     assert node is not None
     assert "variants" not in payload(node, "exam/tpm-sums-to")
+
+
+def test_a_review_reads_when_the_landed_question_s_kit_is_gone(
+    ada: User, grace: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The draft that stops using a retired kit is the one that must be reviewable."""
+    client = signed_in(ada)
+    draft = opened(client, "de-bruijn-graphs")
+    written = varied(id="kmers-of-a-read", variants=None, answer=6, rationale="8 − 3 + 1 = 6.")
+    written["stem"] = [{"kind": "text", "markdown": "How many 3-mers in 8 bases?\n"}]
+    saved = client.put(
+        f"/api/studio/drafts/{draft}/exam/kmers-of-a-read",
+        {"revision": 1, "question": written},
+        content_type="application/json",
+    )
+    assert saved.status_code == 200, saved.content
+    kits = {name: kit for name, kit in QUESTION_KITS.items() if name != "kmer-count"}
+    monkeypatch.setattr("code_schema.variants.QUESTION_KITS", kits)
+    submitted = client.post(
+        f"/api/studio/drafts/{draft}/submit", {"revision": 2}, content_type="application/json"
+    )
+    assert submitted.status_code == 200, submitted.content
+    sheet = signed_in(grace).get(f"/api/studio/drafts/{draft}/review")
+    assert sheet.status_code == 200, sheet.content
+    item = next(i for i in sheet.json()["items"] if i["key"] == "exam/kmers-of-a-read")
+    assert item["change"] == "changed"
+    assert item["before"]["question"] is None
+    assert item["question"]["ask"] == written["title"]
+
+
+def test_a_model_is_told_how_a_varied_question_reads(ada: User) -> None:
+    node, _ = drafts.node_of(drafts.open_existing("de-bruijn-graphs", by=ada))
+    assert node is not None
+
+    def asked(target: str) -> dict[str, Any]:
+        sent = build_messages(
+            "draft-block@1", node, target, "Reword it", [], [], payload(node, target)
+        )
+        return dict(json.loads(sent[1]["content"]))
+
+    assert "{{k}}" in asked("exam/kmers-of-a-read")["varies"]
+    assert "varies" not in asked("exam/error-bubble")

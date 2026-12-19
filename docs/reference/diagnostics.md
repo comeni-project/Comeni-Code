@@ -1358,11 +1358,11 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** A varied question's values and answer are drawn by a kit from a seed (M8.6 spec, V1), so an answer written beside it would be a second one.
 
-#### CS0827 — a varied question names a value its kit does not draw
+#### CS0827 — a varied question names a value its kit does not draw, or leaves out one it needs
 
 *Refuses.*
 
-**Fix.** Use one of the values the message lists, as `{{name}}`. `{{answer}}` belongs in the rationale.
+**Fix.** Use one of the values the message lists, as `{{name}}`. `{{answer}}` belongs in the rationale. Say in the stem every value the message says it never does.
 
 **Why.** `{{name}}` is replaced by a value the kit draws and nothing is evaluated (M8.6 spec, V1). A name it does not draw would be shown to the learner as written.
 
@@ -1389,6 +1389,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Widen the ranges in the params.
 
 **Why.** Of 20 seeds at least 12 must give different questions, or a second try repeats the first (M8.6 spec, V3).
+
+#### CS0831 — a question that does not vary names a kit's value in double braces
+
+*Warns; never blocks.*
+
+**Fix.** Write the value out, or give the question `variants:` again.
+
+**Why.** `{{name}}` is replaced only in a question a kit draws (M8.6 spec, V1); in any other a learner reads the braces. It is what is left when an author stops varying a question.
 
 ### CS0900–CS0999 · images
 

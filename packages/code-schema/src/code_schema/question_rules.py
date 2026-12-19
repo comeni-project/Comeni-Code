@@ -40,6 +40,7 @@ QUESTION_RULES = (
     ),
     Rule("Level within one step of the node's", _EVERY, frozenset({"CS0814"})),
     Rule("No hints", _EVERY, frozenset({"CS0807"})),
+    Rule("No value left in double braces", _EVERY, frozenset({"CS0831"})),
     Rule("A rationale", _EVERY, frozenset({"CS0320"})),
     Rule(
         "One right option of three to five",

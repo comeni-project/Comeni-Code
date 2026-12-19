@@ -37,6 +37,7 @@ class QuestionKit:
     kind: str  # the kind of question it answers: number, sequence or choice
     about: str  # one line, for the builder
     slots: tuple[str, ...]
+    needs: tuple[str, ...]  # the slots a stem must say, or every seed would ask the same
     schema: Mapping[str, object]
     example: Mapping[str, object]  # params a new question starts from, which pass the self-test
     rules: Callable[[Params], list[tuple[str, str]]]  # (path, message) beyond the schema

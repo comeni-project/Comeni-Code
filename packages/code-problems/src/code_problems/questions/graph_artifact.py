@@ -133,8 +133,10 @@ def proves(params: Params, drawn: Draw) -> str | None:
 KIT = QuestionKit(
     name=NAME,
     kind="choice",
-    about="Four graphs: an error mid-read, an error near an end, no error, and a repeat.",
+    about="Four graphs: an error mid-read (bubble), an error near an end (tip), no error (clean), "
+    "and a repeat, which holds no error either.",
     slots=("k",),
+    needs=(),  # its graphs are the options, drawn whatever the stem says
     schema=schema_of(NAME),
     example={"asks": "bubble", "k": 3, "length": [7, 10]},
     rules=rules,

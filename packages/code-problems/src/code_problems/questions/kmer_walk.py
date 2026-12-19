@@ -43,6 +43,7 @@ KIT = QuestionKit(
     kind="sequence",
     about="A walk of k-mers; the answer is the sequence it spells.",
     slots=("walk", "k"),
+    needs=("walk",),
     schema=schema_of(NAME),
     example={"k": 3, "steps": [3, 5]},
     rules=lambda params: span_rules(params, "steps"),

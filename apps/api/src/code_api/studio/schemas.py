@@ -1,6 +1,7 @@
 """What the Studio drafts API answers (M4.4 spec, M4W.4). Studio sees everything about a node,
 answers and the exam pool included: it is the team's, behind `studio(min_role)`."""
 
+import logging
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal, cast
@@ -56,6 +57,8 @@ from code_schema import (
 )
 from code_schema.blocks import ProblemBlock
 from code_schema.problem_file import ProblemFile
+
+log = logging.getLogger(__name__)
 
 
 class LinkOut(Schema):
@@ -689,7 +692,11 @@ def _content(key: Key, given: object | None) -> ReviewContentOut:
     """`given` is the reviewer's answer to the current question: the before's key shows only once
     there is one (M4RS.2)."""
     content = key.content
-    asked = question_of(key)
+    try:
+        asked = question_of(key)
+    except Exception:  # noqa: BLE001 — a landed question whose kit is gone; the review still reads
+        log.exception("the question %s cannot be drawn", key.key)
+        asked = None
     block = None
     if isinstance(content, Text | Callout | SequenceBlock | Math | Example | Figure):
         block = _block_out(content)

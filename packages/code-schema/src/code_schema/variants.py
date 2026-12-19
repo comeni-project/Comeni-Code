@@ -104,6 +104,24 @@ def _slots(entry: Entry, name: str, kit: QuestionKit) -> None:
                 known = ", ".join(sorted(kit.slots))
                 said = f"{{{{{slot}}}}} is not a value of {kit.name} ({known})"
             entry.problem("CS0827", said, key=key)
+    stem = str(entry.mapping.get("stem", ""))
+    for slot in kit.needs:
+        if f"{{{{{slot}}}}}" not in stem:
+            said = f"the stem of {name} never says {{{{{slot}}}}}"
+            entry.problem("CS0827", said, key="stem")
+
+
+def flag_slots(entry: Entry, name: str) -> None:
+    """A warning for a kit's value named by a question that does not vary: what is left when its
+    author writes the answer instead, and what a learner would read."""
+    known = {ANSWER} | {slot for kit in QUESTION_KITS.values() for slot in kit.slots}
+    for key in ("stem", "rationale"):
+        for slot in dict.fromkeys(_SLOT.findall(str(entry.mapping.get(key, "")))):
+            if slot in known:
+                said = (
+                    f"{name} says {{{{{slot}}}}} and does not vary: a learner reads it as written"
+                )
+                entry.flag("CS0831", said, key=key)
 
 
 def _told(kit: QuestionKit) -> bool:

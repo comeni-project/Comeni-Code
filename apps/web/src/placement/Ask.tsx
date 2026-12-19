@@ -12,7 +12,7 @@ import type { Answer } from "./next";
 
 export function Ask({
   stop,
-  pool,
+  pool: served,
   asked,
   entries,
   onAnswer,
@@ -27,7 +27,8 @@ export function Ask({
   /** The pool holds no question left to ask: the content changed under the route. */
   onNone: () => void;
 }) {
-  // Picked once: the log may grow while the question is read.
+  // Kept as asked: the log may grow, and the pool change, while the question is read.
+  const [pool] = useState(served);
   const [question] = useState(() =>
     pick(
       pool.questions.filter(({ id }) => !asked.has(id)),
