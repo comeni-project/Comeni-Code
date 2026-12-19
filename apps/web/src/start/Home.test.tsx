@@ -90,4 +90,42 @@ describe("/", () => {
     send({ entries: [opened("salmon", 1)], next: null });
     expect((await where()).textContent).toBe("/route?goal=salmon");
   });
+
+  it("settles when /api/me fails, asking no more than it must (review)", async () => {
+    await held(opened("salmon", 1));
+    const fake = answering({ ...API, "GET /api/me": { status: 503, body: {} } });
+    at("/");
+    expect((await where()).textContent).toBe("/route?goal=salmon");
+    expect(fake.mock.calls.length).toBeLessThan(10);
+  });
+
+  it("is Start for someone new when /api/me fails", async () => {
+    const fake = answering({ ...API, "GET /api/me": { status: 503, body: {} } });
+    at("/");
+    expect(await screen.findByRole("heading", { name: START })).toBeInTheDocument();
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(screen.getByRole("heading", { name: START })).toBeInTheDocument();
+    expect(fake.mock.calls.length).toBeLessThan(10);
+  });
+
+  it("goes on with this browser's log when the sync throws", async () => {
+    await held(opened("salmon", 1));
+    const broken = vi
+      .spyOn(await learnerStore(), "dropSent")
+      .mockRejectedValue(new Error("disk full"));
+    answering(API);
+    at("/");
+    expect((await where()).textContent).toBe("/route?goal=salmon");
+    broken.mockRestore();
+  });
+
+  it("does not wait for ever on an account that never answers", async () => {
+    await held(opened("salmon", 1));
+    const { "GET /api/me": _, ...rest } = API;
+    answering(rest);
+    at("/");
+    expect(
+      await screen.findByRole("heading", { name: START }, { timeout: 4500 }),
+    ).toBeInTheDocument();
+  });
 });

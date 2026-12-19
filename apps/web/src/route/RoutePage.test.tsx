@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouteOut } from "../api/schema";
 import { type Event, entryOf } from "../learner/log";
+import { routesOf } from "../learner/routes";
 import { learnerStore } from "../learner/shared";
 import { EvidenceSync } from "../learner/useEvidence";
 import { keepSitting } from "../selftest/sitting";
@@ -157,7 +158,7 @@ describe("up next", () => {
     await told(...all.map((id): [string, Event] => [id, KNOWN]));
     answering(without(...all.filter((id) => id !== "salmon")));
     open();
-    expect(await screen.findByText("You know this route")).toBeInTheDocument();
+    expect(await screen.findByText("Route finished")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Continue" })).toBeNull();
     expect(screen.getByRole("link", { name: /Salmon.*17\/17/ })).toBeInTheDocument();
   });
@@ -402,5 +403,61 @@ describe("testing and skipping", () => {
     await more();
     expect(screen.queryByRole("link", { name: "Skip what I know" })).toBeNull();
     expect(screen.queryByRole("link", { name: /test/i })).toBeNull();
+  });
+});
+
+describe("a route that is partly gone (review)", () => {
+  const PARTLY: RouteOut = { ...WHOLE, goals: ["salmon"], missing_goals: ["gone"] };
+
+  it("is one route with one tab, requests what is missing, and stays removed", async () => {
+    await told(["gone", { kind: "route", goals: ["gone", "salmon"], open: true }]);
+    answering(PARTLY, PARTLY);
+    open("/route?goal=gone&goal=salmon");
+    expect(await screen.findByRole("link", { name: "Request gone" })).toHaveAttribute(
+      "href",
+      "/request?goal=gone&node=gone&route_goal=gone&route_goal=salmon",
+    );
+    const tabs = screen.getByRole("navigation", { name: "Your routes" });
+    expect(within(tabs).getAllByRole("link")).toHaveLength(2);
+    expect(await routes()).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove this route" }));
+    await waitFor(async () => expect(routesOf(await routes())).toEqual([]));
+  });
+
+  it("can be removed once all of it is gone", async () => {
+    await told(["gone", { kind: "route", goals: ["gone"], open: true }]);
+    const gone = { detail: "No topic with id 'gone'." };
+    answering(gone, gone, 404);
+    open("/route?goal=gone");
+    await screen.findByText(/No topic with id 'gone'/);
+    await userEvent.click(await screen.findByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove this route" }));
+    await waitFor(async () => expect(routesOf(await routes())).toEqual([]));
+  });
+});
+
+describe("when the log cannot be read (review)", () => {
+  it("draws the route with nothing known", async () => {
+    const broken = vi.spyOn(await learnerStore(), "owned").mockRejectedValue(new Error("lost"));
+    answering();
+    open();
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    broken.mockRestore();
+  });
+});
+
+describe("the tabs, between routes (review)", () => {
+  it("keep the List as the view", async () => {
+    await told(["tpm", { kind: "route", goals: ["tpm"], open: true }]);
+    answering();
+    open("/route?goal=salmon&view=list");
+    const tabs = await screen.findByRole("navigation", { name: "Your routes" });
+    await waitFor(() =>
+      expect(within(tabs).getAllByRole("link")[0]).toHaveAttribute(
+        "href",
+        "/route?goal=tpm&view=list",
+      ),
+    );
   });
 });

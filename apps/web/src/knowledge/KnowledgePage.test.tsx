@@ -41,6 +41,7 @@ describe("What you know", () => {
       ["dna", KNOWN],
       ["splicing", KNOWN],
       ["tpm", KNOWN],
+      ["a-gone-one", KNOWN],
       ["tpm", { kind: "forgotten" }],
       ["dna", { kind: "tested", result: "shaky" }],
       ["dna", { kind: "tested", result: "solid" }],
@@ -48,7 +49,7 @@ describe("What you know", () => {
     );
     answering({
       "GET /api/me": SIGNED_OUT,
-      "GET /api/topics?node=dna&node=k-mers&node=splicing": {
+      "GET /api/topics?node=a-gone-one&node=dna&node=k-mers&node=splicing": {
         body: [
           topic("dna", "DNA", "Biology"),
           topic("k-mers", "k-mers", "Sequences"),

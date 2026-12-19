@@ -3,7 +3,7 @@
 //
 // Everything is in the URL — goal, known, the selected stop and the view — so a route, a stop and
 // a shortened map are each a link someone can send (M3P3.2).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
@@ -11,7 +11,7 @@ import type { RouteOut } from "../api/schema";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { MoreMenu } from "../layout/MoreMenu";
 import { TopBar } from "../layout/TopBar";
-import { routeKey, toOpen } from "../learner/routes";
+import { routeKey, routesOf, toOpen } from "../learner/routes";
 import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
 import { skipHref } from "../placement/SkipKnown";
 import { testable } from "../selftest/assemble";
@@ -37,18 +37,18 @@ const NARROW = "(max-width: 639px)";
 
 /** Writes the route into the learner's log as its page is opened (H4): once a visit, so two tabs
  * on two routes do not answer each other for ever. */
-function useRemembered(route: RouteOut | undefined) {
+function useRemembered(goals: string[], drawn: boolean) {
   const { entries, append, ready } = useEvidence();
   const written = useRef("");
   useEffect(() => {
-    if (!ready || route === undefined || route.goals.length > MOST_GOALS) return;
-    const [first] = route.goals;
-    const key = routeKey(route.goals);
+    if (!ready || !drawn || goals.length > MOST_GOALS) return;
+    const [first] = goals;
+    const key = routeKey(goals);
     if (first === undefined || written.current === key) return;
     written.current = key;
-    const event = toOpen(route.goals, entries);
+    const event = toOpen(goals, entries);
     if (event !== null) append(first, event);
-  }, [append, entries, ready, route]);
+  }, [append, entries, ready, goals, drawn]);
 }
 
 /** Topics the URL asks for that nobody has written yet. */
@@ -89,12 +89,56 @@ function Legend() {
   );
 }
 
-function TheRoute({ whole, left }: { whole: RouteOut; left: RouteOut }) {
-  const [params, setParams] = useSearchParams();
+/** The self-test a route offers: the one left unfinished, or a new one when there are questions. */
+function useTest(whole: RouteOut | undefined, urlKnown: string[]) {
+  const { owner } = useEvidence();
+  if (whole === undefined) return { offer: null, again: null };
+  const href = withRoute("/test", whole.goals, urlKnown);
+  const begun = readSitting(owner, whole.goals);
+  const fresh = `${href}&new=1`;
+  if (begun !== null && !begun.done) {
+    return { offer: { name: "Continue your test", href }, again: fresh };
+  }
+  const any = testable(whole.stops).length > 0;
+  return { offer: any ? { name: "Test yourself", href: fresh } : null, again: null };
+}
+
+/** What is done once with a route. One that is gone can still be removed. */
+function Tools({
+  goals,
+  whole,
+  left,
+}: {
+  goals: string[];
+  whole: RouteOut | undefined;
+  left: RouteOut | undefined;
+}) {
   const navigate = useNavigate();
   const { known: urlKnown } = useRouteParams();
+  const { entries, append } = useEvidence();
+  const { again } = useTest(whole, urlKnown);
+  const skip = left === undefined ? null : skipHref(left, urlKnown);
+  const kept = routesOf(entries).some((route) => routeKey(route) === routeKey(goals));
+
+  function remove() {
+    append(goals[0] ?? "", { kind: "route", goals, open: false });
+    // Back must not open it again.
+    navigate("/", { replace: true });
+  }
+
+  const items = [
+    ...(again === null ? [] : [{ name: "Start a new test", href: again }]),
+    ...(skip === null ? [] : [{ name: "Skip what I know", href: skip }]),
+    ...(kept ? [{ name: "Remove this route", onPick: remove }] : []),
+  ];
+  return items.length === 0 ? null : <MoreMenu items={items} />;
+}
+
+function TheRoute({ whole, left }: { whole: RouteOut; left: RouteOut }) {
+  const [params, setParams] = useSearchParams();
+  const { known: urlKnown } = useRouteParams();
   const known = new Set(useKnown(urlKnown));
-  const { entries, owner, append } = useEvidence();
+  const { entries } = useEvidence();
   const [narrow] = useState(() => window.matchMedia?.(NARROW).matches ?? false);
   const view = params.get("view") ?? (narrow ? "list" : "map");
 
@@ -112,15 +156,7 @@ function TheRoute({ whole, left }: { whole: RouteOut; left: RouteOut }) {
   const name = goalNames(whole);
   const pageOf = (id: string) => withRoute(`/node/${id}`, whole.goals, urlKnown);
 
-  const testHref = withRoute("/test", whole.goals, urlKnown);
-  const begun = readSitting(owner, whole.goals);
-  const unfinished = begun !== null && !begun.done;
-  const test = unfinished
-    ? { name: "Continue your test", href: testHref }
-    : testable(whole.stops).length > 0
-      ? { name: "Test yourself", href: `${testHref}&new=1` }
-      : null;
-  const skip = skipHref(left, urlKnown);
+  const test = useTest(whole, urlKnown).offer;
 
   function put(name: string, value: string | null) {
     const changed = new URLSearchParams(params);
@@ -129,115 +165,105 @@ function TheRoute({ whole, left }: { whole: RouteOut; left: RouteOut }) {
     setParams(changed);
   }
 
-  function remove() {
-    append(whole.goals[0] ?? "", { kind: "route", goals: [...whole.goals], open: false });
-    navigate("/");
-  }
-
   return (
-    <>
-      <Tabs goals={whole.goals} urlKnown={urlKnown}>
-        <MoreMenu
-          items={[
-            ...(unfinished ? [{ name: "Start a new test", href: `${testHref}&new=1` }] : []),
-            ...(skip === null ? [] : [{ name: "Skip what I know", href: skip }]),
-            { name: "Remove this route", onPick: remove },
-          ]}
-        />
-      </Tabs>
-      <Missing missing={whole.missing_goals ?? NONE} goals={whole.goals} />
-      <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-[18px]">
-          {next === null ? (
-            <Finished name={name} test={test?.href ?? null} />
-          ) : (
-            <UpNext stop={next} href={pageOf(next.id)} />
-          )}
-          <section className="flex min-w-0 flex-col gap-3 elevated rounded-panel border border-border bg-surface px-[18px] py-4">
-            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-              <div className="flex min-w-0 flex-1 basis-72 flex-col gap-0.5">
-                <h1 className="text-[17px] font-semibold">Your route to {name}</h1>
-                {whole.stops
-                  .filter((stop) => whole.goals.includes(stop.id))
-                  .map((stop) => (
-                    <p key={stop.id} className="max-w-[72ch] text-[13.5px] text-ink-2">
-                      {stop.claim}
-                    </p>
-                  ))}
-              </div>
-              <div className="flex items-center gap-3.5">
-                {next !== null && (
-                  <span className="text-[13px] text-ink-2">{shownTime(minutes)} left</span>
-                )}
-                <div className="flex gap-0.5 rounded-control border border-border bg-bg p-[3px]">
-                  {(["map", "list"] as const).map((which) => (
-                    <button
-                      key={which}
-                      type="button"
-                      onClick={() => put("view", which)}
-                      aria-pressed={view === which}
-                      className={`rounded-[7px] px-3 py-1.5 text-[12.5px] ${
-                        view === which
-                          ? "bg-surface font-semibold text-ink shadow-sm"
-                          : "text-ink-2"
-                      }`}
-                    >
-                      {which === "map" ? "Map" : "List"}
-                    </button>
-                  ))}
-                </div>
+    <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-[18px]">
+        {next === null ? (
+          <Finished name={name} test={test?.href ?? null} />
+        ) : (
+          <UpNext stop={next} href={pageOf(next.id)} />
+        )}
+        <section className="flex min-w-0 flex-col gap-3 elevated rounded-panel border border-border bg-surface px-[18px] py-4">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+            <div className="flex min-w-0 flex-1 basis-72 flex-col gap-0.5">
+              <h1 className="text-[17px] font-semibold">Your route to {name}</h1>
+              {whole.stops
+                .filter((stop) => whole.goals.includes(stop.id))
+                .map((stop) => (
+                  <p key={stop.id} className="max-w-[72ch] text-[13.5px] text-ink-2">
+                    {stop.claim}
+                  </p>
+                ))}
+            </div>
+            <div className="flex items-center gap-3.5">
+              {next !== null && (
+                <span className="text-[13px] text-ink-2">{shownTime(minutes)} left</span>
+              )}
+              <div className="flex gap-0.5 rounded-control border border-border bg-bg p-[3px]">
+                {(["map", "list"] as const).map((which) => (
+                  <button
+                    key={which}
+                    type="button"
+                    onClick={() => put("view", which)}
+                    aria-pressed={view === which}
+                    className={`rounded-[7px] px-3 py-1.5 text-[12.5px] ${
+                      view === which ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
+                    }`}
+                  >
+                    {which === "map" ? "Map" : "List"}
+                  </button>
+                ))}
               </div>
             </div>
-            {view === "list" ? (
-              <Outline subjects={bySubject} states={states} href={pageOf} />
-            ) : (
-              <>
-                <RouteMap
-                  route={whole}
-                  states={states}
-                  selected={chosen?.id ?? null}
-                  onSelect={(id) => put("stop", id)}
-                />
-                <Legend />
-              </>
-            )}
-          </section>
-          <RouteWords goals={whole.goals} stops={left.stops.map((stop) => stop.id)} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {chosen !== undefined && view !== "list" && (
-            <StopPanel
-              route={whole}
-              drawn={drawn}
-              stop={chosen}
-              onClose={() => put("stop", null)}
-            />
+          </div>
+          {view === "list" ? (
+            <Outline subjects={bySubject} states={states} href={pageOf} />
+          ) : (
+            <>
+              <RouteMap
+                route={whole}
+                states={states}
+                selected={chosen?.id ?? null}
+                onSelect={(id) => put("stop", id)}
+              />
+              <Legend />
+            </>
           )}
-          <AlsoReady
-            stops={whole.stops.filter((stop) => states.get(stop.id) === "ready")}
-            href={pageOf}
-          />
-          <WhatYouKnow subjects={bySubject} states={states} test={next === null ? null : test} />
-        </div>
+        </section>
+        <RouteWords goals={whole.goals} stops={left.stops.map((stop) => stop.id)} />
       </div>
-    </>
+      <div className="flex min-w-0 flex-col gap-4">
+        {chosen !== undefined && view !== "list" && (
+          <StopPanel route={whole} drawn={drawn} stop={chosen} onClose={() => put("stop", null)} />
+        )}
+        <AlsoReady
+          stops={whole.stops.filter((stop) => states.get(stop.id) === "ready")}
+          href={pageOf}
+        />
+        <WhatYouKnow subjects={bySubject} states={states} test={next === null ? null : test} />
+      </div>
+    </div>
   );
 }
 
+/** The goals of the URL, each once, the same array for as long as they are the same. */
+function useGoals(written: string[]): string[] {
+  const said = JSON.stringify([...new Set(written)]);
+  return useMemo(() => JSON.parse(said), [said]);
+}
+
 export function RoutePage() {
-  const { goals, known: urlKnown } = useRouteParams();
+  const { goals: written, known: urlKnown } = useRouteParams();
+  // The route is the goals asked for, whether or not all of them are written yet.
+  const goals = useGoals(written);
   const { ready } = useEvidence();
   // Nothing is asked before the log is read, so a route is never drawn with nothing known on it.
   const asked = ready ? goals : NONE;
   const whole = useRoute(asked, NONE);
   const left = useRoute(asked, useKnown(urlKnown), useForgotten(urlKnown));
-  useRemembered(whole.data);
+  useRemembered(goals, whole.data !== undefined);
   const error = whole.error ?? left.error;
 
   return (
     <div className="min-h-screen">
       <TopBar />
       <main className="mx-auto flex max-w-[1352px] flex-col gap-[18px] px-4 py-6 sm:px-9">
+        {ready && goals.length > 0 && (
+          <Tabs goals={goals} urlKnown={urlKnown}>
+            <Tools goals={goals} whole={whole.data} left={left.data} />
+          </Tabs>
+        )}
+        <Missing missing={whole.data?.missing_goals ?? NONE} goals={goals} />
         {goals.length === 0 ? (
           <NoGoal />
         ) : error !== null ? (
@@ -254,7 +280,7 @@ export function RoutePage() {
         ) : whole.data === undefined || left.data === undefined ? (
           <p className="text-[15px] text-ink-2">Weaving your route…</p>
         ) : (
-          <TheRoute key={routeKey(whole.data.goals)} whole={whole.data} left={left.data} />
+          <TheRoute whole={whole.data} left={left.data} />
         )}
       </main>
     </div>

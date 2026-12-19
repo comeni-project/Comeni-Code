@@ -1,6 +1,6 @@
 // A learner's routes as tabs, each with how far along it is (M8.8 spec, H2).
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
@@ -21,15 +21,18 @@ export const goalNames = (route: RouteOut) =>
     .join(", ");
 
 function Tab({ goals, urlKnown, open }: { goals: string[]; urlKnown: string[]; open: boolean }) {
+  const [params] = useSearchParams();
   const known = useKnown(urlKnown);
   const route = useRoute(goals, known, useForgotten(urlKnown));
   if (route.error instanceof ApiUnreachable && route.error.status === 404) return null;
+  const view = params.get("view");
+  const href = withRoute("/route", goals, urlKnown);
   const left = route.data?.stops.filter((stop) => !known.includes(stop.id)).length ?? 0;
   const total = route.data?.total ?? 0;
   const name = route.data === undefined ? goals.join(", ") : goalNames(route.data);
   return (
     <Link
-      to={withRoute("/route", goals, urlKnown)}
+      to={view === null ? href : `${href}&view=${view}`}
       aria-current={open ? "page" : undefined}
       className={`${BOX} ${open ? "border-[1.5px] border-ink bg-surface" : "border border-border-2 hover:border-sel"}`}
     >

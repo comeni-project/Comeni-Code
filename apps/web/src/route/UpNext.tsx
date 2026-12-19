@@ -38,9 +38,9 @@ export function Finished({ name, test }: { name: string; test: string | null }) 
     <section aria-label="Up next" className={`${CARD} border-border`}>
       <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
         <h2 className="text-[27px] leading-tight font-semibold tracking-[-0.02em]">
-          You know this route
+          Route finished
         </h2>
-        <p className="text-[15px] text-ink-2">Everything on the way to {name}.</p>
+        <p className="text-[15px] text-ink-2">Nothing left to learn on the way to {name}.</p>
       </div>
       <div className="flex shrink-0 items-center gap-2.5">
         {test !== null && (

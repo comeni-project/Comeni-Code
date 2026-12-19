@@ -65,15 +65,17 @@ export function KnowledgePage() {
   const { known, ready } = useEvidence();
   const synced = useSynced();
   const ids = [...known].sort();
+  // Those that still exist, as the cards show.
+  const count = useTopics(ids).data?.length ?? 0;
   return (
     <div className="min-h-screen">
       <TopBar />
       <main className="mx-auto flex max-w-[1352px] flex-col gap-5 px-4 py-6 sm:px-9">
         <div className="flex flex-wrap items-baseline gap-x-3.5">
           <h1 className="text-[32px] font-semibold tracking-[-0.02em]">What you know</h1>
-          {ids.length > 0 && (
+          {count > 0 && (
             <span className="text-[15px] text-ink-2">
-              {ids.length} {ids.length === 1 ? "topic" : "topics"}
+              {count} {count === 1 ? "topic" : "topics"}
             </span>
           )}
         </div>

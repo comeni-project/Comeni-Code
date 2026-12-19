@@ -58,7 +58,14 @@ export function useEvidence(): {
   const key = queryKeys.evidence(owner ?? null);
   const query = useQuery({
     queryKey: key,
-    queryFn: async () => (await learnerStore()).owned(owner ?? null),
+    // A log that cannot be read is an empty one: the page still works, with nothing known.
+    queryFn: async () => {
+      try {
+        return await (await learnerStore()).owned(owner ?? null);
+      } catch {
+        return [];
+      }
+    },
     enabled: owner !== undefined,
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -109,7 +116,11 @@ export function EvidenceSync() {
     if (owner !== null) adoptSittings(owner);
     let current = true;
     void (async () => {
-      await reconcile(await learnerStore(), owner, serverSeq, evidenceApi);
+      try {
+        await reconcile(await learnerStore(), owner, serverSeq, evidenceApi);
+      } catch {
+        // The store refused: go on with what can be read, and the next reconcile tries again.
+      }
       if (!current) return;
       await client.invalidateQueries({ queryKey: queryKeys.everyEvidence });
       client.setQueryData(queryKeys.evidenceSynced(owner), true);
