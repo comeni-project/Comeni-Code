@@ -9,9 +9,7 @@ Please do not open a public issue first.
 Expect an acknowledgement within a week. If a report is valid we will agree a disclosure timeline
 with you and credit you in the advisory, unless you would rather we did not.
 
-There is no released software yet, so there are no supported versions. This policy describes what
-we will treat as a security issue from the first line of code, and applies now to anything in the
-design that would create one.
+There is no released software yet, so there are no supported versions: report against `main`.
 
 ## What counts
 
@@ -23,7 +21,7 @@ Anything that undermines those is a security issue, not a bug report:
 suggestion carries an anonymous session and nothing else. A path that sends a learner's identity,
 answers or history to a model, or shows them to an author, qualifies.
 
-**Model keys leaving the gateway.** Provider keys live in the LiteLLM gateway, never in a browser
+**Model keys leaving the API.** Provider keys are kept encrypted on the server, never in a browser
 or a learner session.
 
 **Content that executes.** Node pages are validated blocks rendered by our components. Markup,
@@ -41,5 +39,5 @@ assistant act outside the content API, or outside what the author asked for.
 
 ## A test is the best report
 
-Once there is code: a failing test that demonstrates the problem is the fastest route to a fix.
-Until then, a short description of the path, and which section of the spec it breaks, is ideal.
+A failing test that demonstrates the problem is the fastest route to a fix. Without one, a short
+description of the path, and which section of the spec it breaks, is ideal.
