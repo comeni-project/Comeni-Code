@@ -85,7 +85,8 @@ function Test({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
       append(node, { kind: "tested", result });
       if (result === "solid" && !logged.has(node))
         append(node, { kind: "known", source: "self-test" });
-      if (result === "not-yet" && logged.has(node)) append(node, { kind: "forgotten" });
+      // Said of one not known too: what is built on it may be, and would hide it (#549).
+      if (result === "not-yet") append(node, { kind: "forgotten" });
     }
     keep({ ...ended, done: true });
   };

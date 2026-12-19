@@ -275,6 +275,16 @@ describe("the results", () => {
     expect(screen.getByText("You: I don't know")).toBeInTheDocument();
   });
 
+  it("brings back a topic that was not known either, when it is not yet", async () => {
+    answering(API);
+    at("/test?goal=goal");
+    await start();
+    await taken();
+    await screen.findByText("3 solid, 1 shaky, 1 not yet");
+    const gone = (await log()).filter((entry) => entry.kind === "forgotten");
+    expect(gone.map((entry) => entry.node)).toEqual(["b"]);
+  });
+
   it("are there again on the way back, with nothing recorded twice", async () => {
     answering(API);
     const { unmount } = at("/test?goal=goal");

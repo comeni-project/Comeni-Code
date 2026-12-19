@@ -129,7 +129,9 @@ export function StopPanel({
             <span className="text-[12px] font-semibold">Why it's on this route</span>
             {stop.needed_by.length === 0 ? (
               <p className="text-[13px] text-ink-2">
-                It is your goal — the route is built back from it.
+                {route.goals.includes(stop.id)
+                  ? "It is your goal — the route is built back from it."
+                  : "It's one to go over again."}
               </p>
             ) : (
               <ul className="flex flex-col gap-2">

@@ -6,7 +6,7 @@ import { signOut } from "../api/auth";
 import { evidenceApi } from "../api/evidence";
 import { queryKeys, useMe } from "../api/queries";
 import { adoptSittings, dropSittings } from "../selftest/sitting";
-import { known as knownOf } from "./known";
+import { forgotten as forgottenOf, known as knownOf } from "./known";
 import { type Entry, type Event, entryOf } from "./log";
 import { learnerStore } from "./shared";
 import { flush, reconcile } from "./sync";
@@ -149,5 +149,14 @@ export function useKnown(urlKnown: readonly string[]): string[] {
   return useMemo(
     () => [...urlKnown, ...[...known].filter((id) => !urlKnown.includes(id)).sort()],
     [urlKnown, known],
+  );
+}
+
+/** What a page's route takes back: forgotten by the log, and not called known by the URL (#549). */
+export function useForgotten(urlKnown: readonly string[]): string[] {
+  const { entries } = useEvidence();
+  return useMemo(
+    () => [...forgottenOf(entries)].filter((id) => !urlKnown.includes(id)).sort(),
+    [urlKnown, entries],
   );
 }

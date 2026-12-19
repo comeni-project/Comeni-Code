@@ -213,3 +213,15 @@ def test_a_stop_carries_its_claim(client: Client) -> None:
     stops = client.get("/api/routes", {"goal": "salmon"}).json()["stops"]
     assert [stop["claim"] for stop in stops[:1]] == [CONTENT.nodes[stops[0]["id"]].claim]
     assert all(stop["claim"] == CONTENT.nodes[stop["id"]].claim for stop in stops)
+
+
+def test_a_forgotten_topic_is_a_stop_again(client: Client, index: None) -> None:
+    """#549: what is built on k-mers is known, and k-mers comes back alone."""
+    known = "&".join(f"known={stop}" for stop in SALMON_ROUTE[:10] if stop != "k-mers")
+    _, without = route(client, f"goal=salmon&{known}")
+    _, back = route(client, f"goal=salmon&{known}&forgotten=k-mers")
+    ids = [stop["id"] for stop in back["stops"]]
+    assert "k-mers" not in [stop["id"] for stop in without["stops"]]
+    assert len(ids) == len(without["stops"]) + 1
+    assert next(stop for stop in back["stops"] if stop["id"] == "k-mers")["needed_by"] == []
+    assert "k-mers" not in back["known"]

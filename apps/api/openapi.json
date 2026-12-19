@@ -9576,6 +9576,25 @@
               ],
               "title": "Known"
             }
+          },
+          {
+            "in": "query",
+            "name": "forgotten",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Forgotten"
+            }
           }
         ],
         "responses": {

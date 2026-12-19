@@ -12,7 +12,7 @@ import { useNode, useRoute } from "../api/queries";
 import type { NodeOut } from "../api/schema";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
-import { useEvidence, useKnown } from "../learner/useEvidence";
+import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
 import { useRouteParams, withRoute } from "../url";
 import { type Around, Aside, aroundCount } from "./Aside";
 import { Body } from "./Body";
@@ -244,7 +244,11 @@ export function NodePage() {
   // The route around this node: everything held but the node itself, which stays on its own
   // route while it is read, so passing it keeps Next (final review).
   const around = useMemo(() => held.filter((known) => known !== id), [held, id]);
-  const route = useRoute(goals, around);
+  // One that is known stays on it the same way as one forgotten: what is built on it is known too,
+  // and would hide it (#549).
+  const gone = useForgotten(known);
+  const back = useMemo(() => (held.includes(id) ? [...gone, id] : gone), [gone, held, id]);
+  const route = useRoute(goals, around, back);
 
   // What comes after this stop, in the order the weaver gave (M3P6.2).
   const stops = route.data?.stops ?? [];

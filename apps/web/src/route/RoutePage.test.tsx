@@ -423,4 +423,33 @@ describe("what comes next", () => {
     expect(screen.queryByRole("link", { name: "Skip what I know" })).toBeNull();
     expect(screen.queryByRole("link", { name: /test/i })).toBeNull();
   });
+
+  it("asks for what was forgotten, and says why it is there (#549)", async () => {
+    const store = await learnerStore();
+    await store.add(
+      (["known", "forgotten"] as const).map((kind, day) => ({
+        ...entryOf(
+          "k-mers",
+          kind === "known" ? { kind, source: "checks" } : { kind },
+          new Date(day * 1000),
+          `00000000-0000-4000-8000-00000000000${day}`,
+        ),
+        owner: null,
+        sent: false,
+      })),
+    );
+    const alone = SALMON.stops.map((stop) =>
+      stop.id === "k-mers" ? { ...stop, needed_by: [] } : stop,
+    );
+    const stub = answering({ ...SALMON, stops: alone });
+    open("/route?goal=salmon&stop=k-mers");
+    expect(await screen.findByText("It's one to go over again.")).toBeInTheDocument();
+    expect(screen.queryByText(/It is your goal/)).toBeNull();
+    await vi.waitFor(() =>
+      expect(stub).toHaveBeenCalledWith(
+        "/api/routes?goal=salmon&forgotten=k-mers",
+        expect.anything(),
+      ),
+    );
+  });
 });

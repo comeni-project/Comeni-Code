@@ -370,6 +370,13 @@ export function layout(route: RouteOut): Layout {
     }
   }
 
+  // A forgotten topic may have nothing here that needs it (#549): it still leads to the goal.
+  for (const stop of route.stops) {
+    if (goals.has(stop.id) || (unlocks.get(stop.id) ?? []).length > 0) continue;
+    if ([...carried].some((pair) => pair.startsWith(`${stop.id}>`))) continue;
+    connectors.push({ from: stop.id, to: anchor, early: false });
+  }
+
   // Columns: each gap as wide as the 45° climbs made in it need, and never under COLUMN. A line
   // turns in during the gap before the stop it reaches, and a branch turns out in the gap after
   // the stop it leaves. Then the labels are placed; a column whose label no side keeps clear

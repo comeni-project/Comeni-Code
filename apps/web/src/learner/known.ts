@@ -12,15 +12,24 @@ function readable(entries: readonly Entry[]): Entry[] {
     .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1));
 }
 
-/** The nodes whose latest `known` or `forgotten` entry is `known`. */
-export function known(entries: readonly Entry[]): Set<string> {
+/** Each node's latest word: true when known, false when forgotten. */
+function latestOf(entries: readonly Entry[]): Map<string, boolean> {
   const latest = new Map<string, boolean>();
   for (const entry of readable(entries)) {
     if (entry.kind === "known") latest.set(entry.node, true);
     else if (entry.kind === "forgotten") latest.set(entry.node, false);
   }
-  return new Set([...latest].filter(([, isKnown]) => isKnown).map(([node]) => node));
+  return latest;
 }
+
+const told = (entries: readonly Entry[], word: boolean): Set<string> =>
+  new Set([...latestOf(entries)].filter(([, isKnown]) => isKnown === word).map(([node]) => node));
+
+/** The nodes whose latest `known` or `forgotten` entry is `known`. */
+export const known = (entries: readonly Entry[]): Set<string> => told(entries, true);
+
+/** Those whose latest is `forgotten`: a route takes them back (#549). */
+export const forgotten = (entries: readonly Entry[]): Set<string> => told(entries, false);
 
 /** Whether every one of `checks` has a right answer since the node was last forgotten. A check
  * whose answer was shown counts only once it is answered right after; hints are allowed. */

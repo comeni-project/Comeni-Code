@@ -34,15 +34,26 @@ class Route:
     span: tuple[str, str]  # (lowest, highest) level among the stops
 
 
-def weave(graph: Graph, goals: Iterable[str], known: Iterable[str] = ()) -> Route:
-    wanted = tuple(sorted(set(goals)))
+def weave(
+    graph: Graph, goals: Iterable[str], known: Iterable[str] = (), forgotten: Iterable[str] = ()
+) -> Route:
+    """The route to the goals, without what is known.
+
+    A forgotten topic that the whole route has is a stop again, with what it needs and does not
+    have; what was built on it stays known (#549).
+    """
+    wanted, forgotten = tuple(sorted(set(goals))), set(forgotten)
     if not wanted:
         raise ValueError("a route needs at least one goal")
     missing = [goal for goal in wanted if goal not in graph.topics]
     if missing:
         raise UnknownGoal(missing)
     held = {topic for topic in known if topic in graph.topics} - set(wanted)
-    stops = _order(graph, _walk_back(graph, wanted, held))
+    whole = _order(graph, _walk_back(graph, wanted, set())) if forgotten else ()
+    back = {topic for topic in forgotten if topic in whole}
+    reached = _walk_back(graph, (*wanted, *sorted(back)), held - back)
+    # Nothing on the route may need a topic that came back, so the whole route says where it goes.
+    stops = tuple(stop for stop in whole if stop in reached) if back else _order(graph, reached)
     return Route(
         goals=wanted, stops=stops, needed_by=_needed_by(graph, stops), span=_span(graph, stops)
     )

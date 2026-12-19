@@ -11,7 +11,7 @@ import { SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { MoreMenu } from "../layout/MoreMenu";
 import { TopBar } from "../layout/TopBar";
-import { useEvidence, useKnown } from "../learner/useEvidence";
+import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
 import { skipHref } from "../placement/SkipKnown";
 import { testable } from "../selftest/assemble";
 import { readSitting } from "../selftest/sitting";
@@ -136,7 +136,7 @@ export function RoutePage() {
   const known = useKnown(urlKnown);
   const selected = params.get("stop");
   const view = params.get("view") === "list" ? "list" : "map";
-  const query = useRoute(goals, known);
+  const query = useRoute(goals, known, useForgotten(urlKnown));
 
   function select(id: string) {
     const next = new URLSearchParams(params);

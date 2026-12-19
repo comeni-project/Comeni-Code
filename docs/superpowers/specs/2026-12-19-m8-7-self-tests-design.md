@@ -67,7 +67,7 @@ The same scope, log and seed give the same test. The seed also draws the varied 
 |---|---|---|
 | **solid** | every answer right | the topic becomes known, or stays so |
 | **shaky** | some right | nothing changes; it comes first in the next test |
-| **not yet** | a third right or fewer | it stops being known, and is back on the route |
+| **not yet** | a third right or fewer | it stops being known, and is back on the route, alone (#549) |
 
 - *I don't know* counts as not right. A topic always has at least two answers, so one question never
   decides; one left with a single answer, because its content changed, gets no result.
@@ -77,6 +77,11 @@ The same scope, log and seed give the same test. The seed also draws the varied 
   click away, and drawing it twice was most of the old board.
 - T7.1's word *confirmed* becomes *solid* for the learner. A test **abandoned for good changes nothing**
   but the log of what was answered.
+
+- **A topic that comes back does so alone** (operator, #549). The route request also names what was
+  forgotten; the weaver adds each such topic that the whole route has, and what was built on it stays
+  known. *I've forgotten this* on a topic's page does the same. Bringing back everything built on it was
+  rejected: one slip would undo up to 11 stops the learner had passed.
 
 ### S5. What is recorded
 
@@ -110,7 +115,5 @@ The same scope, log and seed give the same test. The seed also draws the varied 
 
 ## Open, outside this part
 
-- **#549:** a *not yet* topic whose later topics are all known does not come back to the route, because the
-  weaver stops at a known topic. The operator decides how it does.
 
 - Whether an institution would want supervised, secret exams is a spec of its own (M4E.6).

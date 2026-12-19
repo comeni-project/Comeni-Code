@@ -406,12 +406,13 @@ def _index() -> Index:
     return nodes, regions, Graph(topics, list(regions), levels), dict(held)
 
 
-def route(goals: Sequence[str], known: Sequence[str]) -> RouteOut:
-    """The woven route to `goals`, each stop with why it is there.
+def route(goals: Sequence[str], known: Sequence[str], forgotten: Sequence[str] = ()) -> RouteOut:
+    """The woven route to `goals`, each stop with why it is there; one that is there because it
+    was forgotten may have nothing on the route that needs it (#549).
 
     Raises `code_weaver.weave.UnknownGoal` for a goal the index does not hold.
     """
-    return _route(_index(), goals, known)
+    return _route(_index(), goals, known, forgotten)
 
 
 def routes(asked: Sequence[tuple[Sequence[str], Sequence[str]]]) -> list[RouteOut | None]:
@@ -426,10 +427,12 @@ def routes(asked: Sequence[tuple[Sequence[str], Sequence[str]]]) -> list[RouteOu
     return woven
 
 
-def _route(index: Index, goals: Sequence[str], known: Sequence[str]) -> RouteOut:
+def _route(
+    index: Index, goals: Sequence[str], known: Sequence[str], forgotten: Sequence[str] = ()
+) -> RouteOut:
     nodes, regions, graph, pools = index
-    woven = weave(graph, goals, known=known)
-    held = [topic for topic in dict.fromkeys(known) if topic in nodes and topic not in woven.goals]
+    woven = weave(graph, goals, known=known, forgotten=forgotten)
+    held = [topic for topic in dict.fromkeys(known) if topic in nodes and topic not in woven.stops]
     stops = [
         StopOut(
             id=nodes[stop].id,

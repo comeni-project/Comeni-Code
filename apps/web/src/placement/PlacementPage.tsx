@@ -13,7 +13,7 @@ import { PRIMARY } from "../layout/buttons";
 import { Failed, useFocusHere } from "../layout/Failed";
 import { FocusBar } from "../layout/FocusBar";
 import type { Event } from "../learner/log";
-import { useEvidence } from "../learner/useEvidence";
+import { useEvidence, useForgotten } from "../learner/useEvidence";
 import { NoGoal } from "../route/NoGoal";
 import { shownStops, shownTime } from "../start/format";
 import { useRouteParams, withRoute } from "../url";
@@ -58,7 +58,7 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
   // What is known now, this sitting's included at once, so a route that still holds a topic just
   // shown known is never asked from. Nothing is asked before the log is read.
   const extra = [...new Set([...logged, ...shown])].filter((id) => !urlKnown.includes(id)).sort();
-  const query = useRoute(ready ? goals : [], [...urlKnown, ...extra]);
+  const query = useRoute(ready ? goals : [], [...urlKnown, ...extra], useForgotten(urlKnown));
   const route = query.data;
 
   // The route as it began, until the first answer; then the last one seen, while a new one comes.
