@@ -197,7 +197,7 @@ function Found({ all, filters }: { all: ExploreOut; filters: Filters }) {
     <>
       <fieldset
         aria-label="Level"
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+        className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0"
       >
         <Level
           name="All levels"

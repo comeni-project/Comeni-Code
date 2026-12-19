@@ -77,7 +77,7 @@ export function Topic({
         </span>
       </button>
       {open && (
-        <fieldset aria-label={topic.title} className="flex flex-col gap-3 pr-3.5 pb-4 pl-[43px]">
+        <fieldset aria-label={topic.title} className="flex min-w-0 flex-col gap-3 pr-3.5 pb-4 pl-[43px]">
           <p className="text-[13.5px] leading-normal text-ink-2">{topic.claim}</p>
           {needs.length + leadsTo.length > 0 && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[13px]">
