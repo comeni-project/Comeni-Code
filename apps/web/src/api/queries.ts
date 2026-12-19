@@ -23,7 +23,7 @@ import { suggestGoals } from "./goals";
 import { fetchHealth } from "./health";
 import { fetchDrawn, fetchKits, fetchQuestionKits } from "./kits";
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
-import { fetchExam, fetchNode } from "./nodes";
+import { fetchExam, fetchNode, fetchPools } from "./nodes";
 import { fetchReceipt, fetchRequestFacets, fetchRequests, fetchRequestTargets } from "./requests";
 import { fetchQueue, fetchReview } from "./review";
 import { fetchRoute } from "./routes";
@@ -57,6 +57,7 @@ export const queryKeys = {
   health: ["health"] as const,
   node: (id: string) => ["node", id] as const,
   exam: (id: string, seed: string) => ["exam", id, seed] as const,
+  pools: (ids: readonly string[], seed: string) => ["pools", [...ids], seed] as const,
   route: (goals: readonly string[], known: readonly string[]) =>
     ["route", { goals: [...goals], known: [...known] }] as const,
   search: (words: string) => ["search", words] as const,
@@ -119,6 +120,16 @@ export const useExam = (id: string | null, seed: string) =>
     queryKey: queryKeys.exam(id ?? "", seed),
     queryFn: ({ signal }) => fetchExam(id ?? "", seed, signal),
     enabled: id !== null,
+    retry: false,
+  });
+
+/** A self-test's pools, asked once: the test keeps the questions it was put together from. */
+export const usePools = (ids: readonly string[], seed: string) =>
+  useQuery({
+    queryKey: queryKeys.pools(ids, seed),
+    queryFn: ({ signal }) => fetchPools(ids, seed, signal),
+    enabled: ids.length > 0,
+    staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
 

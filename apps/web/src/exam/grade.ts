@@ -5,6 +5,9 @@ import type { Entry } from "../learner/log";
 import { isRight } from "../node/grading";
 import type { TestAsk } from "../node/TestQuestion";
 
+/** How an answer went; *I don't know* is neither right nor wrong. */
+export type Answer = "right" | "wrong" | "unsure";
+
 /** An answer as TestQuestion gives it: an option's place, a number, text, or steps. */
 export type Given = number | string | string[];
 

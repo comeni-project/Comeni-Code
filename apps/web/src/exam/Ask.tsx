@@ -1,50 +1,38 @@
 // One question about one topic: the answers, I don't know, and Check (M8.3 P6). It says nothing
 // of whether the answer was right; the route gets shorter, or it does not.
 import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
-import type { ExamPoolOut, StopOut } from "../api/schema";
+import type { ExamPoolOut, ExamQuestionOut } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
-import type { Entry, Event } from "../learner/log";
+import type { Event } from "../learner/log";
 import { NOT_A_NUMBER, readings } from "../node/grading";
 import { imageUrl } from "../node/Picture";
 import { TestQuestion } from "../node/TestQuestion";
-import type { Answer } from "../placement/next";
-import { type Given, grade, pick, testAsk } from "./grade";
+import { type Answer, type Given, grade, testAsk } from "./grade";
 
 export function Ask({
-  stop,
+  node,
+  topic,
+  action,
+  question,
   pool: served,
-  asked,
-  entries,
   onAnswer,
-  onNone,
 }: {
-  stop: StopOut;
+  node: string;
+  /** Named above the question; a self-test names none, as that is a hint (W4.1). */
+  topic?: string;
+  /** What the button that answers says. */
+  action: string;
+  question: ExamQuestionOut;
   pool: ExamPoolOut;
-  /** The questions already asked in this sitting. */
-  asked: ReadonlySet<string>;
-  entries: readonly Entry[];
-  onAnswer: (check: string, answer: Answer, event: Event) => void;
-  /** The pool holds no question left to ask: the content changed under the route. */
-  onNone: () => void;
+  onAnswer: (answer: Answer, event: Event, given: Given | null) => void;
 }) {
-  // Kept as asked: the log may grow, and the pool change, while the question is read.
+  // Kept as asked: the pool may change while the question is read.
   const [pool] = useState(served);
-  const [question] = useState(() =>
-    pick(
-      pool.questions.filter(({ id }) => !asked.has(id)),
-      stop.id,
-      entries,
-    ),
-  );
-  const [ask] = useState(() => question && testAsk(question));
+  const [ask] = useState(() => testAsk(question));
   const [given, setGiven] = useState<Given | null>(null);
   const [unread, setUnread] = useState(false);
   const top = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (question === null) onNone();
-    else top.current?.focus();
-  }, [question, onNone]);
-  if (question === null || ask === null) return null;
+  useEffect(() => top.current?.focus(), []);
 
   const { id } = question;
   /** The second click of a double click lands on the next question: it is not an answer to it. */
@@ -58,18 +46,18 @@ export function Ask({
     }
     const { right, misconception } = grade(question, given, pool.figures);
     const event: Event = { kind: "answer", check: id, right, hints: 0, misconception };
-    onAnswer(id, right ? "right" : "wrong", event);
+    onAnswer(right ? "right" : "wrong", event, given);
   };
   return (
-    <section ref={top} tabIndex={-1} aria-label={stop.title} className="outline-none">
+    <section ref={top} tabIndex={-1} aria-label={topic ?? "Question"} className="outline-none">
       <form onSubmit={check} className="flex flex-col gap-7">
         <div className="flex flex-col gap-2">
-          <span className="text-[14px] text-ink-2">{stop.title}</span>
+          {topic && <span className="text-[14px] text-ink-2">{topic}</span>}
           <TestQuestion
             plain
             ask={ask}
             figures={pool.figures}
-            pictures={{ records: pool.images, url: (file) => imageUrl(stop.id, file) }}
+            pictures={{ records: pool.images, url: (file) => imageUrl(node, file) }}
             onGiven={setGiven}
           />
           {unread && (
@@ -82,7 +70,7 @@ export function Ask({
           <button
             type="button"
             onClick={(event) => {
-              if (!again(event)) onAnswer(id, "unsure", { kind: "unsure", check: id });
+              if (!again(event)) onAnswer("unsure", { kind: "unsure", check: id }, null);
             }}
             className={SECONDARY}
           >
@@ -96,7 +84,7 @@ export function Ask({
             }}
             className={PRIMARY}
           >
-            Check
+            {action}
           </button>
         </div>
       </form>

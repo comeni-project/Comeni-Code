@@ -14,6 +14,7 @@ import { NodePage } from "./node/NodePage";
 import { PlacementPage } from "./placement/PlacementPage";
 import { RequestPage } from "./requests/RequestPage";
 import { RoutePage } from "./route/RoutePage";
+import { TestPage } from "./selftest/TestPage";
 import { StartPage } from "./start/StartPage";
 import { AIPage } from "./studio/ai/AIPage";
 import { AssistantPage } from "./studio/assistant/AssistantPage";
@@ -61,6 +62,7 @@ export function App() {
         <Route path="/tracks" element={<CataloguePage />} />
         <Route path="/request" element={<RequestPage />} />
         <Route path="/route" element={<RoutePage />} />
+        <Route path="/test" element={<TestPage />} />
         <Route path="/placement" element={<PlacementPage />} />
         <Route path="/node/:id" element={<NodePage />} />
         <Route path="/sign-in" element={<SignInPage />} />

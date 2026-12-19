@@ -1,7 +1,8 @@
 import { describe, expect, it, test } from "vitest";
 import type { RouteOut } from "../api/schema";
+import type { Answer } from "../exam/grade";
 import { SALMON as WOVEN } from "../route/salmon.fixture";
-import { type Answer, askable, choices, LEVELS, next, settled } from "./next";
+import { askable, choices, LEVELS, next, settled } from "./next";
 
 const SALMON: RouteOut = { ...WOVEN, stops: WOVEN.stops.map((stop) => ({ ...stop, exam: 4 })) };
 const only = (route: RouteOut, sizes: Record<string, number>): RouteOut => ({

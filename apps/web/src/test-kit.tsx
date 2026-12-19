@@ -13,13 +13,16 @@ export interface Answer {
   body?: unknown;
 }
 
-export function answering(answers: Record<string, Answer | ((init?: RequestInit) => Answer)>) {
+export function answering(
+  answers: Record<string, Answer | ((init: RequestInit | undefined, url: string) => Answer)>,
+) {
   const fake = vi.fn((url: string, init?: RequestInit) => {
     // A pool is listed without its seed, which is drawn anew each time (M8.6).
-    const asked = url.replace(/(\/exam)\?seed=\d+$/, "$1");
+    // A self-test names its topics in an order the seed decides: its question is listed bare.
+    const asked = url.replace(/(\/exam)\?seed=\d+$/, "$1").replace(/^(\/api\/exam)\?.*$/, "$1");
     const found = answers[`${init?.method ?? "GET"} ${asked}`];
     if (found === undefined) return new Promise<Response>(() => {});
-    const { status = 200, body = {} } = typeof found === "function" ? found(init) : found;
+    const { status = 200, body = {} } = typeof found === "function" ? found(init, url) : found;
     const text = status === 204 ? null : JSON.stringify(body);
     return Promise.resolve(new Response(text, { status }));
   });

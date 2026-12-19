@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { QUERIES } from "../api/queries";
+import { keepSitting, readSitting, type Sitting } from "../selftest/sitting";
 import { answering, SIGNED_OUT, signedInAs } from "../test-kit";
 import { entryOf } from "./log";
 import { learnerStore } from "./shared";
@@ -143,5 +144,23 @@ describe("signOutAfterSending", () => {
     answering({ "GET /api/me": SIGNED_OUT });
     mounted();
     await waitFor(() => expect(known()).toBe(""));
+  });
+});
+
+describe("a self-test's place (M8.7 S3)", () => {
+  const begun = { v: 1, seed: "1", length: 10, topics: [], picks: [], answers: [], done: false };
+
+  it("goes with whoever signs in, and leaves when they sign out", async () => {
+    keepSitting(null, ["salmon"], begun as Sitting);
+    answering({
+      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence_seq: null } },
+      "POST /api/account/evidence": { body: { seq: 1 } },
+      "DELETE /_allauth/browser/v1/auth/session": { status: 401, body: {} },
+    });
+    mounted();
+    await waitFor(() => expect(readSitting("u-1", ["salmon"])?.seed).toBe("1"));
+    expect(readSitting(null, ["salmon"])).toBeNull();
+    await signOutAfterSending("u-1");
+    expect(readSitting("u-1", ["salmon"])).toBeNull();
   });
 });

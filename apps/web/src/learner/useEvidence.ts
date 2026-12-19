@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { signOut } from "../api/auth";
 import { evidenceApi } from "../api/evidence";
 import { queryKeys, useMe } from "../api/queries";
+import { adoptSittings, dropSittings } from "../selftest/sitting";
 import { known as knownOf } from "./known";
 import { type Entry, type Event, entryOf } from "./log";
 import { learnerStore } from "./shared";
@@ -49,6 +50,8 @@ export function useEvidence(): {
   append(node: string, event: Event): void;
   /** Whether the log has been read: until then, nothing is known yet, whoever is here. */
   ready: boolean;
+  /** Whose log it is: an account, or null when signed out. */
+  owner: string | null;
 } {
   const owner = useOwner();
   const client = useQueryClient();
@@ -79,7 +82,7 @@ export function useEvidence(): {
     },
     [client, owner],
   );
-  return { entries, known, append, ready: query.isSuccess };
+  return { entries, known, append, ready: query.isSuccess, owner: owner ?? null };
 }
 
 /** Mounted once beside the routes: reconciles when who is signed in, or the server's newest
@@ -92,6 +95,7 @@ export function EvidenceSync() {
 
   useEffect(() => {
     if (owner === undefined) return;
+    if (owner !== null) adoptSittings(owner);
     let current = true;
     void (async () => {
       await reconcile(await learnerStore(), owner, serverSeq, evidenceApi);
@@ -129,11 +133,13 @@ export async function signOutAfterSending(owner: string | null): Promise<void> {
   clearTimeout(timer);
   if (owner !== null) await flush(await learnerStore(), owner, evidenceApi);
   await signOut();
+  if (owner !== null) dropSittings(owner);
 }
 
 /** Deleting the account deletes its entries from this browser too. */
 export async function forgetAccount(owner: string): Promise<void> {
   await (await learnerStore()).forget(owner);
+  dropSittings(owner);
 }
 
 /** What a page treats as known: the URL's, then what the log adds, so shared links keep working.
