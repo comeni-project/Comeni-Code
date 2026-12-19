@@ -1,7 +1,7 @@
 # Contributing
 
-Thank you for considering it. Comeni Code is at the design stage: there is no application code
-yet. This document says what is useful now, how a change is shaped, and how the project records
+Thank you for considering it. Comeni Code works end to end and has not been released. This
+document says what is useful now, how a change is shaped, and how the project records
 its decisions.
 
 ## What helps most right now
@@ -12,8 +12,8 @@ its decisions.
 biologist, because…* is worth more than a pull request that polishes wording.
 
 **Topic requests.** What would you want to learn, and what would it need first? Use the
-*Topic request* issue template. Until the app's own request queue exists, these issues are that
-queue — and, as in the app, nothing moves from a request to being written without a person
+*Topic request* issue template. Until the app is public, with a request queue of its own, these
+issues are that queue — and, as in the app, nothing moves from a request to being written without a person
 deciding.
 
 **Corrections.** A claim in a spec that is wrong, uncited, or out of date. Cite what you know.
@@ -28,10 +28,11 @@ you spend time on it.
 | A design decision | a spec in `docs/superpowers/specs/` | the decision, **the alternatives rejected and why**, and what it supersedes |
 | A screen | `.design/build_pages.mjs` (or `tokens.json` for token values), then rebuild; after a token change also run `npm run tokens` in `apps/web` | the spec it follows, and what a user is trying to do on that screen |
 | A record of a working session | a new file in `docs/notes/journal/` | the journal's own rules (below) |
+| Code | `apps/`, `packages/` | a test that failed first, the part's spec, and the checks in [`CLAUDE.md`](../CLAUDE.md) |
 | Everything else in `docs/` | the file itself | that it matches the specs, or says it doesn't |
 
 Code arrives phase by phase (architecture spec R4). Each part of a phase gets a short spec and a
-specific plan before its code; there is no plan for a whole phase. This table will grow then.
+specific plan before its code; there is no plan for a whole phase.
 
 ## How the project records decisions
 
@@ -62,7 +63,7 @@ design: the hybrid identity and the key pages, from one generator
 |---|---|
 | `docs` | specs, journal, guides |
 | `design` | the design canvas and its generator |
-| `feat`, `fix`, `test`, `refactor`, `build`, `ci`, `chore` | as usual, once there is code |
+| `feat`, `fix`, `test`, `refactor`, `build`, `ci`, `chore` | as usual |
 
 The body explains *why*. Keep one logical change per commit, so a reviewer can read the history
 as an argument.

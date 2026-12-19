@@ -5,16 +5,27 @@ want to understand — a tool like Salmon, a method, a problem with your reads �
 route to it from standalone, reviewed pages, each of which says where its claims come from. Code
 is **the tutor on top of what already exists**: it puts the best existing teaching (Khan Academy,
 OpenStax, Galaxy Training, the Carpentries) in the right order for your goal, checks what you
-know, and takes you back a step when you need it. It is built for **self-directed learners at
+know, and puts a topic back on your route when a test shows a gap. It is built for **self-directed learners at
 every level**: each page has a level from *First steps* to *Advanced*, so a route reaches as far
 down as you need and as far up as research.
 
 > **You learn the thing you are about to run, and every sentence says where it came from.**
 
-**Status: building M5 (AI).** The content core, route weaving, learner pages, Studio, figures
-and problems are implemented. M5.1 adds the AI gateway and Studio's model settings; AI drafting,
-scores, goal suggestions and the assistant follow. Read [the current state](docs/notes/now.md)
-and [the journal](docs/notes/journal/) before proposing code.
+**Status: built, and not released.** The learner's pages, Studio, figures and problems, the AI
+tools and the request queue all work; no real content has landed yet. Next are a walkthrough of
+the whole app, the first real topic, and the *learn Salmon* demo. Read
+[the current state](docs/notes/now.md) before proposing code.
+
+## Run it
+
+```bash
+cp .env.example .env
+docker compose up -d --wait --build
+uv run python apps/api/manage.py rebuild_index --root tests/fixtures/salmon   # 26 test topics
+```
+
+Then open http://127.0.0.1:8090. [`CLAUDE.md`](CLAUDE.md) has the development setup and every
+command CI runs.
 
 ## The idea in five lines
 
@@ -39,7 +50,7 @@ and [the journal](docs/notes/journal/) before proposing code.
 | The research behind it (Khan Academy's strengths and weak spots) | [`docs/notes/research/`](docs/notes/research/) |
 | Why this exists, and why two earlier attempts at it died | [`2026-09-02-comeni-code-design.md`](docs/superpowers/specs/2026-09-02-comeni-code-design.md) |
 | How routes are woven, every page, figures, AI use, the visual identity | [`2026-09-16-comeni-code-weaving-and-pages-design.md`](docs/superpowers/specs/2026-09-16-comeni-code-weaving-and-pages-design.md) |
-| The stack and the order it will be built in | [`2026-09-17-comeni-code-architecture-and-roadmap-design.md`](docs/superpowers/specs/2026-09-17-comeni-code-architecture-and-roadmap-design.md) |
+| The stack and the order it is built in | [`2026-09-17-comeni-code-architecture-and-roadmap-design.md`](docs/superpowers/specs/2026-09-17-comeni-code-architecture-and-roadmap-design.md) |
 | Where things stand today | [the current state](docs/notes/now.md), then [the journal](docs/notes/journal/) |
 | The screens | [`docs/design/`](docs/design/) and the generator in [`.design/`](.design/) |
 | Everything else | [`docs/index.md`](docs/index.md) |
@@ -49,13 +60,17 @@ and [the journal](docs/notes/journal/) before proposing code.
 ```
 .design/                  design canvas: identity tokens, page generator, artboards
 .github/                  contributing, security, issue and pull-request templates, CI
-apps/api/                 the Django project (code_api)
-packages/                 framework-free packages: code-schema, code-weaver
-tests/                    purity guards and repository checks
-compose.yaml              the local stack (Postgres for now)
+apps/api/                 the API, worker and scheduler: Django, Django Ninja, Celery
+apps/web/                 the web app: React, TypeScript, Vite
+packages/                 framework-free packages: code-schema, code-weaver, code-figures, code-problems
+tests/                    the packages' tests, purity guards, repository checks, fixtures
+ops/                      the web image's nginx config, and the stack check
+compose.yaml              the whole local stack
 docs/
   index.md                map of the documentation
   design/                 how the screens are designed and rebuilt
+  internals/              how work is run: issues, labels, decisions
+  notes/now.md            what is true today; read first
   notes/journal/          one dated entry per working session, append-only
   notes/research/         studies that decisions were built on
   superpowers/plans/      one implementation plan per part
@@ -64,7 +79,7 @@ docs/
 
 ## Contributing
 
-Start with [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md). At this stage the most useful
+Start with [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md). The most useful
 contributions are critique of the specs and the screens, and topic requests — what you would
 want to learn, and what it would need. Please follow the
 [Code of Conduct](CODE_OF_CONDUCT.md), and report security problems privately as described in
