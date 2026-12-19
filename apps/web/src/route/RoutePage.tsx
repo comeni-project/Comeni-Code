@@ -9,11 +9,14 @@ import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
 import { SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { MoreMenu } from "../layout/MoreMenu";
 import { TopBar } from "../layout/TopBar";
-import { useKnown } from "../learner/useEvidence";
-import { SkipKnown } from "../placement/SkipKnown";
+import { useEvidence, useKnown } from "../learner/useEvidence";
+import { skipHref } from "../placement/SkipKnown";
+import { testable } from "../selftest/assemble";
+import { readSitting } from "../selftest/sitting";
 import { shownLevel, shownStops, shownTime } from "../start/format";
-import { useRouteParams } from "../url";
+import { useRouteParams, withRoute } from "../url";
 import { RouteWords } from "./ConnectingWords";
 import { layout } from "./layout";
 import { NextUp } from "./NextUp";
@@ -95,6 +98,33 @@ function Legend() {
         Your goal
       </li>
     </ul>
+  );
+}
+
+/** What can be done with the route: test yourself, and behind More what is done once. */
+function Actions({ route, urlKnown }: { route: RouteOut; urlKnown: string[] }) {
+  const { owner } = useEvidence();
+  const test = withRoute("/test", route.goals, urlKnown);
+  const begun = readSitting(owner, route.goals);
+  const unfinished = begun !== null && !begun.done;
+  // What is known has left the route, and is the first thing a test covers.
+  const any = testable(route.stops).length > 0 || route.known.length > 0;
+  const skip = skipHref(route, urlKnown);
+  return (
+    <>
+      {(any || unfinished) && (
+        <a href={unfinished ? test : `${test}&new=1`} className={SECONDARY}>
+          {unfinished ? "Continue your test" : "Test yourself"}
+        </a>
+      )}
+      <MoreMenu
+        links={[
+          ...(unfinished ? [{ name: "Start a new test", href: `${test}&new=1` }] : []),
+          ...(skip === null ? [] : [{ name: "Skip what I know", href: skip }]),
+          { name: "Change goal", href: "/" },
+        ]}
+      />
+    </>
   );
 }
 
@@ -193,10 +223,7 @@ export function RoutePage() {
                     </button>
                   ))}
                 </div>
-                <SkipKnown route={route} known={urlKnown} className={SECONDARY} />
-                <a href="/" className={SECONDARY}>
-                  Change goal
-                </a>
+                <Actions route={route} urlKnown={urlKnown} />
               </div>
             </section>
 

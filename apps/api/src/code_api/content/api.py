@@ -49,7 +49,7 @@ def node(request: HttpRequest, node_id: str) -> Status[NodeOut] | Status[Message
 )
 def exam(
     request: HttpRequest, node_id: str, seed: str = "0"
-) -> Status[ExamPoolOut] | Status[Message]:
+) -> Status[TopicPoolOut] | Status[Message]:
     """A question that varies is drawn from the seed: the same one always gives the same pool
     (M8.6 spec, V4)."""
     drawn = problems.seed_of(seed)

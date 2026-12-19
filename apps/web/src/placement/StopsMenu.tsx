@@ -1,7 +1,7 @@
 // The route as it began, behind its stop count (M8.3 P6): what is known, what went with it, and
 // what is being asked.
-import { useEffect, useRef, useState } from "react";
 import type { RouteOut } from "../api/schema";
+import { useMenu } from "../layout/useMenu";
 import { shownStops } from "../start/format";
 
 export function StopsMenu({
@@ -16,32 +16,13 @@ export function StopsMenu({
   known: ReadonlySet<string>;
   asking: string | null;
 }) {
-  const [open, setOpen] = useState(false);
-  const menu = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: Event) => {
-      if (!menu.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const { open, setOpen, box, button } = useMenu();
 
   const on = new Set(route.stops.map((stop) => stop.id));
   const state = (id: string) =>
     known.has(id) ? "known" : !on.has(id) ? "not needed" : id === asking ? "asking now" : null;
   return (
-    <div ref={menu} className="relative">
+    <div ref={box} className="relative">
       <button
         ref={button}
         type="button"
