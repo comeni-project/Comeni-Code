@@ -182,6 +182,7 @@ export interface ApiSchemas {
   TextBlockOut: TextBlockOut;
   TextContextOut: TextContextOut;
   TextDecisionIn: TextDecisionIn;
+  TopicPoolOut: TopicPoolOut;
   TryBlockOut: TryBlockOut;
   TryQuestionIn: TryQuestionIn;
   UpdateBlockIn: UpdateBlockIn;
@@ -2054,6 +2055,15 @@ export interface TextDecisionIn {
   note?: string;
   text?: string;
   version: number;
+}
+/**
+ * One of several pools a self-test is put together from (M8.7 spec, S6).
+ */
+export interface TopicPoolOut {
+  figures: FigureOut[];
+  images: ImageRecordOut[];
+  node: string;
+  questions: ExamQuestionOut[];
 }
 export interface UpdateBlockIn {
   block: BlockIn;

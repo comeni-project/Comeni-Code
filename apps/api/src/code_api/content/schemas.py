@@ -282,6 +282,12 @@ class ExamPoolOut(Schema):
     images: list[ImageRecordOut]
 
 
+class TopicPoolOut(ExamPoolOut):
+    """One of several pools a self-test is put together from (M8.7 spec, S6)."""
+
+    node: str
+
+
 class Message(Schema):
     """An error answer: the sentence a person reads, and its diagnostic code (spec M4D.4)."""
 

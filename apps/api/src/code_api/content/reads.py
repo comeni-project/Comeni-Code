@@ -9,7 +9,7 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from ninja import Status
 
 from code_api.content import problems
@@ -57,6 +57,7 @@ from code_api.content.schemas import (
     SpanOut,
     StopOut,
     TextBlockOut,
+    TopicPoolOut,
     TryBlockOut,
 )
 from code_api.content.snapshot import exam_question
@@ -258,20 +259,29 @@ def _figure(figure: NodeFigure) -> FigureOut:
     )
 
 
-def exam(node_id: str, seed: int) -> ExamPoolOut | None:
-    """A node's exam pool in its file's order, each varied question drawn from `seed` (M8.6 spec,
-    V4), with the figures and images it places, in four queries; None on a miss (M8.3 P5)."""
-    found = Node.objects.only("id", "level").filter(id=node_id).first()
-    if found is None:
-        return None
-    drawn = [
-        made
-        for row in found.exam.order_by("position")
-        if (made := _drawn(node_id, row, seed)) is not None
-    ]
-    figures = [_figure(figure) for figure in found.figures.defer("text").order_by("position")]
-    images = [_image(image) for image in found.images.defer("data").order_by("position")]
-    return pool_out(drawn, found.level, figures, images)
+def exam(node_id: str, seed: int) -> TopicPoolOut | None:
+    """One node's exam pool; None on a miss (M8.3 P5)."""
+    return next(iter(exams([node_id], seed)), None)
+
+
+def exams(node_ids: Sequence[str], seed: int) -> list[TopicPoolOut]:
+    """The exam pools of the nodes there are, in the order asked: each in its file's order, its
+    varied questions drawn from `seed` (M8.6 spec, V4), with the figures and images it places. In
+    four queries, however many (M8.7 spec, S6)."""
+    rows = Node.objects.only("id", "level").prefetch_related(
+        Prefetch("exam", ExamQuestion.objects.order_by("position")),
+        Prefetch("figures", NodeFigure.objects.defer("text").order_by("position")),
+        Prefetch("images", NodeImage.objects.defer("data").order_by("position")),
+    )
+    found = {row.id: row for row in rows.filter(id__in=node_ids)}
+    return [_pool(found[node_id], seed) for node_id in dict.fromkeys(node_ids) if node_id in found]
+
+
+def _pool(node: Node, seed: int) -> TopicPoolOut:
+    drawn = [made for row in node.exam.all() if (made := _drawn(node.id, row, seed)) is not None]
+    figures = [_figure(figure) for figure in node.figures.all()]
+    pool = pool_out(drawn, node.level, figures, [_image(image) for image in node.images.all()])
+    return TopicPoolOut(node=node.id, **dict(pool))
 
 
 def _drawn(node_id: str, row: ExamQuestion, seed: int) -> Drawn | None:

@@ -7901,6 +7901,44 @@
         "title": "TextDecisionIn",
         "type": "object"
       },
+      "TopicPoolOut": {
+        "description": "One of several pools a self-test is put together from (M8.7 spec, S6).",
+        "properties": {
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/FigureOut"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/ImageRecordOut"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ExamQuestionOut"
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions",
+          "figures",
+          "images",
+          "node"
+        ],
+        "title": "TopicPoolOut",
+        "type": "object"
+      },
       "TryBlockOut": {
         "description": "Where a try question sits; the question itself is in `questions`.",
         "properties": {
@@ -8733,6 +8771,78 @@
         "summary": "Export",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/exam": {
+      "get": {
+        "description": "What a self-test is put together from, in one request (M8.7 spec, S6). A node that is gone\nis left out.",
+        "operationId": "code_api_content_api_exams",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "node",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 15,
+              "minItems": 1,
+              "title": "Node",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seed",
+            "required": false,
+            "schema": {
+              "default": "0",
+              "title": "Seed",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TopicPoolOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Several nodes' exam pools",
+        "tags": [
+          "content"
         ]
       }
     },

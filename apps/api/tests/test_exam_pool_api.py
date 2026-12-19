@@ -156,3 +156,38 @@ def test_a_question_whose_kit_is_gone_is_left_out_and_the_pool_stands(
     monkeypatch.setattr("code_schema.variants.QUESTION_KITS", kits)
     questions = pool(client, "de-bruijn-graphs")["questions"]
     assert [q["id"] for q in questions] == ["error-bubble", "which-graph", "spell-a-walk"]
+
+
+# ── Several topics' pools at once, for a self-test (M8.7 spec, S6) ─────────────────────────────
+
+
+def pools(client: Client, *nodes: str, seed: str = "3") -> Any:
+    asked = "&".join(f"node={node}" for node in nodes)
+    return client.get(f"/api/exam?{asked}&seed={seed}")
+
+
+def test_several_pools_come_in_the_order_asked_each_as_its_own(client: Client, index: None) -> None:
+    found = pools(client, "tpm", "de-bruijn-graphs", "k-mers").json()
+    assert [pool["node"] for pool in found] == ["tpm", "de-bruijn-graphs", "k-mers"]
+    for pool in found:
+        alone = client.get(f"/api/nodes/{pool['node']}/exam?seed=3").json()
+        assert {key: pool[key] for key in alone} == alone
+
+
+def test_a_topic_that_is_gone_is_left_out(client: Client, index: None) -> None:
+    assert [pool["node"] for pool in pools(client, "nope", "tpm").json()] == ["tpm"]
+
+
+def test_a_test_asks_for_fifteen_topics_at_most(client: Client, index: None) -> None:
+    assert pools(client, *(["tpm"] * 16)).status_code == 422
+    assert client.get("/api/exam").status_code == 422
+    assert pools(client, "tpm", seed="x").json()["code"] == "CA0011"
+
+
+def test_many_pools_cost_what_one_does(
+    client: Client, index: None, django_assert_num_queries: DjangoAssertNumQueries
+) -> None:
+    with django_assert_num_queries(4):
+        pools(client, "tpm")
+    with django_assert_num_queries(4):
+        pools(client, "tpm", "k-mers", "probability", "likelihood", "de-bruijn-graphs")

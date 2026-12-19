@@ -5,15 +5,26 @@ its image files are served apart (M6IM.3). An id not in the index is a normal ca
 503 when no build was ever applied.
 """
 
+from typing import Annotated
+
 from django.http import HttpRequest, HttpResponse
-from ninja import Router, Status
+from ninja import Query, Router, Status
 
 from code_api.content import problems, reads
 from code_api.content.models import Node, NodeProblem
-from code_api.content.schemas import AnswerIn, AnswerOut, ExamPoolOut, Message, NodeOut
+from code_api.content.schemas import (
+    AnswerIn,
+    AnswerOut,
+    ExamPoolOut,
+    Message,
+    NodeOut,
+    TopicPoolOut,
+)
 from code_schema.problem_file import ProblemFile
 
 router = Router(tags=["content"])
+pools = Router(tags=["content"])
+MAX_TOPICS = 15  # a test of 30 questions, two a topic (M8.7 spec, S1)
 
 NOT_A_SEED = Status(
     422,
@@ -128,3 +139,24 @@ def answer(
     if isinstance(found, Status):
         return found
     return Status(200, problems.verdict(*found, sent.answer))
+
+
+@pools.get(
+    "",
+    response={200: list[TopicPoolOut], 422: Message, 503: Message},
+    summary="Several nodes' exam pools",
+)
+def exams(
+    request: HttpRequest,
+    node: Annotated[list[str], Query(min_length=1, max_length=MAX_TOPICS)],
+    seed: str = "0",
+) -> Status[list[TopicPoolOut]] | Status[Message]:
+    """What a self-test is put together from, in one request (M8.7 spec, S6). A node that is gone
+    is left out."""
+    drawn = problems.seed_of(seed)
+    if drawn is None:
+        return NOT_A_SEED
+    found = reads.exams(node, drawn)
+    if not found and (never := reads.unbuilt()) is not None:
+        return never
+    return Status(200, found)

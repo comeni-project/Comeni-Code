@@ -45,7 +45,7 @@ class ShownIn(_V1):
 
 class KnownIn(_V1):
     kind: Literal["known"]
-    source: Literal["checks", "own-word", "placement"]
+    source: Literal["checks", "own-word", "placement", "self-test"]
 
 
 class ForgottenIn(_V1):
@@ -60,8 +60,16 @@ class UnsureIn(_Entry):
     check: Name
 
 
+class TestedIn(_Entry):
+    """What a self-test showed of one topic (M8.7 spec, S5)."""
+
+    v: Literal[3]
+    kind: Literal["tested"]
+    result: Literal["solid", "shaky", "not-yet"]
+
+
 EntryIn = Annotated[
-    AnswerIn | ShownIn | KnownIn | ForgottenIn | UnsureIn, Field(discriminator="kind")
+    AnswerIn | ShownIn | KnownIn | ForgottenIn | UnsureIn | TestedIn, Field(discriminator="kind")
 ]
 _ENTRY: TypeAdapter[EntryIn] = TypeAdapter(EntryIn)
 

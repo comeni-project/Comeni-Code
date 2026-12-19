@@ -84,6 +84,24 @@ describe("known", () => {
     expect([...known(entries)]).toEqual(["tpm"]);
   });
 
+  it("takes a self-test's word only through known and forgotten (M8.7 S5)", () => {
+    const tested: Event = { kind: "tested", result: "not-yet" };
+    expect(entryOf("tpm", tested, new Date(0), "x")).toEqual({
+      id: "x",
+      v: 3,
+      at: "1970-01-01T00:00:00.000Z",
+      node: "tpm",
+      kind: "tested",
+      result: "not-yet",
+    });
+    const entries = log(
+      ["tpm", { kind: "known", source: "self-test" }],
+      ["tpm", tested],
+      ["k-mers", { kind: "tested", result: "solid" }],
+    );
+    expect([...known(entries)]).toEqual(["tpm"]);
+  });
+
   it("orders by time, then by id, not by place in the log", () => {
     const [first, second] = log(
       ["tpm", { kind: "known", source: "checks" }],
