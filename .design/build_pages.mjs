@@ -655,9 +655,9 @@ const TOPICS = [
   ['Algorithms', [['Graphs', 1, 10], ['Dynamic programming', 1, 12], ['de Bruijn graphs', 3, 15]]],
 ];
 const TRACKS = [
-  ['Quantify RNA-seq with Salmon', 'Salmon', 0, 3, 7, 17, '3 h 4 min', 1],
-  ['Read a TPM table', 'What TPM measures', 0, 2, 6, 8, '1 h 20 min', 1],
-  ['From reads to de Bruijn graphs', 'de Bruijn graphs', 0, 3, 1, 4, '43 min'],
+  ['Read a TPM table', 'What TPM measures', 0, 2, 6, 8, '20 min', 1],
+  ['Quantify RNA-seq with Salmon', 'Salmon', 0, 3, 7, 17, '1 h 56 min', 1],
+  ['From reads to de Bruijn graphs', 'de Bruijn graphs', 0, 3, 1, 4, '33 min'],
 ];
 function explore({ level = null, words = '', picked = null } = {}) {
   const fits = (n, l) => (level === null || l === level) && n.toLowerCase().includes(words);
@@ -666,7 +666,7 @@ function explore({ level = null, words = '', picked = null } = {}) {
   const all = TOPICS.flatMap(([, rows]) => rows);
   const named = all.filter(([n]) => n.toLowerCase().includes(words));
   const track = ([n, goal, lo, hi, held, total, time, mine]) => `<section style="${panel(c)};padding:18px 20px;display:flex;flex-direction:column;gap:12px">
-      <div style="display:flex;flex-direction:column;gap:3px;flex:1"><span style="font-size:16.5px;font-weight:600">${n}</span><span style="font-size:13px;color:${c.ink2}">${LEVELS[lo]} → ${LEVELS[hi]} · about ${time}</span></div>
+      <div style="display:flex;flex-direction:column;gap:3px;flex:1"><span style="font-size:16.5px;font-weight:600">${n}</span><span style="font-size:13px;color:${c.ink2}">${LEVELS[lo]} → ${LEVELS[hi]} · about ${time} left</span></div>
       <div style="display:flex;align-items:center;gap:14px"><div style="flex:1;display:flex;flex-direction:column;gap:6px">${bar(held, total)}<span style="font-size:12.5px;color:${c.ink3}">You know ${held} of ${total}</span></div>${secondary(c, mine ? 'Continue' : 'Start')}</div></section>`;
   const pair = (k, v) => `<span style="color:${c.ink3}">${k}</span><span>${v}</span>`;
   const row = ([n, l, m, known]) => {
@@ -693,7 +693,7 @@ function explore({ level = null, words = '', picked = null } = {}) {
     size[at] += rows + 2;
   }
   const count = all.filter(([n, l]) => fits(n, l)).length;
-  return page(1440, level !== null ? 760 : 1060, `<header style="height:60px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid ${c.border};background:${c.bg}">${logo(c, 'Comeni Code')}<div style="display:flex;align-items:center;gap:22px"><span style="font-size:14px;font-weight:600">Explore</span>${avatar}</div></header><main style="flex:1;display:flex;justify-content:center;padding:26px 36px 0"><div style="width:1280px;display:flex;flex-direction:column;gap:20px">
+  return page(1440, level !== null ? 760 : 1060, `<header style="height:60px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid ${c.border};background:${c.bg}">${logo(c, 'Comeni Code')}${avatar}</header><main style="flex:1;display:flex;justify-content:center;padding:26px 36px 0"><div style="width:1280px;display:flex;flex-direction:column;gap:20px">
     <div style="display:flex;align-items:center;gap:22px">${h1('Explore', 32)}<div style="display:flex;align-items:center;gap:10px;flex:1;height:44px;padding:0 16px;border-radius:12px;border:1.5px solid ${words ? c.sel : c.border2};background:${c.surface};font-size:15px;color:${words ? c.ink : c.ink3}">${ic.search}${words || 'Find a track or a topic'}</div></div>
     <div style="display:flex;gap:8px">${chip('All levels', named.length, level === null)}${LEVELS.map((n, i) => chip(n, named.filter(([, l]) => l === i).length, level === i)).join('')}</div>
     ${tracks.length === 0 ? '' : `${heading('Tracks', tracks.length)}<div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px;margin-top:-6px">${tracks.map(track).join('')}</div>`}
@@ -2153,7 +2153,7 @@ function quality() {
 function returning(view) {
   const seg17 = (n, of) => `<div style="display:flex;gap:3px">${Array.from({ length: of }, (_, i) => `<span style="flex:1;height:5px;border-radius:2px;background:${i < n ? c.ink : c.border2}"></span>`).join('')}</div>`;
   const tab = (n, a, of, on) => `<div style="display:flex;flex-direction:column;gap:7px;width:196px;padding:11px 14px;border-radius:11px;${on ? `background:${c.surface};border:1.5px solid ${c.ink}` : `border:1px solid ${c.border2}`}"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}</span><span style="color:${c.ink3};flex:none">${a}/${of}</span></div>${seg17(a, of)}</div>`;
-  const tabs = `<div style="display:flex;align-items:center;gap:10px">${view === 'map' ? tab('Salmon', 6, 13, true) : tab('Salmon', 7, 17, true)}${tab('What TPM measures', 3, 8)}${tab('de Bruijn graphs', 6, 6)}<div style="display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-radius:11px;border:1px dashed ${c.border2};font-size:13.5px;font-weight:500;color:${c.ink2}">+ New route</div></div>`;
+  const tabs = `<div style="display:flex;align-items:center;gap:10px">${view === 'map' ? tab('Salmon', 6, 13, true) : tab('Salmon', 7, 17, true)}${tab('What TPM measures', 3, 8)}${tab('de Bruijn graphs', 6, 6)}<div style="display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-radius:11px;border:1px dashed ${c.border2};font-size:13.5px;font-weight:500;color:${c.ink2}">+ New route</div><span style="font-size:13.5px;font-weight:500;color:${c.ink2};padding:0 6px">Explore</span></div>`;
   const step = (n, meta) => `<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid ${c.border}">${dot('next')}<span style="flex:1;font-size:14.5px;font-weight:500">${n}</span><span style="font-size:12.5px;color:${c.ink3}">${meta}</span></div>`;
   const subject = (n, a, of, w) => `<div style="display:flex;align-items:center;gap:12px;padding:9px 0;font-size:13.5px"><span style="flex:1">${n}</span><span style="width:86px">${seg17(a, of)}</span><span style="width:30px;text-align:right;color:${c.ink3};font-size:12.5px">${a}/${of}</span>${w ? '' : ''}</div>`;
   const rail = `<aside style="display:flex;flex-direction:column;gap:16px">
@@ -3296,7 +3296,7 @@ const LEARN = [
   ['TestResults', 'L13 · Self-test — results', selfTest('results'), 1440, 800, 'M8.7. Worst first. “Not yet” is back on the route.'],
   ['TestAnswers', 'L13 · Self-test — a topic opened', selfTest('open'), 1440, 980, 'M8.7. Your answers, the right ones and why, only when asked for.'],
   ['TestDark', 'L13 · Self-test — dark', inDark(() => selfTest('open')), 1440, 980, 'The same page in the dark tokens.'],
-  ['Explore', 'L12 · Explore', explore(), 1440, 1060, 'M8.9. Reached from: the top bar, + New route.\nTwo levels: tracks, reviewed routes with how much of each you know; under them every topic by subject. The search and the level filter narrow both.'],
+  ['Explore', 'L12 · Explore', explore(), 1440, 1060, 'M8.9. Reached from: Home, Start.\nTwo levels: tracks, reviewed routes with how much of each you know; under them every topic by subject. The search and the level filter narrow both.'],
   ['ExploreTopic', 'L12 · Explore — a topic picked', explore({ picked: 'The EM algorithm' }), 1440, 1060, 'M8.9. What it is, what it needs and what it leads to, and the two things to do with it.'],
   ['ExploreLevel', 'L12 · Explore — one level', explore({ level: 1 }), 1440, 760, 'M8.9. Foundations only: the topics of that level, and the tracks that pass through it.'],
   ['ExploreDark', 'L12 · Explore — dark', inDark(() => explore({ picked: 'The EM algorithm' })), 1440, 1060, 'The same page in the dark tokens.'],

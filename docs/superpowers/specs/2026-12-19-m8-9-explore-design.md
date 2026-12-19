@@ -1,7 +1,7 @@
 # M8.9 — Explore (L12)
 
-Part of M8 (#523, this part #532). **Status: proposed, waiting for the operator**, who chose both levels on
-one page (2026-12-19). Calls marked *my call* are theirs to overturn.
+Part of M8 (#523, this part #532). **Status: approved by the operator, 2026-12-19**, who chose both levels
+on one page. Calls marked *my call* are theirs to overturn.
 
 ## Why
 
@@ -16,8 +16,16 @@ network view; today there are none, and the fixtures hold 26 topics.
 
 *Done when:* the level filter narrows Explore without changing a route.
 
-**Non-goals:** the network view, filters by Labs, goal type and time left, sorting by how much is known.
-They wait for dozens of tracks.
+## Where this leaves W6's plan for L12
+
+W6.2 and the architecture spec planned Explore for 50 tracks and more. Compared with that, on purpose:
+
+- **Topics too.** W6 browses tracks only; the operator chose both levels.
+- **Cards, not dense rows; one filter, not facets and chips; no network view.** They answer a size that does
+  not exist. **At around 12 published tracks** this comes back for rows and more filters.
+
+Kept: search first, the level filter, each track's span, *you know N of M*, the time left, most known first, and
+the way in from Home and not from the bar (W6.1).
 
 ## What others do
 
@@ -35,8 +43,8 @@ Read from search summaries, except roadmap.sh's list, which was opened; Brillian
 ### X1. One page, two levels
 
 - **`/explore`: tracks, then every topic by subject.** Tabs for the two were rejected: each would hide the other.
-- **Tracks** are left out, heading and all, while there are none. A card has its name, levels, time, how much of
-  it is known, and *Start*, or *Continue* when it is already one of the learner's routes.
+- **Tracks** are left out, heading and all, while there are none. Those most known come first. A card has its
+  name, levels, the time left, how much of it is known, and *Start*, or *Continue* when it is already one of the learner's routes.
 - **Topics** are rows: known or not, title, level and minutes.
 - Six tracks show, and *All tracks* opens the rest (*my call*).
 
@@ -55,20 +63,23 @@ Read from search summaries, except roadmap.sh's list, which was opened; Brillian
 
 ### X4. Ways in
 
-- **Explore replaces Tracks in the top bar**; `/tracks` leads to it. Start and *+ New route*'s page link to it.
+- **From Home, beside *+ New route*, and from Start.** The *Tracks* link leaves the top bar, which W6.1 keeps to
+  the mark, search and the account; `/tracks` leads to Explore.
 - On Explore the bar has no search of its own, since the page has one.
-- **On a phone the bar keeps the mark, a search button, Explore and the account** (#551).
+- **On a phone the bar's search is a button** that leads to Start, so that nothing overlaps (#551).
 
 ### X5. The API
 
 - **`GET /api/explore`**, no sign-in: every topic (title, claim, level, minutes, subject, needs) and every
-  published track (name, goals, its stops). One request; what is known is added in the browser.
+  published track (name, goals). One request, which takes the place of `/api/tracks`; what is known is added in the
+  browser, which walks the needs for a track's stops and the time left, as the weaver does.
 - A track whose goal has left the index is left out.
 - Around 300 topics is the most this is meant for; past that it needs pages, and a new decision.
 
 ## How it is checked
 
-- The API: needs, tracks and their stops, a track with a goal gone, nothing built, a fixed number of queries.
+- The API: needs, tracks, a track with a goal gone, nothing built, a fixed number of queries.
+- A track's stops and time left are those `/api/routes` gives, known and forgotten topics included.
 - Narrowing: by words, by level, both, nothing found; the URL after a reload.
 - A picked topic: what it needs and leads to, a link to one the filter hides, *Start* against *Continue*.
 - In a browser: with and without tracks, light, dark and at 390 px, where the bar no longer overlaps.
