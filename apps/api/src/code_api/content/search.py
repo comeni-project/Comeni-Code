@@ -11,9 +11,10 @@ from django.http import HttpRequest
 from ninja import Query, Router, Status
 
 from code_api.content import reads
-from code_api.content.schemas import Message, SearchOut
+from code_api.content.schemas import Message, ResultOut, SearchOut
 
 router = Router(tags=["content"])
+topics_router = Router(tags=["content"])
 
 BLANK = "A search needs a word."
 
@@ -34,5 +35,18 @@ def search(
     found = reads.search(q, limit)
     # Nothing found may mean nothing built: only then does the miss pay for that query (M1P6.4).
     if not found.results and (never := reads.unbuilt()) is not None:
+        return never
+    return Status(200, found)
+
+
+@topics_router.get(
+    "", response={200: list[ResultOut], 503: Message}, summary="These topics, as search gives them"
+)
+def topics(
+    request: HttpRequest, node: Annotated[list[str], Query(min_length=1, max_length=100)]
+) -> Status[list[ResultOut]] | Status[Message]:
+    """What a learner knows, named, for the page that lists it (M8.8 spec, H5)."""
+    found = reads.topics(node)
+    if not found and (never := reads.unbuilt()) is not None:
         return never
     return Status(200, found)

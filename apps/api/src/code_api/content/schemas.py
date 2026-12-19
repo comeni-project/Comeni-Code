@@ -321,6 +321,7 @@ class RouteOut(Schema):
     span: SpanOut
     minutes: int
     missing_goals: list[str] = []
+    total: int = 0  # the whole route's stops, what is known included (M8.8 spec, H5)
 
 
 class ResultOut(Schema):

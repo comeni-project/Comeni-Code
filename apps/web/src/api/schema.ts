@@ -1678,6 +1678,7 @@ export interface RouteOut {
   missing_goals?: string[];
   span: SpanOut;
   stops: StopOut[];
+  total?: number;
 }
 export interface SpanOut {
   highest: string;

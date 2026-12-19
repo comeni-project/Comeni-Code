@@ -104,3 +104,14 @@ def test_the_endpoint_and_the_command_agree(client: Client) -> None:
 def test_the_schema_lists_the_search_route(client: Client) -> None:
     operation = client.get("/api/openapi.json").json()["paths"]["/api/search"]["get"]
     assert set(operation["responses"]) >= {"200", "422", "503"}
+
+
+def test_topics_come_back_as_results_in_the_order_asked(client: Client) -> None:
+    """What a learner knows, named (M8.8 spec, H5): one that is gone is left out."""
+    rebuild_index(FIXTURES)
+    found = client.get("/api/topics?node=tpm&node=nowhere&node=k-mers").json()
+    assert [topic["id"] for topic in found] == ["tpm", "k-mers"]
+    assert found[1]["region"] == {"id": "sequence-analysis", "name": "Sequence analysis"}
+    assert client.get("/api/topics").status_code == 422
+    many = "&".join(f"node=n{at}" for at in range(101))
+    assert client.get(f"/api/topics?{many}").status_code == 422

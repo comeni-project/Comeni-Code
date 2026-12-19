@@ -68,8 +68,18 @@ class TestedIn(_Entry):
     result: Literal["solid", "shaky", "not-yet"]
 
 
+class RouteIn(_Entry):
+    """A route opened, or taken off a learner's Home (M8.8 spec, H4); `node` is its first goal."""
+
+    v: Literal[4]
+    kind: Literal["route"]
+    goals: Annotated[list[Name], Field(min_length=1, max_length=10)]
+    open: bool
+
+
 EntryIn = Annotated[
-    AnswerIn | ShownIn | KnownIn | ForgottenIn | UnsureIn | TestedIn, Field(discriminator="kind")
+    AnswerIn | ShownIn | KnownIn | ForgottenIn | UnsureIn | TestedIn | RouteIn,
+    Field(discriminator="kind"),
 ]
 _ENTRY: TypeAdapter[EntryIn] = TypeAdapter(EntryIn)
 
