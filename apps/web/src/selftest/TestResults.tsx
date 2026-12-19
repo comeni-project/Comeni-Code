@@ -12,14 +12,9 @@ import { Body } from "../node/Body";
 import { accepted } from "../node/grading";
 import { imageUrl } from "../node/Picture";
 import { componentsFor, Prose } from "../node/prose";
+import { NAMED, ResultTag } from "./ResultTag";
 import { type Answered, byTopic } from "./results";
 
-const NAMED: Record<Result, string> = { solid: "solid", shaky: "shaky", "not-yet": "not yet" };
-const TAG: Record<Result, string> = {
-  solid: "border border-border-2 text-ink-2",
-  shaky: "bg-meas-soft text-meas",
-  "not-yet": "bg-open-soft text-open",
-};
 const SAID_IN: Result[] = ["solid", "shaky", "not-yet"];
 
 /** An option's figure, or words for any other answer. */
@@ -122,9 +117,7 @@ function Topic({
         className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left hover:bg-bg"
       >
         <span className="min-w-0 flex-1 text-[15.5px] font-medium">{title}</span>{" "}
-        <span className={`rounded-pill px-2.5 py-0.5 text-[12px] font-medium ${TAG[result]}`}>
-          {NAMED[result]}
-        </span>
+        <ResultTag result={result} />
         <svg
           width="12"
           height="12"

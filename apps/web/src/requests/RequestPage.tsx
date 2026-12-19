@@ -100,7 +100,7 @@ export function RequestPage() {
             </button>
           </form>
         )}
-        <Link to="/" className="text-sel">
+        <Link to="/start" className="text-sel">
           Back to Start
         </Link>
       </main>

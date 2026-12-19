@@ -36,6 +36,10 @@ describe("AccountButton", () => {
     at();
     await userEvent.click(await screen.findByRole("button", { name: "Account" }));
     expect(screen.getByRole("menuitem", { name: "Account" })).toHaveAttribute("href", "/account");
+    expect(screen.getByRole("menuitem", { name: "What you know" })).toHaveAttribute(
+      "href",
+      "/knowledge",
+    );
   });
 
   it("names a member without a name by their address, once", async () => {

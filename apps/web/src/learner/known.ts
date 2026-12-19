@@ -1,6 +1,6 @@
 // What the log says a learner knows (M8.2 D2). Pure, and the only copy of the rule: the server
 // stores the log and derives nothing.
-import type { Entry } from "./log";
+import type { Entry, Result } from "./log";
 import { PROBLEM } from "./log";
 
 const KINDS = new Set(["answer", "shown", "known", "forgotten"]);
@@ -56,4 +56,14 @@ export function checksOf(node: {
 }): string[] {
   const tries = node.questions.map((question) => question.id);
   return node.problem ? [...tries, PROBLEM] : tries;
+}
+
+/** Each topic's last self-test: when, and what it showed. */
+export function lastTested(entries: readonly Entry[]): Map<string, { at: string; result: Result }> {
+  const last = new Map<string, { at: string; result: Result }>();
+  for (const entry of entries) {
+    if (entry.kind !== "tested" || entry.at < (last.get(entry.node)?.at ?? "")) continue;
+    last.set(entry.node, { at: entry.at, result: entry.result });
+  }
+  return last;
 }

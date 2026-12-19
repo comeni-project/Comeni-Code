@@ -1,29 +1,67 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { entryOf } from "../learner/log";
+import type { RouteOut } from "../api/schema";
+import { type Event, entryOf } from "../learner/log";
+import { routesOf } from "../learner/routes";
 import { learnerStore } from "../learner/shared";
+import { EvidenceSync } from "../learner/useEvidence";
 import { keepSitting } from "../selftest/sitting";
+import { Where } from "../test-kit";
 import { RoutePage } from "./RoutePage";
 import { SALMON } from "./salmon.fixture";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-const answering = (body: unknown, status = 200) => {
-  const stub = vi.fn(async () => json(body, status));
+const WHOLE: RouteOut = {
+  ...SALMON,
+  total: 17,
+  stops: SALMON.stops.map((stop) => ({ ...stop, exam: 4 })),
+};
+/** The route without these, as the weaver leaves it. */
+const without = (...gone: string[]): RouteOut => {
+  const stops = WHOLE.stops
+    .filter((stop) => !gone.includes(stop.id))
+    .map((stop) => ({ ...stop, needed_by: stop.needed_by.filter((by) => !gone.includes(by.id)) }));
+  return { ...WHOLE, stops, minutes: stops.reduce((sum, stop) => sum + stop.minutes, 0) };
+};
+
+/** Every question answered with the whole route, and one that names what is known with `left`. */
+const answering = (left: unknown = WHOLE, whole: unknown = WHOLE, status = 200) => {
+  const stub = vi.fn(async (url: string) =>
+    url.startsWith("/api/routes?")
+      ? json(/[?&](known|forgotten)=/.test(url) ? left : whole, status)
+      : json({ user: null }),
+  );
   vi.stubGlobal("fetch", stub);
   return stub;
 };
+
+const told = async (...events: [string, Event][]) =>
+  (await learnerStore()).add(
+    events.map(([node, event], n) => ({
+      ...entryOf(node, event, new Date(Date.UTC(2026, 0, 1, 0, 0, n))),
+      owner: null,
+      sent: false,
+    })),
+  );
+const KNOWN: Event = { kind: "known", source: "checks" };
+const routes = async () =>
+  (await (await learnerStore()).owned(null)).filter((entry) => entry.kind === "route");
 
 function open(path = "/route?goal=salmon") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <RoutePage />
+        <EvidenceSync />
+        <Routes>
+          <Route path="/route" element={<RoutePage />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -34,52 +72,50 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("the Route page", () => {
-  it("names the goal, says what it leads to, and shows the span", async () => {
-    answering(SALMON);
+const FIRST = ["dna-and-genes", "gene-expression", "k-mers"];
+
+describe("the route", () => {
+  it("names the goal, says what it is, and how long is left", async () => {
+    answering();
     open();
-    expect(await screen.findByRole("heading", { level: 1, name: "Learn Salmon" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Your route to Salmon" }),
+    ).toBeVisible();
     const salmon = SALMON.stops.find((stop) => stop.id === "salmon");
     expect(screen.getByText(salmon?.claim ?? "")).toBeInTheDocument();
-    expect(screen.getByText("First steps → Intermediate")).toBeInTheDocument();
+    expect(screen.getByText("about 3 h 4 min left")).toBeInTheDocument();
   });
 
-  it("counts the stops and the time", async () => {
-    answering(SALMON);
+  it("draws the whole route, with what is done filled in and what is next ringed", async () => {
+    await told(...FIRST.map((id): [string, Event] => [id, KNOWN]));
+    answering(without(...FIRST));
     open();
-    expect(await screen.findByText("17 stops")).toBeInTheDocument();
-    expect(screen.getByText("about 3 h 4 min")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^DNA and genes.*known$/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Splicing.*up next$/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Probability.*ready$/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Likelihood/ })).not.toHaveAccessibleName(/ready/);
   });
 
-  it("names each line in the rail with how many stops it holds", async () => {
-    answering(SALMON);
-    const { container } = open();
-    await screen.findByText("17 stops");
-    const rail = within(container.querySelector("[data-rail]") as HTMLElement);
-    expect(rail.getByText("Molecular biology")).toBeInTheDocument();
-    expect(rail.getByText("Sequence analysis")).toBeInTheDocument();
-    expect(rail.getAllByText("4 stops")).toHaveLength(3);
-    expect(rail.getByText("3 stops")).toBeInTheDocument();
+  it("says there is no goal yet, with a way to Start", async () => {
+    answering();
+    open("/route");
+    expect(await screen.findByText("No goal yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Start/ })).toHaveAttribute("href", "/start");
   });
 
   it("asks the API for the goal and the known set in the url", async () => {
-    const stub = answering(SALMON);
+    const stub = answering();
     open("/route?goal=salmon&known=read-mapping");
-    await screen.findByText("17 stops");
+    await screen.findByRole("heading", { level: 1 });
     expect(stub).toHaveBeenCalledWith(
       "/api/routes?goal=salmon&known=read-mapping",
       expect.anything(),
     );
   });
 
-  it("says it is weaving while it waits", () => {
-    vi.stubGlobal("fetch", () => new Promise(() => {}));
-    open();
-    expect(screen.getByText("Weaving your route…")).toBeInTheDocument();
-  });
-
   it("prints the API's own sentence when a goal is gone", async () => {
-    answering({ detail: "No topic with id 'zzz'. It may have been removed or renamed." }, 404);
+    const gone = { detail: "No topic with id 'zzz'. It may have been removed or renamed." };
+    answering(gone, gone, 404);
     open("/route?goal=zzz");
     expect(await screen.findByText(/No topic with id 'zzz'/)).toBeInTheDocument();
   });
@@ -91,264 +127,235 @@ describe("the Route page", () => {
     open();
     expect(await screen.findByText(/Can't reach the API · network error/)).toBeInTheDocument();
   });
-
-  it("says there is no goal yet, with a way back to Start", () => {
-    answering(SALMON);
-    open("/route");
-    expect(screen.getByText("No goal yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Start/ })).toHaveAttribute("href", "/");
-  });
-
-  it("switches to the list, keeping every stop", async () => {
-    answering(SALMON);
-    open();
-    await userEvent.click(await screen.findByRole("button", { name: "List" }));
-    expect(screen.getByRole("list", { name: "Every stop, in order" })).toBeInTheDocument();
-    expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(17);
-  });
-
-  it("groups the list by what can be done in any order", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&view=list");
-    // Five of the six columns hold more than one stop; only the goal stands alone.
-    expect(await screen.findAllByText("These can be done in any order")).toHaveLength(5);
-  });
 });
 
-describe("the selected stop", () => {
-  const reasonFor = (id: string) =>
-    SALMON.stops.find((stop) => stop.id === "k-mers")?.needed_by.find((one) => one.id === id)
-      ?.reason ?? "";
+describe("up next", () => {
+  const card = () => screen.findByRole("region", { name: "Up next" });
 
-  it("asks you to pick one when none is selected", async () => {
-    answering(SALMON);
+  it("is one topic with its claim, its minutes, what it unlocks, and one way on", async () => {
+    await told(...FIRST.map((id): [string, Event] => [id, KNOWN]));
+    answering(without(...FIRST));
     open();
-    expect(await screen.findByText(/Pick a stop to see why it's on your route/)).toBeVisible();
-  });
-
-  it("fills the panel from a pasted ?stop=", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&stop=k-mers");
-    expect(await screen.findByRole("heading", { level: 2, name: "k-mers" })).toBeVisible();
-    const kmers = SALMON.stops.find((stop) => stop.id === "k-mers");
-    expect(screen.getByText(kmers?.claim ?? "")).toBeInTheDocument();
-    const panel = screen.getByRole("complementary");
-    expect(panel).toHaveTextContent("Foundations");
-    expect(panel).toHaveTextContent("8 min");
-  });
-
-  it("lists what it needs and what it unlocks", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&stop=k-mers");
-    expect(await screen.findByText("Needs")).toBeInTheDocument();
-    const panel = screen.getByRole("complementary");
-    expect(panel).toHaveTextContent("Unlocks");
-    // k-mers is needed by read mapping, and needs DNA and genes.
-    expect(panel).toHaveTextContent("Mapping reads to a reference");
-    expect(panel).toHaveTextContent("DNA and genes");
-  });
-
-  it("gives every stored reason the stop is on this route", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&stop=k-mers");
-    expect(await screen.findByText("Why it's on this route")).toBeInTheDocument();
-    expect(screen.getByText(reasonFor("read-mapping"))).toBeInTheDocument();
-  });
-
-  it("selects a stop into the url when the map is clicked", async () => {
-    answering(SALMON);
-    open();
-    await userEvent.click(await screen.findByRole("button", { name: /k-mers/ }));
-    expect(await screen.findByRole("heading", { level: 2, name: "k-mers" })).toBeVisible();
-  });
-
-  it("keeps the title and Open page in place while a long panel scrolls between them", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&stop=dna-and-genes");
-    await screen.findByRole("heading", { level: 2, name: "DNA and genes" });
-    const panel = screen.getByRole("complementary");
-    const body = panel.querySelector("[data-panel-body]");
-    expect(body).toHaveClass("lg:overflow-y-auto");
-    expect(body).toHaveTextContent("Why it's on this route");
-    expect(body).not.toHaveTextContent("Open page");
-    expect(body).not.toContainElement(
-      screen.getByRole("heading", { level: 2, name: "DNA and genes" }),
+    await waitFor(async () => expect(await card()).toHaveTextContent("Splicing"));
+    const next = await card();
+    expect(next).toHaveTextContent("10 min");
+    expect(next).toHaveTextContent("unlocks Transcripts and isoforms");
+    expect(within(next).getByRole("link", { name: "Continue" })).toHaveAttribute(
+      "href",
+      "/node/splicing?goal=salmon",
     );
   });
 
-  it("follows the scroll as a card in the list view, rather than stretching down the list", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&view=list&stop=k-mers");
-    await screen.findByRole("heading", { level: 2, name: "k-mers" });
-    const panel = screen.getByRole("complementary");
-    expect(panel).toHaveClass("lg:sticky", "lg:self-start");
+  it("is where the learner last was", async () => {
+    await told(["probability", { kind: "answer", check: "q", right: false, hints: 0 }]);
+    answering();
+    open();
+    await waitFor(async () => expect(await card()).toHaveTextContent("Probability"));
   });
 
-  it("stands beside the map at the map's height in the map view", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&stop=k-mers");
-    await screen.findByRole("heading", { level: 2, name: "k-mers" });
-    expect(screen.getByRole("complementary")).not.toHaveClass("lg:sticky");
+  it("says so when the route is done", async () => {
+    const all = WHOLE.stops.map((stop) => stop.id);
+    await told(...all.map((id): [string, Event] => [id, KNOWN]));
+    answering(without(...all.filter((id) => id !== "salmon")));
+    open();
+    expect(await screen.findByText("Route finished")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Continue" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Salmon.*17\/17/ })).toBeInTheDocument();
+  });
+});
+
+describe("beside the route", () => {
+  it("offers what else can start, each on its own page", async () => {
+    answering();
+    open();
+    const ready = await screen.findByRole("list", { name: "Also ready" });
+    expect(within(ready).getByRole("link", { name: /Probability/ })).toHaveAttribute(
+      "href",
+      "/node/probability?goal=salmon",
+    );
+    expect(ready).not.toHaveTextContent("DNA and genes"); // that is up next
   });
 
-  it("offers Open page as the panel's main action, as the board's Continue", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&stop=k-mers");
-    expect(await screen.findByRole("link", { name: "Open page" })).toHaveClass("bg-btn");
+  it("says what is known by subject", async () => {
+    await told(...FIRST.map((id): [string, Event] => [id, KNOWN]));
+    answering(without(...FIRST));
+    open();
+    const subjects = await screen.findByRole("list", { name: "What you know" });
+    await waitFor(() => expect(subjects).toHaveTextContent("Molecular biology2/4"));
+    expect(subjects).toHaveTextContent("Statistics0/4");
+    expect(screen.getByRole("link", { name: "All 3 topics" })).toHaveAttribute(
+      "href",
+      "/knowledge",
+    );
   });
 
-  it("links Open page to the node, carrying the route", async () => {
-    answering(SALMON);
-    open("/route?goal=salmon&stop=k-mers");
-    expect(await screen.findByRole("link", { name: "Open page" })).toHaveAttribute(
+  it("explains the stop picked on the map", async () => {
+    answering();
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /^k-mers/ }));
+    const panel = screen.getByRole("complementary", { name: "k-mers" });
+    expect(panel).toHaveTextContent("Why it's on this route");
+    expect(panel).toHaveTextContent("Mapping reads to a reference needs it");
+    expect(within(panel).getByRole("link", { name: "Open page" })).toHaveAttribute(
       "href",
       "/node/k-mers?goal=salmon",
     );
   });
+});
 
-  it("carries what is known to the node too", async () => {
-    // The API echoes the known topics it was given; the page links with what it answered.
-    answering({ ...SALMON, known: ["tpm"] });
-    open("/route?goal=salmon&known=tpm&stop=k-mers");
-    expect(await screen.findByRole("link", { name: "Open page" })).toHaveAttribute(
+describe("the list", () => {
+  it("has every topic by subject, with its state, each leading to its page", async () => {
+    await told(...FIRST.map((id): [string, Event] => [id, KNOWN]));
+    answering(without(...FIRST));
+    open("/route?goal=salmon&view=list");
+    const biology = await screen.findByRole("region", { name: "Molecular biology" });
+    await waitFor(() => expect(biology).toHaveTextContent("2/4"));
+    const topic = (name: RegExp) => screen.getByRole("link", { name });
+    expect(topic(/^DNA and genes, known/)).toHaveAttribute(
       "href",
-      "/node/k-mers?goal=salmon&known=tpm",
+      "/node/dna-and-genes?goal=salmon",
+    );
+    expect(topic(/^Splicing, up next/)).toBeInTheDocument();
+    expect(topic(/^Probability, ready/)).toBeInTheDocument();
+    expect(topic(/^Likelihood 10 min/)).toBeInTheDocument();
+  });
+
+  it("is what a phone opens on, until the map is chosen", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    answering();
+    open();
+    expect(await screen.findByRole("region", { name: "Molecular biology" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Map" }));
+    expect(screen.queryByRole("region", { name: "Molecular biology" })).toBeNull();
+  });
+
+  it("never calls known a stop that only left with another", async () => {
+    await told(["transcripts-and-isoforms", KNOWN]);
+    answering(without("transcripts-and-isoforms", "splicing", "gene-expression"));
+    open("/route?goal=salmon&view=list");
+    expect(await screen.findByRole("link", { name: /^Transcripts.*known/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Splicing/ })).toHaveAccessibleName(
+      /^Splicing, not needed now/,
     );
   });
 });
 
-describe("the route and the learner's evidence (M8.2 D2)", () => {
-  const knownHere = async (node: string) => {
-    const entry = entryOf(node, { kind: "known", source: "checks" });
-    await (await learnerStore()).add([{ ...entry, owner: null, sent: false }]);
-  };
+describe("a learner's routes", () => {
+  const opened = (...goals: string[]): [string, Event] => [
+    goals[0] ?? "",
+    { kind: "route", goals, open: true },
+  ];
 
-  it("asks for the route with what the evidence knows, after the URL's own", async () => {
-    await knownHere("read-mapping");
-    const stub = answering(SALMON);
+  it("remembers a route as it is opened, once", async () => {
+    answering();
+    const { unmount } = open();
+    await waitFor(async () => expect(await routes()).toHaveLength(1));
+    unmount();
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(await routes()).toMatchObject([{ node: "salmon", goals: ["salmon"], open: true }]);
+  });
+
+  it("is written once a visit, so two tabs on two routes leave each other alone", async () => {
+    answering();
+    open();
+    await waitFor(async () => expect(await routes()).toHaveLength(1));
+    const later = entryOf("tpm", { kind: "route", goals: ["tpm"], open: true });
+    await (await learnerStore()).add([{ ...later, owner: null, sent: false }]);
+    const other = new BroadcastChannel("code-learner");
+    other.postMessage("changed");
+    await new Promise((settle) => setTimeout(settle, 80));
+    other.close();
+    expect(await routes()).toHaveLength(2);
+  });
+
+  it("are tabs with how far along each is, in the order they were begun", async () => {
+    await told(opened("salmon"), opened("tpm"), ["k-mers", KNOWN]);
+    answering(without("k-mers"));
+    open();
+    const tabs = await screen.findByRole("navigation", { name: "Your routes" });
+    await waitFor(() => expect(within(tabs).getAllByRole("link")).toHaveLength(3));
+    const [salmon, , add] = within(tabs).getAllByRole("link");
+    await waitFor(() => expect(salmon).toHaveAccessibleName("Salmon 1/17"));
+    expect(salmon).toHaveAttribute("aria-current", "page");
+    expect(add).toHaveAccessibleName("New route");
+    expect(add).toHaveAttribute("href", "/start");
+  });
+
+  it("past four wait behind a menu, the open one never among them", async () => {
+    const goals = ["a", "b", "c", "d", "e", "salmon"];
+    await told(...goals.map((goal) => opened(goal)));
+    answering();
+    open();
+    const tabs = await screen.findByRole("navigation", { name: "Your routes" });
+    const menu = await within(tabs).findByRole("button", { name: "2 more" });
+    expect(tabs.querySelector('[aria-current="page"]')).not.toBeNull();
+    await userEvent.click(menu);
+    expect(within(tabs).getAllByRole("link")).toHaveLength(4 + 2 + 1);
+  });
+
+  it("one whose goal is gone has no tab", async () => {
+    await told(opened("gone"), opened("salmon"));
+    const stub = answering();
+    const real = stub.getMockImplementation();
+    stub.mockImplementation(async (url: string) =>
+      url.includes("goal=gone")
+        ? json({ detail: "gone", code: "CA0002" }, 404)
+        : (real?.(url) as never),
+    );
+    open();
+    const tabs = await screen.findByRole("navigation", { name: "Your routes" });
+    await waitFor(() => expect(within(tabs).getAllByRole("link")).toHaveLength(2));
+  });
+
+  it("removing one forgets the route and nothing learned", async () => {
+    await told(["k-mers", KNOWN]);
+    answering();
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove this route" }));
+    expect(screen.getByTestId("where").textContent).toBe("/");
+    await waitFor(async () =>
+      expect((await routes()).map((entry) => entry.kind === "route" && entry.open).sort()).toEqual([
+        false,
+        true,
+      ]),
+    );
+    const log = await (await learnerStore()).owned(null);
+    expect(log.some((entry) => entry.kind === "known")).toBe(true);
+  });
+});
+
+describe("the route and the learner's evidence (M8.2 D2)", () => {
+  it("asks for what is left with the URL's own known first, and what was forgotten", async () => {
+    await told(["read-mapping", KNOWN], ["k-mers", KNOWN], ["k-mers", { kind: "forgotten" }]);
+    const stub = answering();
     open("/route?goal=salmon&known=tpm");
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(stub).toHaveBeenCalledWith(
-        "/api/routes?goal=salmon&known=tpm&known=read-mapping",
+        "/api/routes?goal=salmon&known=tpm&known=read-mapping&forgotten=k-mers",
         expect.anything(),
       ),
     );
   });
 
-  it("links a stop with the URL's known only, never what the evidence added", async () => {
-    await knownHere("read-mapping");
-    answering({ ...SALMON, known: ["tpm", "read-mapping"] });
-    open("/route?goal=salmon&known=tpm&stop=k-mers");
-    await vi.waitFor(async () =>
-      expect(await screen.findByRole("link", { name: "Open page" })).toHaveAttribute(
-        "href",
-        "/node/k-mers?goal=salmon&known=tpm",
-      ),
+  it("links with the URL's known only, never what the evidence added", async () => {
+    await told(["read-mapping", KNOWN]);
+    answering(without("read-mapping", "tpm"));
+    open("/route?goal=salmon&known=tpm");
+    expect(await screen.findByRole("link", { name: "Continue" })).toHaveAttribute(
+      "href",
+      "/node/dna-and-genes?goal=salmon&known=tpm",
     );
   });
 });
 
-describe("what comes next", () => {
-  it("offers only the stops nothing blocks, at most four", async () => {
-    answering(SALMON);
-    open();
-    expect(await screen.findByText("Next up")).toBeInTheDocument();
-    const next = screen.getByRole("list", { name: "What you can start now" });
-    const names = [...next.querySelectorAll("li")].map((item) => item.textContent ?? "");
-    expect(names.length).toBeLessThanOrEqual(4);
-    expect(names.join(" ")).toContain("DNA and genes");
-    expect(names.join(" ")).toContain("Probability");
-    expect(names.join(" ")).not.toContain("Salmon");
-  });
-
-  it("says how many stops each one unlocks", async () => {
-    answering(SALMON);
-    open();
-    expect((await screen.findAllByText(/unlocks \d+ stops?/)).length).toBeGreaterThan(0);
-  });
-
-  it("says what each starting stop gives you, in its own words", async () => {
-    answering(SALMON);
-    open();
-    const next = await screen.findByRole("list", { name: "What you can start now" });
-    const dna = SALMON.stops.find((stop) => stop.id === "dna-and-genes");
-    expect(within(next).getByText(dna?.claim ?? "")).toBeInTheDocument();
-  });
-
-  it("picks a starting stop on the map when its card is clicked", async () => {
-    answering(SALMON);
-    open();
-    const next = await screen.findByRole("list", { name: "What you can start now" });
-    await userEvent.click(within(next).getByRole("button", { name: /Probability/ }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Probability" })).toBeVisible();
-  });
-
-  it("no longer lists where lines meet: the map and the panel say it", async () => {
-    answering(SALMON);
-    open();
-    await screen.findByText("Next up");
-    expect(screen.queryByRole("heading", { name: "Where lines meet" })).not.toBeInTheDocument();
-  });
-
-  it("sits in the board's frame: a way home, and a way to change the goal", async () => {
-    answering(SALMON);
-    open();
-    await screen.findByText("17 stops");
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
-    expect(screen.getByRole("link", { name: "Change goal" })).toHaveAttribute("href", "/");
-  });
-
-  it("says how to read the map", async () => {
-    answering(SALMON);
-    open();
-    expect(
-      await screen.findByText(
-        "Every line ends at your goal. Thin lines are extra needs. Stops at the same distance can be done in any order.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Where lines meet", { selector: "li *, li" })).toBeInTheDocument();
-  });
-
-  it("lifts its panels, so dark mode has depth", async () => {
-    answering(SALMON);
-    const { container } = open("/route?goal=salmon&stop=k-mers");
-    await screen.findByRole("heading", { level: 2, name: "k-mers" });
-    const panels = container.querySelectorAll("main .rounded-panel");
-    expect(panels.length).toBeGreaterThanOrEqual(4);
-    for (const panel of panels) expect(panel).toHaveClass("elevated");
-  });
-
-  it("folds a long rail, and opens it on request", async () => {
-    // Nine lines: more than the rail shows before it folds.
-    const many = {
-      ...SALMON,
-      stops: SALMON.stops.map((stop, index) =>
-        index < 9 ? { ...stop, region: { id: `region-${index}`, name: `Region ${index}` } } : stop,
-      ),
-    };
-    answering(many);
-    const { container } = open();
-    await screen.findByText("17 stops");
-    const rail = within(container.querySelector("[data-rail]") as HTMLElement);
-    expect(rail.queryByText("Region 8")).not.toBeInTheDocument();
-    await userEvent.click(rail.getByRole("button", { name: /more lines/ }));
-    expect(rail.getByText("Region 8")).toBeInTheDocument();
-    expect(rail.getByRole("button", { name: "Fewer lines" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-  });
-
-  it("draws the rail's bars neutral, since nothing is settled yet", async () => {
-    answering(SALMON);
-    const { container } = open();
-    await screen.findByText("17 stops");
-    expect(container.querySelectorAll("[data-rail] .bg-line")).toHaveLength(0);
-    expect(container.querySelectorAll("[data-rail] .bg-border-2")).toHaveLength(17);
-  });
-
-  const PLENTY = { ...SALMON, stops: SALMON.stops.map((stop) => ({ ...stop, exam: 4 })) };
+describe("testing and skipping", () => {
   const more = async () => userEvent.click(await screen.findByRole("button", { name: "More" }));
   const begun = (done: boolean) =>
     keepSitting(null, ["salmon"], {
@@ -362,93 +369,94 @@ describe("what comes next", () => {
       done,
     });
 
-  it("offers a self-test, and the rest behind More (M8.7)", async () => {
-    const store = await learnerStore();
-    await store.add([
-      { ...entryOf("k-mers", { kind: "known", source: "checks" }), owner: null, sent: false },
-    ]);
-    const stub = answering(PLENTY);
+  it("offers a self-test, and to skip what is known behind More", async () => {
+    answering();
     open("/route?goal=salmon&known=tpm");
-    // The log is read, and the route asked again with what it adds.
-    await vi.waitFor(() =>
-      expect(stub).toHaveBeenCalledWith(
-        "/api/routes?goal=salmon&known=tpm&known=k-mers",
-        expect.anything(),
-      ),
-    );
     expect(await screen.findByRole("link", { name: "Test yourself" })).toHaveAttribute(
       "href",
       "/test?goal=salmon&known=tpm&new=1",
     );
-    expect(screen.queryByRole("link", { name: "Change goal" })).toBeNull();
     await more();
-    expect(screen.getByRole("link", { name: "Change goal" })).toHaveAttribute("href", "/");
-    // The URL's own known, and never the log's (M8.3).
     expect(screen.getByRole("link", { name: "Skip what I know" })).toHaveAttribute(
       "href",
       "/placement?goal=salmon&known=tpm",
     );
     expect(screen.queryByRole("link", { name: "Start a new test" })).toBeNull();
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("link", { name: "Change goal" })).toBeNull();
-    expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
   });
 
   it("continues a test left unfinished, and can start another", async () => {
     begun(false);
-    answering(PLENTY);
+    answering();
     open();
     expect(await screen.findByRole("link", { name: "Continue your test" })).toHaveAttribute(
       "href",
       "/test?goal=salmon",
     );
     await more();
-    expect(screen.getByRole("link", { name: "Start a new test" })).toHaveAttribute(
-      "href",
-      "/test?goal=salmon&new=1",
-    );
-  });
-
-  it("offers a new test once the last is finished", async () => {
-    begun(true);
-    answering(PLENTY);
-    open();
-    expect(await screen.findByRole("link", { name: "Test yourself" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start a new test" })).toBeInTheDocument();
   });
 
   it("offers neither when no stop has the questions", async () => {
-    answering(SALMON);
+    const bare = { ...SALMON, total: 17 };
+    answering(bare, bare);
     open();
     await more();
     expect(screen.queryByRole("link", { name: "Skip what I know" })).toBeNull();
     expect(screen.queryByRole("link", { name: /test/i })).toBeNull();
   });
+});
 
-  it("asks for what was forgotten, and says why it is there (#549)", async () => {
-    const store = await learnerStore();
-    await store.add(
-      (["known", "forgotten"] as const).map((kind, day) => ({
-        ...entryOf(
-          "k-mers",
-          kind === "known" ? { kind, source: "checks" } : { kind },
-          new Date(day * 1000),
-          `00000000-0000-4000-8000-00000000000${day}`,
-        ),
-        owner: null,
-        sent: false,
-      })),
+describe("a route that is partly gone (review)", () => {
+  const PARTLY: RouteOut = { ...WHOLE, goals: ["salmon"], missing_goals: ["gone"] };
+
+  it("is one route with one tab, requests what is missing, and stays removed", async () => {
+    await told(["gone", { kind: "route", goals: ["gone", "salmon"], open: true }]);
+    answering(PARTLY, PARTLY);
+    open("/route?goal=gone&goal=salmon");
+    expect(await screen.findByRole("link", { name: "Request gone" })).toHaveAttribute(
+      "href",
+      "/request?goal=gone&node=gone&route_goal=gone&route_goal=salmon",
     );
-    const alone = SALMON.stops.map((stop) =>
-      stop.id === "k-mers" ? { ...stop, needed_by: [] } : stop,
-    );
-    const stub = answering({ ...SALMON, stops: alone });
-    open("/route?goal=salmon&stop=k-mers");
-    expect(await screen.findByText("It's one to go over again.")).toBeInTheDocument();
-    expect(screen.queryByText(/It is your goal/)).toBeNull();
-    await vi.waitFor(() =>
-      expect(stub).toHaveBeenCalledWith(
-        "/api/routes?goal=salmon&forgotten=k-mers",
-        expect.anything(),
+    const tabs = screen.getByRole("navigation", { name: "Your routes" });
+    expect(within(tabs).getAllByRole("link")).toHaveLength(2);
+    expect(await routes()).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove this route" }));
+    await waitFor(async () => expect(routesOf(await routes())).toEqual([]));
+  });
+
+  it("can be removed once all of it is gone", async () => {
+    await told(["gone", { kind: "route", goals: ["gone"], open: true }]);
+    const gone = { detail: "No topic with id 'gone'." };
+    answering(gone, gone, 404);
+    open("/route?goal=gone");
+    await screen.findByText(/No topic with id 'gone'/);
+    await userEvent.click(await screen.findByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove this route" }));
+    await waitFor(async () => expect(routesOf(await routes())).toEqual([]));
+  });
+});
+
+describe("when the log cannot be read (review)", () => {
+  it("draws the route with nothing known", async () => {
+    const broken = vi.spyOn(await learnerStore(), "owned").mockRejectedValue(new Error("lost"));
+    answering();
+    open();
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    broken.mockRestore();
+  });
+});
+
+describe("the tabs, between routes (review)", () => {
+  it("keep the List as the view", async () => {
+    await told(["tpm", { kind: "route", goals: ["tpm"], open: true }]);
+    answering();
+    open("/route?goal=salmon&view=list");
+    const tabs = await screen.findByRole("navigation", { name: "Your routes" });
+    await waitFor(() =>
+      expect(within(tabs).getAllByRole("link")[0]).toHaveAttribute(
+        "href",
+        "/route?goal=tpm&view=list",
       ),
     );
   });

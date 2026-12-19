@@ -15,28 +15,55 @@
   ],
   "artboards": [
     {
-      "file": "Main.dc.html",
-      "title": "L3 · Home — the overview",
-      "x": 0,
-      "y": 0,
-      "w": 1440,
-      "h": 1120,
-      "page": "learn"
-    },
-    {
       "file": "Start.dc.html",
       "title": "L1 · Start — what do you want to learn?",
-      "x": 1560,
+      "x": 0,
       "y": 0,
       "w": 1440,
       "h": 1300,
       "page": "learn"
     },
     {
+      "file": "Main.dc.html",
+      "title": "L3 · Home, A — the map leads",
+      "x": 1560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "learn"
+    },
+    {
+      "file": "HomeOutline.dc.html",
+      "title": "L3 · Home, B — the outline leads",
+      "x": 3120,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "learn"
+    },
+    {
+      "file": "Knowledge.dc.html",
+      "title": "L9 · What you know",
+      "x": 0,
+      "y": 1660,
+      "w": 1440,
+      "h": 640,
+      "page": "learn"
+    },
+    {
+      "file": "HomeDark.dc.html",
+      "title": "L3 · Home, B — dark",
+      "x": 1560,
+      "y": 1660,
+      "w": 1440,
+      "h": 900,
+      "page": "learn"
+    },
+    {
       "file": "PlacementStart.dc.html",
       "title": "L2 · Placement — what do you already know?",
       "x": 3120,
-      "y": 0,
+      "y": 1660,
       "w": 1440,
       "h": 800,
       "page": "learn"
@@ -45,7 +72,7 @@
       "file": "Placement.dc.html",
       "title": "L2 · Placement — a question",
       "x": 0,
-      "y": 1660,
+      "y": 2920,
       "w": 1440,
       "h": 800,
       "page": "learn"
@@ -54,7 +81,7 @@
       "file": "PlacementMenu.dc.html",
       "title": "L2 · Placement — the stops menu",
       "x": 1560,
-      "y": 1660,
+      "y": 2920,
       "w": 1440,
       "h": 800,
       "page": "learn"
@@ -63,7 +90,7 @@
       "file": "PlacementDone.dc.html",
       "title": "L2 · Placement — finished",
       "x": 3120,
-      "y": 1660,
+      "y": 2920,
       "w": 1440,
       "h": 800,
       "page": "learn"
@@ -72,7 +99,7 @@
       "file": "PlacementDark.dc.html",
       "title": "L2 · Placement — dark",
       "x": 0,
-      "y": 2820,
+      "y": 4080,
       "w": 1440,
       "h": 800,
       "page": "learn"
@@ -81,7 +108,7 @@
       "file": "Route.dc.html",
       "title": "L4 · Route — map, selected stop, next up, detours, milestones",
       "x": 1560,
-      "y": 2820,
+      "y": 4080,
       "w": 1440,
       "h": 1300,
       "page": "learn"
@@ -90,7 +117,7 @@
       "file": "Node.dc.html",
       "title": "L5 · Node — learn it, blocks, questions with hints, a step back",
       "x": 3120,
-      "y": 2820,
+      "y": 4080,
       "w": 1440,
       "h": 5560,
       "page": "learn"
@@ -99,7 +126,7 @@
       "file": "NodeFirstSteps.dc.html",
       "title": "L5 · Node at First steps — design-round draft",
       "x": 0,
-      "y": 8740,
+      "y": 10000,
       "w": 1440,
       "h": 2120,
       "page": "learn"
@@ -108,7 +135,7 @@
       "file": "NodeTrace.dc.html",
       "title": "L5 · Node, M6.6b — a try answered by tracing the figure",
       "x": 1560,
-      "y": 8740,
+      "y": 10000,
       "w": 1440,
       "h": 1640,
       "page": "learn"
@@ -117,7 +144,7 @@
       "file": "NodeProblem.dc.html",
       "title": "L6 · Problem, M6.8 — a dataset of your own, one answer",
       "x": 3120,
-      "y": 8740,
+      "y": 10000,
       "w": 1440,
       "h": 2760,
       "page": "learn"
@@ -126,7 +153,7 @@
       "file": "TestStart.dc.html",
       "title": "L13 · Self-test — start",
       "x": 0,
-      "y": 11860,
+      "y": 13120,
       "w": 1440,
       "h": 800,
       "page": "learn"
@@ -135,7 +162,7 @@
       "file": "TestQuestion.dc.html",
       "title": "L13 · Self-test — a question",
       "x": 1560,
-      "y": 11860,
+      "y": 13120,
       "w": 1440,
       "h": 800,
       "page": "learn"
@@ -144,7 +171,7 @@
       "file": "TestResults.dc.html",
       "title": "L13 · Self-test — results",
       "x": 3120,
-      "y": 11860,
+      "y": 13120,
       "w": 1440,
       "h": 800,
       "page": "learn"
@@ -153,7 +180,7 @@
       "file": "TestAnswers.dc.html",
       "title": "L13 · Self-test — a topic opened",
       "x": 0,
-      "y": 13020,
+      "y": 14280,
       "w": 1440,
       "h": 980,
       "page": "learn"
@@ -162,7 +189,7 @@
       "file": "TestDark.dc.html",
       "title": "L13 · Self-test — dark",
       "x": 1560,
-      "y": 13020,
+      "y": 14280,
       "w": 1440,
       "h": 980,
       "page": "learn"
@@ -171,25 +198,16 @@
       "file": "Explore.dc.html",
       "title": "L12 · Explore — search and filter at scale",
       "x": 3120,
-      "y": 13020,
+      "y": 14280,
       "w": 1440,
       "h": 1120,
       "page": "learn"
     },
     {
-      "file": "Knowledge.dc.html",
-      "title": "L9 · Your knowledge — areas that may not connect",
-      "x": 0,
-      "y": 14500,
-      "w": 1440,
-      "h": 1000,
-      "page": "learn"
-    },
-    {
       "file": "AccountMenu.dc.html",
       "title": "Account menu",
-      "x": 1560,
-      "y": 14500,
+      "x": 0,
+      "y": 15760,
       "w": 320,
       "h": 420,
       "page": "learn"
@@ -197,8 +215,8 @@
     {
       "file": "SignIn.dc.html",
       "title": "L14 · Sign in — one button per configured provider",
-      "x": 2000,
-      "y": 14500,
+      "x": 440,
+      "y": 15760,
       "w": 1440,
       "h": 860,
       "page": "learn"
@@ -206,8 +224,8 @@
     {
       "file": "SignUp.dc.html",
       "title": "L16 · Sign up — 13 or older, a code for email",
-      "x": 0,
-      "y": 15860,
+      "x": 2000,
+      "y": 15760,
       "w": 1440,
       "h": 860,
       "page": "learn"
@@ -215,8 +233,8 @@
     {
       "file": "Join.dc.html",
       "title": "L15 · Join — an invite grants a role",
-      "x": 1560,
-      "y": 15860,
+      "x": 0,
+      "y": 16980,
       "w": 1440,
       "h": 860,
       "page": "learn"
@@ -224,8 +242,8 @@
     {
       "file": "Account.dc.html",
       "title": "L17 · Account — your data, and deleting the account",
-      "x": 3120,
-      "y": 15860,
+      "x": 1560,
+      "y": 16980,
       "w": 1440,
       "h": 1000,
       "page": "learn"
@@ -233,8 +251,8 @@
     {
       "file": "FigureKits.dc.html",
       "title": "L5 · Figures — the general kits (M6.4)",
-      "x": 0,
-      "y": 17220,
+      "x": 3120,
+      "y": 16980,
       "w": 1440,
       "h": 3060,
       "page": "learn"
@@ -630,25 +648,49 @@
   ],
   "annotations": [
     {
-      "id": "note-main",
-      "x": 0,
-      "y": -250,
-      "w": 620,
-      "text": "Reached from: the logo, every return visit, closing a page.\nLeads to: Continue, the route shown (last opened), a ready node, Review, the weekly problem, Your whole network.\nOnly the route you last opened is drawn here; the full network lives on Your knowledge.",
-      "page": "learn"
-    },
-    {
       "id": "note-start",
-      "x": 1560,
+      "x": 0,
       "y": -250,
       "w": 620,
       "text": "Reached from: first visit, “Learn something new”, “Ask for a goal”, a search with no match.\nLeads to: placement, or the route.\nTargets are suggested and confirmed by the learner; the route is computed from what each page needs.",
       "page": "learn"
     },
     {
-      "id": "note-placementstart",
+      "id": "note-main",
+      "x": 1560,
+      "y": -250,
+      "w": 620,
+      "text": "M8.8, direction A. “/” once a route has been opened.\nRoutes as tabs. What is next, then the whole route as the map, done stops filled. Beside it: what else can start now, and what you know by subject.",
+      "page": "learn"
+    },
+    {
+      "id": "note-homeoutline",
       "x": 3120,
       "y": -250,
+      "w": 620,
+      "text": "M8.8, direction B. The same route as a course outline: every topic in view, by subject, with what is done, next, ready and later. The map is one click away.",
+      "page": "learn"
+    },
+    {
+      "id": "note-knowledge",
+      "x": 0,
+      "y": 1410,
+      "w": 620,
+      "text": "M8.8. Every subject in view, with what the last self-test showed.",
+      "page": "learn"
+    },
+    {
+      "id": "note-homedark",
+      "x": 1560,
+      "y": 1410,
+      "w": 620,
+      "text": "The same page in the dark tokens.",
+      "page": "learn"
+    },
+    {
+      "id": "note-placementstart",
+      "x": 3120,
+      "y": 1410,
       "w": 620,
       "text": "M8.3. Reached from: “Skip what I know” on Start and Route.\nOne choice, named by topics on this route. It decides which questions come first, and drops nothing.",
       "page": "learn"
@@ -656,7 +698,7 @@
     {
       "id": "note-placement",
       "x": 0,
-      "y": 1410,
+      "y": 2670,
       "w": 620,
       "text": "M8.3. Two right answers drop a topic; two wrong, or “I don’t know”, keep it. The bar is how much of the route is settled. The stops are in the menu.",
       "page": "learn"
@@ -664,7 +706,7 @@
     {
       "id": "note-placementmenu",
       "x": 1560,
-      "y": 1410,
+      "y": 2670,
       "w": 620,
       "text": "M8.3. Checked: shown known. Struck with no check: only a known topic needed it.",
       "page": "learn"
@@ -672,7 +714,7 @@
     {
       "id": "note-placementdone",
       "x": 3120,
-      "y": 1410,
+      "y": 2670,
       "w": 620,
       "text": "M8.3. Closing early goes to the same route.",
       "page": "learn"
@@ -680,7 +722,7 @@
     {
       "id": "note-placementdark",
       "x": 0,
-      "y": 2570,
+      "y": 3830,
       "w": 620,
       "text": "The same page in the dark tokens.",
       "page": "learn"
@@ -688,7 +730,7 @@
     {
       "id": "note-route",
       "x": 1560,
-      "y": 2570,
+      "y": 3830,
       "w": 620,
       "text": "Reached from: Home, Start, Explore.\nLeads to: any ready node, following a missing node, the Labs pipeline at the end.\nTop: the outcome, honest time left with a pace estimate, progress per line (near goals keep people going). Map + selected-stop panel (the roadmap.sh pattern). Bottom: what can start now (max 4), a suggested step back when an answer revealed a gap (tutor spec T6.1 — a visit, not a change of order), and milestones — a problem per line, the Labs pipeline at the end. The route shows its level span and where it starts for you (T10.1) — levels describe pages, never you, and never change the route.",
       "page": "learn"
@@ -696,7 +738,7 @@
     {
       "id": "note-node",
       "x": 3120,
-      "y": 2570,
+      "y": 3830,
       "w": 620,
       "text": "Reached from: a route, Continue, search, Needed-by / Goes-deeper links, Labs.\nLeads to: needs (back), goes deeper / related (sideways), needed by (forward), the problem, back to the route.\nA block document: every dark tag names the block type the AI wrote through the Studio API (toggle “showBlocks”). Learn it (tutor spec T4): Read / Watch, an embedded outside video playing only the part it covers, and linked readings and tutorials, each with provider and licence. Checks carry hints and a rationale; a wrong answer that reveals a gap offers a step back to the prerequisite (T6). Figures are library components filled with data; the image carries author and licence. Try-it questions return in review; the Rosalind-style problem settles the node.",
       "page": "learn"
@@ -704,7 +746,7 @@
     {
       "id": "note-nodefirststeps",
       "x": 0,
-      "y": 8490,
+      "y": 9750,
       "w": 620,
       "text": "Reached from: a route that starts at First steps, search.\nTutor spec T10.2: First steps is in the MVP, and its pages get their own design round before M3. This draft keeps the identity, the route strip, provenance and the tutor loop, and changes only what the level needs: one column, larger type (19–21 px body), short numbered sections, one idea each, big answer buttons, Read / Watch, and the next stop with its level. No points, no mascots, no streaks — the same rules as every level.",
       "page": "learn"
@@ -712,7 +754,7 @@
     {
       "id": "note-nodetrace",
       "x": 1560,
-      "y": 8490,
+      "y": 9750,
       "w": 620,
       "text": "M6.6b: a try whose answer is a path the learner traces in a kmer-graph, in its four states (start, midway, wrong answer, answered) and at 390 px. The figure file holds the task (interact: trace, spells); the right path is computed from the reads. Nothing is highlighted or spelled until the path is checked.",
       "page": "learn"
@@ -720,7 +762,7 @@
     {
       "id": "note-nodeproblem",
       "x": 3120,
-      "y": 8490,
+      "y": 9750,
       "w": 620,
       "text": "M6.8: the node’s problem where its block sits, in four states (ready, wrong with a mapped mistake, wrong with none, right) and at 390 px. The dataset comes from a seed the browser keeps; the server makes it, checks the answer and never sends the answer. No % solved or solutions until learner records (M8).",
       "page": "learn"
@@ -728,7 +770,7 @@
     {
       "id": "note-teststart",
       "x": 0,
-      "y": 11610,
+      "y": 12870,
       "w": 620,
       "text": "M8.7. Reached from: “Test yourself” on Route.\nTwo scopes and a length. A topic with fewer than four exam questions is not counted.",
       "page": "learn"
@@ -736,7 +778,7 @@
     {
       "id": "note-testquestion",
       "x": 1560,
-      "y": 11610,
+      "y": 12870,
       "w": 620,
       "text": "M8.7. No topic, no hint, no verdict. Closing keeps your place; Route then says “Continue your test”.",
       "page": "learn"
@@ -744,7 +786,7 @@
     {
       "id": "note-testresults",
       "x": 3120,
-      "y": 11610,
+      "y": 12870,
       "w": 620,
       "text": "M8.7. Worst first. “Not yet” is back on the route.",
       "page": "learn"
@@ -752,7 +794,7 @@
     {
       "id": "note-testanswers",
       "x": 0,
-      "y": 12770,
+      "y": 14030,
       "w": 620,
       "text": "M8.7. Your answers, the right ones and why, only when asked for.",
       "page": "learn"
@@ -760,7 +802,7 @@
     {
       "id": "note-testdark",
       "x": 1560,
-      "y": 12770,
+      "y": 14030,
       "w": 620,
       "text": "The same page in the dark tokens.",
       "page": "learn"
@@ -768,63 +810,55 @@
     {
       "id": "note-explore",
       "x": 3120,
-      "y": 12770,
+      "y": 14030,
       "w": 620,
       "text": "Reached from: Home, search.\nLeads to: starting or continuing a track; Start to ask for a new goal.\nSearch first; filters with counts; applied filters as removable chips; dense rows sorted by how much you already hold. Network view shows only filtered tracks.",
       "page": "learn"
     },
     {
-      "id": "note-knowledge",
-      "x": 0,
-      "y": 14250,
-      "w": 620,
-      "text": "Reached from: the account menu, “Your whole network” on Home.\nLeads to: any node, review, re-placement.\nAreas that share no nodes are drawn as separate maps and join automatically when a route links them. A List view covers everything as text.",
-      "page": "learn"
-    },
-    {
       "id": "note-accountmenu",
-      "x": 1560,
-      "y": 14250,
+      "x": 0,
+      "y": 15510,
       "w": 320,
       "text": "Opened from the avatar on every learner page: knowledge, solved problems, routes, theme, and Studio for the team.",
       "page": "learn"
     },
     {
       "id": "note-signin",
-      "x": 2000,
-      "y": 14250,
+      "x": 440,
+      "y": 15510,
       "w": 620,
       "text": "Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth’s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account leads to Join.",
       "page": "learn"
     },
     {
       "id": "note-signup",
-      "x": 0,
-      "y": 15610,
+      "x": 2000,
+      "y": 15510,
       "w": 620,
       "text": "Reached from: Create an account on Sign in, Start and the account menu (signed out); the Join page signed out.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked. Staff sign up the same way and accept an invite after.",
       "page": "learn"
     },
     {
       "id": "note-join",
-      "x": 1560,
-      "y": 15610,
+      "x": 0,
+      "y": 16730,
       "w": 620,
       "text": "Reached from: an invite email (/join/<token>).\nM8.1: an invite no longer creates an account; it adds its role to the account signed in with its address. Signed out, it sends you to sign in or sign up and back.",
       "page": "learn"
     },
     {
       "id": "note-account",
-      "x": 3120,
-      "y": 15610,
+      "x": 1560,
+      "y": 16730,
       "w": 620,
       "text": "Reached from: Account in the account menu.\nM8.1: name, email, role and sign-in methods; Download my data (JSON); Delete account behind a fresh sign-in: the account is anonymised, Studio history reads Former member; refused only to the last active operator.",
       "page": "learn"
     },
     {
       "id": "note-figurekits",
-      "x": 0,
-      "y": 16970,
+      "x": 3120,
+      "y": 16730,
       "w": 620,
       "text": "M6.4: the four general kits on a node page, each a library component drawn from a data file in the node’s folder (figures/<name>.yaml): table, chart (Vega-Lite, an allowlisted subset), flow (laid out from nodes and edges) and sequence-track. Figures and images share one Figure N. sequence. A try question may show a figure; answering by the figure is M6.6. A figure whose data fails the browser’s own check is never half-drawn: its alt text stands in.\nOne series spends no colour beyond the categorical palette S16 uses; settled spends none.",
       "page": "learn"

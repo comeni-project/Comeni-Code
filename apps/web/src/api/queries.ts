@@ -38,7 +38,7 @@ import type {
   SkeletonOut,
   WeaveReviewOut,
 } from "./schema";
-import { fetchSearch } from "./search";
+import { fetchSearch, fetchTopics } from "./search";
 import { fetchSkeleton, fetchSkeletons } from "./skeletons";
 import {
   askRouteText,
@@ -61,11 +61,14 @@ export const queryKeys = {
   route: (goals: readonly string[], known: readonly string[], forgotten: readonly string[] = []) =>
     ["route", { goals: [...goals], known: [...known], forgotten: [...forgotten] }] as const,
   search: (words: string) => ["search", words] as const,
+  topics: (ids: readonly string[]) => ["topics", [...ids]] as const,
   goalSuggestions: (words: string) => ["goal-suggestions", words] as const,
   me: ["me"] as const,
   // The evidence log the browser holds for whoever is signed in (M8.2 D3): never fetched here.
   evidence: (owner: string | null) => ["evidence", owner] as const,
   everyEvidence: ["evidence"] as const,
+  // Set once the log has been brought in step with the account (M8.8 H1): never fetched.
+  evidenceSynced: (owner: string | null) => ["evidence-synced", owner] as const,
   providers: ["providers"] as const,
   invite: (token: string) => ["invite", token] as const,
   teamMembers: ["team", "members"] as const,
@@ -143,6 +146,15 @@ export const useRoute = (
     queryKey: queryKeys.route(goals, known, forgotten),
     queryFn: ({ signal }) => fetchRoute(goals, known, forgotten, signal),
     enabled: goals.length > 0,
+    retry: false,
+  });
+
+/** Topics by id, named; nothing is asked for none. */
+export const useTopics = (ids: readonly string[]) =>
+  useQuery({
+    queryKey: queryKeys.topics(ids),
+    queryFn: ({ signal }) => fetchTopics(ids, signal),
+    enabled: ids.length > 0,
     retry: false,
   });
 

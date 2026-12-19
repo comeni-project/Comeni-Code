@@ -16,7 +16,7 @@ export function TracksPage() {
         {tracks.data?.length === 0 && (
           <p>
             No reviewed tracks yet.{" "}
-            <Link to="/" className="text-sel">
+            <Link to="/start" className="text-sel">
               Build your own route
             </Link>
             .

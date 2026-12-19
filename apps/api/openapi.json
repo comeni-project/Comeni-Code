@@ -6301,6 +6301,11 @@
             },
             "title": "Stops",
             "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -15390,6 +15395,58 @@
         "summary": "Deactivate",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/topics": {
+      "get": {
+        "description": "What a learner knows, named, for the page that lists it (M8.8 spec, H5).",
+        "operationId": "code_api_content_search_topics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "node",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "title": "Node",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResultOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "These topics, as search gives them",
+        "tags": [
+          "content"
         ]
       }
     },

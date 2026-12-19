@@ -8,6 +8,7 @@ import { SignInPage } from "./account/SignInPage";
 import { SignUpPage } from "./account/SignUpPage";
 import { HealthPage } from "./health/HealthPage";
 import { Specimen } from "./identity/Specimen";
+import { KnowledgePage } from "./knowledge/KnowledgePage";
 import { TopBar } from "./layout/TopBar";
 import { EvidenceSync } from "./learner/useEvidence";
 import { NodePage } from "./node/NodePage";
@@ -15,6 +16,7 @@ import { PlacementPage } from "./placement/PlacementPage";
 import { RequestPage } from "./requests/RequestPage";
 import { RoutePage } from "./route/RoutePage";
 import { TestPage } from "./selftest/TestPage";
+import { Home } from "./start/Home";
 import { StartPage } from "./start/StartPage";
 import { AIPage } from "./studio/ai/AIPage";
 import { AssistantPage } from "./studio/assistant/AssistantPage";
@@ -42,7 +44,7 @@ function NotFound() {
         <h1 className="text-[30px] font-semibold tracking-[-0.02em]">Not found</h1>
         <p className="text-[15px] text-ink-2">
           Nothing lives at <code className="font-mono text-[13px]">{pathname}</code>. Try{" "}
-          <a className="text-sel underline" href="/">
+          <a className="text-sel underline" href="/start">
             the Start page
           </a>
           .
@@ -58,7 +60,9 @@ export function App() {
       {/* The evidence log kept in step with the account, on every page (M8.2 D5). */}
       <EvidenceSync />
       <Routes>
-        <Route path="/" element={<StartPage />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/start" element={<StartPage />} />
+        <Route path="/knowledge" element={<KnowledgePage />} />
         <Route path="/tracks" element={<CataloguePage />} />
         <Route path="/request" element={<RequestPage />} />
         <Route path="/route" element={<RoutePage />} />

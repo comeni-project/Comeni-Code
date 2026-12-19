@@ -225,3 +225,11 @@ def test_a_forgotten_topic_is_a_stop_again(client: Client, index: None) -> None:
     assert len(ids) == len(without["stops"]) + 1
     assert next(stop for stop in back["stops"] if stop["id"] == "k-mers")["needed_by"] == []
     assert "k-mers" not in back["known"]
+
+
+def test_a_route_says_how_many_stops_the_whole_one_has(client: Client, index: None) -> None:
+    """What Home's tabs count against (M8.8 spec, H5)."""
+    _, whole = route(client, "goal=salmon")
+    _, left = route(client, "goal=salmon&known=read-mapping&forgotten=k-mers")
+    assert (whole["total"], len(whole["stops"])) == (17, 17)
+    assert left["total"] == 17 > len(left["stops"])

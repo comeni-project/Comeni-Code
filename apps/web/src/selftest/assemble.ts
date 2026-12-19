@@ -2,6 +2,7 @@
 // stops, log, length and seed give the same test.
 import type { StopOut, TopicPoolOut } from "../api/schema";
 import { timesAsked } from "../exam/grade";
+import { lastTested } from "../learner/known";
 import type { Entry } from "../learner/log";
 import { Rng } from "./rng";
 
@@ -33,14 +34,10 @@ export function topics(
   length: number,
   seed: string,
 ): string[] {
-  const last = new Map<string, { at: string; shaky: boolean }>();
-  for (const entry of entries) {
-    if (entry.kind !== "tested" || entry.at < (last.get(entry.node)?.at ?? "")) continue;
-    last.set(entry.node, { at: entry.at, shaky: entry.result === "shaky" });
-  }
+  const last = lastTested(entries);
   const rank = (id: string) => {
     const when = last.get(id);
-    return when?.shaky ? `0${when.at}` : `1${when?.at ?? ""}`;
+    return when?.result === "shaky" ? `0${when.at}` : `1${when?.at ?? ""}`;
   };
   return new Rng(seed)
     .shuffled(stops.map((stop) => stop.id))

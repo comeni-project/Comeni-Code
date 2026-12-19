@@ -460,6 +460,7 @@ def _route(
         stops=stops,
         span=SpanOut(lowest=woven.span[0], highest=woven.span[1]),
         minutes=sum(nodes[stop].minutes for stop in woven.stops),
+        total=len(weave(graph, goals).stops),
     )
 
 
@@ -479,15 +480,22 @@ def search(words: str, limit: int) -> SearchOut:
     return SearchOut(
         query=words,
         unmatched=list(found.unmatched),
-        results=[
-            ResultOut(
-                id=row.id,
-                title=row.title,
-                claim=row.claim,
-                level=row.level,
-                minutes=row.minutes,
-                region=_region(row.region),
-            )
-            for row in (rows[identifier] for identifier in found.ids)
-        ],
+        results=[_result(row) for row in (rows[identifier] for identifier in found.ids)],
     )
+
+
+def _result(row: Node) -> ResultOut:
+    return ResultOut(
+        id=row.id,
+        title=row.title,
+        claim=row.claim,
+        level=row.level,
+        minutes=row.minutes,
+        region=_region(row.region),
+    )
+
+
+def topics(node_ids: Sequence[str]) -> list[ResultOut]:
+    """These topics as search gives them, in the order asked; one that is gone is left out."""
+    rows = {row.id: row for row in Node.objects.select_related("region").filter(id__in=node_ids)}
+    return [_result(rows[node_id]) for node_id in dict.fromkeys(node_ids) if node_id in rows]

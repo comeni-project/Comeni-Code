@@ -254,7 +254,7 @@ describe("the Node page's states", () => {
     open("/node/nope");
     expect(await screen.findByText(/No topic with id 'nope'/)).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("No topic with id 'nope'");
-    expect(screen.getByRole("link", { name: /Start/ })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /Start/ })).toHaveAttribute("href", "/start");
   });
 
   it("has no Learn it without resources, and none in its contents", async () => {

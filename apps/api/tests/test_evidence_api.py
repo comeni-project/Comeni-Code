@@ -293,3 +293,31 @@ def test_a_self_test_can_make_a_node_known(ada: Client) -> None:
     entry = shown_by_a_test(v=1, kind="known", source="self-test")
     del entry["result"]
     assert post(ada, [entry]).status_code == 200
+
+
+def opened_route(**overrides: Any) -> dict[str, Any]:
+    """A route a learner opened, or took off their Home (M8.8 spec, H4)."""
+    entry = {
+        "id": str(uuid.uuid4()),
+        "v": 4,
+        "at": "2026-12-19T10:00:00.000Z",
+        "node": "salmon",
+        "kind": "route",
+        "goals": ["salmon", "tpm"],
+        "open": True,
+    }
+    return entry | overrides
+
+
+def test_a_route_is_kept_as_written(ada: Client) -> None:
+    assert post(ada, [opened_route(), opened_route(open=False)]).status_code == 200
+    kept = ada.get(f"{URL}?after=0").json()["entries"]
+    assert [(entry["goals"], entry["open"]) for entry in kept] == [
+        (["salmon", "tpm"], True),
+        (["salmon", "tpm"], False),
+    ]
+
+
+@pytest.mark.parametrize("wrong", [{"v": 1}, {"goals": []}, {"goals": ["a"] * 11}, {"open": "x"}])
+def test_a_route_it_cannot_be_is_refused(ada: Client, wrong: dict[str, Any]) -> None:
+    assert post(ada, [opened_route(**wrong)]).json()["code"] == "CA0115"

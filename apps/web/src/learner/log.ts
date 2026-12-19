@@ -13,6 +13,7 @@ export type Event =
   | { kind: "shown"; check: string }
   | { kind: "known"; source: Source }
   | { kind: "forgotten" }
+  | { kind: "route"; goals: string[]; open: boolean } // opened, or taken off Home (M8.8 H4)
   | { kind: "tested"; result: Result } // at the end of a self-test (M8.7 S5)
   | { kind: "unsure"; check: string }; // "I don't know", said to an exam question (M8.3 P4)
 
@@ -24,6 +25,7 @@ export type Entry = Stamp &
     | ({ v: 1 } & EntryV1)
     | { v: 2; kind: "unsure"; check: string }
     | { v: 3; kind: "tested"; result: Result }
+    | { v: 4; kind: "route"; goals: string[]; open: boolean }
   );
 
 type EntryV1 =
@@ -52,6 +54,7 @@ export function entryOf(
   const stamp: Stamp = { id, at: now.toISOString(), node };
   if (event.kind === "unsure") return { ...stamp, v: 2, ...event };
   if (event.kind === "tested") return { ...stamp, v: 3, ...event };
+  if (event.kind === "route") return { ...stamp, v: 4, ...event };
   return event.kind === "answer"
     ? { ...stamp, v: 1, misconception: null, ...event, stepBack: null }
     : { ...stamp, v: 1, ...event };
