@@ -265,48 +265,6 @@ const routeLegend = `<div style="display:flex;flex-wrap:wrap;align-items:center;
   <span style="display:flex;align-items:center;gap:6px"><svg width="20" height="20"><circle cx="10" cy="10" r="7" style="fill:${c.surface};stroke:${c.ink};stroke-width:2.5"></circle></svg>Where lines meet</span></div>`;
 
 // ── L3 Home ─────────────────────────────────────────────────────
-function home() {
-  const ready = (n, meta, st = 'next') => `<div style="display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid ${c.border}">${dot(st)}<div style="display:flex;flex-direction:column;flex:1"><span style="font-size:14px;font-weight:500">${n}</span><span style="font-size:12px;color:${st === 'stale' ? c.meas : c.sel}">${meta}</span></div></div>`;
-  const routeRow = (n, a, b, meta, on) => `<div style="display:flex;flex-direction:column;gap:6px;padding:9px 0;border-top:1px solid ${c.border}">
-      <div style="display:flex;justify-content:space-between"><span style="font-size:14px;font-weight:600">${n}</span>${on ? greyTag('Shown above') : `<a style="font-size:13px;font-weight:500">Show</a>`}</div>
-      <div style="display:flex;gap:3px">${Array.from({ length: b }, (_, i) => `<span style="flex:1;height:5px;border-radius:2px;background:${i < a ? c.line : c.border2}"></span>`).join('')}</div>
-      <span style="font-size:12px;color:${c.ink3}">${meta}</span></div>`;
-  return page(1440, 1120, `${learnBar()}
-  <main style="flex:1;display:flex;flex-direction:column;gap:18px;padding:24px 28px 28px;min-height:0">
-    <div style="${panel(c)};padding:20px 26px;display:flex;align-items:center;gap:28px">
-      <div style="display:flex;flex-direction:column;gap:6px;flex:1">
-        <span style="${label(c)}">Continue where you left off</span>
-        ${h1('Reference transcriptome', 28)}
-        <span style="font-size:13.5px;color:${c.ink2}">Learn Salmon · 2 of 5 questions answered on this page · about 6 min left</span>
-      </div>
-      ${primary(c, 'Continue', ic.arrow)}
-    </div>
-
-    <section style="${panel(c)};display:flex;flex-direction:column">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid ${c.border}">
-        <div style="display:flex;align-items:baseline;gap:14px"><span style="font-size:17px;font-weight:600">Learn Salmon</span><span style="font-size:13px;color:${c.ink2}">6 of 13 settled · 4 ready now · about 2 h 20 min left</span></div>
-        <div style="display:flex;align-items:center;gap:14px"><a style="font-size:13px;font-weight:500">Switch route ▾</a>${secondary(c, 'Open route')}</div>
-      </div>
-      <div style="padding:10px 22px 4px">${routeMetro()}</div>
-      <div style="padding:6px 22px 14px">${routeLegend}</div>
-    </section>
-
-    <div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:18px">
-      ${card(`<span style="font-size:15px;font-weight:600">Ready for you</span>${ready('k-mers', '10 min · Learn Salmon')}${ready('Sequence alignment', '15 min · Learn Salmon')}${ready('Gene expression', 'Quick review due', 'stale')}`)}
-      ${card(`<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:15px;font-weight:600">Review</span>${secondary(c, 'Start')}</div>
-        <span style="font-size:13.5px;color:${c.ink2};line-height:1.5">8 questions from pages you’ve read · about 6 min. Tomorrow’s set is picked for you; nothing piles up.</span>
-        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid ${c.border}"><span style="font-size:13px;color:${c.ink2}">Or test yourself on a route</span><a style="font-size:13px;font-weight:600">Test yourself</a></div>`)}
-      ${card(`<div style="display:flex;justify-content:space-between;align-items:center"><span style="${label(c)}">Weekly problem · 16 Sep</span><span style="font-size:12px;color:${c.ink3}">solved by 38%</span></div>
-        <span style="font-size:15.5px;font-weight:600">Count the reads on one gene</span>
-        <span style="font-size:13px;color:${c.ink2}">Needs 3 nodes · you hold 2. Open forever, nobody is ranked.</span>`)}
-      ${card(`<span style="font-size:15px;font-weight:600">Your routes</span>
-        ${routeRow('Learn Salmon', 6, 13, '6 of 13 · last opened today', true)}
-        ${routeRow('Learn STAR', 5, 11, 'You already hold 5 of 11')}
-        <div style="display:flex;justify-content:space-between;padding-top:4px"><a style="font-size:13px;font-weight:500">Learn something new</a><a style="font-size:13px;font-weight:500">Your whole network</a></div>`)}
-    </div>
-  </main>`);
-}
-
 // ── L4 Route ────────────────────────────────────────────────────
 function route() {
   const kv = (k, v) => `<span style="color:${c.ink3}">${k}</span><span>${v}</span>`;
@@ -744,38 +702,6 @@ function miniLine(stops, name, w = 560) {
     s += `<text x="${x}" y="${i % 2 ? 76 : 24}" text-anchor="middle" style="font-family:${UI};font-size:11px;font-weight:${big ? 700 : 500};fill:${c.ink}">${n}</text>`;
   });
   return s + '</svg>';
-}
-function knowledge() {
-  const stat = (n, s, col) => `<div style="display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:10px;background:${c.surface};border:1px solid ${c.border};flex:1"><span style="font-size:24px;font-weight:600;color:${col || c.ink};font-variant-numeric:tabular-nums">${n}</span><span style="font-size:12.5px;color:${c.ink2}">${s}</span></div>`;
-  const island = (title, sub, body, extra = '') => `<section style="${panel(c)};display:flex;flex-direction:column">
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid ${c.border}"><div style="display:flex;align-items:baseline;gap:12px"><span style="font-size:15px;font-weight:600">${title}</span><span style="font-size:12.5px;color:${c.ink3}">${sub}</span></div>${extra}</div>
-    <div style="padding:8px 16px;${gridBg(c)}">${body}</div></section>`;
-  return page(1440, 1000, `${learnBar()}
-  <main style="flex:1;display:flex;flex-direction:column;gap:18px;padding:26px 32px;min-height:0">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end">
-      <div style="display:flex;flex-direction:column;gap:6px">${h1('Your knowledge', 32)}<span style="font-size:14px;color:${c.ink2}">What you’ve settled, grouped by what connects. A measurement, not a score.</span></div>
-      ${seg(c, ['By connection', 'List'], 0)}
-    </div>
-    <div style="display:flex;gap:12px">${stat(19, 'nodes settled')}${stat(2, 'due for review', c.meas)}${stat(5, 'ready now', c.sel)}${stat(4, 'problems solved')}${stat(3, 'routes')}${stat(3, 'separate areas')}</div>
-    <div style="display:grid;grid-template-columns:minmax(0, 1fr) 320px;gap:18px">
-      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
-        ${island('Sequencing and quantification', '2 routes share 5 nodes · Learn Salmon, Learn STAR', `<div style="height:380px">${network()}</div>`, `<a style="font-size:13px;font-weight:500">Open in Explore</a>`)}
-        <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px">
-          ${island('Statistics for biologists', '1 route · no shared nodes yet', miniLine([['Probability', 'settled'], ['Distributions', 'settled'], ['Hypothesis tests', 'stale'], ['p-values', 'ready'], ['Multiple testing', 'open', 1]], ''))}
-          ${island('Microscopy image analysis', '1 route · no shared nodes yet', miniLine([['Pixels and bit depth', 'settled'], ['Thresholding', 'settled'], ['Segmentation', 'ready', 1], ['Counting cells', 'open']], ''))}
-        </div>
-        <div style="padding:12px 16px;border-radius:10px;border:1px dashed ${c.border2};font-size:13px;color:${c.ink2};line-height:1.5">Areas that share no nodes are drawn separately. They join into one map automatically when a route passes through both — for example, <b style="color:${c.ink};font-weight:500">Differential expression</b> would link the first two.</div>
-      </div>
-      <aside style="display:flex;flex-direction:column;gap:14px">
-        ${card(`<span style="font-size:15px;font-weight:600">Due for review</span>
-          ${[['Gene expression', 'Sequencing and quantification'], ['Hypothesis tests', 'Statistics for biologists']].map(([n, m]) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid ${c.border}">${dot('stale')}<div style="display:flex;flex-direction:column"><span style="font-size:14px">${n}</span><span style="font-size:12px;color:${c.ink3}">${m}</span></div></div>`).join('')}
-          <div>${secondary(c, 'Review these now')}</div>`)}
-        ${card(`<span style="font-size:15px;font-weight:600">Problems solved</span>
-          ${[['Count k-mers in a read set', 'rung 2'], ['Parse a FASTQ record', 'rung 1'], ['Threshold a nucleus image', 'rung 2'], ['Reads per transcript', 'weekly · week 36']].map(([n, m]) => `<div style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid ${c.border};font-size:13.5px"><span>${n}</span><span style="font-size:12px;color:${c.ink3}">${m}</span></div>`).join('')}`)}
-        ${card(`<span style="font-size:15px;font-weight:600">Placement history</span><span style="font-size:13px;color:${c.ink2};line-height:1.5">Learn Salmon · 3 Sep · tested out of 3 nodes<br>Statistics for biologists · 28 Aug · tested out of 2</span><a style="font-size:13px;font-weight:500">Re-take for one area</a>`)}
-      </aside>
-    </div>
-  </main>`);
 }
 // ── account menu ────────────────────────────────────────────────
 function account() {
@@ -2210,6 +2136,28 @@ function quality() {
 
 // ── L13 Exam — self-tests from node exam pools (tutor spec T7.1) ──
 // part: 'setup' (choose the scope and length) or 'test' (a test in progress).
+// ── L3 Home and L9 Your knowledge (M8.8) ────────────────────────
+function returning(view) {
+  const bar = (n, of, w = 120) => `<span style="width:${w}px;height:6px;border-radius:3px;background:${c.border2};overflow:hidden;flex:none"><span style="display:block;width:${(100 * n) / of}%;height:6px;background:${c.ink}"></span></span>`;
+  const next = `<section style="${panel(c)};padding:30px 32px;display:flex;align-items:center;gap:24px">
+      <div style="flex:1;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;color:${c.ink2}">Learn Salmon</span><span style="font-size:32px;font-weight:600;letter-spacing:-.02em">k-mers</span><span style="display:flex;align-items:center;gap:12px;font-size:13.5px;color:${c.ink2}">${bar(6, 17)}6 of 17</span></div>
+      ${primary(c, 'Continue', '')}</section>`;
+  const route = (n, a, b, menu) => `<div style="position:relative;display:flex;align-items:center;gap:16px;padding:15px 20px;border-top:1px solid ${c.border};font-size:15px"><span style="flex:1;font-weight:500">${n}</span><span style="font-size:13.5px;color:${c.ink2}">${a === b ? 'done' : `${a} of ${b}`}</span><span style="color:${c.ink3};font-weight:700;letter-spacing:1px">⋯</span>${menu ? `<div style="position:absolute;right:14px;top:42px;${panel(c)};padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.14);z-index:2"><div style="padding:9px 14px;font-size:14px">Remove</div></div>` : ''}</div>`;
+  const field = `<div style="display:flex;align-items:center;gap:12px;height:54px;padding:0 8px 0 20px;border-radius:14px;border:1px solid ${c.border2};background:${c.surface}"><span style="flex:1;font-size:16px;color:${c.ink3}">Learn something new</span>${secondary(c, 'Build my route')}</div>`;
+  const tag = (s) => (s === 'shaky' ? amberTag('shaky') : s ? greyTag('solid') : '');
+  const topic = (n, s) => `<div style="display:flex;align-items:center;padding:13px 20px;border-top:1px solid ${c.border};font-size:15px"><span style="flex:1">${n}</span>${tag(s)}</div>`;
+  const group = (n, rows) => `<section style="display:flex;flex-direction:column;gap:10px"><span style="font-size:14px;font-weight:600">${n}</span><div style="${panel(c)};overflow:hidden"><div style="margin-top:-1px">${rows.map((r) => topic(...r)).join('')}</div></div></section>`;
+  const home = `${next}
+    <div style="${panel(c)}"><div style="margin-top:-1px">${route('What TPM measures', 3, 8, view === 'menu')}${route('de Bruijn graphs', 6, 6)}</div></div>
+    ${field}
+    <span style="font-size:14px;color:${c.sel};font-weight:500">What you know · 9 topics</span>`;
+  const knows = `${h1('What you know', 32)}
+    ${group('Molecular biology', [['DNA and genes', 'solid'], ['Gene expression', 'solid'], ['Splicing']])}
+    ${group('Sequence analysis', [['k-mers', 'shaky'], ['Sequence alignment and scores']])}
+    ${group('Statistics', [['Probability', 'solid'], ['Likelihood']])}`;
+  return page(1440, view === 'knows' ? 960 : 800, `${learnBar()}<main style="flex:1;display:flex;justify-content:center;padding:56px 24px 0"><div style="width:720px;display:flex;flex-direction:column;gap:24px">${view === 'knows' ? knows : home}</div></main>`);
+}
+
 // ── L13 Self-tests (M8.7) ───────────────────────────────────────
 function selfTest(view) {
   const bar = (f) => `<div style="width:320px;height:6px;border-radius:3px;background:${c.border2};overflow:hidden"><div style="width:${f}%;height:6px;background:${c.ink}"></div></div>`;
@@ -3296,8 +3244,11 @@ function aiUsageM5() {
 
 // ── write everything ────────────────────────────────────────────
 const LEARN = [
-  ['Main', 'L3 · Home — the overview', home(), 1440, 1120, 'Reached from: the logo, every return visit, closing a page.\nLeads to: Continue, the route shown (last opened), a ready node, Review, the weekly problem, Your whole network.\nOnly the route you last opened is drawn here; the full network lives on Your knowledge.'],
   ['Start', 'L1 · Start — what do you want to learn?', start(), 1440, 1300, 'Reached from: first visit, “Learn something new”, “Ask for a goal”, a search with no match.\nLeads to: placement, or the route.\nTargets are suggested and confirmed by the learner; the route is computed from what each page needs.'],
+  ['Main', 'L3 · Home — carry on', returning('home'), 1440, 800, 'M8.8. “/”, once a route has been opened; before that it is Start.\nOne thing first: the next topic on the route last opened. Then the other routes, and a way to begin a new one.'],
+  ['HomeMenu', 'L3 · Home — a route’s menu', returning('menu'), 1440, 800, 'M8.8. Removing a route forgets the route and never what was learned.'],
+  ['Knowledge', 'L9 · What you know', returning('knows'), 1440, 960, 'M8.8. Reached from Home and the account menu.\nEvery topic known, by subject, with what the last self-test showed. A topic opens its page.'],
+  ['HomeDark', 'L3 · Home — dark', inDark(() => returning('home')), 1440, 800, 'The same page in the dark tokens.'],
   ['PlacementStart', 'L2 · Placement — what do you already know?', placement('start'), 1440, 800, 'M8.3. Reached from: “Skip what I know” on Start and Route.\nOne choice, named by topics on this route. It decides which questions come first, and drops nothing.'],
   ['Placement', 'L2 · Placement — a question', placement(), 1440, 800, 'M8.3. Two right answers drop a topic; two wrong, or “I don’t know”, keep it. The bar is how much of the route is settled. The stops are in the menu.'],
   ['PlacementMenu', 'L2 · Placement — the stops menu', placement('menu'), 1440, 800, 'M8.3. Checked: shown known. Struck with no check: only a known topic needed it.'],
@@ -3314,7 +3265,6 @@ const LEARN = [
   ['TestAnswers', 'L13 · Self-test — a topic opened', selfTest('open'), 1440, 980, 'M8.7. Your answers, the right ones and why, only when asked for.'],
   ['TestDark', 'L13 · Self-test — dark', inDark(() => selfTest('open')), 1440, 980, 'The same page in the dark tokens.'],
   ['Explore', 'L12 · Explore — search and filter at scale', explore(), 1440, 1120, 'Reached from: Home, search.\nLeads to: starting or continuing a track; Start to ask for a new goal.\nSearch first; filters with counts; applied filters as removable chips; dense rows sorted by how much you already hold. Network view shows only filtered tracks.'],
-  ['Knowledge', 'L9 · Your knowledge — areas that may not connect', knowledge(), 1440, 1000, 'Reached from: the account menu, “Your whole network” on Home.\nLeads to: any node, review, re-placement.\nAreas that share no nodes are drawn as separate maps and join automatically when a route links them. A List view covers everything as text.'],
   ['AccountMenu', 'Account menu', account(), 320, 420, 'Opened from the avatar on every learner page: knowledge, solved problems, routes, theme, and Studio for the team.'],
   ['SignIn', 'L14 · Sign in — one button per configured provider', signIn(), 1440, 860, 'Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth\u2019s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account leads to Join.'],
   ['SignUp', 'L16 · Sign up — 13 or older, a code for email', signUp(), 1440, 860, 'Reached from: Create an account on Sign in, Start and the account menu (signed out); the Join page signed out.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked. Staff sign up the same way and accept an invite after.'],
