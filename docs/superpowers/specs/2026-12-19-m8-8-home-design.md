@@ -29,15 +29,15 @@ with no place.
 ### H1. Home and the Route page are one page (*my call*)
 
 - **`/` opens the route last opened**, at its own address (`/route?goal=…`). With no route yet, `/` is Start.
-- **Start is at `/start`** too, where *+ New route* leads. `/?q=…` and `/?goal=…` stay Start, so the bar's
-  search and shared links do not change.
+- **Start is at `/start`** too, where *+ New route* leads. `/?q=…` and `/?goal=…` lead there, so the bar's
+  search and shared links still work.
 - Direction A drew a Home that was the Route page with tabs. Two pages with one map, one list and one
   *Continue* would drift apart, and a learner would have to learn both.
 
 ### H2. The page
 
-1. **Tabs, one a route**, latest first, each with how far along: *Salmon 6/13* and a bar. Four, then a menu of
-   the rest. *+ New route* ends the row, and **⋯** holds *Skip what I know*, *Start a new test* when one is
+1. **Tabs, one a route**, each with how far along: *Salmon 6/13* and a bar. The latest four, in the order they
+   were begun so that none moves when it is opened, then a menu of the rest. *+ New route* ends the row, and **⋯** holds *Skip what I know*, *Start a new test* when one is
    unfinished, and *Remove this route*, which forgets the route and nothing that was learned.
 2. **Up next**: the topic, its claim, minutes, what it unlocks, and *Continue*, the page's one big button.
    - It is the topic last answered on, if that is still to do and can start; otherwise the route's first stop.
@@ -63,7 +63,7 @@ reviewed connecting text stays, under the map.
 
 - **In the evidence log** (M8.2), so it follows the account and works signed out: a new kind, **`route`**,
   `{ goals, open }`, at `v: 4`. Its `node` is the first goal.
-- Written when a route is opened, only if it is not already the latest; `open: false` when it is removed.
+- Written when a route is opened, once a visit and only if it is not already the latest; `open: false` when it is removed.
 - *`localStorage`* was rejected: a second browser would start from nothing.
 
 ### H5. The API

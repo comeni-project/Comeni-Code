@@ -32,3 +32,25 @@ export function toOpen(goals: readonly string[], entries: readonly Entry[]): Eve
   if (last && routeKey(last.goals) === routeKey(goals)) return null;
   return { kind: "route", goals: [...goals], open: true };
 }
+
+const TABS = 4;
+
+/** The routes as tabs: the open one and the latest others, in the order they were begun. */
+export function tabsOf(
+  entries: readonly Entry[],
+  open: readonly string[],
+): { shown: string[][]; rest: string[][] } {
+  const begun = new Map<string, number>();
+  const inOrder = [...entries].sort((a, b) => (a.at === b.at ? 0 : a.at < b.at ? -1 : 1));
+  for (const entry of inOrder) {
+    if (entry.kind !== "route") continue;
+    const key = routeKey(entry.goals);
+    if (!begun.has(key)) begun.set(key, begun.size);
+  }
+  const others = routesOf(entries).filter((goals) => routeKey(goals) !== routeKey(open));
+  const place = (goals: string[]) => begun.get(routeKey(goals)) ?? Number.POSITIVE_INFINITY;
+  return {
+    shown: [[...open], ...others.slice(0, TABS - 1)].sort((a, b) => place(a) - place(b)),
+    rest: others.slice(TABS - 1),
+  };
+}

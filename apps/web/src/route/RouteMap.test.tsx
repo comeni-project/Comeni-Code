@@ -93,3 +93,27 @@ describe("the map", () => {
     expect(container.querySelectorAll(".stroke-canvas").length).toBeGreaterThan(0);
   });
 });
+
+describe("the map of a learner's route (M8.8)", () => {
+  it("draws each stop by what it is to them, in shape and in words, never by colour alone", () => {
+    const { container } = render(
+      <RouteMap
+        route={SALMON}
+        states={
+          new Map([
+            ["k-mers", "known"],
+            ["splicing", "next"],
+            ["probability", "ready"],
+          ])
+        }
+        selected={null}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('[data-stop="k-mers"]')).toHaveClass("fill-settled");
+    expect(container.querySelectorAll("[data-next]")).toHaveLength(1);
+    expect(container.querySelector("[data-next='splicing']")).not.toBeNull();
+    expect(screen.getByRole("button", { name: /^Probability.*ready$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^k-mers.*known$/ })).toBeInTheDocument();
+  });
+});

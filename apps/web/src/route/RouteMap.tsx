@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import type { RouteOut } from "../api/schema";
 import { GOAL_WRAP, LABEL, layout, type Placed, wrapTitle } from "./layout";
+import type { State } from "./states";
 
 const NAME = LABEL.name;
 const META = LABEL.meta;
@@ -28,7 +29,25 @@ const grid = {
   backgroundSize: "20px 20px",
 };
 
-function Label({ placed, title, minutes }: { placed: Placed; title: string; minutes: number }) {
+/** What a stop's state is called where the map says it; an ordinary one to come says nothing. */
+const SAID: Partial<Record<State, string>> = {
+  known: "known",
+  behind: "not needed now",
+  next: "up next",
+  ready: "ready",
+};
+
+function Label({
+  placed,
+  title,
+  minutes,
+  state = "later",
+}: {
+  placed: Placed;
+  title: string;
+  minutes: number;
+  state: State | undefined;
+}) {
   const { x, y } = placed;
   if (placed.label === "right") {
     return (
@@ -80,19 +99,40 @@ function Label({ placed, title, minutes }: { placed: Placed; title: string; minu
         className="fill-ink-3 font-mono"
         fontSize={META}
       >
-        {minutes} min
+        {state === "known" ? "known" : state === "behind" ? "" : `${minutes} min`}
       </text>
     </g>
   );
 }
 
-function Mark({ placed }: { placed: Placed }) {
+/** How a stop is drawn: known filled, next and ready in the colour of choosing, behind quiet. */
+const DRAWN: Record<State, string> = {
+  known: "fill-settled stroke-settled",
+  behind: "fill-surface stroke-border-2",
+  next: "fill-sel stroke-sel",
+  ready: "fill-surface stroke-sel",
+  later: "",
+};
+
+function Mark({ placed, state = "later" }: { placed: Placed; state: State | undefined }) {
   const { x, y, id } = placed;
   if (placed.goal && placed.label === "right") {
     return (
       <g data-mark="goal" data-stop={id}>
-        <circle cx={x} cy={y} r={12.5} className="fill-surface stroke-ink" strokeWidth={3.2} />
-        <rect x={x - 4.5} y={y - 4.5} width={9} height={9} className="fill-line" />
+        <circle
+          cx={x}
+          cy={y}
+          r={12.5}
+          className={state === "known" ? DRAWN.known : "fill-surface stroke-ink"}
+          strokeWidth={3.2}
+        />
+        <rect
+          x={x - 4.5}
+          y={y - 4.5}
+          width={9}
+          height={9}
+          className={state === "known" ? "fill-surface" : "fill-line"}
+        />
       </g>
     );
   }
@@ -103,7 +143,7 @@ function Mark({ placed }: { placed: Placed }) {
       cx={x}
       cy={y}
       r={8.5}
-      className="fill-surface stroke-ink"
+      className={DRAWN[state] || "fill-surface stroke-ink"}
       strokeWidth={2.6}
     />
   ) : (
@@ -113,7 +153,7 @@ function Mark({ placed }: { placed: Placed }) {
       cx={x}
       cy={y}
       r={6.5}
-      className="fill-surface stroke-ink-3"
+      className={DRAWN[state] || "fill-surface stroke-ink-3"}
       strokeWidth={2}
     />
   );
@@ -121,10 +161,13 @@ function Mark({ placed }: { placed: Placed }) {
 
 export function RouteMap({
   route,
+  states,
   selected,
   onSelect,
 }: {
   route: RouteOut;
+  /** What each stop is to its learner; a map nobody is on, as a preview, has none. */
+  states?: Map<string, State>;
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -198,13 +241,32 @@ export function RouteMap({
               strokeDasharray="4 4"
             />
           )}
+          {drawn.stops
+            .filter((placed) => states?.get(placed.id) === "next")
+            .map((placed) => (
+              <circle
+                key={placed.id}
+                data-next={placed.id}
+                cx={placed.x}
+                cy={placed.y}
+                r={(placed.goal ? 12.5 : placed.meets ? 8.5 : 6.5) + 5}
+                className="fill-sel-soft stroke-sel"
+                strokeWidth={1.5}
+              />
+            ))}
           {drawn.stops.map((placed) => (
-            <Mark key={placed.id} placed={placed} />
+            <Mark key={placed.id} placed={placed} state={states?.get(placed.id)} />
           ))}
           {drawn.stops.map((placed) => {
             const stop = stops.get(placed.id);
             return stop === undefined ? null : (
-              <Label key={placed.id} placed={placed} title={stop.title} minutes={stop.minutes} />
+              <Label
+                key={placed.id}
+                placed={placed}
+                title={stop.title}
+                minutes={stop.minutes}
+                state={states?.get(placed.id)}
+              />
             );
           })}
         </svg>
@@ -212,6 +274,7 @@ export function RouteMap({
         {drawn.stops.map((placed) => {
           const stop = stops.get(placed.id);
           if (stop === undefined) return null;
+          const said = SAID[states?.get(placed.id) ?? "later"];
           return (
             <button
               key={placed.id}
@@ -221,7 +284,7 @@ export function RouteMap({
               aria-current={placed.id === selected ? "true" : undefined}
               aria-label={`${stop.title} · ${stop.minutes} min · ${stop.region.name}${
                 placed.goal ? " · your goal" : ""
-              }`}
+              }${said === undefined ? "" : ` · ${said}`}`}
               className="absolute size-9 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-pill hover:bg-sel-soft/60 focus-visible:outline-2 focus-visible:outline-sel"
               style={{
                 left: `${((placed.x - box.x) / box.width) * 100}%`,

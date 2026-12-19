@@ -281,7 +281,7 @@ export function NodePage() {
         <main className="flex flex-col gap-3 px-4 py-6 sm:px-9">
           <ErrorNotice error={node.error} />
           <p className="text-[15px] text-ink-2">
-            <Link to="/" className="text-sel underline">
+            <Link to="/start" className="text-sel underline">
               Start from what you want to learn
             </Link>
             .

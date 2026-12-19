@@ -16,12 +16,14 @@ const renderAt = (path: string) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe("App", () => {
-  it("shows the Start page at /", () => {
-    vi.stubGlobal("fetch", () => new Promise(() => {}));
+  it("shows the Start page at /start, and at / to someone new", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ user: null })));
+    const start = { level: 1, name: "What do you want to learn?" };
+    const { unmount } = renderAt("/start");
+    expect(screen.getByRole("heading", start)).toBeInTheDocument();
+    unmount();
     renderAt("/");
-    expect(
-      screen.getByRole("heading", { level: 1, name: "What do you want to learn?" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", start)).toBeInTheDocument();
   });
 
   it("shows the health page at /health", () => {

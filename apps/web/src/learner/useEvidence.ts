@@ -1,6 +1,6 @@
 // The evidence log in the pages (M8.2 D3, D5): read it, append to it, and keep it in step with
 // the account. Every page reads one cache entry per owner; appending updates it in place.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo } from "react";
 import { signOut } from "../api/auth";
 import { evidenceApi } from "../api/evidence";
@@ -85,6 +85,16 @@ export function useEvidence(): {
   return { entries, known, append, ready: query.isSuccess, owner: owner ?? null };
 }
 
+/** Whether the log holds what the account's other browsers wrote, or cannot be brought in step. */
+export function useSynced(): boolean {
+  const me = useMe();
+  const { data } = useQuery({
+    queryKey: queryKeys.evidenceSynced(ownerOf(me) ?? null),
+    queryFn: skipToken,
+  });
+  return data === true || me.isLoadingError;
+}
+
 /** Mounted once beside the routes: reconciles when who is signed in, or the server's newest
  * entry, changes; sends as the page is hidden; hears other tabs. */
 export function EvidenceSync() {
@@ -92,6 +102,7 @@ export function EvidenceSync() {
   const client = useQueryClient();
   const owner = ownerOf(me);
   const serverSeq = me.data?.evidence_seq ?? null;
+  useSynced(); // watched for as long as the app is open, so the mark is never collected
 
   useEffect(() => {
     if (owner === undefined) return;
@@ -99,7 +110,9 @@ export function EvidenceSync() {
     let current = true;
     void (async () => {
       await reconcile(await learnerStore(), owner, serverSeq, evidenceApi);
-      if (current) await client.invalidateQueries({ queryKey: queryKeys.everyEvidence });
+      if (!current) return;
+      await client.invalidateQueries({ queryKey: queryKeys.everyEvidence });
+      client.setQueryData(queryKeys.evidenceSynced(owner), true);
     })();
     return () => {
       current = false;

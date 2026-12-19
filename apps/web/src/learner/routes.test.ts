@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Entry, entryOf } from "./log";
-import { routesOf, toOpen } from "./routes";
+import { routesOf, tabsOf, toOpen } from "./routes";
 
 const log = (...routes: [string[], boolean][]): Entry[] =>
   routes.map(([goals, open], n) =>
@@ -36,5 +36,22 @@ describe("toOpen", () => {
     expect(toOpen(["tpm", "salmon"], entries)).toBeNull();
     expect(toOpen(["tpm"], entries)).toEqual({ kind: "route", goals: ["tpm"], open: true });
     expect(toOpen(["salmon"], log([["salmon"], true], [["salmon"], false]))).not.toBeNull();
+  });
+});
+
+describe("tabsOf", () => {
+  it("shows the latest four in the order they were begun, so a tab never moves as it is opened", () => {
+    const entries = log(
+      ...["a", "b", "c", "d", "e", "a"].map((goal): [string[], boolean] => [[goal], true]),
+    );
+    expect(tabsOf(entries, ["a"])).toEqual({ shown: [["a"], ["c"], ["d"], ["e"]], rest: [["b"]] });
+  });
+
+  it("always shows the one that is open, written yet or not", () => {
+    const entries = log(...["a", "b", "c", "d"].map((g): [string[], boolean] => [[g], true]));
+    expect(tabsOf(entries, ["new"])).toEqual({
+      shown: [["b"], ["c"], ["d"], ["new"]],
+      rest: [["a"]],
+    });
   });
 });
