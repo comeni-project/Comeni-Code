@@ -1,61 +1,63 @@
 # M8.8 — Home (L3) and What you know (L9)
 
-Part of M8 (#523, this part #531). **Status: H2 and H3 are being redrawn.** The operator
-refused the first Home (2026-12-19): it wasted the page and showed nothing of the route. Two directions are
-on the boards, from [the research](../../notes/research/2026-12-19-learner-home-pages.md); this spec follows
-the one chosen.
+Part of M8 (#523, this part #531). **Status: direction chosen by the operator, 2026-12-19** (A, the map
+leads, with B, the outline, as its List view), after they refused a first Home that wasted the page and
+showed nothing of the route. [The research](../../notes/research/2026-12-19-learner-home-pages.md) is what
+both directions were drawn from. Calls marked *my call* are the operator's to overturn.
 
 ## Why
 
-The logo leads to Start, which asks a returning learner what they want to learn as if they had never
-been here. Nothing remembers their route; they need its link. Home should put them back where they were
-in one click.
+The logo leads to Start, which asks a returning learner what they want to learn as if they had never been
+here. Nothing remembers their route; they need its link. The Route page, for its part, forgets what is done:
+known stops vanish, so it never shows how far one has come.
 
 ## Goals
 
-- `/` opens on the next topic of the route last opened, with one button.
-- A learner's other routes are there, and so is a way to begin another.
-- A page lists what they know.
+- `/` puts a returning learner on their route: what is next, where it sits in the whole, what else can start.
+- Their other routes are one click away, and so is a new one.
+- A page shows everything they know.
 
 *Done when:* a returning learner's Home is right: after a reload, and on a second browser once signed in.
 
-**Non-goals:** review (#528) and the weekly problem, which v1 does not have; solved problems and placement
-history; maps of knowledge; anything about other learners.
+**Non-goals:** review (#528), the weekly problem, solved problems, placement history, maps of knowledge.
 
-**Anti-goals:** streaks, points, or a count of what is overdue (invariant 10); a page that must be read
-before it can be used.
+**Anti-goals:** streaks, points, or a count of what is overdue (invariant 10); a next topic shown as a name
+with no place.
 
 ## Decisions
 
-### H1. One address
+### H1. Home and the Route page are one page (*my call*)
 
-- **`/` is Home once a route has been opened**, and Start until then. A search or a goal in the URL
-  (`/?q=…`) is always Start, so the bar's search and shared links do not change.
-- *A separate `/home`* was rejected: the logo would have to choose between two pages.
+- **`/` opens the route last opened**, at its own address (`/route?goal=…`). With no route yet, `/` is Start.
+- **Start is at `/start`** too, where *+ New route* leads. `/?q=…` and `/?goal=…` stay Start, so the bar's
+  search and shared links do not change.
+- Direction A drew a Home that was the Route page with tabs. Two pages with one map, one list and one
+  *Continue* would drift apart, and a learner would have to learn both.
 
-### H2. Home
+### H2. The page
 
-1. **Carry on:** the goal, the next topic, how far along (*6 of 17*, with a bar), and *Continue*, which
-   opens that topic on its route. The goal's name opens the route.
-   - **The next topic** is the one last answered on, if it is still on the route; otherwise the route's
-     first stop. A forgotten topic is a stop like any other (#549).
-   - When only the goal is left, it is the next topic; when that is known too, the card gives way to the
-     next unfinished route.
-2. **Other routes,** latest first, each with how far along or *done*. Five, then *Show all*. The **⋯** menu
-   removes one, which forgets the route and nothing that was learned.
-3. **Learn something new:** Start's field, which leads to Start's answer.
-4. ***What you know · 9 topics*.**
+1. **Tabs, one a route**, latest first, each with how far along: *Salmon 6/13* and a bar. Four, then a menu of
+   the rest. *+ New route* ends the row, and **⋯** holds *Skip what I know*, *Start a new test* when one is
+   unfinished, and *Remove this route*, which forgets the route and nothing that was learned.
+2. **Up next**: the topic, its claim, minutes, what it unlocks, and *Continue*, the page's one big button.
+   - It is the topic last answered on, if that is still to do and can start; otherwise the route's first stop.
+   - With nothing left but a known goal it says the route is done and offers *Test yourself* and *+ New route*.
+3. **The whole route**, as **Map | List**, with what the goal lets one do and how long is left.
+   - **Map:** every stop of the whole route, the ones behind filled, the next ringed, the ready ones open.
+   - **List:** every topic by subject, in two columns, each *known*, *up next*, *ready* or later.
+   - A phone opens on the List. The choice is in the URL, as today.
+   - A stop that only known topics needed is behind too, drawn quiet, and never called known.
+4. **Beside it:** *Also ready*, the other topics that can start now; the stop that is selected, explained as
+   today; and *What you know* on this route by subject, with *Test yourself* and a link to all of it.
 
-No map (*my call*; W6.2 drew the route on Home): it is one click away, and it pushed the button that matters
-off to the side.
+The Route page's facts strip and its *Next up* row go: the tabs, Up next and Also ready say the same. The
+reviewed connecting text stays, under the map.
 
 ### H3. What you know
 
-- **Every known topic, by subject,** with *solid* or *shaky* from its last self-test. One never tested says
-  nothing. A topic opens its page, where *I've forgotten this* already is.
-- **No maps of connected areas and no List switch** (*my call*; W6.2 L9 had both). With one or two routes the
-  map is the route again, and the list answers the question.
-- At `/knowledge`, from Home and the account menu. With nothing known yet it says so and points to Start.
+- **`/knowledge`: every known topic, by subject**, in up to three columns, with *solid* or *shaky* from its
+  last self-test. A topic opens its page, where *I've forgotten this* already is.
+- From Home and the account menu. With nothing known yet it says so and points to Start.
 
 ### H4. How a route is remembered
 
@@ -63,23 +65,22 @@ off to the side.
   `{ goals, open }`, at `v: 4`. Its `node` is the first goal.
 - Written when a route is opened, only if it is not already the latest; `open: false` when it is removed.
 - *`localStorage`* was rejected: a second browser would start from nothing.
-- The server stores it as any entry and derives nothing.
 
 ### H5. The API
 
-- **`RouteOut.total`**: how many stops the whole route has, so that one request says both *6* and *17*.
-- **`GET /api/topics?node=…`**, no sign-in: up to 100 topics as search results are given, for the page of
-  what is known. One that is gone is left out.
-- Home asks one route for each one it shows.
+- **`RouteOut.total`**: how many stops the whole route has, so that a tab needs one request.
+- The page asks for the whole route beside what is left of it: the map is drawn from the first, and what is
+  done is the difference.
+- **`GET /api/topics?node=…`**, no sign-in: up to 100 topics as search results are given, for `/knowledge`.
 
 ## How it is checked
 
 - `/` before and after a route is opened, with a search, with every route removed.
-- The next topic: the last answered, one since known, a forgotten one, only the goal, everything known.
+- Up next: the last answered, one since known, one that cannot start yet, a forgotten one, only the goal, all done.
+- The map and the List: each state, and a stop that is behind but not known.
 - The log: opened twice is written once; removed and opened again; two goals in either order are one route.
-- Signing in on a second browser shows the same Home.
-- In a browser, light, dark and at 390 px.
+- In a browser, signed out and then on a second one signed in; light, dark and at 390 px.
 
 ## Open, outside this part
 
-- Explore (M8.9) decides whether *Learn something new* also leads to browsing.
+- Explore (M8.9) decides whether *+ New route* also leads to browsing.

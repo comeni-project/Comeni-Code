@@ -22,7 +22,7 @@ decision records.
 | [2026-12-18 — M8.3 placement](2026-12-18-m8-3-placement-design.md) | part design | one exam-pool question per stop, the order they are asked in, the level hint, and what placement records |
 | [2026-12-18 — M8.6 seeded variants](2026-12-18-m8-6-seeded-variants-design.md) | part design | an exam question written once and drawn anew from a seed: question kits, the 20-seed check, and the server drawing |
 | [2026-12-19 — M8.7 self-tests](2026-12-19-m8-7-self-tests-design.md) | part design | what a test covers and how it is put together, taking and resuming it, results per topic and what they change |
-| [2026-12-19 — M8.8 Home and what you know](2026-12-19-m8-8-home-design.md) | part design, proposed | `/` for a returning learner, how a route is remembered, and the list of what is known |
+| [2026-12-19 — M8.8 Home and what you know](2026-12-19-m8-8-home-design.md) | part design | Home and the Route page as one, what is next and the whole route with its states, how a route is remembered, and the list of what is known |
 
 **Finished specs** (the parts of M0–M3 and of M4, one per part, and the docs compaction of
 2026-09-29) are in [`archive/`](archive/). Each records what it decided and rejected;
