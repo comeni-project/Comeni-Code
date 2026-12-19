@@ -25,13 +25,14 @@ function walk(goals: Iterable<string>, topics: Map<string, ExploreTopicOut>, hel
 
 export interface Standing {
   total: number;
-  known: number;
+  /** The stops there is nothing left to do at, as Home's tabs count them (#554). */
+  done: number;
   /** The minutes still to do, as the route page counts them. */
   minutes: number;
   levels: [string, string];
 }
 
-/** A track to one learner: how much of it is known, and how long is left. */
+/** A track to one learner: how much of it is done, and how long is left. */
 export function standing(
   track: NamedTrackOut,
   topics: Topics,
@@ -47,7 +48,7 @@ export function standing(
   const ranks = whole.map((id) => LEVELS.indexOf(all.get(id)?.level ?? ""));
   return {
     total: whole.length,
-    known: whole.filter((id) => known.has(id)).length,
+    done: whole.length - left.length,
     minutes: left.reduce((sum, id) => sum + (all.get(id)?.minutes ?? 0), 0),
     levels: [LEVELS[Math.min(...ranks)] ?? "", LEVELS[Math.max(...ranks)] ?? ""],
   };

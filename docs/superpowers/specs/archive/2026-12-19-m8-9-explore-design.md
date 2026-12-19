@@ -43,8 +43,9 @@ Read from search summaries, except roadmap.sh's list, which was opened; Brillian
 ### X1. One page, two levels
 
 - **`/explore`: tracks, then every topic by subject.** Tabs for the two were rejected: each would hide the other.
-- **Tracks** are left out, heading and all, while there are none. Those most known come first. A card has its
-  name, levels, the time left, how much of it is known, and *Start*, or *Continue* when it is already one of the learner's routes.
+- **Tracks** are left out, heading and all, while there are none. Those most done come first. A card has its
+  name, levels, the time left, how much of it is done, counted as Home's tabs count it (#554), and *Start*, or
+  *Continue* when it is already one of the learner's routes.
 - **Topics** are rows: known or not, title, level and minutes.
 - Six tracks show, and *All tracks* opens the rest (*my call*).
 

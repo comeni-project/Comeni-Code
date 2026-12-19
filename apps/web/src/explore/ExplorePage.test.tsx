@@ -60,7 +60,7 @@ describe("Explore", () => {
     );
     at();
     await waitFor(() => expect(cards()).toEqual(["Read a table", "Quantify"]));
-    expect(screen.getByText("You know 2 of 3")).toBeInTheDocument();
+    expect(screen.getByText("2 of 3 done")).toBeInTheDocument();
     expect(screen.getByText("First steps → Introductory · about 10 min left")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continue Read a table" })).toHaveAttribute(
       "href",
