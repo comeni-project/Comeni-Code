@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
+import { TOPICS, track } from "./topics.fixture";
+
+const NONE = new Set<string>();
+const ids = (topics: { id: string }[]) => topics.map((topic) => topic.id);
+
+describe("standing: a track to one learner", () => {
+  const SALMON = track("Quantify", "salmon");
+
+  it("is the whole walk back from its goals, with nothing known", () => {
+    expect(standing(SALMON, TOPICS, NONE, NONE)).toMatchObject({
+      total: 9,
+      known: 0,
+      minutes: 100,
+      levels: ["first-steps", "intermediate"],
+    });
+  });
+
+  it("leaves out what is known and what only that needed", () => {
+    // Splicing goes with tpm; dna stays for k-mers.
+    const one = standing(SALMON, TOPICS, new Set(["tpm"]), NONE);
+    expect(one).toMatchObject({ total: 9, known: 1, minutes: 80 });
+  });
+
+  it("takes back a forgotten topic alone", () => {
+    const known = new Set(["dna", "tpm", "em"]);
+    const before = standing(SALMON, TOPICS, known, NONE).minutes;
+    expect(standing(SALMON, TOPICS, known, new Set(["likelihood"])).minutes).toBe(before + 10 + 10);
+  });
+
+  it("has nothing left when its goal is known and so is the rest", () => {
+    const all = new Set(ids(TOPICS));
+    expect(standing(SALMON, TOPICS, all, NONE)).toMatchObject({ known: 9, minutes: 0 });
+  });
+
+  it("keeps the way to a goal that is known", () => {
+    expect(standing(track("T", "em"), TOPICS, new Set(["em"]), NONE)).toMatchObject({
+      total: 3,
+      known: 1,
+      minutes: 20,
+    });
+  });
+});
+
+describe("narrowing", () => {
+  const TRACKS = [track("Quantify", "salmon"), track("Read a table", "tpm")];
+
+  it("finds a topic by its title or its claim, whatever the case", () => {
+    expect(ids(narrowTopics(TOPICS, "K-MERS ", null))).toEqual(["kmers"]);
+    expect(ids(narrowTopics(TOPICS, "what dna", null))).toEqual(["dna"]);
+    expect(ids(narrowTopics(TOPICS, "", "introductory"))).toEqual(["alignment", "tpm"]);
+    expect(narrowTopics(TOPICS, "dna", "advanced")).toEqual([]);
+  });
+
+  it("finds a track by its name, its goals, or a level it passes through", () => {
+    const named = (words: string, level: string | null) =>
+      narrowTracks(TRACKS, TOPICS, words, level).map((one) => one.name);
+    expect(named("salmon", null)).toEqual(["Quantify"]);
+    expect(named("table", null)).toEqual(["Read a table"]);
+    expect(named("", "intermediate")).toEqual(["Quantify"]);
+    expect(named("", "foundations")).toEqual(["Quantify", "Read a table"]);
+    expect(named("", "advanced")).toEqual([]);
+  });
+
+  it("counts each level among what the words find", () => {
+    expect(levelCounts(TOPICS, "")).toEqual([2, 3, 2, 2, 0]);
+    expect(levelCounts(TOPICS, "dna")).toEqual([1, 0, 0, 0, 0]);
+  });
+});
+
+describe("columns", () => {
+  it("puts each subject in the shortest column, largest first, and loses none", () => {
+    const laid = columns(TOPICS);
+    expect(laid.map((column) => column.map((subject) => subject.name))).toEqual([
+      ["Sequences"],
+      ["Statistics"],
+      ["Biology"],
+    ]);
+    expect(laid.flat().flatMap((subject) => subject.topics)).toHaveLength(9);
+  });
+});

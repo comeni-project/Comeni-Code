@@ -107,6 +107,12 @@ export function Tabs({
         >
           <span aria-hidden="true">+</span>New route
         </Link>
+        <Link
+          to="/explore"
+          className="flex h-[52px] shrink-0 items-center px-2 text-[13.5px] font-medium text-ink-2 hover:text-ink"
+        >
+          Explore
+        </Link>
       </nav>
       <div className="ml-auto">{children}</div>
     </div>

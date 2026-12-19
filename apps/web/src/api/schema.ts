@@ -60,6 +60,8 @@ export interface ApiSchemas {
   ExamQuestionIn: ExamQuestionIn;
   ExamQuestionOut: ExamQuestionOut;
   ExampleBlockOut: ExampleBlockOut;
+  ExploreOut: ExploreOut;
+  ExploreTopicOut: ExploreTopicOut;
   FieldsIn: FieldsIn;
   FigureAssociationIn: FigureAssociationIn;
   FigureBlockOut: FigureBlockOut;
@@ -1044,6 +1046,32 @@ export interface ExamQuestionOut {
   tolerance: number | null;
   unit: string | null;
 }
+export interface ExploreOut {
+  topics: ExploreTopicOut[];
+  tracks: NamedTrackOut[];
+}
+/**
+ * A topic as Explore lists it, with the topics it needs, by id (M8.9 spec, X5).
+ */
+export interface ExploreTopicOut {
+  claim: string;
+  id: string;
+  level: string;
+  minutes: number;
+  needs: string[];
+  region: RegionOut;
+  title: string;
+}
+export interface RegionOut {
+  id: string;
+  name: string;
+}
+export interface NamedTrackOut {
+  bundle_id: string;
+  goals: string[];
+  name: string;
+  public_id: string;
+}
 export interface FieldsIn {
   claim?: string | null;
   level?: Level | null;
@@ -1225,12 +1253,6 @@ export interface MoveBlockIn {
   revision: number;
   to: number;
 }
-export interface NamedTrackOut {
-  bundle_id: string;
-  goals: string[];
-  name: string;
-  public_id: string;
-}
 export interface NeedProposal {
   reason: string;
   target: string;
@@ -1319,10 +1341,6 @@ export interface OptionOut {
   figure?: string | null;
   right: boolean;
   text: string;
-}
-export interface RegionOut {
-  id: string;
-  name: string;
 }
 /**
  * One entry of the Learn it section (M3P1.2). Our sentence and a link, never their text.

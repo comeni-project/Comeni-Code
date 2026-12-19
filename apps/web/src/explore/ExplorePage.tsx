@@ -1,0 +1,281 @@
+// Explore (L12; M8.9 spec): what there is to learn, as reviewed tracks and as topics by subject,
+// narrowed by one search and one level. All of it is in the URL, and none of it touches a route.
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { useExplore } from "../api/queries";
+import type { ExploreOut, ExploreTopicOut } from "../api/schema";
+import { ErrorNotice } from "../layout/ErrorNotice";
+import { Glass, TopBar } from "../layout/TopBar";
+import { routeKey, routesOf } from "../learner/routes";
+import { useEvidence, useForgotten } from "../learner/useEvidence";
+import { LEVELS } from "../placement/next";
+import { shownLevel } from "../start/format";
+import { withRoute } from "../url";
+import { columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
+import { rowId, Topic } from "./Topic";
+import { TrackCard } from "./TrackCard";
+
+const NONE: string[] = [];
+/** How many tracks show before the rest are asked for. */
+const TRACKS = 6;
+
+/** The filters as the URL has them: a level that does not exist is none. */
+function useFilters() {
+  const [params, setParams] = useSearchParams();
+  const level = params.get("level");
+  return {
+    words: params.get("q") ?? "",
+    level: level !== null && LEVELS.includes(level) ? level : null,
+    picked: params.get("topic"),
+    put: (changes: Record<string, string | null>) =>
+      setParams(
+        (held) => {
+          const next = new URLSearchParams(held);
+          for (const [name, value] of Object.entries(changes)) {
+            if (value === null || value === "") next.delete(name);
+            else next.set(name, value);
+          }
+          return next;
+        },
+        { replace: true },
+      ),
+  };
+}
+type Filters = ReturnType<typeof useFilters>;
+
+function Level({
+  name,
+  count,
+  on,
+  onPick,
+}: {
+  name: string;
+  count: number;
+  on: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onPick}
+      className={`flex h-[38px] shrink-0 items-center gap-[7px] rounded-pill border px-3.5 text-[13.5px] ${
+        on
+          ? "border-sel bg-sel-soft font-semibold text-sel"
+          : "border-border-2 bg-surface text-ink-2 hover:border-sel"
+      }`}
+    >
+      {name} <span className="text-[12px]">{count}</span>
+    </button>
+  );
+}
+
+function Heading({ name, count }: { name: string; count: number }) {
+  return (
+    <h2 className="text-[19px] font-semibold">
+      {name} <span className="ml-1 text-[13.5px] font-normal text-ink-3">{count}</span>
+    </h2>
+  );
+}
+
+function Tracks({ all, filters }: { all: ExploreOut; filters: Filters }) {
+  const { entries, known } = useEvidence();
+  const forgotten = new Set(useForgotten(NONE));
+  const [every, setEvery] = useState(false);
+  const begun = new Set(routesOf(entries).map(routeKey));
+  const found = narrowTracks(all.tracks, all.topics, filters.words, filters.level)
+    .map((track) => ({ track, at: standing(track, all.topics, known, forgotten) }))
+    .sort(
+      (a, b) =>
+        b.at.known / b.at.total - a.at.known / a.at.total ||
+        a.track.name.localeCompare(b.track.name),
+    );
+  if (found.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3.5">
+      <Heading name="Tracks" count={found.length} />
+      <ul aria-label="Tracks" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {(every ? found : found.slice(0, TRACKS)).map(({ track, at }) => (
+          <TrackCard
+            key={track.public_id}
+            name={track.name}
+            href={withRoute("/route", track.goals, NONE)}
+            begun={begun.has(routeKey(track.goals))}
+            standing={at}
+          />
+        ))}
+      </ul>
+      {!every && found.length > TRACKS && (
+        <button
+          type="button"
+          onClick={() => setEvery(true)}
+          className="self-start text-[13.5px] font-medium text-sel hover:underline"
+        >
+          All {found.length} tracks
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Topics({
+  all,
+  found,
+  filters,
+}: {
+  all: ExploreTopicOut[];
+  found: ExploreTopicOut[];
+  filters: Filters;
+}) {
+  const { known } = useEvidence();
+  const { picked, level, put } = filters;
+  const followed = useRef<string | null>(null);
+
+  // A link from one topic to another brings it into view, and the keyboard with it.
+  useEffect(() => {
+    if (followed.current === null || followed.current !== picked) return;
+    followed.current = null;
+    const row = document.getElementById(rowId(picked));
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [picked]);
+
+  function follow(id: string) {
+    followed.current = id;
+    const shown = found.some((topic) => topic.id === id);
+    put({ topic: id, ...(shown ? {} : { q: null, level: null }) });
+  }
+
+  return (
+    <section className="flex flex-col gap-3.5">
+      <Heading name="Topics" count={found.length} />
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        {columns(found).map((column, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: there are always the same three columns
+          <div key={at} className="flex min-w-0 flex-col gap-4 empty:hidden">
+            {column.map((subject) => (
+              <section
+                key={subject.id}
+                aria-label={subject.name}
+                className="flex flex-col gap-1.5 elevated rounded-panel border border-border bg-surface px-2 pt-[15px] pb-2.5"
+              >
+                <div className="flex items-baseline justify-between gap-3 px-3">
+                  <h3 className="text-[15px] font-semibold">{subject.name}</h3>
+                  <span className="text-[12.5px] text-ink-3">{subject.topics.length}</span>
+                </div>
+                <ul className="flex flex-col">
+                  {subject.topics.map((topic) => (
+                    <Topic
+                      key={topic.id}
+                      topic={topic}
+                      known={known.has(topic.id)}
+                      open={topic.id === picked}
+                      showLevel={level === null}
+                      needs={all.filter((one) => topic.needs.includes(one.id))}
+                      leadsTo={all.filter((one) => one.needs.includes(topic.id))}
+                      onToggle={() => put({ topic: topic.id === picked ? null : topic.id })}
+                      onPick={follow}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Found({ all, filters }: { all: ExploreOut; filters: Filters }) {
+  const { words, level, put } = filters;
+  const counts = levelCounts(all.topics, words);
+  const topics = narrowTopics(all.topics, words, level);
+  const none =
+    topics.length === 0 && narrowTracks(all.tracks, all.topics, words, level).length === 0;
+  return (
+    <>
+      <fieldset
+        aria-label="Level"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+      >
+        <Level
+          name="All levels"
+          count={counts.reduce((sum, count) => sum + count, 0)}
+          on={level === null}
+          onPick={() => put({ level: null })}
+        />
+        {LEVELS.map((one, at) => (
+          <Level
+            key={one}
+            name={shownLevel(one)}
+            count={counts[at] ?? 0}
+            on={level === one}
+            onPick={() => put({ level: one })}
+          />
+        ))}
+      </fieldset>
+      {none ? (
+        <p className="text-[15px] text-ink-2">
+          Nothing here{words.trim() === "" ? " at this level yet" : ` for “${words.trim()}”`}.{" "}
+          {words.trim() !== "" && (
+            <Link
+              to={`/start?${new URLSearchParams({ q: words.trim() })}`}
+              className="text-sel underline"
+            >
+              Build a route for it instead
+            </Link>
+          )}
+        </p>
+      ) : (
+        <>
+          <Tracks all={all} filters={filters} />
+          {topics.length > 0 && <Topics all={all.topics} found={topics} filters={filters} />}
+        </>
+      )}
+    </>
+  );
+}
+
+export function ExplorePage() {
+  const explore = useExplore();
+  const filters = useFilters();
+  // The field keeps its own words, so that typing never waits on the URL.
+  const [typed, setTyped] = useState(filters.words);
+  const [seen, setSeen] = useState(filters.words);
+  if (filters.words !== seen) {
+    setSeen(filters.words);
+    setTyped(filters.words);
+  }
+  return (
+    <div className="min-h-screen">
+      <TopBar search={false} />
+      <main className="mx-auto flex max-w-[1352px] flex-col gap-5 px-4 py-6 sm:px-9">
+        <div className="flex flex-wrap items-center gap-x-[22px] gap-y-3">
+          <h1 className="text-[32px] font-semibold tracking-[-0.02em]">Explore</h1>
+          <label className="flex h-11 min-w-0 flex-1 basis-72 items-center gap-2.5 rounded-control border-[1.5px] border-border-2 bg-surface px-4 text-ink-3 focus-within:border-sel">
+            <Glass />
+            <span className="sr-only">Find a track or a topic</span>
+            <input
+              type="search"
+              value={typed}
+              placeholder="Find a track or a topic"
+              onChange={(event) => {
+                setTyped(event.target.value);
+                filters.put({ q: event.target.value });
+              }}
+              className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
+            />
+          </label>
+        </div>
+        {explore.isPending ? (
+          <p className="text-[15px] text-ink-2">Loading…</p>
+        ) : explore.isError ? (
+          <ErrorNotice error={explore.error} />
+        ) : (
+          <Found all={explore.data} filters={filters} />
+        )}
+      </main>
+    </div>
+  );
+}

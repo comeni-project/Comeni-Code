@@ -42,8 +42,8 @@ import { fetchSearch, fetchTopics } from "./search";
 import { fetchSkeleton, fetchSkeletons } from "./skeletons";
 import {
   askRouteText,
+  fetchExplore,
   fetchRouteText,
-  fetchTracks,
   fetchWeaveQueue,
   fetchWeaveReview,
 } from "./tracks";
@@ -103,7 +103,7 @@ export const queryKeys = {
   workers: ["implementing-team"] as const,
   skeletons: ["skeletons"] as const,
   skeleton: (identity: string) => ["skeletons", identity] as const,
-  tracks: ["tracks"] as const,
+  explore: ["explore"] as const,
   routeText: (goals: readonly string[]) => ["route-text", [...goals].sort()] as const,
   routeTextBundle: (identity: string) => ["route-text-bundle", identity] as const,
   weaveQueue: ["weave-review"] as const,
@@ -605,10 +605,11 @@ export async function skeletonMoved(client: QueryClient, made: SkeletonOut) {
   );
 }
 
-export const useTracks = () =>
+/** Every topic and track there is (M8.9). */
+export const useExplore = () =>
   useQuery({
-    queryKey: queryKeys.tracks,
-    queryFn: ({ signal }) => fetchTracks(signal),
+    queryKey: queryKeys.explore,
+    queryFn: ({ signal }) => fetchExplore(signal),
     retry: false,
   });
 
@@ -654,7 +655,7 @@ export const useWeaveReview = (identity: string) =>
 export async function weaveChanged(client: QueryClient, answer?: WeaveReviewOut) {
   if (answer) client.setQueryData(queryKeys.weaveReview(answer.bundle.public_id), answer);
   await Promise.all(
-    [queryKeys.weaveQueue, queryKeys.tracks].map((queryKey) =>
+    [queryKeys.weaveQueue, queryKeys.explore].map((queryKey) =>
       client.invalidateQueries({ queryKey }),
     ),
   );

@@ -33,6 +33,7 @@ from code_api.content.schemas import (
     ExampleBlockOut,
     ExamPoolOut,
     ExamQuestionOut,
+    ExploreTopicOut,
     FigureBlockOut,
     FigureOut,
     FigureSourceOut,
@@ -499,3 +500,19 @@ def topics(node_ids: Sequence[str]) -> list[ResultOut]:
     """These topics as search gives them, in the order asked; one that is gone is left out."""
     rows = {row.id: row for row in Node.objects.select_related("region").filter(id__in=node_ids)}
     return [_result(rows[node_id]) for node_id in dict.fromkeys(node_ids) if node_id in rows]
+
+
+def explore() -> list[ExploreTopicOut]:
+    """Every topic, by subject in regions.yaml's order, then from the first level up."""
+    needs: dict[str, list[str]] = {}
+    links = Link.objects.filter(kind=Link.Kind.NEEDS).order_by("source_id", "position")
+    for source, target in links.values_list("source_id", "target_id"):
+        needs.setdefault(source, []).append(target)
+    rank = {level.value: at for at, level in enumerate(Level)}
+    rows = sorted(
+        Node.objects.select_related("region").defer("blocks"),
+        key=lambda row: (row.region.position, rank[row.level], row.title),
+    )
+    return [
+        ExploreTopicOut(**_result(row).model_dump(), needs=needs.get(row.id, [])) for row in rows
+    ]

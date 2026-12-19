@@ -2544,6 +2544,76 @@
         "title": "ExampleBlockOut",
         "type": "object"
       },
+      "ExploreOut": {
+        "properties": {
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreTopicOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/NamedTrackOut"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics",
+          "tracks"
+        ],
+        "title": "ExploreOut",
+        "type": "object"
+      },
+      "ExploreTopicOut": {
+        "description": "A topic as Explore lists it, with the topics it needs, by id (M8.9 spec, X5).",
+        "properties": {
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Needs",
+            "type": "array"
+          },
+          "region": {
+            "$ref": "#/components/schemas/RegionOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "claim",
+          "level",
+          "minutes",
+          "region",
+          "needs"
+        ],
+        "title": "ExploreTopicOut",
+        "type": "object"
+      },
       "FieldsIn": {
         "properties": {
           "claim": {
@@ -8846,6 +8916,39 @@
           }
         },
         "summary": "Several nodes' exam pools",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/explore": {
+      "get": {
+        "description": "What there is to learn (M8.9 spec, X5); what is known of it is added in the browser.",
+        "operationId": "code_api_studio_tracks_api_explore",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Every topic and every track",
         "tags": [
           "content"
         ]
@@ -15445,32 +15548,6 @@
           }
         },
         "summary": "These topics, as search gives them",
-        "tags": [
-          "content"
-        ]
-      }
-    },
-    "/api/tracks": {
-      "get": {
-        "operationId": "code_api_studio_tracks_api_catalogue",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/NamedTrackOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Catalogue",
         "tags": [
           "content"
         ]

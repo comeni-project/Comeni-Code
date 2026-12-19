@@ -279,7 +279,7 @@ describe("a learner's routes", () => {
     answering(without("k-mers"));
     open();
     const tabs = await screen.findByRole("navigation", { name: "Your routes" });
-    await waitFor(() => expect(within(tabs).getAllByRole("link")).toHaveLength(3));
+    await waitFor(() => expect(within(tabs).getAllByRole("link")).toHaveLength(4));
     const [salmon, , add] = within(tabs).getAllByRole("link");
     await waitFor(() => expect(salmon).toHaveAccessibleName("Salmon 1/17"));
     expect(salmon).toHaveAttribute("aria-current", "page");
@@ -296,7 +296,7 @@ describe("a learner's routes", () => {
     const menu = await within(tabs).findByRole("button", { name: "2 more" });
     expect(tabs.querySelector('[aria-current="page"]')).not.toBeNull();
     await userEvent.click(menu);
-    expect(within(tabs).getAllByRole("link")).toHaveLength(4 + 2 + 1);
+    expect(within(tabs).getAllByRole("link")).toHaveLength(4 + 2 + 2);
   });
 
   it("one whose goal is gone has no tab", async () => {
@@ -310,7 +310,7 @@ describe("a learner's routes", () => {
     );
     open();
     const tabs = await screen.findByRole("navigation", { name: "Your routes" });
-    await waitFor(() => expect(within(tabs).getAllByRole("link")).toHaveLength(2));
+    await waitFor(() => expect(within(tabs).getAllByRole("link")).toHaveLength(3));
   });
 
   it("removing one forgets the route and nothing learned", async () => {
@@ -418,7 +418,7 @@ describe("a route that is partly gone (review)", () => {
       "/request?goal=gone&node=gone&route_goal=gone&route_goal=salmon",
     );
     const tabs = screen.getByRole("navigation", { name: "Your routes" });
-    expect(within(tabs).getAllByRole("link")).toHaveLength(2);
+    expect(within(tabs).getAllByRole("link")).toHaveLength(3);
     expect(await routes()).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove this route" }));

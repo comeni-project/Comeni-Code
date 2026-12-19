@@ -94,7 +94,7 @@ def test_publication_shares_target_set_and_edits_remove_discovery(
     first = tracks.publish(bundle.public_id, "DNA basics", by=grace)
     assert tracks.publish(bundle.public_id, "DNA", by=grace).pk == first.pk
     assert NamedTrack.objects.count() == 1
-    assert len(client.get("/api/tracks").json()) == 1
+    assert len(client.get("/api/explore").json()["tracks"]) == 1
     item = bundle.texts.earliest("pk")
     tracks.review(
         bundle.public_id,
@@ -104,7 +104,7 @@ def test_publication_shares_target_set_and_edits_remove_discovery(
         by=grace,
         text="An updated explanation of the permitted goal claims.",
     )
-    assert client.get("/api/tracks").json() == []
+    assert client.get("/api/explore").json()["tracks"] == []
 
 
 def test_changed_claim_removes_track_and_forbids_old_approval(
@@ -113,7 +113,7 @@ def test_changed_claim_removes_track_and_forbids_old_approval(
     approve_all(bundle, grace, lin)
     tracks.publish(bundle.public_id, "DNA", by=grace)
     Node.objects.filter(id="dna-and-genes").update(claim="An updated DNA claim.")
-    assert client.get("/api/tracks").json() == []
+    assert client.get("/api/explore").json()["tracks"] == []
     item = bundle.texts.earliest("pk")
     with pytest.raises(RequestError, match="route changed"):
         tracks.review(bundle.public_id, item.key, item.version, "approve", by=grace)

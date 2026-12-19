@@ -1,11 +1,12 @@
 // The paths the app answers (M3 part 3 spec, M3P3.2). Part 4 adds /route, part 5 /node/:id.
-import { Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import { AccountPage } from "./account/AccountPage";
 import { JoinPage } from "./account/JoinPage";
 import { RequestResetPage, ResetPasswordPage } from "./account/ResetPassword";
 import { SignInErrorPage } from "./account/SignInErrorPage";
 import { SignInPage } from "./account/SignInPage";
 import { SignUpPage } from "./account/SignUpPage";
+import { ExplorePage } from "./explore/ExplorePage";
 import { HealthPage } from "./health/HealthPage";
 import { Specimen } from "./identity/Specimen";
 import { KnowledgePage } from "./knowledge/KnowledgePage";
@@ -33,7 +34,6 @@ import { TeamPage } from "./studio/team/TeamPage";
 import { TracksPage as WeaveReviewPage } from "./studio/tracks/TracksPage";
 import { PreviewPage } from "./studio/workbench/PreviewPage";
 import { WorkbenchPage } from "./studio/workbench/WorkbenchPage";
-import { TracksPage as CataloguePage } from "./tracks/TracksPage";
 
 function NotFound() {
   const { pathname } = useLocation();
@@ -63,7 +63,8 @@ export function App() {
         <Route path="/" element={<Home />} />
         <Route path="/start" element={<StartPage />} />
         <Route path="/knowledge" element={<KnowledgePage />} />
-        <Route path="/tracks" element={<CataloguePage />} />
+        <Route path="/explore" element={<ExplorePage />} />
+        <Route path="/tracks" element={<Navigate replace to="/explore" />} />
         <Route path="/request" element={<RequestPage />} />
         <Route path="/route" element={<RoutePage />} />
         <Route path="/test" element={<TestPage />} />

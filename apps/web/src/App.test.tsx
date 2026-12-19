@@ -26,6 +26,12 @@ describe("App", () => {
     expect(await screen.findByRole("heading", start)).toBeInTheDocument();
   });
 
+  it("leads /tracks to Explore", () => {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    renderAt("/tracks");
+    expect(screen.getByRole("heading", { level: 1, name: "Explore" })).toBeInTheDocument();
+  });
+
   it("shows the health page at /health", () => {
     vi.stubGlobal("fetch", () => new Promise(() => {}));
     renderAt("/health");

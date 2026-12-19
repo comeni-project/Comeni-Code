@@ -335,6 +335,12 @@ class ResultOut(Schema):
     region: RegionOut
 
 
+class ExploreTopicOut(ResultOut):
+    """A topic as Explore lists it, with the topics it needs, by id (M8.9 spec, X5)."""
+
+    needs: list[str]
+
+
 class SearchOut(Schema):
     query: str
     # The words that matched nothing anywhere, so the page can name them (M3P2.2).

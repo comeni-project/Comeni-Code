@@ -1,9 +1,8 @@
-// Connecting text and tracks (M7): a route's text for learners, S9's review, the catalogue.
+// Connecting text and tracks (M7): a route's text for learners, S9's review; and Explore (M8.9).
 import { getJson, sendJson } from "./client";
-import type { NamedTrackOut, RouteBundleOut, WeaveReviewOut } from "./schema";
+import type { ExploreOut, RouteBundleOut, WeaveReviewOut } from "./schema";
 
-export const fetchTracks = (signal?: AbortSignal) =>
-  getJson<NamedTrackOut[]>("/api/tracks", signal);
+export const fetchExplore = (signal?: AbortSignal) => getJson<ExploreOut>("/api/explore", signal);
 
 /** The goals' one bundle of connecting text, shared by every learner; the server makes it the
  * first time it is asked. A learner's known nodes are never sent (decisions spec D1). */
