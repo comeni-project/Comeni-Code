@@ -23,7 +23,7 @@ import { suggestGoals } from "./goals";
 import { fetchHealth } from "./health";
 import { fetchDrawn, fetchKits, fetchQuestionKits } from "./kits";
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
-import { fetchExam, fetchNode } from "./nodes";
+import { fetchExam, fetchNode, fetchPools } from "./nodes";
 import { fetchReceipt, fetchRequestFacets, fetchRequests, fetchRequestTargets } from "./requests";
 import { fetchQueue, fetchReview } from "./review";
 import { fetchRoute } from "./routes";
@@ -57,8 +57,9 @@ export const queryKeys = {
   health: ["health"] as const,
   node: (id: string) => ["node", id] as const,
   exam: (id: string, seed: string) => ["exam", id, seed] as const,
-  route: (goals: readonly string[], known: readonly string[]) =>
-    ["route", { goals: [...goals], known: [...known] }] as const,
+  pools: (ids: readonly string[], seed: string) => ["pools", [...ids], seed] as const,
+  route: (goals: readonly string[], known: readonly string[], forgotten: readonly string[] = []) =>
+    ["route", { goals: [...goals], known: [...known], forgotten: [...forgotten] }] as const,
   search: (words: string) => ["search", words] as const,
   goalSuggestions: (words: string) => ["goal-suggestions", words] as const,
   me: ["me"] as const,
@@ -122,11 +123,25 @@ export const useExam = (id: string | null, seed: string) =>
     retry: false,
   });
 
-/** The route to `goals`; nothing is asked until there is a goal. */
-export const useRoute = (goals: readonly string[], known: readonly string[]) =>
+/** A self-test's pools, asked once: the test keeps the questions it was put together from. */
+export const usePools = (ids: readonly string[], seed: string) =>
   useQuery({
-    queryKey: queryKeys.route(goals, known),
-    queryFn: ({ signal }) => fetchRoute(goals, known, signal),
+    queryKey: queryKeys.pools(ids, seed),
+    queryFn: ({ signal }) => fetchPools(ids, seed, signal),
+    enabled: ids.length > 0,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+
+/** The route to `goals`; nothing is asked until there is a goal. */
+export const useRoute = (
+  goals: readonly string[],
+  known: readonly string[],
+  forgotten: readonly string[] = [],
+) =>
+  useQuery({
+    queryKey: queryKeys.route(goals, known, forgotten),
+    queryFn: ({ signal }) => fetchRoute(goals, known, forgotten, signal),
     enabled: goals.length > 0,
     retry: false,
   });

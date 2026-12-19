@@ -3,17 +3,20 @@
 // Everything is in the URL — goal, known, the selected stop and the view — so a route, a stop and
 // a shortened map are each a link someone can send (M3P3.2).
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
 import { SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { MoreMenu } from "../layout/MoreMenu";
 import { TopBar } from "../layout/TopBar";
-import { useKnown } from "../learner/useEvidence";
-import { SkipKnown } from "../placement/SkipKnown";
+import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
+import { skipHref } from "../placement/SkipKnown";
+import { testable } from "../selftest/assemble";
+import { readSitting } from "../selftest/sitting";
 import { shownLevel, shownStops, shownTime } from "../start/format";
-import { useRouteParams } from "../url";
+import { useRouteParams, withRoute } from "../url";
 import { RouteWords } from "./ConnectingWords";
 import { layout } from "./layout";
 import { NextUp } from "./NextUp";
@@ -98,6 +101,34 @@ function Legend() {
   );
 }
 
+/** What can be done with the route: test yourself, and behind More what is done once. */
+function Actions({ route, urlKnown }: { route: RouteOut; urlKnown: string[] }) {
+  const { owner } = useEvidence();
+  const test = withRoute("/test", route.goals, urlKnown);
+  const begun = readSitting(owner, route.goals);
+  const unfinished = begun !== null && !begun.done;
+  // What is known has left the route, and is the first thing a test covers. Its exam is not
+  // sent, so this may offer a test there is nothing for; the test page then says so (#539).
+  const any = testable(route.stops).length > 0 || route.known.length > 0;
+  const skip = skipHref(route, urlKnown);
+  return (
+    <>
+      {(any || unfinished) && (
+        <Link to={unfinished ? test : `${test}&new=1`} className={SECONDARY}>
+          {unfinished ? "Continue your test" : "Test yourself"}
+        </Link>
+      )}
+      <MoreMenu
+        links={[
+          ...(unfinished ? [{ name: "Start a new test", href: `${test}&new=1` }] : []),
+          ...(skip === null ? [] : [{ name: "Skip what I know", href: skip }]),
+          { name: "Change goal", href: "/" },
+        ]}
+      />
+    </>
+  );
+}
+
 export function RoutePage() {
   const [params, setParams] = useSearchParams();
   const { goals, known: urlKnown } = useRouteParams();
@@ -105,7 +136,7 @@ export function RoutePage() {
   const known = useKnown(urlKnown);
   const selected = params.get("stop");
   const view = params.get("view") === "list" ? "list" : "map";
-  const query = useRoute(goals, known);
+  const query = useRoute(goals, known, useForgotten(urlKnown));
 
   function select(id: string) {
     const next = new URLSearchParams(params);
@@ -193,10 +224,7 @@ export function RoutePage() {
                     </button>
                   ))}
                 </div>
-                <SkipKnown route={route} known={urlKnown} className={SECONDARY} />
-                <a href="/" className={SECONDARY}>
-                  Change goal
-                </a>
+                <Actions route={route} urlKnown={urlKnown} />
               </div>
             </section>
 

@@ -328,7 +328,7 @@ function route() {
         <div style="display:flex;gap:8px;flex-wrap:wrap">${levelTag('First steps → Advanced · starts at Introductory for you')}${greyTag('Ends in a Comeni Labs pipeline')}</div>
         <span style="font-size:16px;color:${c.ink};max-width:70ch;line-height:1.5"><b style="font-weight:600">At the end you can</b> estimate transcript expression from your own RNA-seq reads with Salmon, and explain each step it takes.</span>
       </div>
-      <div style="display:flex;gap:10px;align-items:center;padding-top:26px">${seg(c, ['Map', 'List'], 0)}${secondary(c, 'Skip what I know')}${secondary(c, 'Test yourself')}${secondary(c, 'Change goal')}</div>
+      <div style="display:flex;gap:10px;align-items:center;padding-top:26px">${seg(c, ['Map', 'List'], 0)}${secondary(c, 'Test yourself')}${secondary(c, '⋯')}</div>
     </div>
 
     <div style="${panel(c)};padding:14px 20px;display:flex;align-items:center;gap:28px">
@@ -2210,102 +2210,27 @@ function quality() {
 
 // ── L13 Exam — self-tests from node exam pools (tutor spec T7.1) ──
 // part: 'setup' (choose the scope and length) or 'test' (a test in progress).
-function examSetup(part) {
-  const scope = (t, sub, n, on) => `<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;${on ? `border:2px solid ${c.sel};background:${c.selSoft}` : `border:1px solid ${c.border2};background:${c.surface}`}">
-    <span style="width:18px;height:18px;border-radius:50%;flex:none;${on ? `border:5px solid ${c.sel};background:${c.surface}` : `border:1.5px solid ${c.border2}`}"></span>
-    <div style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size:14.5px;font-weight:600">${t}</span><span style="font-size:12.5px;color:${c.ink2}">${sub}</span></div>
-    <span style="font-family:${MONO};font-size:12px;color:${c.ink3}">${n}</span></div>`;
-  const opt = (s, st) => `<div style="display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:12px;font-size:15px;${st ? `border:2px solid ${c.sel};background:${c.selSoft}` : `border:1px solid ${c.border2};background:${c.surface}`}"><span style="width:18px;height:18px;border-radius:50%;flex:none;${st ? `border:5px solid ${c.sel};background:${c.surface}` : `border:1.5px solid ${c.border2}`}"></span>${s}</div>`;
-  if (part === 'test') {
-    return page(1440, 760, `
-    ${focusBar('Test · Learn Salmon', progress(4, 4, 12), `<span style="font-size:13px;color:${c.ink2}">Stop and save</span>`)}
-      <div style="width:100%;max-width:860px;align-self:center;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;padding:40px 36px">
-        <span style="${label(c)}">Question 5 of 12 · no hints in a test</span>
-        ${h1('A FASTQ record’s quality line reads <span style="font-family:' + MONO + '">II5+#</span>. Which base is the least reliable?', 26)}
-        <pre style="margin:0;padding:14px 16px;border-radius:10px;background:${c.surface};border:1px solid ${c.border};font-family:${MONO};font-size:14px;line-height:1.7;color:${c.ink}">@read_812
-GATTA
-+
-II5+#</pre>
-        <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px">
-          ${opt('Base 1 · G')}${opt('Base 3 · T')}${opt('Base 4 · T')}${opt('Base 5 · A', true)}
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:12.5px;color:${c.ink3}">The page this question comes from is shown with your results.</span>
-          ${primary(c, 'Next question', '')}
-        </div>
-      </div>
-  `);
-  }
-  return page(1440, 860, `${learnBar()}
-  <main style="flex:1;display:flex;justify-content:center;padding:28px 36px;min-height:0">
-    <section style="${panel(c)};padding:22px 24px;display:flex;flex-direction:column;gap:18px;align-self:start;width:560px">
-      <div style="display:flex;flex-direction:column;gap:6px">
-        <span style="${label(c)}">Learn Salmon · Test yourself</span>
-        ${h1('Check what you know', 28)}
-        <span style="font-size:13.5px;color:${c.ink2};line-height:1.5">Built from each page’s exam questions, graded automatically. Results are per page, on your route — no grade, nothing shared.</span>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <span style="font-size:13.5px;font-weight:600">What to cover</span>
-        ${scope('What I’ve done so far', 'the 5 pages you know or started on this route', '5 pages', true)}
-        ${scope('The whole route', '12 of 13 pages — also a way to test out of everything', '12 pages')}
-        ${scope('One line', 'Data · Reads · Index', '')}
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <span style="font-size:13.5px;font-weight:600">How long</span>
-        ${seg(c, ['About 15 min · 12 questions', '30 min · 24', '60 min · 45'], 0)}
-      </div>
-      <div style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:10px;background:${c.bg};font-size:12.5px;line-height:1.5;color:${c.ink2}">
-        <span>Questions are mixed across pages and weighted toward what you tested longest ago. Numbers and sequences change each time.</span>
-        <span>No hints and no answers until the end. You can stop and come back.</span>
-        <span style="color:${c.ink3}">Selective alignment isn’t included: its exam questions aren’t reviewed yet.</span>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12.5px;color:${c.ink3}">Last test on this route: 9 days ago</span>${primary(c, 'Start the test', '')}</div>
-    </section>
-  </main>`);
-}
-function examResults() {
-  const res = { dna: 'confirmed', expr: 'shaky', reads: 'confirmed', rnaseq: 'confirmed', fastq: 'notyet' };
-  const pill = (x, y, st) => {
-    const [txt, bg, fg, w] = st === 'confirmed' ? ['confirmed', c.surface, c.ink2, 78] : st === 'shaky' ? ['shaky', c.measSoft, c.meas, 52] : ['not yet', c.openSoft, c.open, 60];
-    return `<rect x="${x - w / 2}" y="${y}" width="${w}" height="20" rx="10" style="fill:${bg};stroke:${st === 'confirmed' ? c.border2 : bg};stroke-width:1"></rect><text x="${x}" y="${y + 14}" text-anchor="middle" style="font-family:${UI};font-size:11.5px;font-weight:600;fill:${fg}">${txt}</text>`;
-  };
-  const marks = Object.entries(res).map(([k, st]) => { const [, x, y] = MS[k]; return pill(x, y + 14, st); }).join('');
-  const map = routeMetro({ sel: null }).replace(/<\/svg>$/, marks + '</svg>');
-  const nodeRow = (n, st, got, why, action) => `<div style="display:grid;grid-template-columns:minmax(0, 1fr) 90px 70px minmax(0, 1.4fr) 170px;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid ${c.border};font-size:13.5px">
-    <span style="font-weight:600">${n}</span>
-    <span>${st === 'confirmed' ? greyTag('confirmed') : st === 'shaky' ? amberTag('shaky') : redTag('not yet')}</span>
-    <span style="font-family:${MONO};font-size:12.5px;color:${c.ink2}">${got}</span>
-    <span style="font-size:12.5px;color:${c.ink2};line-height:1.45">${why}</span>
-    <span style="display:flex;justify-content:flex-end">${action}</span></div>`;
-  return page(1440, 1160, `${learnBar()}
-  <main style="flex:1;display:flex;flex-direction:column;gap:18px;padding:24px 36px 32px;min-height:0">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px">
-      <div style="display:flex;flex-direction:column;gap:6px">
-        <span style="font-size:13px;color:${c.ink3}">Learn Salmon › Test yourself › Results</span>
-        ${h1('What the test showed', 32)}
-        <span style="font-size:14.5px;color:${c.ink2}">What you’ve done so far · 12 questions · 16 min · 9 of 12 answered right</span>
-      </div>
-      <div style="display:flex;gap:8px">${secondary(c, 'Review the answers')}${secondary(c, 'Test again')}${secondary(c, 'Back to the route')}</div>
-    </div>
-    <div style="display:flex;gap:14px">
-      ${[['3 pages confirmed', 'they stay known on your route', c.ink], ['1 page shaky', 'added to your next review', c.meas], ['1 page not yet', 'back on your route, with a step back offered', c.open]].map(([t, sub, col]) => `<div style="flex:1;display:flex;flex-direction:column;gap:2px;padding:14px 18px;${panel(c)}"><span style="font-size:18px;font-weight:600;color:${col}">${t}</span><span style="font-size:12.5px;color:${c.ink2}">${sub}</span></div>`).join('')}
-    </div>
-    <section style="${panel(c)};padding:14px 18px 10px;display:flex;flex-direction:column;gap:6px">
-      ${map}
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;font-size:12px;color:${c.ink2}">
-        <span>Only the pages in this test are marked. Confirmed spends no colour; shaky is amber; not yet is red.</span>
-      </div>
-    </section>
-    <section style="${panel(c)};overflow:hidden">
-      <div style="display:grid;grid-template-columns:minmax(0, 1fr) 90px 70px minmax(0, 1.4fr) 170px;gap:14px;padding:10px 16px;font-size:11.5px;color:${c.ink3}"><span>Page</span><span>Result</span><span>Right</span><span>What the wrong answers point at</span><span></span></div>
-      ${nodeRow('FASTQ on disk', 'notyet', '0 of 2', 'Both answers read quality characters as numbers. The step back goes to <b style="color:' + c.ink + ';font-weight:600">Sequencing reads</b> → base quality.', primary(c, 'Step back', ''))}
-      ${nodeRow('Gene expression', 'shaky', '2 of 3', 'Mixed up transcripts and genes once. Added to review in 1 day.', secondary(c, 'Open page'))}
-      ${nodeRow('DNA and genes', 'confirmed', '2 of 2', '—', '')}
-      ${nodeRow('Sequencing reads', 'confirmed', '3 of 3', '—', '')}
-      ${nodeRow('RNA-seq experiments', 'confirmed', '2 of 2', '—', '')}
-    </section>
-    <span style="font-size:12.5px;color:${c.ink3}">A self-test isn’t a certificate and has no overall grade. Your answers are kept as evidence for what the route shows you.</span>
-  </main>`);
+// ── L13 Self-tests (M8.7) ───────────────────────────────────────
+function selfTest(view) {
+  const bar = (f) => `<div style="width:320px;height:6px;border-radius:3px;background:${c.border2};overflow:hidden"><div style="width:${f}%;height:6px;background:${c.ink}"></div></div>`;
+  const pick = (n, sub, on) => `<div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-radius:12px;${on ? `border:2px solid ${c.sel};background:${c.selSoft}` : `border:1px solid ${c.border2};background:${c.surface}`}"><span style="font-size:16px;font-weight:500;flex:1">${n}</span><span style="font-size:13.5px;color:${c.ink2}">${sub}</span></div>`;
+  const opt = (s, on) => `<div style="padding:17px 20px;border-radius:12px;font-size:16px;${on ? `border:2px solid ${c.sel};background:${c.selSoft}` : `border:1px solid ${c.border2};background:${c.surface}`}">${s}</div>`;
+  const start = `${h1('Test yourself', 30)}
+    <div style="display:flex;flex-direction:column;gap:10px">${pick('What I’ve done so far', '8 topics', true)}${pick('The whole route', '14 topics')}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center">${seg(c, ['10 questions', '20', '30'], 0)}${primary(c, 'Start', '')}</div>`;
+  const ask = `${h1('A fair coin is flipped twice. What is the probability of two heads, as a decimal?', 30)}
+    <div style="width:180px;padding:12px 16px;border-radius:10px;border:1.5px solid ${c.sel};background:${c.surface};font-family:${MONO};font-size:16px">0.25</div>
+    <div style="display:flex;justify-content:space-between;align-items:center">${secondary(c, 'I don’t know')}${primary(c, 'Next', '')}</div>`;
+  const tag = { solid: greyTag('solid'), shaky: amberTag('shaky'), no: redTag('not yet') };
+  const answer = (q, yours, right, why, ok) => `<div style="display:flex;flex-direction:column;gap:5px;padding:12px 0 12px 20px;font-size:14px;line-height:1.5"><span style="font-weight:500">${q}</span><span style="color:${ok ? c.ink2 : c.open}">You: ${yours}</span>${ok ? '' : `<span>Answer: ${right}</span>`}<span style="color:${c.ink2}">${why}</span></div>`;
+  const row = (n, st, open) => `<div style="border-top:1px solid ${c.border}"><div style="display:flex;align-items:center;gap:14px;padding:14px 20px"><span style="font-size:15.5px;font-weight:500;flex:1">${n}</span>${tag[st]}<span style="color:${c.ink3};${open ? 'transform:rotate(180deg)' : ''}">${ic.chevron}</span></div>${open || ''}</div>`;
+  const opened = `<div style="padding:0 20px 14px 0">${answer('How many 5-mers does a read of 12 bases hold?', '7', '8', '12 − 5 + 1 = 8.', false)}${answer('What is the last 3-mer of GATTACA?', 'I don’t know', 'ACA', 'The last k-mer ends where the sequence ends.', false)}<div style="padding-left:20px">${secondary(c, 'Open k-mers')}</div></div>`;
+  const results = `${h1(view === 'results' || view === 'open' ? '3 solid, 1 shaky, 1 not yet' : '', 32)}
+    <div style="${panel(c)};overflow:hidden"><div style="margin-top:-1px">${row('k-mers', 'no', view === 'open' ? opened : '')}${row('Likelihood', 'shaky')}${row('DNA and genes', 'solid')}${row('Gene expression', 'solid')}${row('Probability', 'solid')}</div></div>
+    <div style="display:flex;gap:10px">${primary(c, 'Go to your route', '')}${secondary(c, 'Test again')}</div>`;
+  const body = { start, ask, results, open: results }[view];
+  return page(1440, view === 'open' ? 980 : 800, `${focusBar('Learn Salmon', view === 'ask' ? bar(50) : '', '')}
+  <main style="flex:1;display:flex;justify-content:center;padding:72px 24px 0"><section style="width:640px;display:flex;flex-direction:column;gap:28px">${body}</section></main>`);
 }
 
 // ── S3 Exam pool — a question built from blocks, like a page (tutor spec T7.1) ──
@@ -3040,39 +2965,7 @@ function nodeTrace() {
 }
 
 // ── L13 · a test question answered by picking in the figure ──
-function examPick() {
-  return page(1440, 900, `
-    ${focusBar('Test · Learn Salmon', progress(6, 6, 12), `<span style="font-size:13px;color:${c.ink2}">Stop and save</span>`)}
-    <div style="width:100%;max-width:860px;align-self:center;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;padding:40px 36px">
-      <span style="${label(c)}">Question 7 of 12 · no hints in a test</span>
-      ${h1('This graph was built from reads with k = 3. One read has a single wrong base in its middle. Click a k-mer only that read holds.', 24)}
-      ${figBox(pickFig({ sel: ['TCA'] }), '12px 18px')}
-      <div aria-live="polite" style="display:flex;align-items:center;gap:10px;font-size:13.5px"><span style="color:${c.ink3}">Your pick</span><span style="font-family:${MONO};font-size:14px;font-weight:600">TCA</span><span style="flex:1"></span>${secondary(c, 'Clear')}</div>
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <span style="font-size:12.5px;color:${c.ink3}">Any k-mer the wrong base made is right. Which ones, and why, is shown with your results.</span>
-        ${primary(c, 'Next question', '')}
-      </div>
-    </div>`);
-}
-
 // ── L13 · a choice whose options are figures ──
-function examOptions() {
-  const opt = (L, k, on) => `<div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;${on ? `border:2px solid ${c.sel};background:${c.selSoft}` : `border:1px solid ${c.border2};background:${c.surface}`}">
-    <div style="display:flex;align-items:center;gap:10px"><span style="width:18px;height:18px;border-radius:50%;flex:none;${on ? `border:5px solid ${c.sel};background:${c.surface}` : `border:1.5px solid ${c.border2}`}"></span><span style="font-family:${MONO};font-size:13px;font-weight:600;color:${c.ink2}">${L}</span></div>
-    <div style="${gridBg(c)};border:1px solid ${c.border};border-radius:8px;padding:6px 8px">${optFig(k)}</div></div>`;
-  return page(1440, 980, `
-    ${focusBar('Test · Learn Salmon', progress(7, 7, 12), `<span style="font-size:13px;color:${c.ink2}">Stop and save</span>`)}
-    <div style="width:100%;max-width:860px;align-self:center;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;padding:40px 36px">
-      <span style="${label(c)}">Question 8 of 12 · no hints in a test</span>
-      ${h1('Each graph was built from three reads with k = 3. In which one does a read have a single wrong base in its middle?', 24)}
-      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px">${opt('A', 'tip')}${opt('B', 'bubble', true)}${opt('C', 'clean')}${opt('D', 'loop')}</div>
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <span style="font-size:12.5px;color:${c.ink3}">Each option is a figure, read aloud by its alt text. Options are shuffled per learner.</span>
-        ${primary(c, 'Next question', '')}
-      </div>
-    </div>`);
-}
-
 // ── S3 · the exam pool: a question answered by the figure, and a choice of figures ──
 function benchExamFigure() {
   const qRow = (n, t, kind, on) => `<div style="display:flex;flex-direction:column;gap:3px;padding:9px 10px;border-radius:9px;${on ? `background:${c.selSoft};box-shadow:inset 3px 0 0 ${c.sel}` : `border:1px solid ${c.border};background:${c.surface}`}"><span style="font-family:${MONO};font-size:11px;color:${c.ink3}">Q${n} · ${kind}</span><span style="font-size:12.5px;font-weight:${on ? 600 : 500};line-height:1.35">${t}</span></div>`;
@@ -3413,13 +3306,13 @@ const LEARN = [
   ['Route', 'L4 · Route — map, selected stop, next up, detours, milestones', route(), 1440, 1300, 'Reached from: Home, Start, Explore.\nLeads to: any ready node, following a missing node, the Labs pipeline at the end.\nTop: the outcome, honest time left with a pace estimate, progress per line (near goals keep people going). Map + selected-stop panel (the roadmap.sh pattern). Bottom: what can start now (max 4), a suggested step back when an answer revealed a gap (tutor spec T6.1 — a visit, not a change of order), and milestones — a problem per line, the Labs pipeline at the end. The route shows its level span and where it starts for you (T10.1) — levels describe pages, never you, and never change the route.'],
   ['Node', 'L5 · Node — learn it, blocks, questions with hints, a step back', node(), 1440, 5560, 'Reached from: a route, Continue, search, Needed-by / Goes-deeper links, Labs.\nLeads to: needs (back), goes deeper / related (sideways), needed by (forward), the problem, back to the route.\nA block document: every dark tag names the block type the AI wrote through the Studio API (toggle “showBlocks”). Learn it (tutor spec T4): Read / Watch, an embedded outside video playing only the part it covers, and linked readings and tutorials, each with provider and licence. Checks carry hints and a rationale; a wrong answer that reveals a gap offers a step back to the prerequisite (T6). Figures are library components filled with data; the image carries author and licence. Try-it questions return in review; the Rosalind-style problem settles the node.'],
   ['NodeFirstSteps', 'L5 · Node at First steps — design-round draft', firstStepsNode(), 1440, 2120, 'Reached from: a route that starts at First steps, search.\nTutor spec T10.2: First steps is in the MVP, and its pages get their own design round before M3. This draft keeps the identity, the route strip, provenance and the tutor loop, and changes only what the level needs: one column, larger type (19–21 px body), short numbered sections, one idea each, big answer buttons, Read / Watch, and the next stop with its level. No points, no mascots, no streaks — the same rules as every level.'],
-  ['ExamSetup', 'L13 · Exam — set up', examSetup('setup'), 1440, 860, 'Reached from: Test yourself on Route and Home.\nLeads to: results.\nTutor spec T7.1: choose a scope (what I’ve done so far, the whole route, one line) and a length; questions come from each page’s reviewed exam pool, mixed across pages, seeded so retakes differ. No hints or answers until the end; stop and resume. Pages without a reviewed pool are left out and named.'],
   ['NodeTrace', 'L5 · Node, M6.6b — a try answered by tracing the figure', nodeTrace(), 1440, 1640, 'M6.6b: a try whose answer is a path the learner traces in a kmer-graph, in its four states (start, midway, wrong answer, answered) and at 390 px. The figure file holds the task (interact: trace, spells); the right path is computed from the reads. Nothing is highlighted or spelled until the path is checked.'],
   ['NodeProblem', 'L6 · Problem, M6.8 — a dataset of your own, one answer', nodeProblem(), 1440, 2760, 'M6.8: the node\u2019s problem where its block sits, in four states (ready, wrong with a mapped mistake, wrong with none, right) and at 390 px. The dataset comes from a seed the browser keeps; the server makes it, checks the answer and never sends the answer. No % solved or solutions until learner records (M8).'],
-  ['ExamPick', 'L13 · Exam, M6.6b — a question answered by picking in the figure', examPick(), 1440, 900, 'M6.6b: a test question answered by clicking a k-mer of the bubble in a graph-artifacts figure. The tips and bubbles are drawn unmarked until the results; any k-mer of the run is right.'],
-  ['ExamOptions', 'L13 · Exam, M6.6b — a choice whose options are figures', examOptions(), 1440, 980, 'M6.6b: a choice question whose options are figures, each drawn by its component with the marks hidden, read aloud by its alt text. Graded as any choice: the option’s index.'],
-  ['ExamTest', 'L13 · Exam — a test in progress', examSetup('test'), 1440, 760, 'Reached from: Start the test.\nLeads to: results.\nNo hints and no answers until the end; stop and save keeps your place. The page a question comes from is shown only with the results.'],
-  ['ExamResults', 'L13 · Exam — results per page, on the route', examResults(), 1440, 1160, 'Reached from: finishing or stopping a test.\nLeads to: step back, review, the route.\nResults are per page, never a grade: confirmed (no colour), shaky (amber — added to review), not yet (red — back on the route, with a step back to what the wrong answers point at). Drawn on the metro map with a table. Not a certificate.'],
+  ['TestStart', 'L13 · Self-test — start', selfTest('start'), 1440, 800, 'M8.7. Reached from: “Test yourself” on Route.\nTwo scopes and a length. A topic with fewer than four exam questions is not counted.'],
+  ['TestQuestion', 'L13 · Self-test — a question', selfTest('ask'), 1440, 800, 'M8.7. No topic, no hint, no verdict. Closing keeps your place; Route then says “Continue your test”.'],
+  ['TestResults', 'L13 · Self-test — results', selfTest('results'), 1440, 800, 'M8.7. Worst first. “Not yet” is back on the route.'],
+  ['TestAnswers', 'L13 · Self-test — a topic opened', selfTest('open'), 1440, 980, 'M8.7. Your answers, the right ones and why, only when asked for.'],
+  ['TestDark', 'L13 · Self-test — dark', inDark(() => selfTest('open')), 1440, 980, 'The same page in the dark tokens.'],
   ['Explore', 'L12 · Explore — search and filter at scale', explore(), 1440, 1120, 'Reached from: Home, search.\nLeads to: starting or continuing a track; Start to ask for a new goal.\nSearch first; filters with counts; applied filters as removable chips; dense rows sorted by how much you already hold. Network view shows only filtered tracks.'],
   ['Knowledge', 'L9 · Your knowledge — areas that may not connect', knowledge(), 1440, 1000, 'Reached from: the account menu, “Your whole network” on Home.\nLeads to: any node, review, re-placement.\nAreas that share no nodes are drawn as separate maps and join automatically when a route links them. A List view covers everything as text.'],
   ['AccountMenu', 'Account menu', account(), 320, 420, 'Opened from the avatar on every learner page: knowledge, solved problems, routes, theme, and Studio for the team.'],

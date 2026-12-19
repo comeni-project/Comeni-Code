@@ -373,3 +373,25 @@ describe("any route, not only Salmon's", () => {
     );
   });
 });
+
+describe("a forgotten topic nothing on the route needs (#549)", () => {
+  // Two of one line come back at once, so one of them is off its thick line.
+  const back = ["k-mers", "sequence-alignment"];
+  const kept = SALMON.stops.slice(
+    SALMON.stops.findIndex((stop) => stop.id === "multi-mapping-reads"),
+  );
+  const on = new Set(kept.map((stop) => stop.id));
+  const stops = [...SALMON.stops.filter((stop) => back.includes(stop.id)), ...kept].map((stop) => ({
+    ...stop,
+    needed_by: stop.needed_by.filter((by) => on.has(by.id)),
+  }));
+  const drawn = layout({ ...SALMON, stops });
+
+  it("is joined to the goal like any other", () => {
+    const ends = [...drawn.runs, ...drawn.links].flatMap(corners);
+    for (const id of back) {
+      const stop = at(drawn).get(id);
+      expect(ends).toContainEqual({ x: stop?.x, y: stop?.y });
+    }
+  });
+});

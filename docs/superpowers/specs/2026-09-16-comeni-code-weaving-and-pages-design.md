@@ -239,6 +239,8 @@ Given a goal, in order:
 4. **Remove what is held.** Nodes the learner has settled (§9.1) or tested out of (L2) drop out,
    and so does everything *only* they needed. *(2026-09-17: "settled" is **known**, backed by
    stored evidence — tutor spec T7.)*
+   *(2026-12-19, #549: a topic the learner forgot is a stop again, alone, even when all that needs it is
+   known.)*
 5. **Order.** Topologically; ties broken by region, then by the order the author declared.
 6. **Explain.** Every node on the route carries **why it is there**: the chain of *needs* reasons
    back to a target ("*k-mers* — needed by *de Bruijn graphs*, needed by *Salmon*'s index").

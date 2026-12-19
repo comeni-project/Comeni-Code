@@ -3,13 +3,13 @@
 // It walks the route's needs only to choose a question. The route a learner sees is always the
 // weaver's, asked for again once a topic is known.
 import type { RouteOut, StopOut } from "../api/schema";
+import type { Answer } from "../exam/grade";
 
 export const LEVELS = ["first-steps", "foundations", "introductory", "intermediate", "advanced"];
 
 /** The fewest questions that always settle a topic, best of three. */
 export const ASKS = 3;
 
-export type Answer = "right" | "wrong" | "unsure";
 /** What was answered about each topic in this sitting, in order. */
 export type Said = ReadonlyMap<string, readonly Answer[]>;
 

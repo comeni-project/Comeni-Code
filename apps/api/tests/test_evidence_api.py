@@ -260,3 +260,36 @@ def test_placement_can_make_a_node_known(ada: Client) -> None:
         "source": "placement",
     }
     assert post(ada, [entry]).status_code == 200
+
+
+def shown_by_a_test(**overrides: Any) -> dict[str, Any]:
+    """What a self-test showed of one topic (M8.7 spec, S5)."""
+    entry = {
+        "id": str(uuid.uuid4()),
+        "v": 3,
+        "at": "2026-12-19T10:00:00.000Z",
+        "node": "k-mers",
+        "kind": "tested",
+        "result": "not-yet",
+    }
+    return entry | overrides
+
+
+def test_a_self_tests_result_is_kept_at_version_3(ada: Client) -> None:
+    assert (
+        post(ada, [shown_by_a_test(result=r) for r in ("solid", "shaky", "not-yet")]).status_code
+        == 200
+    )
+    kept = ada.get(f"{URL}?after=0").json()["entries"]
+    assert [entry["result"] for entry in kept] == ["solid", "shaky", "not-yet"]
+
+
+@pytest.mark.parametrize("wrong", [{"v": 1}, {"v": 2}, {"result": "failed"}])
+def test_a_result_it_cannot_be_is_refused(ada: Client, wrong: dict[str, Any]) -> None:
+    assert post(ada, [shown_by_a_test(**wrong)]).json()["code"] == "CA0115"
+
+
+def test_a_self_test_can_make_a_node_known(ada: Client) -> None:
+    entry = shown_by_a_test(v=1, kind="known", source="self-test")
+    del entry["result"]
+    assert post(ada, [entry]).status_code == 200

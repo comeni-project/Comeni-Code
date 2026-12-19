@@ -2,7 +2,10 @@
 // no React, no storage, no fetch. A new field or kind is a new `v`; readers accept every `v`
 // ever written, so old entries are never migrated.
 
-export type Source = "checks" | "own-word" | "placement";
+export type Source = "checks" | "own-word" | "placement" | "self-test";
+
+/** What a self-test showed of a topic (M8.7 spec, S4). */
+export type Result = "solid" | "shaky" | "not-yet";
 
 /** What happened, before it is stamped with an id, a version and a time. */
 export type Event =
@@ -10,12 +13,18 @@ export type Event =
   | { kind: "shown"; check: string }
   | { kind: "known"; source: Source }
   | { kind: "forgotten" }
+  | { kind: "tested"; result: Result } // at the end of a self-test (M8.7 S5)
   | { kind: "unsure"; check: string }; // "I don't know", said to an exam question (M8.3 P4)
 
 type Stamp = { id: string; at: string; node: string };
 
 /** One entry, as the browser writes it and the server keeps it. */
-export type Entry = Stamp & (({ v: 1 } & EntryV1) | { v: 2; kind: "unsure"; check: string });
+export type Entry = Stamp &
+  (
+    | ({ v: 1 } & EntryV1)
+    | { v: 2; kind: "unsure"; check: string }
+    | { v: 3; kind: "tested"; result: Result }
+  );
 
 type EntryV1 =
   | {
@@ -42,6 +51,7 @@ export function entryOf(
 ): Entry {
   const stamp: Stamp = { id, at: now.toISOString(), node };
   if (event.kind === "unsure") return { ...stamp, v: 2, ...event };
+  if (event.kind === "tested") return { ...stamp, v: 3, ...event };
   return event.kind === "answer"
     ? { ...stamp, v: 1, misconception: null, ...event, stepBack: null }
     : { ...stamp, v: 1, ...event };

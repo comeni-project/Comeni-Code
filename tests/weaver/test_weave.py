@@ -206,3 +206,39 @@ def test_every_level_changed_keeps_the_route_and_spans_one_level() -> None:
     route = weave(fixture_graph(every_level="advanced"), ["salmon"])
     assert route.stops == SALMON_ROUTE
     assert route.span == ("advanced", "advanced")
+
+
+# ── A forgotten topic comes back (#549) ─────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("held", [5, 10, 15])
+def test_each_forgotten_topic_comes_back_alone(held: int) -> None:
+    """What was built on it stays known, and it stands where the whole route has it."""
+    known = set(SALMON_ROUTE[:held])
+    graph = fixture_graph()
+    before = weave(graph, ["salmon"], known).stops
+    for topic_id in SALMON_ROUTE[:held]:
+        after = weave(graph, ["salmon"], known - {topic_id}, forgotten=[topic_id]).stops
+        assert set(after) == set(before) | {topic_id}
+        assert list(after) == [stop for stop in SALMON_ROUTE if stop in after]
+
+
+def test_a_forgotten_topic_brings_what_it_needs_and_is_not_known() -> None:
+    graph = Graph([topic("goal", "b"), topic("b", "a"), topic("a")], ["a-region"], ["foundations"])
+    assert weave(graph, ["goal"], ["b"], forgotten=["a"]).stops == ("a", "goal")
+    assert weave(graph, ["goal"], ["b"], forgotten=["b"]).stops == ("a", "b", "goal")
+    woven = weave(graph, ["goal"], ["b"], forgotten=["a"])
+    assert woven.needed_by["a"] == ()
+
+
+def test_a_forgotten_topic_off_the_route_changes_nothing() -> None:
+    graph = fixture_graph()
+    plain = weave(graph, ["salmon"], ["tpm"])
+    assert weave(graph, ["salmon"], ["tpm"], forgotten=["kallisto", "nowhere"]) == plain
+
+
+def test_the_order_topics_were_forgotten_in_changes_nothing() -> None:
+    graph = fixture_graph()
+    known, gone = SALMON_ROUTE[:10], ["k-mers", "dna-and-genes", "splicing"]
+    once = weave(graph, ["salmon"], set(known) - set(gone), forgotten=gone)
+    assert weave(graph, ["salmon"], set(known) - set(gone), forgotten=gone[::-1]) == once

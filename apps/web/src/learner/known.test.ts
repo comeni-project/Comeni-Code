@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checksOf, known, passed } from "./known";
+import { checksOf, forgotten, known, passed } from "./known";
 import { type Entry, type Event, entryOf } from "./log";
 
 // Entries a minute apart, in the order given, so `at` orders them as written.
@@ -84,6 +84,24 @@ describe("known", () => {
     expect([...known(entries)]).toEqual(["tpm"]);
   });
 
+  it("takes a self-test's word only through known and forgotten (M8.7 S5)", () => {
+    const tested: Event = { kind: "tested", result: "not-yet" };
+    expect(entryOf("tpm", tested, new Date(0), "x")).toEqual({
+      id: "x",
+      v: 3,
+      at: "1970-01-01T00:00:00.000Z",
+      node: "tpm",
+      kind: "tested",
+      result: "not-yet",
+    });
+    const entries = log(
+      ["tpm", { kind: "known", source: "self-test" }],
+      ["tpm", tested],
+      ["k-mers", { kind: "tested", result: "solid" }],
+    );
+    expect([...known(entries)]).toEqual(["tpm"]);
+  });
+
   it("orders by time, then by id, not by place in the log", () => {
     const [first, second] = log(
       ["tpm", { kind: "known", source: "checks" }],
@@ -101,6 +119,18 @@ describe("known", () => {
     ] as unknown as Entry[];
     expect(known(strange)).toEqual(new Set());
     expect(passed(["q1"], "tpm", strange)).toBe(false);
+  });
+});
+
+describe("forgotten", () => {
+  it("is the topics last forgotten, and none known since", () => {
+    const entries = log(
+      ["tpm", { kind: "known", source: "checks" }],
+      ["k-mers", { kind: "forgotten" }],
+      ["tpm", { kind: "forgotten" }],
+      ["k-mers", { kind: "known", source: "placement" }],
+    );
+    expect([...forgotten(entries)]).toEqual(["tpm"]);
   });
 });
 

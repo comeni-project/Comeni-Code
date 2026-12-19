@@ -4,6 +4,10 @@ import type { RouteOut } from "../api/schema";
 import { withRoute } from "../url";
 import { askable } from "./next";
 
+/** Where placement on this route starts; null when no stop can be asked about. */
+export const skipHref = (route: RouteOut, known: readonly string[] = []): string | null =>
+  askable(route, new Map()).length === 0 ? null : withRoute("/placement", route.goals, known);
+
 export function SkipKnown({
   route,
   known = [],
@@ -14,9 +18,10 @@ export function SkipKnown({
   known?: readonly string[];
   className: string;
 }) {
-  if (askable(route, new Map()).length === 0) return null;
+  const href = skipHref(route, known);
+  if (href === null) return null;
   return (
-    <a href={withRoute("/placement", route.goals, known)} className={className}>
+    <a href={href} className={className}>
       Skip what I know
     </a>
   );

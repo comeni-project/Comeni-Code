@@ -10,6 +10,7 @@ from code_api.accounts.access import install_access_handlers
 from code_api.accounts.account_api import router as account_router
 from code_api.accounts.api import router as accounts_router
 from code_api.ai.settings_api import router as ai_router
+from code_api.content.api import pools as pools_router
 from code_api.content.api import router as content_router
 from code_api.content.goals import router as goals_router
 from code_api.content.routes import router as routes_router
@@ -39,6 +40,7 @@ api.add_router("/account", account_router)
 api.add_router("/account/evidence", evidence_router)
 api.add_router("/health", health_router)
 api.add_router("/nodes", content_router)
+api.add_router("/exam", pools_router)
 api.add_router("/routes", routes_router)
 api.add_router("/search", search_router)
 api.add_router("/goals", goals_router)

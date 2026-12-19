@@ -3,91 +3,24 @@
 //
 // The goals, the known topics and the level are in the URL. What was answered in this sitting is
 // the page's own; what it shows goes in the evidence log as it happens.
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { fresh } from "../api/problem";
 import { useExam, useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
-import { PRIMARY, SECONDARY } from "../layout/buttons";
-import { ErrorNotice } from "../layout/ErrorNotice";
+import type { Answer } from "../exam/grade";
+import { PRIMARY } from "../layout/buttons";
+import { Failed, useFocusHere } from "../layout/Failed";
+import { FocusBar } from "../layout/FocusBar";
 import type { Event } from "../learner/log";
-import { useEvidence } from "../learner/useEvidence";
+import { useEvidence, useForgotten } from "../learner/useEvidence";
 import { NoGoal } from "../route/NoGoal";
 import { shownStops, shownTime } from "../start/format";
 import { useRouteParams, withRoute } from "../url";
-import { Ask } from "./Ask";
+import { AskTopic } from "./AskTopic";
 import { LevelChoice } from "./LevelChoice";
-import { type Answer, askable, LEVELS, next, settled } from "./next";
+import { askable, LEVELS, next, settled } from "./next";
 import { StopsMenu } from "./StopsMenu";
-
-function Bar({
-  out,
-  title,
-  share,
-  menu,
-}: {
-  out: string;
-  title: string;
-  /** How much of the route is settled, 0 to 1; null when no question is being asked. */
-  share: number | null;
-  menu?: ReactNode;
-}) {
-  return (
-    <header className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-border bg-surface px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-3 text-[14px] text-ink-2">
-        <Link
-          to={out}
-          aria-label="Close"
-          className="flex size-[34px] shrink-0 items-center justify-center rounded-[9px] border border-border hover:border-sel"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path
-              d="M4 4l8 8M12 4l-8 8"
-              className="stroke-current"
-              strokeWidth={1.8}
-              strokeLinecap="round"
-            />
-          </svg>
-        </Link>
-        <span className="truncate">{title}</span>
-      </div>
-      <div aria-hidden="true" className="w-[min(320px,24vw)]">
-        {share !== null && (
-          <div className="h-1.5 overflow-hidden rounded-pill bg-border-2">
-            <div className="h-full bg-ink" style={{ width: `${share * 100}%` }} />
-          </div>
-        )}
-      </div>
-      <div className="flex justify-end">{menu}</div>
-    </header>
-  );
-}
-
-/** What takes a question's place takes its focus too, so it is heard and the keyboard is not lost. */
-function useFocusHere<T extends HTMLElement>() {
-  const here = useRef<T>(null);
-  useEffect(() => here.current?.focus(), []);
-  return here;
-}
-
-function Failed({ error, out, onRetry }: { error: Error; out: string; onRetry: () => void }) {
-  const here = useFocusHere<HTMLDivElement>();
-  return (
-    <div className="flex flex-col gap-5">
-      <div ref={here} role="alert" tabIndex={-1} className="outline-none">
-        <ErrorNotice error={error} />
-      </div>
-      <div className="flex items-center gap-3">
-        <button type="button" className={SECONDARY} onClick={onRetry}>
-          Try again
-        </button>
-        <Link to={out} className={SECONDARY}>
-          Go to your route
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 function Finished({ route, skipped }: { route: RouteOut; skipped: number }) {
   const here = useFocusHere<HTMLHeadingElement>();
@@ -125,7 +58,7 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
   // What is known now, this sitting's included at once, so a route that still holds a topic just
   // shown known is never asked from. Nothing is asked before the log is read.
   const extra = [...new Set([...logged, ...shown])].filter((id) => !urlKnown.includes(id)).sort();
-  const query = useRoute(ready ? goals : [], [...urlKnown, ...extra]);
+  const query = useRoute(ready ? goals : [], [...urlKnown, ...extra], useForgotten(urlKnown));
   const route = query.data;
 
   // The route as it began, until the first answer; then the last one seen, while a new one comes.
@@ -199,7 +132,7 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
       );
     if (stop)
       return pool.data ? (
-        <Ask
+        <AskTopic
           key={`${stop.id}:${said.get(stop.id)?.length ?? 0}`}
           stop={stop}
           pool={pool.data}
@@ -225,7 +158,7 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
   const share = chosen && route && stop ? 1 - askable(route, said).length / total : null;
   return (
     <div className="flex min-h-screen flex-col">
-      <Bar
+      <FocusBar
         out={out}
         title={title ? `Learn ${title}` : ""}
         share={share}

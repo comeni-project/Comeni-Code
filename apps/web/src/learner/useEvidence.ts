@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo } from "react";
 import { signOut } from "../api/auth";
 import { evidenceApi } from "../api/evidence";
 import { queryKeys, useMe } from "../api/queries";
-import { known as knownOf } from "./known";
+import { adoptSittings, dropSittings } from "../selftest/sitting";
+import { forgotten as forgottenOf, known as knownOf } from "./known";
 import { type Entry, type Event, entryOf } from "./log";
 import { learnerStore } from "./shared";
 import { flush, reconcile } from "./sync";
@@ -29,18 +30,18 @@ function channel(): BroadcastChannel | null {
 
 type Me = ReturnType<typeof useMe>;
 
-/** Whoever is signed in now; undefined while /api/me is asked, or when it failed: an unanswered
- * question is not "signed out", which would drop an account's entries here (final review). */
+/** Whoever is signed in now; undefined while /api/me is asked, or when it never answered: an
+ * unanswered question is not "signed out", which would drop an account's entries here (final
+ * review). Once it has answered, a refresh that fails changes nobody (M8.7's review). */
 function ownerOf(me: Me): string | null | undefined {
-  if (me.isPending || me.isError) return undefined;
-  return me.data?.user?.public_id ?? null;
+  return me.data === undefined ? undefined : (me.data.user?.public_id ?? null);
 }
 
-/** Whose log a page reads: when /api/me failed, the signed-out one, so the page still works;
+/** Whose log a page reads: when /api/me never answered, the signed-out one, so the page still works;
  * only the reconciler waits for a real answer. */
 function useOwner(): string | null | undefined {
   const me = useMe();
-  return me.isError ? null : ownerOf(me);
+  return me.isLoadingError ? null : ownerOf(me);
 }
 
 export function useEvidence(): {
@@ -49,6 +50,8 @@ export function useEvidence(): {
   append(node: string, event: Event): void;
   /** Whether the log has been read: until then, nothing is known yet, whoever is here. */
   ready: boolean;
+  /** Whose log it is: an account, or null when signed out. */
+  owner: string | null;
 } {
   const owner = useOwner();
   const client = useQueryClient();
@@ -79,7 +82,7 @@ export function useEvidence(): {
     },
     [client, owner],
   );
-  return { entries, known, append, ready: query.isSuccess };
+  return { entries, known, append, ready: query.isSuccess, owner: owner ?? null };
 }
 
 /** Mounted once beside the routes: reconciles when who is signed in, or the server's newest
@@ -92,6 +95,7 @@ export function EvidenceSync() {
 
   useEffect(() => {
     if (owner === undefined) return;
+    if (owner !== null) adoptSittings(owner);
     let current = true;
     void (async () => {
       await reconcile(await learnerStore(), owner, serverSeq, evidenceApi);
@@ -129,11 +133,13 @@ export async function signOutAfterSending(owner: string | null): Promise<void> {
   clearTimeout(timer);
   if (owner !== null) await flush(await learnerStore(), owner, evidenceApi);
   await signOut();
+  if (owner !== null) dropSittings(owner);
 }
 
 /** Deleting the account deletes its entries from this browser too. */
 export async function forgetAccount(owner: string): Promise<void> {
   await (await learnerStore()).forget(owner);
+  dropSittings(owner);
 }
 
 /** What a page treats as known: the URL's, then what the log adds, so shared links keep working.
@@ -143,5 +149,14 @@ export function useKnown(urlKnown: readonly string[]): string[] {
   return useMemo(
     () => [...urlKnown, ...[...known].filter((id) => !urlKnown.includes(id)).sort()],
     [urlKnown, known],
+  );
+}
+
+/** What a page's route takes back: forgotten by the log, and not called known by the URL (#549). */
+export function useForgotten(urlKnown: readonly string[]): string[] {
+  const { entries } = useEvidence();
+  return useMemo(
+    () => [...forgottenOf(entries)].filter((id) => !urlKnown.includes(id)).sort(),
+    [urlKnown, entries],
   );
 }
