@@ -13,6 +13,7 @@ export type DraftState = "open" | "submitted" | "approved" | "landed" | "discard
  */
 export type Role = "author" | "reviewer" | "operator";
 export type LandingState = "pending" | "refused" | "open" | "failed" | "merged" | "closed";
+export type LinkKind = "needs" | "goes-deeper" | "related";
 
 export interface ApiSchemas {
   AISettingsOut: AISettingsOut;
@@ -100,6 +101,7 @@ export interface ApiSchemas {
   LearnerProblemOut: LearnerProblemOut;
   Level: Level;
   LinkIn: LinkIn;
+  LinkKind: LinkKind;
   LinkOut: LinkOut;
   LinkTargetOut: LinkTargetOut;
   LinksIn: LinksIn;
@@ -243,7 +245,6 @@ export interface SiteOut {
   temperature: number | null;
   timeout: number | null;
   who: string;
-  wired: "M5" | "M7" | "ready";
 }
 export interface AcceptProposalIn {
   based_on: number;

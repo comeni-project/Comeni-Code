@@ -7,6 +7,10 @@ import type { NodeOut } from "../api/schema";
 /** Any kind of block there is, as the API sends and takes it. */
 export type Block = NodeOut["blocks"][number];
 
+/** The figures some blocks place, by stem, in order. */
+export const figuresIn = (blocks: readonly Block[]): string[] =>
+  blocks.flatMap((block) => (block.kind === "figure" ? [block.file] : []));
+
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const SECOND = /^##\s+(.+?)\s*#*\s*$/;
 const READING = /^##\s+further reading\s*$/i;

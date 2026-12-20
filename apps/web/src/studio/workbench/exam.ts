@@ -1,13 +1,8 @@
 // An exam question as the builder holds and sends it (M4.8d spec, M4P.5): a new one named in both
 // pools, a draft's own turned back into what the API takes, and the stem as it is sent.
-import type {
-  DraftNodeOut,
-  ExamQuestionIn,
-  FigureBlock,
-  StudioExamQuestionOut,
-} from "../../api/schema";
+import type { DraftNodeOut, ExamQuestionIn, StudioExamQuestionOut } from "../../api/schema";
 import { ended, textOf, withText } from "../../node/blockText";
-import type { Block } from "../../node/body";
+import { type Block, figuresIn } from "../../node/body";
 import type { TestAsk } from "../../node/TestQuestion";
 import { blankExamOptions } from "./AnswerEditor";
 import { newQuestion } from "./question";
@@ -96,10 +91,6 @@ export function testAskOf(question: ExamQuestionIn): TestAsk {
     // An option drawn as its figure, and a figure question answered by its stem's one figure
     // (M6FA.7, #410).
     optionFigures: (question.options ?? []).map((option) => option.figure ?? null),
-    figure:
-      question.kind === "figure"
-        ? (question.stem.find((block): block is FigureBlock => block.kind === "figure")?.file ??
-          null)
-        : null,
+    figure: question.kind === "figure" ? (figuresIn(question.stem)[0] ?? null) : null,
   };
 }

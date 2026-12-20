@@ -39,8 +39,9 @@ from code_schema import (
     TryQuestion,
     Varied,
 )
+from code_schema.answers import AnswerKind
 from code_schema.problem_file import ProblemFile
-from code_schema.vocabulary import AnswerKind, Display, ResourceKind
+from code_schema.vocabulary import Display, ResourceKind
 
 log = logging.getLogger(__name__)
 

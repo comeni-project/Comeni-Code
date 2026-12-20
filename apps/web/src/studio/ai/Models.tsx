@@ -362,7 +362,6 @@ function Sites({ state, run }: { state: AISettingsOut; run: Run }) {
 
 function SiteRow({ site, state, run }: { site: SiteOut; state: AISettingsOut; run: Run }) {
   const [cap, setCap] = useState(site.cap === null ? "" : String(site.cap));
-  const later = site.wired === "M7";
   const current = site.same_as_default ? "same" : `${site.connection ?? 0}|${site.model}`;
   const save = (change: Partial<SiteOut>) => {
     const next = { ...site, ...change };
@@ -416,7 +415,7 @@ function SiteRow({ site, state, run }: { site: SiteOut; state: AISettingsOut; ru
   };
   const typingName = hosted.find((c) => c.id === typing)?.name;
   return (
-    <tr className={`border-t border-border ${later ? "text-ink-3" : ""}`}>
+    <tr className="border-t border-border">
       <td className="px-4 py-2.5">
         <span className="font-semibold">{site.label}</span>
         {site.problem && (
@@ -425,9 +424,7 @@ function SiteRow({ site, state, run }: { site: SiteOut; state: AISettingsOut; ru
       </td>
       <td className="px-2 py-2.5 text-ink-2">{site.who}</td>
       <td className="px-2 py-2.5">
-        {later ? (
-          <span className="text-[12.5px]">arrives with its screen (M7)</span>
-        ) : site.locked ? (
+        {site.locked ? (
           <span className="font-mono text-[12.5px]">{site.model} · set in .env</span>
         ) : (
           <select
@@ -459,7 +456,7 @@ function SiteRow({ site, state, run }: { site: SiteOut; state: AISettingsOut; ru
               )}
           </select>
         )}
-        {!later && !site.locked && typing !== null && (
+        {!site.locked && typing !== null && (
           <input
             aria-label={`${typingName} model for ${site.label}`}
             value={typed}
@@ -477,30 +474,26 @@ function SiteRow({ site, state, run }: { site: SiteOut; state: AISettingsOut; ru
           />
         )}
         {/* keyed by the model: a new one clears its settings, and the fields start again (#459) */}
-        {!later && (
-          <CallSettings
-            key={`${site.same_as_default}|${site.connection}|${site.model}`}
-            site={site}
-            save={save}
-          />
-        )}
+        <CallSettings
+          key={`${site.same_as_default}|${site.connection}|${site.model}`}
+          site={site}
+          save={save}
+        />
       </td>
       <td className="px-2 py-2.5 text-ink-2">{site.refused}</td>
       <td className="px-4 py-2.5">
-        {!later && (
-          <input
-            aria-label={`Cap for ${site.label}`}
-            inputMode="numeric"
-            value={cap}
-            placeholder={site.default_cap === null ? "none" : String(site.default_cap)}
-            onChange={(e) => setCap(e.target.value.replace(/\D/g, ""))}
-            onBlur={() => {
-              const next = cap === "" ? null : Number(cap);
-              if (next !== site.cap) void save({ cap: next });
-            }}
-            className={`${INPUT} w-24`}
-          />
-        )}
+        <input
+          aria-label={`Cap for ${site.label}`}
+          inputMode="numeric"
+          value={cap}
+          placeholder={site.default_cap === null ? "none" : String(site.default_cap)}
+          onChange={(e) => setCap(e.target.value.replace(/\D/g, ""))}
+          onBlur={() => {
+            const next = cap === "" ? null : Number(cap);
+            if (next !== site.cap) void save({ cap: next });
+          }}
+          className={`${INPUT} w-24`}
+        />
       </td>
     </tr>
   );

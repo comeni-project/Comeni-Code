@@ -95,11 +95,6 @@ def test_a_link_list_is_replaced() -> None:
     assert reread(set_links(TPM, "needs", ())).needs == ()
 
 
-def test_an_unknown_link_kind_is_an_edit_error() -> None:
-    with pytest.raises(EditError, match="helps"):
-        set_links(TPM, "helps", ())
-
-
 def test_resources_are_replaced() -> None:
     resource = Resource(
         kind="reading",

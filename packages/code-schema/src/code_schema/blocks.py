@@ -14,7 +14,7 @@ from typing import Any, ClassVar, Literal, Self
 
 from code_schema.fields import Wrong
 from code_schema.math import inline_formulas
-from code_schema.vocabulary import CALLOUT_KINDS, BlockKind, CalloutKind
+from code_schema.vocabulary import CALLOUT_KINDS, CalloutKind
 
 _LETTERS = pattern(r"^[A-Za-z\s]*$")
 
@@ -29,8 +29,10 @@ class Block(ABC):
     in_stem: ClassVar[bool] = False  # an exam question's stem may hold it
     drafted: ClassVar[bool] = False  # a model may propose it whole (M5.2)
     said: ClassVar[str]  # in a sentence: "a callout"
+    # The field written between its fences; none for one that only places something.
+    carries: ClassVar[str | None] = None
 
-    kind: BlockKind = field(kw_only=True)
+    kind: str = field(kw_only=True)
 
     def __init_subclass__(cls, directives: tuple[str, ...] | None = None, **rest: Any) -> None:
         super().__init_subclass__(**rest)
@@ -63,12 +65,26 @@ class Block(ABC):
     @property
     def text(self) -> str:
         """What it carries between its fences, whatever its kind."""
-        return ""
+        return "" if self.carries is None else str(getattr(self, self.carries))
 
     @property
     def formulas(self) -> list[tuple[int, str]]:
         """Each formula in it, with the line of `text` it starts on (M6MX.3)."""
-        return []
+        return inline_formulas(self.text)
+
+    def key(self, at: int) -> str:
+        """What names it in its node, at place `at`: verdicts, scores and origins hold to it."""
+        return f"block/{at}"
+
+    @property
+    def figures(self) -> tuple[str, ...]:
+        """The figures it places, by stem."""
+        return ()
+
+    @property
+    def images(self) -> tuple[str, ...]:
+        """The image files it places."""
+        return ()
 
     @property
     def signature(self) -> str:
@@ -110,6 +126,8 @@ class Block(ABC):
 class Titled(Block):
     """Markdown under a title."""
 
+    carries: ClassVar[str | None] = "markdown"
+
     title: str
     markdown: str
 
@@ -118,22 +136,15 @@ class Titled(Block):
         return self.title
 
     @property
-    def text(self) -> str:
-        return self.markdown
-
-    @property
     def label(self) -> str:
         return self.title
-
-    @property
-    def formulas(self) -> list[tuple[int, str]]:
-        return inline_formulas(self.markdown)
 
 
 @dataclass(frozen=True)
 class Captioned(Block):
     """A file of the node's, placed with a caption."""
 
+    carries: ClassVar[str | None] = "caption"
     in_stem: ClassVar[bool] = True
     no_file: ClassVar[Wrong]
     no_caption: ClassVar[str]  # its code
@@ -154,22 +165,15 @@ class Captioned(Block):
         return self.file
 
     @property
-    def text(self) -> str:
-        return self.caption
-
-    @property
     def label(self) -> str:
         return self.file
-
-    @property
-    def formulas(self) -> list[tuple[int, str]]:
-        return inline_formulas(self.caption)
 
 
 @dataclass(frozen=True)
 class TextBlock(Block, directives=()):
     """Markdown: everything between the directives."""
 
+    carries: ClassVar[str | None] = "markdown"
     in_stem: ClassVar[bool] = True
     drafted: ClassVar[bool] = True
     said: ClassVar[str] = "text"
@@ -182,17 +186,9 @@ class TextBlock(Block, directives=()):
         return cls(inner)
 
     @property
-    def text(self) -> str:
-        return self.markdown
-
-    @property
     def label(self) -> str:
         line = next((line for line in self.markdown.splitlines() if line.strip()), "")
         return line.lstrip("#>*-+ ").strip()
-
-    @property
-    def formulas(self) -> list[tuple[int, str]]:
-        return inline_formulas(self.markdown)
 
     def write(self, newline: str) -> str:
         return self.markdown
@@ -218,6 +214,9 @@ class TryBlock(Block):
     @property
     def argument(self) -> str:
         return self.question
+
+    def key(self, at: int) -> str:
+        return f"try/{self.question}"
 
     @property
     def label(self) -> str:
@@ -260,6 +259,7 @@ def _callout(name: str) -> CalloutKind:
 class SequenceBlock(Block):
     """DNA, RNA or protein letters, drawn in groups of ten (M4.8c spec, M4Q.2)."""
 
+    carries: ClassVar[str | None] = "letters"
     in_stem: ClassVar[bool] = True
     drafted: ClassVar[bool] = True
     said: ClassVar[str] = "a sequence"
@@ -278,10 +278,6 @@ class SequenceBlock(Block):
         return cls(inner)
 
     @property
-    def text(self) -> str:
-        return self.letters
-
-    @property
     def label(self) -> str:
         return self.letters
 
@@ -290,6 +286,7 @@ class SequenceBlock(Block):
 class MathBlock(Block):
     """A display formula in TeX, drawn by KaTeX (M6.2 spec, M6MX.1)."""
 
+    carries: ClassVar[str | None] = "tex"
     in_stem: ClassVar[bool] = True
     drafted: ClassVar[bool] = True
     said: ClassVar[str] = "a formula"
@@ -304,10 +301,6 @@ class MathBlock(Block):
         if not inner.strip():
             return Wrong("CS0419", "the math block is empty")
         return cls(inner)
-
-    @property
-    def text(self) -> str:
-        return self.tex
 
     @property
     def label(self) -> str:
@@ -346,6 +339,10 @@ class ImageBlock(Captioned):
 
     kind: Literal["image"] = field(default="image", kw_only=True)
 
+    @property
+    def images(self) -> tuple[str, ...]:
+        return (self.file,)
+
 
 @dataclass(frozen=True)
 class FigureBlock(Captioned):
@@ -358,6 +355,10 @@ class FigureBlock(Captioned):
     no_caption: ClassVar[str] = "CS0429"
 
     kind: Literal["figure"] = field(default="figure", kw_only=True)
+
+    @property
+    def figures(self) -> tuple[str, ...]:
+        return (self.file,)
 
 
 @dataclass(frozen=True)

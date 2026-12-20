@@ -5,6 +5,7 @@ import type {
   ExamQuestionIn,
   FieldsIn,
   LinkIn,
+  LinkKind,
   ResourceIn,
   SavedOut,
   TryQuestionIn,
@@ -18,8 +19,6 @@ export interface Edit {
   /** A multipart body in place of `body`: an image's file (M6IM.4). */
   form?: Record<string, string | Blob>;
 }
-
-export type LinkKind = "needs" | "goes_deeper" | "related";
 
 export const fields = (change: Omit<FieldsIn, "revision">): Edit => ({
   method: "PATCH",

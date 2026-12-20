@@ -12,12 +12,11 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Literal, Self, TypeGuard
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, TypeGuard
 
 from code_schema.fields import Wrong, one_line, shown
 from code_schema.figures import STEM
 from code_schema.records import Entry, Field
-from code_schema.vocabulary import AnswerKind
 
 OPTIONS = (2, 5)
 STEPS = (3, 8)
@@ -68,7 +67,7 @@ class Answer(ABC):
     # A field of another kind is CS0337; M3 pinned a code and a sentence for some.
     foreign: ClassVar[dict[str, Wrong]] = {}
 
-    kind: AnswerKind = field(kw_only=True)
+    kind: str = field(kw_only=True)
 
     def __init_subclass__(cls, **rest: Any) -> None:
         super().__init_subclass__(**rest)
@@ -105,9 +104,9 @@ class Answer(ABC):
         return []
 
 
-def answer_keys() -> set[str]:
-    """Every field that answers a question of some kind."""
-    return {key for kind in Answer.KINDS.values() for key in kind.keys}
+def answer_keys() -> tuple[str, ...]:
+    """Every field that answers a question of some kind, in the order the files write them."""
+    return tuple(dict.fromkeys(key for kind in Answer.KINDS.values() for key in kind.keys))
 
 
 def _refusals(field: Field) -> int:
@@ -125,7 +124,7 @@ def read_answer(entry: Entry, name: str, *, rules: OptionRules = TRY_OPTIONS) ->
     """
     kind = Answer.KINDS[str(entry.mapping["kind"])]
     before = _refusals(entry.field)
-    others = answer_keys() - set(kind.keys)
+    others = set(answer_keys()) - set(kind.keys)
     for key in [str(key) for key in entry.mapping if key in others]:
         said = kind.foreign.get(key) or Wrong(
             "CS0337", f"the {{kind}} question {{name}} has `{key}` — it is answered by {kind.says}"
@@ -528,3 +527,11 @@ def _is_number(value: object) -> TypeGuard[int | float]:
     except OverflowError:
         return False
     return as_float == as_float and abs(as_float) != float("inf")  # NaN is unequal to itself
+
+
+# The kinds as one type, for a schema that says which there are: read from the classes, so a new one
+# needs nothing here. To a type checker it is text, as `Answer.kind` is.
+if TYPE_CHECKING:
+    AnswerKind = str
+else:
+    type AnswerKind = Literal[tuple(Answer.KINDS)]

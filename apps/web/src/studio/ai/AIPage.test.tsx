@@ -70,7 +70,7 @@ const SETTINGS: AISettingsOut = {
       same_as_default: false,
       problem: "Figure data and problems's connection was removed: choose a model.",
     }),
-    site("connecting-text", "Connecting text", { wired: "M7" }),
+    site("connecting-text", "Connecting text"),
   ],
   chatgpt_ready: true,
   settings_key_ready: true,
@@ -375,12 +375,9 @@ describe("Models", () => {
     expect((within(row).getByLabelText("Timeout, seconds") as HTMLInputElement).value).toBe("");
   });
 
-  it("says why a site has no model, and greys the M7 sites", async () => {
+  it("says why a site has no model", async () => {
     open();
     expect(await screen.findByText(/connection was removed: choose a model/)).toBeTruthy();
-    const later = screen.getByRole("row", { name: /^Connecting text/ });
-    expect(within(later).getByText("arrives with its screen (M7)")).toBeTruthy();
-    expect(within(later).queryByRole("combobox")).toBeNull();
   });
 });
 

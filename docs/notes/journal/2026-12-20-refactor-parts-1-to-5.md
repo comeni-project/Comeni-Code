@@ -27,6 +27,15 @@
 - **`conftest.py` and `.design/` stay where they are**: the first covers both test trees; the second may be the only
   copy of the boards.
 
+- **No list of kinds is written anywhere.** The classes are the list; the API's types and the web's come from them.
+  Tried with a throwaway block: one class, then two lines the compiler asks for.
+
+## What the second look found
+
+- Studio could never save *goes deeper* links (#570): it sent `goes_deeper`, and the API takes `goes-deeper`. The
+  web test stubbed the wrong path. **A path or a word written by hand on both sides is where the next one is.**
+- The AI page still had a branch for *arrives with M7*.
+
 ## Traps
 
 - **A fingerprint now holds a block's and an answer's kind**, so AI receipts in local drafts no longer match. Part 6

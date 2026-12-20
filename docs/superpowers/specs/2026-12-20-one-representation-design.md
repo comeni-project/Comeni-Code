@@ -19,7 +19,8 @@ Each part still gets its own short spec. Sections are numbered N.
    before a reviewer answers, the view leaves that field out and shares the rest.
 5. **A value is computed in one language.** N5 lists the only exceptions.
 
-**The measure:** adding a block type is one Python class and one React file for drawing and editing it.
+**The measure:** adding a block type is one Python class and a line in each of two web tables, how a page draws it and how
+Studio edits it; two, so that a learner does not download the editors.
 Today it is about 20 places. A missing piece is a type error or a failed test, never a surprise on a page.
 
 ## N2 · The node

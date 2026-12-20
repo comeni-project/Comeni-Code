@@ -107,7 +107,6 @@ def _site_out(key: str, rows: dict[str, SiteSetting], env_locked: bool) -> SiteO
         label=declared.label,
         who=declared.who,
         refused=declared.refused,
-        wired=declared.wired,
         same_as_default=key != "default" and (row is None or row.same_as_default),
         connection=None if row is None else row.connection_id,
         model=model,

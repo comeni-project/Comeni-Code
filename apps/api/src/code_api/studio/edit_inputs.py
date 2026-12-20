@@ -12,7 +12,6 @@ from code_schema import (
     ChoiceAnswer,
     ExamQuestion,
     FigureAnswer,
-    FigureBlock,
     Level,
     NumberAnswer,
     Option,
@@ -21,8 +20,9 @@ from code_schema import (
     TryQuestion,
     Varied,
 )
+from code_schema.answers import AnswerKind
 from code_schema.edits import EditError, write_faithfully
-from code_schema.vocabulary import AnswerKind, Display, ResourceKind
+from code_schema.vocabulary import Display, ResourceKind
 
 
 class LinkIn(Schema):
@@ -201,5 +201,5 @@ def _varied(given: ExamQuestionIn, variants: VariantsIn) -> Varied:
 
 def _stem_figure(stem: Sequence[Block]) -> str | None:
     """The figure an exam figure question is answered by: its stem's one figure (M6FA.3)."""
-    placed = [block.file for block in stem if isinstance(block, FigureBlock)]
+    placed = [figure for block in stem for figure in block.figures]
     return placed[0] if len(placed) == 1 else None

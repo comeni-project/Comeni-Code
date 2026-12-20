@@ -8,12 +8,10 @@ would turn a clean rebuild into a database error the day the two disagree.
 
 from django.db import models
 
-from code_schema import Level
+from code_schema import Answer, Level
 from code_schema.vocabulary import (
-    ANSWER_KINDS,
     DISPLAYS,
     RESOURCE_KINDS,
-    AnswerKind,
     Display,
     ResourceKind,
 )
@@ -144,9 +142,7 @@ class Question(models.Model):
     position = models.PositiveIntegerField()
     # The author's id, unique within the node; `id` is the row's own key.
     question_id = models.TextField()
-    kind: models.TextField[AnswerKind, AnswerKind] = models.TextField(
-        choices=[(kind, kind) for kind in ANSWER_KINDS]
-    )
+    kind = models.TextField(choices=[(kind, kind) for kind in Answer.KINDS])
     ask = models.TextField()
     options = models.JSONField(default=list)
     # The number as text (content.numbers): a float column wrote 1000000 back as 1000000.0, and
@@ -177,9 +173,7 @@ class ExamQuestion(models.Model):
     node = models.ForeignKey(Node, on_delete=models.CASCADE, related_name="exam")
     position = models.PositiveIntegerField()
     question_id = models.TextField()
-    kind: models.TextField[AnswerKind, AnswerKind] = models.TextField(
-        choices=[(kind, kind) for kind in ANSWER_KINDS]
-    )
+    kind = models.TextField(choices=[(kind, kind) for kind in Answer.KINDS])
     title = models.TextField(default="")
     claim = models.TextField(blank=True, default="")
     stem = models.JSONField(default=list)

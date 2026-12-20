@@ -22,7 +22,10 @@ interface Kind<B extends Block> {
   blank: B | null;
   /** What it is called in lists; "" when nothing is written yet. */
   name: (block: B, node: DraftNodeOut) => string;
-  /** Its fields; null where it is edited elsewhere. */
+  /** Where it is made and edited: in its place, in the composer, a page of its own (M6CO.1), or in a
+   * tab, the block only placing what is built there (M6PB.1). */
+  opens: "here" | "composer" | "tab";
+  /** Its fields; null where its editor is another. */
   fields: ((block: B, onChange: (block: B) => void, label?: string) => ReactNode) | null;
   /** What deleting it asks, and does. */
   deleting: string;
@@ -30,7 +33,7 @@ interface Kind<B extends Block> {
 }
 
 const firstLine = (text: string) => text.trim().split("\n")[0] ?? "";
-const PLAIN = { deleting: "Delete this block?", remove: () => deleteBlock };
+const PLAIN = { opens: "here", deleting: "Delete this block?", remove: () => deleteBlock } as const;
 
 const KINDS: { [K in BlockKind]: Kind<Of<K>> } = {
   text: {
@@ -48,6 +51,7 @@ const KINDS: { [K in BlockKind]: Kind<Of<K>> } = {
     ),
   },
   try: {
+    opens: "here",
     add: "Add a try block",
     addToStem: null,
     blank: null, // made with its question (question.ts)
@@ -117,6 +121,7 @@ const KINDS: { [K in BlockKind]: Kind<Of<K>> } = {
     ),
   },
   image: {
+    opens: "here",
     add: "Add an image",
     addToStem: null,
     blank: { kind: "image", file: "", caption: "" },
@@ -127,9 +132,10 @@ const KINDS: { [K in BlockKind]: Kind<Of<K>> } = {
     remove: (block) => () => removeImage(block.file),
   },
   figure: {
+    opens: "composer",
     add: "Add a figure",
     addToStem: null,
-    blank: null, // made in the composer (M6CO.1)
+    blank: null,
     name: (block) => block.file,
     fields: captionField,
     // Its file and every block placing it (M6FG.5).
@@ -138,7 +144,8 @@ const KINDS: { [K in BlockKind]: Kind<Of<K>> } = {
   },
   problem: {
     ...PLAIN,
-    add: null, // built in its own tab; here it is only placed (M6PB.1)
+    opens: "tab",
+    add: null,
     addToStem: null,
     blank: null,
     name: (_, node) => node.problem?.title ?? "the problem",
@@ -168,7 +175,9 @@ export const firstWords = (block: Block, node: DraftNodeOut): string =>
 
 const all = Object.entries(KINDS) as [BlockKind, Kind<Block>][];
 // In the order the adders show them, what is not listed last.
-export const ADDS = all.flatMap(([kind, { add }]) => (add === null ? [] : [{ kind, label: add }]));
+export const ADDS = all.flatMap(([kind, { add, opens }]) =>
+  add === null ? [] : [{ kind, label: add, opens }],
+);
 export const STEM_ADDS = all.flatMap(([kind, { addToStem, blank }]) =>
   addToStem === null || blank === null ? [] : [{ kind, label: addToStem, blank }],
 );

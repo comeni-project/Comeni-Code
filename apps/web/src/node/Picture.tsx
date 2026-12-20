@@ -17,6 +17,10 @@ const LINK = "text-sel hover:text-ink";
 export const imageUrl = (node: string, file: string) =>
   `/api/nodes/${encodeURIComponent(node)}/images/${encodeURIComponent(file)}`;
 
+/** A draft's image, as Studio serves it, landed or not (M6IM.3). */
+export const draftImageUrl = (draft: string, file: string) =>
+  `/api/studio/drafts/${draft}/images/${encodeURIComponent(file)}`;
+
 function Credit({ record }: { record: ImageRecordOut }) {
   const { source } = record;
   const own = source === "own work";

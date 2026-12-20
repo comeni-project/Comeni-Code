@@ -10,12 +10,10 @@ from code_schema.answers import Answer, OptionRules, read_answer
 from code_schema.problems import Problem
 from code_schema.records import Entry, Field
 from code_schema.variants import Varied
-from code_schema.vocabulary import ANSWER_KINDS
 from code_schema.yaml_lines import Lines
 
 
-def test_every_kind_is_a_class_and_a_varied_one_is_not_a_kind() -> None:
-    assert tuple(Answer.KINDS) == ANSWER_KINDS
+def test_a_varied_answer_is_not_a_kind() -> None:
     assert Varied not in Answer.KINDS.values()
 
 
@@ -34,7 +32,7 @@ def test_defining_a_kind_is_enough_to_read_write_and_score_it() -> None:
         keys = ("holds",)
         says = "true or false"
         holds: bool
-        kind: Literal["truth"] = field(default="truth", kw_only=True)  # type: ignore[assignment]
+        kind: Literal["truth"] = field(default="truth", kw_only=True)
 
         @classmethod
         def read(cls, entry: Entry, name: str, rules: OptionRules) -> Self | None:

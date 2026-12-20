@@ -44,7 +44,7 @@ export function LinksTab({
       />
       <LinkList
         {...common}
-        kind="goes_deeper"
+        kind="goes-deeper"
         title="Goes deeper"
         sub="where a curious learner goes next"
         saved={node.goes_deeper}

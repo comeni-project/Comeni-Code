@@ -68,11 +68,12 @@ export const readOpenApi = () => JSON.parse(readFileSync(OPENAPI_JSON, "utf8"));
 interface Vocabulary {
   lists: Record<string, { type: string; words: string[] }>;
   limits: Record<string, unknown>;
+  blockText: Record<string, string | null>;
 }
 
 /** The lists and limits Python holds, as constants (code_api/vocabulary.py). */
 export function renderVocabulary(openapi: { "x-vocabulary": Vocabulary }): string {
-  const { lists, limits } = openapi["x-vocabulary"];
+  const { lists, limits, blockText } = openapi["x-vocabulary"];
   const types = [...new Set(Object.values(lists).map((list) => list.type))].filter(
     (type) => type !== "string",
   );
@@ -89,6 +90,8 @@ export function renderVocabulary(openapi: { "x-vocabulary": Vocabulary }): strin
     "",
     ...constants,
     `export const LIMITS = ${JSON.stringify(limits)} as const;`,
+    "/** The field each kind of block carries its text in; null for one that only places something. */",
+    `export const BLOCK_TEXT = ${JSON.stringify(blockText)} as const satisfies Record<BlockKind, string | null>;`,
     "",
   ].join("\n");
 }

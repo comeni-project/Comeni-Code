@@ -13,8 +13,15 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from code_schema.answers import Answer, ChoiceAnswer, FigureAnswer, OptionRules, read_answer
-from code_schema.blocks import Block, CalloutBlock, FigureBlock
+from code_schema.answers import (
+    Answer,
+    ChoiceAnswer,
+    FigureAnswer,
+    OptionRules,
+    answer_keys,
+    read_answer,
+)
+from code_schema.blocks import Block
 from code_schema.body import parse_blocks
 from code_schema.fields import one_line, one_of, shown
 from code_schema.levels import Level
@@ -22,7 +29,6 @@ from code_schema.problems import Problem
 from code_schema.questions import read_head, read_rationale, repeated
 from code_schema.records import Entry, Field
 from code_schema.variants import VARIANTS, Varied, flag_slots
-from code_schema.vocabulary import AnswerKind
 from code_schema.yaml_lines import load_mapping
 
 if TYPE_CHECKING:
@@ -34,20 +40,8 @@ MAX_EXAM = 40
 MIN_EXAM = 4  # fewer is left out of self-tests (T7.1): a warning, CS0813
 
 _KEYS = (
-    "id",
-    "title",
-    "claim",
-    "kind",
-    "level",
-    "stem",
-    "variants",
-    "options",
-    "answer",
-    "unit",
-    "tolerance",
-    "accept",
-    "exact",
-    "steps",
+    *("id", "title", "claim", "kind", "level", "stem", "variants"),
+    *answer_keys(),
     "rationale",
 )
 # CS0327 keeps its words for 2 to 5; CS0818 asks an exam's choice for three.
@@ -76,8 +70,15 @@ class ExamQuestion:
     rationale: str
 
     @property
-    def kind(self) -> AnswerKind:
+    def kind(self) -> str:
         return self.answer.kind
+
+    @property
+    def figures(self) -> list[str]:
+        """The figures it shows, by stem: those its stem places, and the options that are one."""
+        return [
+            stem for block in self.blocks for stem in block.figures
+        ] + self.answer.option_figures
 
     @cached_property
     def blocks(self) -> tuple[Block, ...]:
@@ -159,15 +160,7 @@ def parse_exam(
         field.problem("CS0812", f"the pool has {len(value)} questions (at most {MAX_EXAM})")
         return (), problems
 
-    misconceptions = (
-        None
-        if node is None
-        else {
-            block.title
-            for block in node.blocks
-            if isinstance(block, CalloutBlock) and block.callout == "misconception"
-        }
-    )
+    misconceptions = None if node is None else node.misconceptions
     try_ids = None if node is None else {question.id for question in node.questions}
     questions: list[ExamQuestion] = []
     seen: set[str] = set()
@@ -246,9 +239,7 @@ def parse_exam(
 
 def _stem_figure(entry: Entry, name: str, stem: str, *, file: str) -> FigureAnswer | None:
     """An exam question answered by its figure is answered by the one figure its stem places."""
-    placed = [
-        block.file for block in parse_blocks(stem, file=file)[0] if isinstance(block, FigureBlock)
-    ]
+    placed = [figure for block in parse_blocks(stem, file=file)[0] for figure in block.figures]
     if len(placed) != 1:
         entry.problem(
             "CS0824",

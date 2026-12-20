@@ -11,6 +11,7 @@ import type { Component } from "../../figures/schemas";
 import type { Finding } from "../../figures/validate";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { endLine } from "../../node/blockText";
 import { lineOf, pathParts, writeFile } from "../../yaml/document";
 import { DraftAI, type FigureUse } from "../drafting/DraftAI";
 import { addFigureFile, addFigureFor, type Edit, setFigure, updateBlock } from "../workbench/edits";
@@ -28,8 +29,6 @@ import { headline } from "./summary";
 import { ThisFigure } from "./ThisFigure";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { useWorkingCopy } from "./useWorkingCopy";
-
-const ended = (text: string) => (text.endsWith("\n") ? text : `${text}\n`);
 
 type Step = "data" | "interaction";
 
@@ -234,7 +233,7 @@ function Composer({
     if (stem === null) {
       const add =
         question === null
-          ? addFigureFile(at, copy.text, ended(caption ?? ""))
+          ? addFigureFile(at, copy.text, endLine(caption ?? ""))
           : addFigureFor(question, copy.text);
       if (aiProposal) add.body = { ...add.body, ai_proposal: aiProposal };
       edit.mutate(add, { onSuccess: back });
@@ -249,7 +248,9 @@ function Composer({
       saves.push(file);
     }
     if (block !== null && captionChanged) {
-      saves.push(updateBlock(block, { kind: "figure", file: stem, caption: ended(caption ?? "") }));
+      saves.push(
+        updateBlock(block, { kind: "figure", file: stem, caption: endLine(caption ?? "") }),
+      );
     }
     const send = (n: number) => {
       const one = saves[n];

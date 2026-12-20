@@ -12,33 +12,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from code_schema.answers import Answer, FigureAnswer, read_answer
+from code_schema.answers import Answer, FigureAnswer, answer_keys, read_answer
 from code_schema.fields import one_line, one_of, one_sentence, shown, slug
 from code_schema.figures import STEM
 from code_schema.problems import Problem
 from code_schema.records import Entry, Field
-from code_schema.vocabulary import ANSWER_KINDS, AnswerKind
 from code_schema.yaml_lines import Lines
 
 TRY_FIELD = "try"
 MAX_HINTS = 3
-_KEYS = (
-    "id",
-    "kind",
-    "ask",
-    "figure",
-    "options",
-    "answer",
-    "unit",
-    "tolerance",
-    "accept",
-    "exact",
-    "steps",
-    "hints",
-    "rationale",
-)
+_KEYS = ("id", "kind", "ask", "figure", *answer_keys(), "hints", "rationale")
 _id = slug(noun="question id")
-_kind = one_of(ANSWER_KINDS, noun="kind of question")
+_kind = one_of(tuple(Answer.KINDS), noun="kind of question")
 _ask = one_sentence(max_len=200)
 _hint = one_sentence(max_len=200)
 _rationale = one_line(max_len=400)
@@ -56,8 +41,14 @@ class TryQuestion:
     figure: str | None = None  # a figure's stem, drawn above the ask (M6.4 spec, M6FG.1)
 
     @property
-    def kind(self) -> AnswerKind:
+    def kind(self) -> str:
         return self.answer.kind
+
+    @property
+    def figures(self) -> list[str]:
+        """The figures it shows, by stem: its own, and the options that are one."""
+        own = [] if self.figure is None else [self.figure]
+        return own + self.answer.option_figures
 
 
 def read_head(entry: Entry, *, ask: bool = True) -> tuple[str, str] | None:
@@ -72,7 +63,7 @@ def read_head(entry: Entry, *, ask: bool = True) -> tuple[str, str] | None:
     entry.name = name
     kind = written.get("kind")
     if not entry.require(
-        "kind", "CS0305", f"the question {name} has no kind ({', '.join(ANSWER_KINDS)})"
+        "kind", "CS0305", f"the question {name} has no kind ({', '.join(Answer.KINDS)})"
     ):
         return None
     if not entry.check("kind", _kind):

@@ -84,6 +84,7 @@ from code_schema.edits import (
 )
 from code_schema.images import MAX_IMAGE_BYTES, free_name, sniff
 from code_schema.variants import draw
+from code_schema.vocabulary import LinkKind
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -446,7 +447,7 @@ def edit_fields(request: HttpRequest, public_id: UUID, body: FieldsIn) -> SaveAn
 
 
 @router.put("/{public_id}/links/{kind}", response=_EDIT_RESPONSES, summary="Replace a link list")
-def edit_links(request: HttpRequest, public_id: UUID, kind: str, body: LinksIn) -> SaveAnswer:
+def edit_links(request: HttpRequest, public_id: UUID, kind: LinkKind, body: LinksIn) -> SaveAnswer:
     links = [Link(node=link.node, reason=link.reason) for link in body.links]
     return _edit(
         request,

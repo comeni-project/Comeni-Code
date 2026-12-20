@@ -8,13 +8,13 @@ a place to leave a note.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import yaml
 
 from code_schema.exam import EXAM_FIELD, EXAM_FILE, ExamQuestion
 from code_schema.figures import FIGURE_FOLDER, figure_texts
 from code_schema.images import IMAGE_FIELD, ImageRecord
-from code_schema.links import Link
 from code_schema.node import BODY_FILE, NODE_FILE, SCHEMA, Node
 from code_schema.problem_file import PROBLEM_FILE
 from code_schema.provenance import PROVENANCE_FILE, write_provenance
@@ -25,7 +25,6 @@ from code_schema.resources import RESOURCE_FIELD, Resource
 _NO_FOLDING = 1_000_000
 
 # The YAML key and the Node attribute, in the order they are written.
-_LINKS = (("needs", "needs"), ("goes-deeper", "goes_deeper"), ("related", "related"))
 
 
 class _IndentedDumper(yaml.SafeDumper):
@@ -118,10 +117,9 @@ def write_node_yaml(node: Node) -> str:
         "level": node.level.value,
         "minutes": node.minutes,
     }
-    for key, attribute in _LINKS:
-        links: tuple[Link, ...] = getattr(node, attribute)
-        if links:
-            fields[key] = [{"node": link.node, "reason": link.reason} for link in links]
+    for kind, link in node.links:
+        written = cast(list[object], fields.setdefault(kind, []))
+        written.append({"node": link.node, "reason": link.reason})
     if node.resources:
         fields[RESOURCE_FIELD] = [_resource(resource) for resource in node.resources]
     if node.images:

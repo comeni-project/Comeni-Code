@@ -9,17 +9,12 @@ import pytest
 from code_schema.blocks import Block, TextBlock
 from code_schema.body import parse_blocks, write_blocks
 from code_schema.fields import Wrong
-from code_schema.vocabulary import BLOCK_KINDS
-
-
-def test_every_kind_is_a_class_and_every_class_a_kind() -> None:
-    assert tuple(Block.KINDS) == BLOCK_KINDS
 
 
 @pytest.mark.parametrize("kind", Block.KINDS.values(), ids=list(Block.KINDS))
 def test_a_kind_is_stored_as_its_fields_and_read_back(kind: type[Block]) -> None:
     given = {each.name: "word" for each in fields(kind) if each.name != "kind"}
-    block = kind(**given | ({"callout": "caveat"} if "callout" in given else {}))  # type: ignore[arg-type]
+    block = kind(**given | ({"callout": "caveat"} if "callout" in given else {}))
     assert block.json.keys() == {"kind", *given}
     assert Block.of(block.json) == block
 
@@ -43,9 +38,10 @@ def test_defining_a_kind_is_enough_to_read_write_and_store_it() -> None:
     @dataclass(frozen=True)
     class Quote(Block):
         said = "a quotation"
+        carries = "words"
         who: str
         words: str
-        kind: Literal["quote"] = field(default="quote", kw_only=True)  # type: ignore[assignment]
+        kind: Literal["quote"] = field(default="quote", kw_only=True)
 
         @classmethod
         def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
@@ -54,10 +50,6 @@ def test_defining_a_kind_is_enough_to_read_write_and_store_it() -> None:
         @property
         def argument(self) -> str:
             return self.who
-
-        @property
-        def text(self) -> str:
-            return self.words
 
         @property
         def label(self) -> str:
@@ -75,7 +67,7 @@ def test_defining_a_kind_is_enough_to_read_write_and_store_it() -> None:
 def test_a_kind_that_leaves_something_out_cannot_be_made() -> None:
     @dataclass(frozen=True)
     class Half(Block):
-        kind: Literal["half"] = field(default="half", kw_only=True)  # type: ignore[assignment]
+        kind: Literal["half"] = field(default="half", kw_only=True)
 
     with pytest.raises(TypeError, match="label"):
         Half()  # type: ignore[abstract]
