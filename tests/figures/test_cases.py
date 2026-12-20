@@ -2,17 +2,15 @@
 through a component's schema and checks, whole files as code-schema reads them, and the starters."""
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
+from places import FIXTURES
 
 from code_figures import CODES, COMPONENTS, derived, figure_findings
 from code_schema.figures import read_figure
 
-SHARED: dict[str, Any] = json.loads(
-    (Path(__file__).resolve().parents[1] / "fixtures" / "figures" / "cases.json").read_text()
-)
+SHARED: dict[str, Any] = json.loads((FIXTURES / "figures" / "cases.json").read_text())
 CASES: list[dict[str, Any]] = SHARED["cases"]
 FILES: list[dict[str, Any]] = SHARED["files"]
 INTERACT: list[dict[str, Any]] = SHARED["interact"]

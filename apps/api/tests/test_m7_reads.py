@@ -3,7 +3,6 @@
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,6 +10,7 @@ from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from places import SALMON
 
 from code_api.content import reads
 from code_api.content.index import rebuild_index
@@ -132,7 +132,7 @@ def test_the_track_catalogue_loads_the_index_once(
 ) -> None:
     settings.CODE_AI_MODEL = None
     settings.CODE_AI_API_KEY = None
-    rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
+    rebuild_index(SALMON)
     monkeypatch.setattr(connecting, "enqueue", lambda identity: None)
     for goal in ["dna-and-genes", "gene-expression"]:
         bundle = connecting.request([goal])

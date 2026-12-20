@@ -2,30 +2,22 @@
 
 from collections.abc import Callable
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts, review
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent
 from code_schema import Callout, Level, Text
 from code_schema.edits import insert_block, update_block, update_exam_question
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 Ready = Callable[[User], Draft]
 CAVEAT = Callout(kind="caveat", title="Mind the length", markdown="Short ones vary more.\n")
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 def items(draft: Draft, by: User) -> dict[str, dict[str, Any]]:

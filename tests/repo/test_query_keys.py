@@ -8,8 +8,9 @@ passed as `queryKey:` or to `setQueryData`/`getQueryData`. Tests may build keys 
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "apps/web/src"
+from places import REPO
+
+SOURCE = REPO / "apps/web/src"
 HOME = SOURCE / "api/queries.ts"
 _INLINE = re.compile(r"queryKey:\s*\[|(?:set|get)QueryData\(\s*\[")
 

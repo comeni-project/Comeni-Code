@@ -3,13 +3,11 @@ M4.5 spec, M4R.4). Needs Compose's Postgres."""
 
 from collections.abc import Callable
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from django.test import Client
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.content.snapshot import node_from_index
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
@@ -20,9 +18,8 @@ from code_schema.grading import NotAnAnswer
 from code_schema.node import Node
 from code_schema.questions import FigureAnswer, TryQuestion
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 Ready = Callable[[User], Draft]
 PATH = ["ACG", "CGT", "GTT", "TTA", "TAG"]
 TRACE = """component: kmer-graph
@@ -37,11 +34,6 @@ data:
   highlight: none
 interact: {task: trace, spells: ACGTTAG}
 """
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 def with_trace(node: Node) -> Node:

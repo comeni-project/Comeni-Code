@@ -8,19 +8,20 @@ fails a test (the second review checkpoint found 18 that none named).
 import re
 from pathlib import Path
 
+from places import REPO
+
 from code_schema.diagnostics import DIAGNOSTICS
 
-ROOT = Path(__file__).resolve().parents[2]
 SOURCES = {
-    "CS": ROOT / "packages" / "code-schema" / "src",
+    "CS": REPO / "packages" / "code-schema" / "src",
     # code-figures writes its findings' codes, declared in code-schema's registry (M6FG.2).
-    "CS ": ROOT / "packages" / "code-figures" / "src",
+    "CS ": REPO / "packages" / "code-figures" / "src",
     # code-problems writes its self-test's codes the same way (M6.7 spec, M6PR.5).
-    "CS  ": ROOT / "packages" / "code-problems" / "src",
-    "CW": ROOT / "packages" / "code-weaver" / "src",
-    "CA": ROOT / "apps" / "api" / "src",
+    "CS  ": REPO / "packages" / "code-problems" / "src",
+    "CW": REPO / "packages" / "code-weaver" / "src",
+    "CA": REPO / "apps" / "api" / "src",
 }
-TESTS = [ROOT / "tests", ROOT / "apps" / "api" / "tests"]
+TESTS = [REPO / "tests", REPO / "apps" / "api" / "tests"]
 # A code appears in source as a literal ("CS0201") or at the start of a message ("CA0004 …").
 MENTION = re.compile(r"\b(C[SWA]\d{4})\b")
 

@@ -2,11 +2,11 @@
 
 import json
 import uuid
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
@@ -27,7 +27,7 @@ def indexed(settings: Any) -> None:
     settings.CODE_AI_MODEL = None
     settings.CODE_AI_API_KEY = None
     settings.CODE_AI_BASE_URL = None
-    rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
+    rebuild_index(SALMON)
 
 
 def post(client: Client, url: str, body: Any) -> Any:
@@ -237,7 +237,7 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     draft = item.draft
     assert draft is not None and implementing.stage(item) == "writing"
 
-    tpm = read_content(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon").nodes["tpm"]
+    tpm = read_content(SALMON).nodes["tpm"]
     reading = Resource(
         kind="reading",
         provider="openstax",

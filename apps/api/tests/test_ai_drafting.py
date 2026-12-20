@@ -2,10 +2,10 @@
 
 import json
 import uuid
-from pathlib import Path
 from typing import Any
 
 import pytest
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.ai import gateway
@@ -19,12 +19,11 @@ from code_schema import Text
 from code_schema.edits import update_block
 
 pytestmark = pytest.mark.django_db
-ROOT = Path(__file__).resolve().parents[3] / "tests/fixtures/salmon"
 
 
 @pytest.fixture
 def draft(ada: User) -> Draft:
-    rebuild_index(ROOT, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     return drafts.open_existing("dna-and-genes", by=ada)
 
 

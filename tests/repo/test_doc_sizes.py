@@ -5,17 +5,15 @@ same way. A number that fails the build is what stops that: the rules for what g
 `docs/notes/compaction.md`, and this is what makes them get read. **Compact; don't raise a budget.**
 """
 
-from pathlib import Path
-
 import pytest
+from places import REPO
 
-ROOT = Path(__file__).resolve().parents[2]
 BUDGETS = {"CLAUDE.md": 300, "docs/notes/now.md": 250}
 
 
 @pytest.mark.parametrize(("name", "budget"), BUDGETS.items())
 def test_a_first_read_file_is_within_its_budget(name: str, budget: int) -> None:
-    path = ROOT / name
+    path = REPO / name
     assert path.exists(), f"{name} is gone; move its budget with it"
     lines = len(path.read_text(encoding="utf-8").splitlines())
     assert lines <= budget, (

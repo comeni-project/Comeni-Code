@@ -2,11 +2,11 @@
 
 import json
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.utils import timezone
+from places import SALMON
 
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
@@ -25,7 +25,7 @@ def indexed(settings: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     settings.CODE_AI_MODEL = None
     settings.CODE_AI_API_KEY = None
     settings.CODE_AI_BASE_URL = None
-    rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
+    rebuild_index(SALMON)
     monkeypatch.setattr(connecting, "enqueue", lambda identity: None)
 
 

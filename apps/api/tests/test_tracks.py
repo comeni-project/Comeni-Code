@@ -1,10 +1,10 @@
 """Publication requires current approved prose; edits and graph changes revoke discovery."""
 
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.django_db
 def bundle(settings: Any) -> RouteBundle:
     settings.CODE_AI_MODEL = None
     settings.CODE_AI_API_KEY = None
-    rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
+    rebuild_index(SALMON)
     made = connecting.request(["dna-and-genes"])
     made.state = "refused"
     made.save(update_fields=["state"])

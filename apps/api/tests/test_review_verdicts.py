@@ -1,19 +1,16 @@
 """Verdicts per block (M4.9a spec, M4V.2). Needs Compose's Postgres."""
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft, Verdict
 from code_schema.edits import set_fields
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 Ready = Callable[[User], Draft]
 TPM_REVIEW = [
     ("node", "node"),
@@ -29,11 +26,6 @@ TPM_REVIEW = [
     ("exam/tpm-unit-name", "exam"),
 ]
 Given = review.Given
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 def shown(sheet: review.Sheet) -> dict[str, tuple[str | None, str]]:

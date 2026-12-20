@@ -1,12 +1,12 @@
 """The drafts ready to land (M4.9c spec, M4LS.1). Needs Compose's Postgres."""
 
 from functools import reduce
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
 from fake_github import FakeGitHub
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -19,13 +19,12 @@ from code_schema.edits import delete_exam_question, set_fields, update_block
 
 pytestmark = pytest.mark.django_db
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 READY = "/api/studio/landings/ready"
 
 
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    rebuild_index(FIXTURES, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
 
@@ -225,9 +224,9 @@ def test_a_ready_row_names_the_drafts_it_needs(otto: User) -> None:
 
 def test_an_image_only_change_is_listed(ada: User, otto: User) -> None:
     # #358: replacing an image's file names it among the changed files.
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
-    path = FIXTURES / "algorithms" / "de-bruijn-graphs" / "images" / "kmers-in-a-row.png"
+    path = SALMON / "algorithms" / "de-bruijn-graphs" / "images" / "kmers-in-a-row.png"
     redrawn = path.read_bytes() + b"\x00"
     drafts.save(
         draft,

@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from fake_github import FakeGitHub
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -19,14 +20,13 @@ from code_schema.edits import add_figure, set_figure
 
 pytestmark = pytest.mark.django_db
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-DBG = FIXTURES / "algorithms" / "de-bruijn-graphs"
+DBG = SALMON / "algorithms" / "de-bruijn-graphs"
 FIGURE = "algorithms/de-bruijn-graphs/figures/kmers-by-k.yaml"
 
 
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any) -> None:
-    rebuild_index(FIXTURES, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
 
 
@@ -114,7 +114,7 @@ def test_a_changed_figure_lands_as_its_text_and_an_unchanged_one_is_not_written(
     otto: User, ada: User, grace: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
-    text = (FIXTURES / FIGURE).read_text().replace("title: distinct k-mers", "title: k-mers")
+    text = (SALMON / FIGURE).read_text().replace("title: distinct k-mers", "title: k-mers")
     draft = _approved_with(ada, grace, text)
     assert ("figures/kmers-by-k.yaml", "changed") in landing.changes(
         draft.revisions.get(number=1), drafts.latest(draft)
@@ -128,7 +128,7 @@ def test_a_changed_figure_lands_as_its_text_and_an_unchanged_one_is_not_written(
 
 def test_the_index_follows_a_folder_with_figures(tmp_path: Path) -> None:
     root = tmp_path / "content"
-    shutil.copytree(FIXTURES, root)
+    shutil.copytree(SALMON, root)
     (root / "algorithms" / "de-bruijn-graphs" / "figures" / "kmer-counts.yaml").write_text(
         (DBG / "figures" / "kmer-counts.yaml")
         .read_text()
@@ -169,7 +169,7 @@ def test_an_added_figure_lands_as_its_file_and_the_index_serves_it(
     assert isinstance(body_md, str) and ":::{figure} flow\nSteps.\n:::" in body_md
 
     root = tmp_path / "content"
-    shutil.copytree(FIXTURES, root)
+    shutil.copytree(SALMON, root)
     for path, content in files.items():
         if isinstance(content, str):
             (root / path).write_text(content)

@@ -1,7 +1,6 @@
 """Review through the API (M4.5 spec, M4R.6). Needs Compose's Postgres."""
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -9,16 +8,14 @@ from django.test import Client
 
 from code_api.accounts.models import User
 from code_api.ai.models import AICall
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.ai_edits import payload
 from code_api.studio.models import Draft, DraftProposal, DraftScore
 from code_schema.edits import set_fields
 from code_schema.provenance import digest
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 Ready = Callable[[User], Draft]
 TPM_KEYS: dict[str, object] = {
     "tpm-sums-to": 1000000,
@@ -33,11 +30,6 @@ TPM_KEYS: dict[str, object] = {
     ],
     "tpm-unit-name": "Transcripts per million",
 }
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 def as_(user: User) -> Client:

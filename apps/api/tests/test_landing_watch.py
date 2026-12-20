@@ -1,10 +1,10 @@
 """Watching a landing's pull request, and closing a failed one (M4.6 spec, M4L.3–M4L.4)."""
 
-from pathlib import Path
 from typing import Any
 
 import pytest
 from fake_github import FakeGitHub
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -14,14 +14,12 @@ from code_api.studio.models import Draft, DraftEvent, Landing
 
 pytestmark = pytest.mark.django_db
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
 
 @pytest.fixture
 def opened(
     otto: User, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Landing, FakeGitHub]:
-    rebuild_index(FIXTURES, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
     draft = drafts.open_existing("salmon", by=otto)
@@ -104,7 +102,7 @@ def test_the_beat_task_watches_open_and_failed_landings(
 def test_the_landing_task_runs_a_pending_landing(
     otto: User, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rebuild_index(FIXTURES, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
     draft = drafts.open_existing("salmon", by=otto)
@@ -121,7 +119,7 @@ def test_a_landing_without_auto_merge_stays_failed_when_checks_go_green(
     otto: User, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # #203: its pull request would sit open forever if the poller called it open again.
-    rebuild_index(FIXTURES, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
     draft = drafts.open_existing("salmon", by=otto)

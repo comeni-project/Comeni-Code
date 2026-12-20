@@ -3,11 +3,12 @@
 import ast
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-DOOR = ROOT / "apps" / "api" / "src" / "code_api" / "ai"
+from places import REPO
+
+DOOR = REPO / "apps" / "api" / "src" / "code_api" / "ai"
 # Tests may name LiteLLM: one pins the private methods the ChatGPT sign-in drives (M5G.4).
-TESTS = ROOT / "apps" / "api" / "tests"
-SOURCES = [ROOT / "apps", ROOT / "packages"]
+TESTS = REPO / "apps" / "api" / "tests"
+SOURCES = [REPO / "apps", REPO / "packages"]
 
 
 def importers_of(module: str) -> list[Path]:

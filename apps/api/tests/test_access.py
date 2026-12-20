@@ -4,12 +4,11 @@ The gated routes here are mounted only by this module's own URL configuration, s
 route ships in the API.
 """
 
-from pathlib import Path
-
 import pytest
 from django.test import Client, override_settings
 from django.urls import path
 from ninja import NinjaAPI
+from places import SALMON
 
 from code_api.accounts.access import install_access_handlers, studio
 from code_api.accounts.models import User
@@ -17,8 +16,6 @@ from code_api.accounts.roles import Role
 from code_api.content.index import rebuild_index
 
 pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 
 gated = NinjaAPI(urls_namespace="access-test")
 install_access_handlers(gated)
@@ -129,7 +126,7 @@ def test_me_names_the_signed_in_member(client: Client) -> None:
     ],
 )
 def test_learner_routes_need_no_account(client: Client, url: str) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     assert client.get(url).status_code not in (401, 403)
 
 

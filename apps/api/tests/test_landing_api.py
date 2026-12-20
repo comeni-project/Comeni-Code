@@ -1,12 +1,12 @@
 """Landing's routes (M4.6 spec, M4L.5). Needs Compose's Postgres."""
 
 import uuid
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
 from fake_github import FakeGitHub
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -16,13 +16,12 @@ from code_api.studio.models import Draft, DraftEvent
 
 pytestmark = pytest.mark.django_db
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 BASE = "/api/studio/landings"
 
 
 @pytest.fixture(autouse=True)
 def _ready(settings: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    rebuild_index(FIXTURES, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
 

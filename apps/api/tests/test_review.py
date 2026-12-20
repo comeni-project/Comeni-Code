@@ -1,13 +1,11 @@
 """Review's transitions (M4.5 spec, M4R.3). Needs Compose's Postgres."""
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 
 from code_api.accounts.models import User
 from code_api.ai.models import AICall
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts, review
 from code_api.studio.ai_edits import payload
 from code_api.studio.log import history, replay
@@ -15,15 +13,9 @@ from code_api.studio.models import Draft, DraftProposal, DraftScore
 from code_schema.edits import set_fields
 from code_schema.provenance import digest
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 Ready = Callable[[User], Draft]
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 def test_submitting_freezes_the_draft(ada: User, ready: Ready) -> None:

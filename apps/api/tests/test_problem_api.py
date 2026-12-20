@@ -2,29 +2,22 @@
 its block never deleted alone, one review key, landed beside the node's other files. Needs
 Compose's Postgres."""
 
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts, landing
 from code_api.studio.keys import review_keys
 from code_api.studio.models import Draft
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-FOLDER = FIXTURES / "algorithms" / "de-bruijn-graphs"
+FOLDER = SALMON / "algorithms" / "de-bruijn-graphs"
 PROBLEM = (FOLDER / "problem.yaml").read_text()
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 @pytest.fixture

@@ -8,15 +8,15 @@ from typing import Any
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.models import Asset, Draft
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x01" * 64
 PNG2 = b"\x89PNG\r\n\x1a\n" + b"\x02" * 64
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg"></svg>'
@@ -26,11 +26,6 @@ CREDIT = {
     "source": "own work",
     "licence": "CC BY 4.0",
 }
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 @pytest.fixture
@@ -336,7 +331,7 @@ def test_an_upload_needs_no_source(client: Client) -> None:
 
 def test_an_indexed_image_without_a_source_reads_as_none(client: Client, tmp_path: Path) -> None:
     root = tmp_path / "content"
-    shutil.copytree(FIXTURES, root)
+    shutil.copytree(SALMON, root)
     record = root / "algorithms" / "de-bruijn-graphs" / "node.yaml"
     record.write_text(record.read_text().replace("    source: own work\n", ""))
     rebuild_index(root)

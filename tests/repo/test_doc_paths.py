@@ -16,8 +16,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from places import REPO
 
-ROOT = Path(__file__).resolve().parents[2]
 FILES = ["CLAUDE.md", "docs/notes/now.md"]
 
 _TICK = re.compile(r"`([^`\n]+)`")
@@ -62,8 +62,8 @@ def dead_paths(text: str, root: Path, names: set[str]) -> list[tuple[int, str]]:
 
 @pytest.mark.parametrize("name", FILES)
 def test_every_backticked_path_exists(name: str) -> None:
-    text = (ROOT / name).read_text(encoding="utf-8")
-    assert dead_paths(text, ROOT, tracked_names(ROOT)) == [], (
+    text = (REPO / name).read_text(encoding="utf-8")
+    assert dead_paths(text, REPO, tracked_names(REPO)) == [], (
         "Fix the path, or cite a removed file as `git show <commit>:<path>`."
     )
 

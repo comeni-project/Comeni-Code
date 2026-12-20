@@ -11,7 +11,7 @@
 version: 2
 updates:
   - package-ecosystem: docker
-    directories: ["/", "/apps/web"]
+    directories: ["/apps/api", "/apps/web"]
     schedule:
       interval: weekly
     groups:

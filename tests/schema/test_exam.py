@@ -6,6 +6,7 @@ tmp_path, never read from the content repository.
 
 from pathlib import Path
 
+from places import SALMON
 from schema.content_helpers import SMALL_POOL, content_root, node_yaml
 
 from code_schema.blocks import SequenceBlock
@@ -459,7 +460,7 @@ def test_a_stem_line_ending_in_spaces_or_holding_a_tab_is_refused(tmp_path: Path
 def test_every_stem_is_written_as_a_literal_block() -> None:
     from code_schema.writer import write_exam_yaml
 
-    node = read_content(Path(__file__).resolve().parents[1] / "fixtures" / "salmon").nodes["tpm"]
+    node = read_content(SALMON).nodes["tpm"]
     written = write_exam_yaml(node)
     assert written.count("    stem: |\n") == len(node.exam)
 

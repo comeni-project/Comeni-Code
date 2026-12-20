@@ -3,8 +3,8 @@
 from pathlib import Path
 
 import pytest
+from places import SALMON
 from schema.content_helpers import SMALL_POOL, content_root, link, make_node
-from weaver.fixture_graph import FIXTURES
 
 from code_weaver import cli
 from code_weaver.cli import WIDTH, main
@@ -29,7 +29,7 @@ def route(capsys: Captured, *argv: str) -> tuple[int, list[str], str]:
 
 
 def test_salmon_prints_a_header_and_one_line_per_stop(capsys: Captured) -> None:
-    code, lines, _ = route(capsys, "salmon", "--root", str(FIXTURES))
+    code, lines, _ = route(capsys, "salmon", "--root", str(SALMON))
     assert code == 0
     assert lines[0] == HEADER
     assert lines[1] == ""
@@ -39,12 +39,12 @@ def test_salmon_prints_a_header_and_one_line_per_stop(capsys: Captured) -> None:
 
 
 def test_every_line_fits_the_fixed_width(capsys: Captured) -> None:
-    _, lines, _ = route(capsys, "salmon", "--root", str(FIXTURES))
+    _, lines, _ = route(capsys, "salmon", "--root", str(SALMON))
     assert max(len(line) for line in lines) <= WIDTH
 
 
 def test_known_topics_shorten_the_route(capsys: Captured) -> None:
-    code, lines, _ = route(capsys, "salmon", "--root", str(FIXTURES), "--known", "read-mapping")
+    code, lines, _ = route(capsys, "salmon", "--root", str(SALMON), "--known", "read-mapping")
     assert code == 0
     assert (
         lines[0]
@@ -54,12 +54,12 @@ def test_known_topics_shorten_the_route(capsys: Captured) -> None:
 
 
 def test_a_known_id_outside_the_content_is_not_counted(capsys: Captured) -> None:
-    _, lines, _ = route(capsys, "salmon", "--root", str(FIXTURES), "--known", "no-such-topic")
+    _, lines, _ = route(capsys, "salmon", "--root", str(SALMON), "--known", "no-such-topic")
     assert lines[0] == HEADER
 
 
 def test_two_goals_are_named_in_route_order(capsys: Captured) -> None:
-    _, lines, _ = route(capsys, "tpm", "salmon", "--root", str(FIXTURES))
+    _, lines, _ = route(capsys, "tpm", "salmon", "--root", str(SALMON))
     assert lines[0].startswith("Route to What TPM measures, Salmon — 17 stops")
 
 
@@ -100,7 +100,7 @@ def test_a_refused_graph_prints_its_message(
 
 
 def test_an_unknown_goal_exits_2(capsys: Captured) -> None:
-    code, lines, err = route(capsys, "zzz", "--root", str(FIXTURES))
+    code, lines, err = route(capsys, "zzz", "--root", str(SALMON))
     assert (code, lines) == (2, [])
     assert err == "code-weaver: CW0006 not in the content: zzz\n"
 
@@ -132,7 +132,7 @@ def look(capsys: Captured, *argv: str) -> tuple[int, list[str], str]:
 
 
 def test_a_question_finds_the_topic_that_answers_it(capsys: Captured) -> None:
-    code, lines, _ = look(capsys, "why my reads don't map", "--root", str(FIXTURES))
+    code, lines, _ = look(capsys, "why my reads don't map", "--root", str(SALMON))
     assert code == 0
     assert lines[0] == '10 topics match "why my reads don\'t map"'
     assert lines[1] == ""
@@ -142,42 +142,42 @@ def test_a_question_finds_the_topic_that_answers_it(capsys: Captured) -> None:
 
 
 def test_every_found_line_fits_the_fixed_width(capsys: Captured) -> None:
-    _, lines, _ = look(capsys, "reads", "--root", str(FIXTURES))
+    _, lines, _ = look(capsys, "reads", "--root", str(SALMON))
     assert lines and all(len(line) <= WIDTH for line in lines)
 
 
 def test_one_topic_is_counted_in_the_singular(capsys: Captured) -> None:
-    _, lines, _ = look(capsys, "kallisto", "--root", str(FIXTURES))
+    _, lines, _ = look(capsys, "kallisto", "--root", str(SALMON))
     assert lines[0] == '1 topic matches "kallisto"'
 
 
 def test_nothing_found_is_not_a_failure(capsys: Captured) -> None:
-    code, lines, err = look(capsys, "nanopore", "--root", str(FIXTURES))
+    code, lines, err = look(capsys, "nanopore", "--root", str(SALMON))
     assert code == 0
     assert lines == ['Nothing matches "nanopore"']
     assert err == ""
 
 
 def test_a_word_that_matched_nothing_is_reported(capsys: Captured) -> None:
-    _, lines, _ = look(capsys, "salmon nanopore", "--root", str(FIXTURES))
+    _, lines, _ = look(capsys, "salmon nanopore", "--root", str(SALMON))
     assert lines[0] == '5 topics match "salmon nanopore"'
 
     assert lines[-1] == "Nothing matches: nanopore"
 
 
 def test_the_limit_is_kept(capsys: Captured) -> None:
-    _, lines, _ = look(capsys, "reads", "--root", str(FIXTURES), "--limit", "2")
+    _, lines, _ = look(capsys, "reads", "--root", str(SALMON), "--limit", "2")
     assert len([line for line in lines if line.startswith((" 1.", " 2.", " 3."))]) == 2
 
 
 def test_a_limit_outside_the_range_is_argparses_own_exit(capsys: Captured) -> None:
     with pytest.raises(SystemExit) as refused:
-        main(["find", "reads", "--root", str(FIXTURES), "--limit", "0"])
+        main(["find", "reads", "--root", str(SALMON), "--limit", "0"])
     assert refused.value.code == 2
 
 
 def test_an_empty_query_exits_2(capsys: Captured) -> None:
-    code, lines, err = look(capsys, "   ", "--root", str(FIXTURES))
+    code, lines, err = look(capsys, "   ", "--root", str(SALMON))
     assert (code, lines) == (2, [])
     assert err == "code-weaver: CW0101 a search needs a word\n"
 

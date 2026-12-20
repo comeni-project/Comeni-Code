@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -15,7 +16,6 @@ from code_api.studio import drafts
 
 pytestmark = pytest.mark.django_db
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 DBG = "algorithms/de-bruijn-graphs"
 PATH = ["ACG", "CGT", "GTT", "TTA", "TAG"]
 TRACE = """component: kmer-graph
@@ -43,7 +43,7 @@ TRY = """  - id: trace-the-path
 def with_trace(tmp_path: Path) -> Path:
     """The Salmon fixtures, whose de Bruijn page holds the trace try after green-path (M6FA.8)."""
     root = tmp_path / "salmon"
-    shutil.copytree(FIXTURES, root)
+    shutil.copytree(SALMON, root)
     return root
 
 
@@ -170,7 +170,7 @@ def test_a_draft_saves_figure_options(client: Client, ada: User, tmp_path: Path)
 
 def test_a_figure_is_made_for_a_question(client: Client, ada: User) -> None:
     """M6FA.7: the composer's New figure for a question adds the file and answers it, no block."""
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
     added = client.post(
         f"/api/studio/drafts/{draft.public_id}/figures",
@@ -186,7 +186,7 @@ def test_a_figure_is_made_for_a_question(client: Client, ada: User) -> None:
 
 def test_the_node_api_leaves_out_a_figure_only_an_exam_places() -> None:
     """#411: the page never draws a figure only an exam question places, nor its key."""
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     stems = {f["stem"] for f in Client().get("/api/nodes/de-bruijn-graphs").json()["figures"]}
     assert "trace-path" in stems  # a try's
     assert "error-bubble" not in stems

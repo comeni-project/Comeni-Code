@@ -1,9 +1,9 @@
 """A save carries content and origin evidence together, or rolls both back."""
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -13,12 +13,11 @@ from code_schema.edits import EditError, update_block
 from code_schema.provenance import attach
 
 pytestmark = pytest.mark.django_db
-ROOT = Path(__file__).resolve().parents[3] / "tests/fixtures/salmon"
 IDENTITY = "12345678-1234-4234-8234-123456789abc"
 
 
 def test_a_save_retains_the_baseline_and_refuses_an_unmapped_overwrite(ada: User) -> None:
-    rebuild_index(ROOT)
+    rebuild_index(SALMON)
     draft = drafts.open_existing("dna-and-genes", by=ada)
     node, _ = drafts.node_of(draft)
     assert node is not None

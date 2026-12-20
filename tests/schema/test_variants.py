@@ -1,9 +1,8 @@
 """A varied exam question (M8.6 spec): read, written back, refused by name, and drawn from a seed
 into an ordinary question."""
 
-from pathlib import Path
-
 import pytest
+from places import SALMON
 
 from code_figures import figure_findings
 from code_schema import read_content
@@ -12,8 +11,6 @@ from code_schema.exam import ExamQuestion, parse_exam
 from code_schema.questions import ChoiceAnswer, NumberAnswer, SequenceAnswer, Varied
 from code_schema.variants import draw
 from code_schema.writer import write_exam_yaml
-
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "salmon"
 
 COUNT = """exam:
   - id: count-kmers
@@ -56,8 +53,8 @@ def test_a_varied_question_reads_as_its_kit_and_params() -> None:
 
 
 def test_a_pool_with_a_varied_question_writes_back_byte_for_byte() -> None:
-    node = read_content(FIXTURES).nodes["de-bruijn-graphs"]
-    folder = FIXTURES / "algorithms" / "de-bruijn-graphs"
+    node = read_content(SALMON).nodes["de-bruijn-graphs"]
+    folder = SALMON / "algorithms" / "de-bruijn-graphs"
     assert write_exam_yaml(node) == (folder / "exam.yaml").read_text(encoding="utf-8")
     assert sum(isinstance(question.answer, Varied) for question in node.exam) == 3
 
@@ -198,7 +195,7 @@ def test_a_drawn_question_is_an_ordinary_one() -> None:
 
 def test_the_de_bruijn_pool_passes_its_twenty_seeds_and_draws_its_figures() -> None:
     """The part's *done when*: the question with figure options, drawn and checked over 20 seeds."""
-    content = read_content(FIXTURES)
+    content = read_content(SALMON)
     assert content.errors == ()
     pool = {question.id: question for question in content.nodes["de-bruijn-graphs"].exam}
     for seed in range(20):

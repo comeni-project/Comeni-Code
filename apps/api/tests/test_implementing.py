@@ -1,9 +1,9 @@
 """The human gate precedes normal draft creation; stages follow the existing workflow."""
 
-from pathlib import Path
 from typing import Any
 
 import pytest
+from places import SALMON
 
 from code_api.content.index import rebuild_index
 from code_api.studio import implementing, requests
@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 
 
 def test_start_requires_accept_and_is_idempotent(ada: Any) -> None:
-    rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
+    rebuild_index(SALMON)
     item = requests.create("DNA pairing", "Explain complementary bases.")
     args: dict[str, Any] = {
         "by": ada,

@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from weaver.fixture_graph import FIXTURES, fixture_graph
+from places import SALMON
+from weaver.fixture_graph import fixture_graph
 
 from code_schema.content import read_content
 from code_weaver.graph import Graph, Need, Topic
@@ -61,7 +62,7 @@ def test_every_stop_follows_all_it_needs_for_every_goal() -> None:
 
 
 def test_only_needs_are_followed() -> None:
-    salmon = read_content(FIXTURES).nodes["salmon"]
+    salmon = read_content(SALMON).nodes["salmon"]
     off_route = {link.node for link in (*salmon.goes_deeper, *salmon.related)}
     assert len(off_route) == 6
     assert off_route.isdisjoint(weave(fixture_graph(), ["salmon"]).stops)

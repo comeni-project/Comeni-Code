@@ -2,7 +2,6 @@
 review, and kept by an AI redraft. Needs Compose's Postgres."""
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,21 +9,14 @@ from code_problems import QUESTION_KITS
 from django.test import Client
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts, review
 from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import apply_candidate, payload
 from code_api.studio.ai_schemas import DraftingError
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 PARAMS = {"length": [10, 40], "k": [3, 8]}
 
-pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 
 def signed_in(user: User) -> Client:

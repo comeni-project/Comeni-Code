@@ -1,11 +1,11 @@
 """Allowed outlines propose scored stubs; human mapping still enters requested state."""
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
@@ -23,7 +23,7 @@ def imported(ada: Any, settings: Any) -> SkeletonImport:
     settings.CODE_AI_MODEL = None
     settings.CODE_AI_API_KEY = None
     settings.CODE_AI_BASE_URL = None
-    rebuild_index(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
+    rebuild_index(SALMON)
     return skeletons.create(
         by=ada,
         kind="openstax",

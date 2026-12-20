@@ -1,26 +1,18 @@
 """The review and the reviewer's answers (M4.5 spec, M4R.4). Needs Compose's Postgres."""
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
 from code_schema.edits import set_fields
 from code_schema.grading import NotAnAnswer
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 Ready = Callable[[User], Draft]
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 def answers(draft: Draft, by: User) -> list[review.Answered]:

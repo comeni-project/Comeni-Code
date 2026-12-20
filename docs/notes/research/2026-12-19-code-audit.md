@@ -43,7 +43,7 @@ belong beside what they configure. Every move needs its references changed in th
 | Entry | Finding | Proposal |
 |---|---|---|
 | `staticfiles/` | untracked output of `collectstatic`, 7.9 MB | write it under `.run/`; delete the folder |
-| `conftest.py` | one hook, test-name length | move into the test trees |
+| `conftest.py` | one hook, test-name length | stays: it covers both test trees, and two `conftest` modules fail mypy |
 | `Dockerfile.api` | the web's is in `apps/web/` | `apps/api/Dockerfile` |
 | `.nvmrc` | only the web uses Node | `apps/web/.nvmrc`; CI reads it |
 | `CODE_OF_CONDUCT.md` | GitHub reads `.github/` | `.github/` |

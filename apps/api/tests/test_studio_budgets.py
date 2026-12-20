@@ -3,13 +3,13 @@ machine fails nothing: queries, and how often a body of Markdown is read."""
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -18,8 +18,6 @@ from code_api.studio.models import Draft
 from code_schema import blocks, edits, exam, node
 
 pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 
 
 @pytest.fixture
@@ -63,7 +61,7 @@ def url(draft: Draft, path: str = "") -> str:
 
 @pytest.fixture
 def tpm(ada: User, ready: Callable[[User], Draft]) -> Draft:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     return ready(ada)
 
 

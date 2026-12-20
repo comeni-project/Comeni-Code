@@ -67,7 +67,7 @@ services:
     <<: *api-settings
     build:
       context: .
-      dockerfile: Dockerfile.api
+      dockerfile: apps/api/Dockerfile
     command: ["python", "apps/api/manage.py", "migrate", "--noinput"]
     depends_on:
       postgres:

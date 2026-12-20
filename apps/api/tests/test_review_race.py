@@ -3,10 +3,10 @@
 import threading
 import time
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 from django.db import connection
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -14,7 +14,6 @@ from code_api.studio import review
 from code_api.studio.keys import Key, review_keys
 from code_api.studio.models import Draft, DraftEvent
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 TPM_KEYS: dict[str, object] = {
     "tpm-sums-to": 1000000,
     "tpm-or-count": 0,
@@ -34,7 +33,7 @@ TPM_KEYS: dict[str, object] = {
 def test_two_approvals_racing_leave_one(
     ada: User, grace: User, otto: User, ready: Callable[[User], Draft]
 ) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     draft = review.submit(ready(ada), revision=2, by=ada)
     for judge in (grace, otto):
         for question_id, key in TPM_KEYS.items():
@@ -76,7 +75,7 @@ def test_a_review_holds_the_draft_while_it_reads(
 ) -> None:
     # #189: review_of read the state, the answers and the questions apart, so a withdraw (and an
     # edit and a resubmit) landing between them could grade old answers against new questions.
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     draft = review.submit(ready(ada), revision=2, by=ada)
     reading, order = threading.Event(), []
 

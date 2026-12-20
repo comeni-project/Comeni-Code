@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from places import SALMON
+
 from code_schema.blocks import Text, Try
 from code_schema.links import Link
 from code_schema.node import Level, Node, parse_node, read_node
@@ -422,8 +424,6 @@ def test_a_hand_built_node_reads_its_blocks_from_its_body() -> None:
 
 # M4.4 (spec M4W.3): a node is parsed from its three texts, so a folder and a draft share one path.
 
-FIXTURE_ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "salmon"
-
 
 def _texts(folder: Path) -> tuple[str, str, str | None]:
     exam = folder / "exam.yaml"
@@ -437,8 +437,8 @@ def _texts(folder: Path) -> tuple[str, str, str | None]:
 def test_parse_node_files_reads_a_node_as_its_folder_does() -> None:
     from code_schema import parse_node_files, read_content
 
-    content = read_content(FIXTURE_ROOT)
-    folder = FIXTURE_ROOT / content.folders["tpm"]
+    content = read_content(SALMON)
+    folder = SALMON / content.folders["tpm"]
     node_yaml, body, exam_yaml = _texts(folder)
     node, problems = parse_node_files(
         node_yaml,
@@ -458,8 +458,8 @@ def test_parse_node_files_reads_a_node_as_its_folder_does() -> None:
 def test_parse_node_files_names_each_file_in_its_problems() -> None:
     from code_schema import parse_node_files, read_content
 
-    content = read_content(FIXTURE_ROOT)
-    node_yaml, body, exam_yaml = _texts(FIXTURE_ROOT / content.folders["tpm"])
+    content = read_content(SALMON)
+    node_yaml, body, exam_yaml = _texts(SALMON / content.folders["tpm"])
     assert exam_yaml is not None
     node, problems = parse_node_files(
         node_yaml.replace("level: introductory", "level: expert"),
@@ -480,8 +480,8 @@ def test_parse_node_files_names_each_file_in_its_problems() -> None:
 def test_parse_node_files_without_an_exam_has_no_pool() -> None:
     from code_schema import parse_node_files, read_content
 
-    content = read_content(FIXTURE_ROOT)
-    node_yaml, body, _ = _texts(FIXTURE_ROOT / content.folders["tpm"])
+    content = read_content(SALMON)
+    node_yaml, body, _ = _texts(SALMON / content.folders["tpm"])
     node, _ = parse_node_files(
         node_yaml,
         body,

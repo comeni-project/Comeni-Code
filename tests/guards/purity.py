@@ -14,8 +14,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-PACKAGES = ROOT / "packages"
+from places import REPO
+
+PACKAGES = REPO / "packages"
 
 # Closed allowlists: a package may import exactly these modules, plus its own submodules.
 # Adding one is a reviewed change to this file.

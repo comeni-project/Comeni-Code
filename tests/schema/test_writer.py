@@ -4,6 +4,8 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
+from places import SALMON
+
 from code_schema.exam import ExamQuestion
 from code_schema.links import Link
 from code_schema.node import Level, Node, read_node
@@ -370,7 +372,7 @@ def test_a_node_without_a_pool_writes_no_exam_and_removes_a_stale_one(tmp_path: 
 def test_a_folder_is_written_with_its_figures_as_they_were_written(tmp_path: Path) -> None:
     from code_schema import read_content, read_node
 
-    root = Path(__file__).resolve().parents[1] / "fixtures" / "salmon"
+    root = SALMON
     content = read_content(root)
     node = content.nodes["de-bruijn-graphs"]
     folder = tmp_path / "de-bruijn-graphs"

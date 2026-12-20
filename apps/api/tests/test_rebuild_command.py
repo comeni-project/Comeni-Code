@@ -11,13 +11,12 @@ from typing import Any
 
 import pytest
 from django.core.management import CommandError, call_command
+from places import SALMON
 from pytest_django import Settings
 
 from code_api.content.index import rebuild_index
 from code_api.content.models import IndexBuild, Link, Node, Region
 from code_schema import read_content
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 
 pytestmark = pytest.mark.django_db
 
@@ -42,34 +41,34 @@ def run(*args: str) -> tuple[str, str]:
 
 
 def test_the_command_rebuilds_from_files_alone() -> None:
-    out, err = run("--root", str(FIXTURES))
+    out, err = run("--root", str(SALMON))
     build = IndexBuild.objects.get()
     assert out == f"Applied: 26 nodes, digest {build.digest[:12]}\n"
     assert err == ""
     from_command = dump()
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     assert dump() == from_command
 
 
 def test_the_setting_is_used_and_root_wins(settings: Settings, tmp_path: Path) -> None:
-    settings.CODE_CONTENT_ROOT = FIXTURES
+    settings.CODE_CONTENT_ROOT = SALMON
     run()
     assert Node.objects.count() == 26
     settings.CODE_CONTENT_ROOT = tmp_path / "not-there"
-    run("--root", str(FIXTURES))
+    run("--root", str(SALMON))
     assert IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED).count() == 2
 
 
 def test_the_commit_is_recorded() -> None:
-    run("--root", str(FIXTURES), "--commit", "abc123")
+    run("--root", str(SALMON), "--commit", "abc123")
     assert IndexBuild.objects.get().commit == "abc123"
 
 
 def test_a_refusal_exits_1_and_changes_nothing(tmp_path: Path) -> None:
-    run("--root", str(FIXTURES))
+    run("--root", str(SALMON))
     before = dump()
     broken = tmp_path / "content"
-    shutil.copytree(FIXTURES, broken)
+    shutil.copytree(SALMON, broken)
     shutil.rmtree(broken / "statistics" / "em-algorithm")
     problems = [str(p) for p in read_content(broken).problems]
     assert problems
@@ -83,7 +82,7 @@ def test_a_refusal_exits_1_and_changes_nothing(tmp_path: Path) -> None:
 
 
 def test_no_folder_exits_2(settings: Settings) -> None:
-    run("--root", str(FIXTURES))
+    run("--root", str(SALMON))
     before = dump()
     settings.CODE_CONTENT_ROOT = None
     with pytest.raises(
@@ -97,7 +96,7 @@ def test_no_folder_exits_2(settings: Settings) -> None:
 @pytest.mark.parametrize("name", ["not-there", "a-file"])
 def test_a_path_that_is_not_a_folder_exits_2(tmp_path: Path, name: str) -> None:
     (tmp_path / "a-file").write_text("not content\n")
-    run("--root", str(FIXTURES))
+    run("--root", str(SALMON))
     before = dump()
     path = tmp_path / name
     with pytest.raises(CommandError, match="^CA0005 .* is not a folder") as caught:
@@ -109,7 +108,7 @@ def test_a_path_that_is_not_a_folder_exits_2(tmp_path: Path, name: str) -> None:
 
 def test_the_command_follows_the_configured_source(settings: Settings) -> None:
     # No --root: the command is follow(configured_source()) — here the folder setting.
-    settings.CODE_GITHUB_APP, settings.CODE_CONTENT_ROOT = None, FIXTURES
+    settings.CODE_GITHUB_APP, settings.CODE_CONTENT_ROOT = None, SALMON
     run()
     assert IndexBuild.objects.get().outcome == "applied"
 

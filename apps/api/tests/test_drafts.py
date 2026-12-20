@@ -4,14 +4,13 @@ The save is driven through `studio.drafts` with the pure edits; the edit routes 
 """
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.index import rebuild_index
 from code_api.content.models import IndexBuild
 from code_api.content.snapshot import node_from_index
 from code_api.studio import drafts
@@ -19,15 +18,9 @@ from code_api.studio.models import Draft, Revision
 from code_schema import read_content
 from code_schema.edits import set_fields, update_exam_question
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-TPM = FIXTURES / "transcriptomics" / "tpm"
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
+TPM = SALMON / "transcriptomics" / "tpm"
 
 
 def member(role: Role = Role.AUTHOR, email: str = "ada@example.org") -> User:
@@ -290,7 +283,7 @@ def test_the_database_holds_one_open_draft_per_node() -> None:
 def test_a_draft_of_every_fixture_node_opens(client: Client) -> None:
     # The read model is lossless (M4.4.1), so every fixture opens clean, with no problems.
     ada = member()
-    for node_id in read_content(FIXTURES).nodes:
+    for node_id in read_content(SALMON).nodes:
         draft = drafts.open_existing(node_id, by=ada)
         assert drafts.latest(draft).number == 1
 

@@ -6,9 +6,11 @@ from typing import Any
 import pytest
 from django.core.cache import cache
 from django.test import override_settings
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
+from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.models import Draft
 from code_schema import Level, Resource
@@ -44,6 +46,12 @@ def _no_model_calls(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail(f"a test reached the network through the gateway: {asked.get('model')}")
 
     monkeypatch.setattr(litellm, "completion", reached)
+
+
+@pytest.fixture
+def indexed(db: None) -> None:
+    """The index, built from the Salmon fixtures: `pytest.mark.usefixtures("indexed")`."""
+    rebuild_index(SALMON)
 
 
 # ── Review (M4.5): three members and a draft ready to submit ─────────────────────────────────────
