@@ -75,11 +75,12 @@ describe("a First steps node", () => {
     const [video, ...rest] = DNA.resources;
     const offered = {
       ...(video as NonNullable<typeof video>),
-      provider: { id: "open-video", name: "Open video" },
+      provider: "open-video",
       video: "youtube:AmOO4j0E408",
       display: "embed" as const,
     };
-    answering([{ ...DNA, resources: [offered, ...rest] }, DE_BRUIJN]);
+    const providers = [...DNA.providers, { id: "open-video", name: "Open video" }];
+    answering([{ ...DNA, providers, resources: [offered, ...rest] }, DE_BRUIJN]);
     open("/node/dna-and-genes");
     const watch = await screen.findByRole("button", { name: "Watch · 13 min" });
     expect(screen.getByText(/Prefer to watch\?/)).toBeInTheDocument();

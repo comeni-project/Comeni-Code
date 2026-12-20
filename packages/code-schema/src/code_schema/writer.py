@@ -93,7 +93,7 @@ def _exam_question(question: ExamQuestion) -> dict[str, object]:
     written["kind"] = question.kind
     if question.level is not None:
         written["level"] = question.level.value
-    written["stem"] = question.stem
+    written["stem"] = question.stem_text
     written |= question.answer.written
     written["rationale"] = question.rationale
     return written

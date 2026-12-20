@@ -65,13 +65,12 @@ form is in [the archive](journal/archive/).
 - `GET /api/nodes/{id}` (neighbours, resources, questions, the body as `blocks`), `/api/routes` (with
   `missing_goals`, `total`), `/api/search`, `/api/topics`, `/api/explore`, `/api/health`; 404 for a miss,
   503 before any build; error bodies carry a `code`. (09-19 to 11-16)
-- **`code_api/content/reads.py` holds every read, `code_api/content/schemas.py` every schema.** Exam pools
-  are their own table, sent drawn from a seed, answers included: `/api/nodes/{id}/exam?seed=`, and
-  `/api/exam` for up to 15 topics. (12-18, 12-19)
-- **Index numbers are text** (jsonb drops exponents); `content.snapshot` reads rows back. Images
-  and figures (`NodeFigure`: data, derived, interact) are served; a learner gets only the figures its
-  page draws (#411); Studio alone sends a file's text; Review holds a key until answered (#414).
-  **Each request loads the whole index**: fine at 26 nodes; later cached per digest. (09-20 to 10-21)
+- **`code_api/content/reads.py` holds every read, `code_api/content/schemas.py` every schema.** An
+  indexed node is one JSON document of its `Node`, kept as text (jsonb drops exponents); `live.py` reads a
+  build once and holds it, so a request costs the build's id. The API sends the content classes
+  themselves (`TryQuestion`, `ExamQuestion` with a nested `answer`); views stay only where something is
+  computed or hidden: figures (`derived`), problems, review questions. Exam pools are drawn from a seed:
+  `/api/nodes/{id}/exam?seed=`, `/api/exam` for up to 15 topics. (12-18 to 12-20)
 - **The learner's problem** (`code_api/content/problems.py`): `NodeOut.problem` with a `version`; `…/problem/
   dataset` and `…/problem/answer` run the kit, keep nothing, never send the answer (CA0009–12). (11-09)
 

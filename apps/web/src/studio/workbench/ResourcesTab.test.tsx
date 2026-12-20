@@ -2,14 +2,14 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { StudioResourceOut } from "../../api/schema";
+import type { Resource } from "../../api/schema";
 import { type Answer, answering, holding, renderAt, signedInAs } from "../../test-kit";
 import { DRAFT, NODE } from "./fixtures";
 import { WorkbenchPage } from "./WorkbenchPage";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const KHAN: StudioResourceOut = {
+const KHAN: Resource = {
   kind: "video",
   provider: "khan-academy",
   url: "https://www.khanacademy.org/science/dna",

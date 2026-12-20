@@ -1,8 +1,7 @@
 // Which exam question to ask about a topic, and whether an answer is right (M8.3 P1, P5). Exam
 // answers are not a secret in v1 (M4E.6), so the browser grades, by the rule a try question uses.
-import type { ExamQuestionOut, FigureOut } from "../api/schema";
+import type { ExamQuestion } from "../api/schema";
 import type { Entry } from "../learner/log";
-import { figuresIn } from "../node/body";
 import { isRight } from "../node/grading";
 import type { TestAsk } from "../node/TestQuestion";
 
@@ -24,47 +23,45 @@ export function timesAsked(node: string, entries: readonly Entry[]): Map<string,
 
 /** The question this learner has answered least often, then the pool's order. */
 export function pick(
-  pool: readonly ExamQuestionOut[],
+  pool: readonly ExamQuestion[],
   node: string,
   entries: readonly Entry[],
-): ExamQuestionOut | null {
+): ExamQuestion | null {
   const times = timesAsked(node, entries);
-  const asked = (question: ExamQuestionOut) => times.get(question.id) ?? 0;
-  return pool.reduce<ExamQuestionOut | null>(
+  const asked = (question: ExamQuestion) => times.get(question.id) ?? 0;
+  return pool.reduce<ExamQuestion | null>(
     (best, question) => (best === null || asked(question) < asked(best) ? question : best),
     null,
   );
 }
 
-/** A figure question is answered by the one figure its stem places (M6FA.3). */
-function answering(question: ExamQuestionOut): string | null {
-  if (question.kind !== "figure") return null;
-  return figuresIn(question.stem)[0] ?? null;
-}
-
 export function grade(
-  question: ExamQuestionOut,
+  question: ExamQuestion,
   given: Given,
-  figures: readonly FigureOut[],
 ): { right: boolean; misconception: string | null } {
-  if (question.kind === "choice") {
-    const option = question.options?.[Number(given)];
+  const { answer } = question;
+  if (answer.kind === "choice") {
+    const option = answer.options[Number(given)];
     const right = option?.right === true;
-    return { right, misconception: right ? null : (option?.misconception ?? null) };
+    return { right, misconception: right ? null : option?.misconception || null };
   }
-  const figure = figures.find((record) => record.stem === answering(question));
-  const said = Array.isArray(given) ? given : String(given);
-  return { right: isRight(question, said, figure), misconception: null };
+  return {
+    right: isRight(answer, Array.isArray(given) ? given : String(given)),
+    misconception: null,
+  };
 }
 
-export function testAsk(question: ExamQuestionOut): TestAsk {
+/** What a self-test asks, of the kind the question is answered by. */
+export function testAsk(question: ExamQuestion): TestAsk {
+  const { answer } = question;
+  const options = answer.kind === "choice" ? answer.options : [];
   return {
     stem: question.stem,
-    kind: question.kind as TestAsk["kind"],
-    options: question.options?.map((option) => option.text) ?? [],
-    optionFigures: question.options?.map((option) => option.figure ?? null) ?? [],
-    unit: question.unit ?? "",
-    steps: question.steps ?? [],
-    figure: answering(question),
+    kind: answer.kind === "varied" ? "choice" : answer.kind,
+    options: options.map((option) => option.text),
+    optionFigures: options.map((option) => option.figure ?? null),
+    unit: answer.kind === "number" ? (answer.unit ?? "") : "",
+    steps: answer.kind === "order" ? answer.steps : [],
+    figure: answer.kind === "figure" ? answer.figure : null,
   };
 }

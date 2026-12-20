@@ -10,8 +10,8 @@ from ninja import Router
 
 from code_api.accounts.access import studio
 from code_api.accounts.roles import Role
+from code_api.content import live
 from code_api.content.models import IndexBuild, Region
-from code_api.content.models import Node as IndexedNode
 from code_api.studio import drafts
 from code_api.studio.follow import MAIN_KEY
 from code_api.studio.schemas import BuildOut, IndexOut, LinkTargetOut, RegionChoiceOut
@@ -58,8 +58,8 @@ def link_targets(request: HttpRequest) -> list[LinkTargetOut]:
     """Every indexed node, and each live draft of a node the index does not have that still
     reads, its title from its latest revision; by id (M6.1 spec, M6LD.4)."""
     found = {
-        node_id: LinkTargetOut(id=node_id, title=title, draft=False)
-        for node_id, title in IndexedNode.objects.values_list("id", "title")
+        node_id: LinkTargetOut(id=node_id, title=node.title, draft=False)
+        for node_id, node in live.current().nodes.items()
     }
     for node_id, (_, node) in drafts.live_nodes().items():
         if node_id not in found:

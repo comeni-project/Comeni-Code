@@ -3,7 +3,7 @@
 // A resource holds our sentence and a link, never the resource's own text. An embedded video
 // plays in the page from the video the content names; everything else links out. A resource has
 // no title of its own, so it is named by its provider and the part it points at.
-import type { ResourceOut } from "../api/schema";
+import type { ProviderOut, Resource } from "../api/schema";
 import { playerSrc } from "./embed";
 import { LevelTag, Tag } from "./tags";
 
@@ -14,18 +14,29 @@ const KIND: Record<string, string> = {
   exercise: "Exercise",
 };
 
-const kindOf = (resource: ResourceOut) => KIND[resource.kind] ?? resource.kind;
+const kindOf = (resource: Resource) => KIND[resource.kind] ?? resource.kind;
+
+/** A provider's name, from the names its node page carries. */
+export const providerName = (providers: readonly ProviderOut[], resource: Resource): string =>
+  providers.find((provider) => provider.id === resource.provider)?.name ?? resource.provider;
 
 /** "OpenStax · §17.3", or "Galaxy Training tutorial" when there is no part to name. */
-function nameOf(resource: ResourceOut): string {
-  const provider = resource.provider.name;
-  return resource.part !== "" && resource.kind !== "video"
+function nameOf(resource: Resource, provider: string): string {
+  return resource.part && resource.kind !== "video"
     ? `${provider} · ${resource.part}`
     : `${provider} ${kindOf(resource).toLowerCase()}`;
 }
 
-function Played({ resource, src }: { resource: ResourceOut; src: string }) {
-  const name = nameOf(resource);
+function Played({
+  resource,
+  src,
+  provider,
+}: {
+  resource: Resource;
+  src: string;
+  provider: string;
+}) {
+  const name = nameOf(resource, provider);
   return (
     <article
       aria-label={name}
@@ -33,7 +44,7 @@ function Played({ resource, src }: { resource: ResourceOut; src: string }) {
     >
       <div className="aspect-video bg-ink">
         <iframe
-          title={`${resource.provider.name}: ${resource.covers}`}
+          title={`${provider}: ${resource.covers}`}
           src={src}
           loading="lazy"
           allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
@@ -53,7 +64,7 @@ function Played({ resource, src }: { resource: ResourceOut; src: string }) {
         </p>
         <div className="mt-auto flex flex-col gap-1 border-border border-t pt-2.5 text-[12px] text-ink-3">
           <span>
-            {resource.provider.name} · {resource.licence}
+            {provider} · {resource.licence}
           </span>
           <a
             href={resource.url}
@@ -61,7 +72,7 @@ function Played({ resource, src }: { resource: ResourceOut; src: string }) {
             rel="noopener noreferrer"
             className="self-start text-sel hover:text-ink"
           >
-            Open on {resource.provider.name}
+            Open on {provider}
           </a>
         </div>
       </div>
@@ -69,7 +80,7 @@ function Played({ resource, src }: { resource: ResourceOut; src: string }) {
   );
 }
 
-function Linked({ resource }: { resource: ResourceOut }) {
+function Linked({ resource, provider }: { resource: Resource; provider: string }) {
   return (
     <a
       href={resource.url}
@@ -86,18 +97,24 @@ function Linked({ resource }: { resource: ResourceOut }) {
           {resource.licence} · {resource.display === "embed" ? "shown here" : "link"}
         </span>
       </span>
-      <span className="text-[14px] font-semibold">{nameOf(resource)}</span>
+      <span className="text-[14px] font-semibold">{nameOf(resource, provider)}</span>
       <span className="text-[12.5px] leading-[1.45] text-ink-2">{resource.covers}</span>
     </a>
   );
 }
 
-export function LearnIt({ resources }: { resources: ResourceOut[] }) {
+export function LearnIt({
+  resources,
+  providers,
+}: {
+  resources: Resource[];
+  providers: ProviderOut[];
+}) {
   if (resources.length === 0) return null;
   const played = resources.flatMap((resource) => {
     const src =
       resource.display === "embed" && resource.video
-        ? playerSrc(resource.video, resource.part)
+        ? playerSrc(resource.video, resource.part ?? "")
         : null;
     return src === null ? [] : [{ resource, src }];
   });
@@ -118,12 +135,21 @@ export function LearnIt({ resources }: { resources: ResourceOut[] }) {
         Each outside resource was picked by a reviewer for the part of this page it covers.
       </p>
       {played.map(({ resource, src }) => (
-        <Played key={resource.url} resource={resource} src={src} />
+        <Played
+          provider={providerName(providers, resource)}
+          key={resource.url}
+          resource={resource}
+          src={src}
+        />
       ))}
       {linked.length > 0 ? (
         <div className={`grid gap-2.5 ${linked.length > 1 ? "sm:grid-cols-2" : ""}`}>
           {linked.map((resource) => (
-            <Linked key={resource.url} resource={resource} />
+            <Linked
+              provider={providerName(providers, resource)}
+              key={resource.url}
+              resource={resource}
+            />
           ))}
         </div>
       ) : null}

@@ -10,10 +10,9 @@ import re
 from code_problems import Case, Dataset, Rng, registry
 from code_problems.kit import Kit
 
-from code_api.content.models import NodeProblem
 from code_api.content.schemas import AnswerOut, ProblemShownOut
 from code_api.errors import DomainError
-from code_schema.problem_file import ProblemFile, stored_problem
+from code_schema.problem_file import ProblemFile
 
 # A version per problem text and kit, within this process: a deploy restarts it (M6LP.2).
 _VERSIONS: dict[tuple[str, int], str] = {}
@@ -43,11 +42,6 @@ class ProblemChanged(DomainError):
 class AnswerTooLong(DomainError):
     code, status = "CA0012", 422
     says = "An answer can be at most 1 MB."
-
-
-def stored(row: NodeProblem) -> ProblemFile:
-    """The problem as the index stored it, with no self-test (#420)."""
-    return stored_problem(row.text, row.sample_dataset, row.sample_output)
 
 
 def _kit(problem: ProblemFile) -> Kit:

@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+import reindexed
 from django.test import Client
 from places import SALMON
 
@@ -10,7 +11,6 @@ from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.index import rebuild_index
-from code_api.content.models import Node
 from code_api.studio import connecting, tracks
 from code_api.studio.connecting_api import out
 from code_api.studio.models import NamedTrack, RouteBundle
@@ -113,7 +113,7 @@ def test_changed_claim_removes_track_and_forbids_old_approval(
 ) -> None:
     approve_all(bundle, grace, lin)
     tracks.publish(bundle.public_id, "DNA", by=grace)
-    Node.objects.filter(id="dna-and-genes").update(claim="An updated DNA claim.")
+    reindexed.changed("dna-and-genes", claim="An updated DNA claim.")
     assert client.get("/api/explore").json()["tracks"] == []
     item = bundle.texts.earliest("pk")
     with pytest.raises(RequestError, match="route changed"):

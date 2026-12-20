@@ -9,9 +9,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useDraft, useQuestionKits } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
-import type { ExamQuestionIn, Level, QuestionKitOut } from "../../api/schema";
+import type { ExamQuestion, Level, QuestionKitOut } from "../../api/schema";
+import { type Answer, asks } from "../../node/grading";
 import { composerPath, useOpenComposer } from "../composer/open";
-import { AnswerEditor, type AnswerFields, KindSwitch, switchedKind } from "./AnswerEditor";
+import { AnswerEditor, blankAnswer, KindSwitch } from "./AnswerEditor";
 import { BOX, LABEL } from "./bench";
 import { kindOf, STEM_ADDS } from "./blockKinds";
 import { addExam, deleteExam, updateExam } from "./edits";
@@ -45,13 +46,13 @@ export function ExamEditor({
   flush,
 }: {
   draftId: string;
-  initial: ExamQuestionIn;
+  initial: ExamQuestion;
   fresh: boolean;
   number: number;
   editable: boolean;
   onSaved: (id: string) => void;
   onDeleted: () => void;
-  onChange?: (question: ExamQuestionIn, changed: boolean) => void;
+  onChange?: (question: ExamQuestion, changed: boolean) => void;
   /** Set to this editor's save, so choosing another question saves this one first, blur or not
    * (Safari focuses no button; Firefox blurs nothing that is removed) (#268). */
   flush?: RefObject<(() => void) | null>;
@@ -61,7 +62,7 @@ export function ExamEditor({
   const compose = useOpenComposer(draftId);
   const [question, setQuestion] = useState(initial);
   // What the draft holds of this question; null until a new one is first saved.
-  const [base, setBase] = useState<ExamQuestionIn | null>(fresh ? null : initial);
+  const [base, setBase] = useState<ExamQuestion | null>(fresh ? null : initial);
   const [confirming, setConfirming] = useState(false);
   // Asking and cancelling each replace the pressed button: focus goes to the one drawn instead,
   // so it stays in the editor and leaving afterwards still saves (#268).
@@ -82,7 +83,8 @@ export function ExamEditor({
   useLeaveWarning(editable && changed);
   useEffect(() => onChange?.(question, changed), [question, changed, onChange]);
 
-  const set = (patch: Partial<ExamQuestionIn>) => setQuestion((now) => ({ ...now, ...patch }));
+  const set = (patch: Partial<ExamQuestion>) => setQuestion((now) => ({ ...now, ...patch }));
+  const setAnswer = (next: Answer | ExamQuestion["answer"]) => set({ answer: next });
   // The node's figures as this question may use them (M6FA.7): one with a task is the one figure
   // a figure question's stem places; one without may be an option.
   const figures = useDraft(draftId).data?.node?.figures ?? [];
@@ -117,10 +119,11 @@ export function ExamEditor({
   // Varying takes the answer's place (M8.6 spec, V6); what was written comes back if the author
   // changes their mind before leaving the question.
   const kits = useQuestionKits().data ?? [];
-  const written = useRef<ExamQuestionIn | null>(null);
+  const written = useRef<ExamQuestion | null>(null);
   // Each button goes as it is pressed: focus moves to what took its place, so leaving still saves.
   const answerHead = useRef<HTMLDivElement>(null);
-  const varies = Boolean(question.variants);
+  const { answer } = question;
+  const varies = answer.kind === "varied";
   const drawnVaries = useRef(varies);
   useEffect(() => {
     if (drawnVaries.current === varies) return;
@@ -129,13 +132,11 @@ export function ExamEditor({
   }, [varies]);
   const vary = (kit: QuestionKitOut) =>
     setQuestion((now) => ({
-      ...switchedKind(now as ExamQuestionIn & AnswerFields, kit.kind as AnswerFields["kind"], true),
-      options: null,
-      answer: null,
-      variants: { kit: kit.name, params: kit.example },
+      ...now,
+      answer: { kind: "varied", kit: kit.name, params: kit.example, answers: kit.kind },
     }));
   const startVarying = () => {
-    const kit = kits.find((one) => one.kind === question.kind) ?? kits[0];
+    const kit = kits.find((one) => one.kind === asks(answer)) ?? kits[0];
     if (kit === undefined) return;
     written.current = question;
     vary(kit);
@@ -143,15 +144,9 @@ export function ExamEditor({
   const stopVarying = () =>
     setQuestion((now) => {
       const before = written.current;
-      if (before === null) {
-        const kind = now.kind as AnswerFields["kind"];
-        return {
-          ...switchedKind(now as ExamQuestionIn & AnswerFields, kind, true),
-          variants: null,
-        };
-      }
+      if (before === null) return { ...now, answer: blankAnswer(asks(now.answer), true) };
       const { title, claim, level, stem, rationale } = now;
-      return { ...before, title, claim, level, stem, rationale } as ExamQuestionIn;
+      return { ...before, title, claim, level, stem, rationale } as ExamQuestion;
     });
   const remove = () => {
     setConfirming(false);
@@ -314,7 +309,7 @@ export function ExamEditor({
         <section className={PANEL}>
           <div ref={answerHead} className={`${HEAD} justify-between py-1.5`}>
             <h3 className="text-[12.5px] font-semibold">Answer</h3>
-            {question.variants ? (
+            {answer.kind === "varied" ? (
               editable && (
                 <button type="button" onClick={stopVarying} className={VARY}>
                   Write the answer instead
@@ -327,31 +322,23 @@ export function ExamEditor({
                     Vary this question
                   </button>
                 )}
-                <KindSwitch
-                  value={question as ExamQuestionIn & AnswerFields}
-                  exam
-                  onChange={(next) => setQuestion(next)}
-                />
+                <KindSwitch value={answer} exam onChange={(next) => setAnswer(next)} />
               </div>
             )}
           </div>
           <div className="flex flex-col gap-2.5 p-3">
-            {question.variants ? (
+            {answer.kind === "varied" ? (
               <VariantsEditor
-                variants={question.variants}
+                variants={answer}
                 onKit={vary}
-                onParams={(params) =>
-                  setQuestion((now) =>
-                    now.variants ? { ...now, variants: { ...now.variants, params } } : now,
-                  )
-                }
+                onParams={(params) => setAnswer({ ...answer, params })}
               />
             ) : (
               <AnswerEditor
-                value={question as ExamQuestionIn & AnswerFields}
+                value={answer}
                 exam
                 kinds={false}
-                onChange={(next) => setQuestion(next)}
+                onChange={(next) => setAnswer(next)}
                 figures={{
                   tasked,
                   plain: figures.filter((f) => !f.interact).map((f) => f.stem),
@@ -374,7 +361,7 @@ export function ExamEditor({
                     : {
                         onNew: () =>
                           compose(composerPath(draftId, null, { question: base.id }), () => {
-                            if (!(question.kind === "figure" && answeredBy === null)) commit();
+                            if (!(answer.kind === "figure" && answeredBy === null)) commit();
                           }),
                       }),
                   onOpen: (stem) => compose(composerPath(draftId, stem), commit),

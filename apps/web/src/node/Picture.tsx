@@ -2,12 +2,12 @@
 // its number and caption, and its credit — the author, where it came from, the licence linking its
 // deed and the source its page. Invariant 6: no image is drawn without its record.
 import type { Components } from "react-markdown";
-import type { ImageRecordOut } from "../api/schema";
+import type { ImageRecord } from "../api/schema";
 import { deedOf, siteOf } from "./licence";
 import { componentsFor, Prose } from "./prose";
 
 export interface Pictures {
-  records: ImageRecordOut[];
+  records: ImageRecord[];
   url: (file: string) => string;
 }
 
@@ -21,7 +21,7 @@ export const imageUrl = (node: string, file: string) =>
 export const draftImageUrl = (draft: string, file: string) =>
   `/api/studio/drafts/${draft}/images/${encodeURIComponent(file)}`;
 
-function Credit({ record }: { record: ImageRecordOut }) {
+function Credit({ record }: { record: ImageRecord }) {
   const { source } = record;
   const own = source === "own work";
   const deed = deedOf(record.licence);
@@ -56,7 +56,7 @@ export function Picture({
   number,
   components = componentsFor(false),
 }: {
-  record: ImageRecordOut;
+  record: ImageRecord;
   src: string;
   caption: string;
   number: number | null;

@@ -15,7 +15,8 @@ from code_api import rates
 from code_api.accounts.access import member, studio
 from code_api.accounts.roles import Role
 from code_api.config.limits import MAX_GOALS
-from code_api.content.models import Node, Region
+from code_api.content import live
+from code_api.content.models import Region
 from code_api.errors import Message
 from code_api.studio import requests, titles
 from code_api.studio.models import ContentRequest, RequestDecision, RequestSubmission
@@ -240,8 +241,7 @@ def submit(request: HttpRequest, body: RequestIn) -> Any:
     if not title or not description:
         raise requests.BadRequest("Write a title and description.")
     if body.missing_node_id and (
-        body.missing_node_id not in body.route_goals
-        or Node.objects.filter(id=body.missing_node_id).exists()
+        body.missing_node_id not in body.route_goals or body.missing_node_id in live.current().nodes
     ):
         raise requests.BadRequest("Name a missing node from the attempted route.")
     if any(len(goal) > 200 for goal in body.route_goals):

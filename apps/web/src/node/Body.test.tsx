@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { QuestionOut } from "../api/schema";
+import type { TryQuestion } from "../api/schema";
 import { Body } from "./Body";
 import type { Block } from "./body";
 
@@ -21,17 +21,10 @@ describe("Body", () => {
 
   it("keys a question apart from the blocks around it (#134)", () => {
     // Index keys and a question id such as 2 used to collide, and React said so.
-    const question: QuestionOut = {
+    const question: TryQuestion = {
       id: "2",
-      kind: "number",
+      answer: { kind: "number", value: 2 },
       ask: "How many?",
-      options: null,
-      answer: 2,
-      unit: null,
-      tolerance: null,
-      accept: [],
-      exact: false,
-      steps: null,
       hints: ["Count them."],
       rationale: "There are two.",
     };

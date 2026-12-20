@@ -9,20 +9,20 @@ pools. The pool's own rules are here.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from functools import cached_property
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from code_schema.answers import (
-    Answer,
+    AnyAnswer,
     ChoiceAnswer,
     FigureAnswer,
     OptionRules,
     answer_keys,
     read_answer,
 )
-from code_schema.blocks import Block
-from code_schema.body import parse_blocks
+from code_schema.blocks import AnyBlock, Block
+from code_schema.body import parse_blocks, write_blocks
 from code_schema.fields import one_line, one_of, shown
 from code_schema.files import EXAM_FILE
 from code_schema.levels import Level
@@ -63,31 +63,29 @@ class ExamQuestion:
 
     id: str
     title: str
-    claim: str
-    stem: str  # MyST, read by the body's block reader
-    answer: Answer
-    level: Level | None
+    stem: tuple[AnyBlock, ...]  # read as a body is
+    answer: AnyAnswer | Varied
     rationale: str
+    claim: str = field(default="", kw_only=True)  # what it shows a learner knows, if it says
+    level: Level | None = field(default=None, kw_only=True)
 
     @property
     def kind(self) -> str:
-        return self.answer.kind
+        return self.answer.asks
 
     @property
     def figures(self) -> list[str]:
         """The figures it shows, by stem: those its stem places, and the options that are one."""
-        return [
-            stem for block in self.blocks for stem in block.figures
-        ] + self.answer.option_figures
+        return [stem for block in self.stem for stem in block.figures] + self.answer.option_figures
 
-    @cached_property
-    def blocks(self) -> tuple[Block, ...]:
-        """The stem read as blocks; `parse_exam` refuses a stem with any problem."""
-        return parse_blocks(self.stem, file=EXAM_FILE)[0]
+    @property
+    def stem_text(self) -> str:
+        """The stem as its file holds it."""
+        return write_blocks(self.stem)
 
 
-def _read_stem(entry: Entry, name: str, *, file: str) -> str | None:
-    """The stem, its block problems at their lines in exam.yaml (Review Focus 1).
+def _read_stem(entry: Entry, name: str, *, file: str) -> tuple[Block, ...] | None:
+    """The stem's blocks, their problems at their lines in exam.yaml (Review Focus 1).
 
     A literal stem (`stem: |`) starts on the line after its key; a one-line stem on the key's own.
     """
@@ -121,7 +119,7 @@ def _read_stem(entry: Entry, name: str, *, file: str) -> str | None:
                 line=start + at,
             )
             return None
-    return stem
+    return blocks
 
 
 def parse_exam(
@@ -200,7 +198,7 @@ def parse_exam(
             flag_slots(entry, name)
         rationale = read_rationale(entry, name)
         if isinstance(answer, FigureAnswer) and stem is not None:
-            answer = _stem_figure(entry, name, stem, file=file)
+            answer = _stem_figure(entry, name, stem)
 
         if isinstance(answer, ChoiceAnswer):
             _check_options(entry, name, answer, written, misconceptions)
@@ -237,9 +235,9 @@ def parse_exam(
     return tuple(questions), problems
 
 
-def _stem_figure(entry: Entry, name: str, stem: str, *, file: str) -> FigureAnswer | None:
+def _stem_figure(entry: Entry, name: str, stem: Sequence[Block]) -> FigureAnswer | None:
     """An exam question answered by its figure is answered by the one figure its stem places."""
-    placed = [figure for block in parse_blocks(stem, file=file)[0] for figure in block.figures]
+    placed = [figure for block in stem for figure in block.figures]
     if len(placed) != 1:
         entry.problem(
             "CS0824",

@@ -110,7 +110,7 @@ def figure_answers(
                     )
                 )
         else:
-            for stem in (stem for block in asked.blocks for stem in block.figures):
+            for stem in (stem for block in asked.stem for stem in block.figures):
                 if stem in tasked:
                     asks(stem, EXAM_FILE, asked.id)
         for stem in answer.option_figures:

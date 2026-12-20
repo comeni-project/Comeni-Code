@@ -61,9 +61,7 @@ describe("ExamSidePanel", () => {
   it("an order's preview follows its steps as they are edited (#268)", async () => {
     const order = {
       ...examQuestion("a", "draft"),
-      kind: "order" as const,
-      answer: null,
-      steps: ["Cut", "Build", "Walk"],
+      answer: { kind: "order" as const, steps: ["Cut", "Build", "Walk"] },
     };
     renderPool([order], checked);
     const preview = await screen.findByRole("region", { name: "Preview as in a test" });

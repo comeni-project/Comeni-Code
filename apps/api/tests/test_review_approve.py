@@ -6,6 +6,7 @@ import pytest
 
 from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
+from code_api.content import live
 from code_api.studio import drafts, review
 from code_api.studio.log import history
 from code_api.studio.models import Draft
@@ -134,6 +135,7 @@ def test_approval_rechecks_the_checklist(ada: User, grace: User, ready: Ready) -
     draft = review.submit(ready(ada), revision=2, by=ada)
     answered_all(draft, grace)
     Provider.objects.update(licences=[])  # a rebuild dropped the licence the resource uses
+    live.forget()
     with pytest.raises(review.ChecklistFails):
         review.approve(draft, revision=2, reason="", by=grace)
 

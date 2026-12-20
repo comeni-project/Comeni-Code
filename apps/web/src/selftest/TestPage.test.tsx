@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExamQuestionOut, RouteOut, StopOut, TopicPoolOut } from "../api/schema";
+import type { ExamQuestion, RouteOut, StopOut, TopicPoolOut } from "../api/schema";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
 import { EvidenceSync } from "../learner/useEvidence";
@@ -30,23 +30,19 @@ const ROUTE: RouteOut = {
   minutes: 60,
   missing_goals: [],
 };
-const question = (id: string, seed: string): ExamQuestionOut => ({
+const question = (id: string, seed: string): ExamQuestion => ({
   id,
-  kind: "choice",
+  answer: {
+    kind: "choice",
+    options: [
+      { text: "yes", right: true, misconception: "" },
+      { text: "no", right: false, misconception: "A count" },
+      { text: "maybe", right: false, misconception: "" },
+    ],
+  },
   title: "",
   claim: "",
   stem: [{ kind: "text", markdown: `Ask ${id} at ${seed}?\n` }],
-  options: [
-    { text: "yes", right: true, misconception: null },
-    { text: "no", right: false, misconception: "A count" },
-    { text: "maybe", right: false, misconception: null },
-  ],
-  answer: null,
-  unit: null,
-  tolerance: null,
-  accept: [],
-  exact: false,
-  steps: null,
   level: "foundations",
   rationale: `Because ${id}.`,
 });
@@ -56,6 +52,7 @@ const pools = (_: unknown, url: string): Answer => {
   const body: TopicPoolOut[] = asked.getAll("node").map((node) => ({
     node,
     questions: [1, 2, 3, 4].map((n) => question(`${node}${n}`, seed)),
+    level: "foundations",
     figures: [],
     images: [],
   }));

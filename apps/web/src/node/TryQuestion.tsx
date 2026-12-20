@@ -3,11 +3,11 @@
 // It is formative: the answer came with the page (M3P1.4) and is checked here. Nothing is stored,
 // so the board's "Answered · back in review in 3 days" waits for learner records (T7).
 import { useEffect, useId, useRef, useState } from "react";
-import type { FigureOut, QuestionOut } from "../api/schema";
+import type { TryQuestion as Asked, FigureOut } from "../api/schema";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
 import type { Event } from "../learner/log";
-import { accepted, type Given, isRight, NOT_A_NUMBER, pairsInOrder, readings } from "./grading";
+import { type Given, isRight, NOT_A_NUMBER, pairsInOrder, readings, rightAnswer } from "./grading";
 import { OrderAnswer, shuffled } from "./OrderAnswer";
 import { SequenceAnswer } from "./SequenceAnswer";
 
@@ -38,17 +38,6 @@ const TRIES = 2;
 
 const path = (selection: string[]) => selection.join(" → ");
 
-function answerOf(question: QuestionOut, figure: FigureOut | undefined): string {
-  if (question.kind === "figure") return accepted(figure).map(path).join(" or ");
-  if (question.kind === "choice") {
-    const right = question.options?.find((option) => option.right);
-    return right?.figure ? "the figure marked right" : (right?.text ?? "");
-  }
-  if (question.kind === "sequence") return String(question.answer ?? "");
-  if (question.kind === "order") return (question.steps ?? []).join(" → ");
-  return [question.answer, question.unit].filter((part) => part !== null).join(" ");
-}
-
 export function TryQuestion({
   question,
   number,
@@ -58,7 +47,7 @@ export function TryQuestion({
   figures = [],
   onEvent,
 }: {
-  question: QuestionOut;
+  question: Asked;
   number: number;
   big?: boolean;
   /** The figure the question shows, drawn under its ask (M6FG.1); unnumbered. */
@@ -80,7 +69,8 @@ export function TryQuestion({
   const [hints, setHints] = useState(0);
   const [unread, setUnread] = useState(false);
   const field = useId();
-  const [orderSteps] = useState(() => shuffle(question.steps ?? []));
+  const held = question.answer;
+  const [orderSteps] = useState(() => shuffle(held.kind === "order" ? held.steps : []));
   const [lastOrder, setLastOrder] = useState<string[] | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
   const [checkedWrong, setCheckedWrong] = useState(false);
@@ -90,12 +80,12 @@ export function TryQuestion({
       : undefined;
   const asked = drawn(question.figure) ?? figure;
 
-  const answer = answerOf(question, asked);
+  const answer = rightAnswer(held);
   const done = right || shown || wrong >= TRIES;
 
   function check(value: Given) {
     if (right) return;
-    const isRightNow = isRight(question, value, asked);
+    const isRightNow = isRight(held, value);
     onEvent?.({ kind: "answer", check: question.id, right: isRightNow, hints });
     if (isRightNow) setRight(true);
     else {
@@ -106,13 +96,13 @@ export function TryQuestion({
     }
   }
 
-  const told = question.kind === "figure" ? String(asked?.interact?.task ?? "") : question.kind;
+  const told = held.kind === "figure" ? String(asked?.interact?.task ?? "") : held.kind;
   const meta = `1 min · ${KINDS[told] ?? "a question"}`;
   // A right figure answer takes its buttons away; focus goes to what was found, not to the page.
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (right && question.kind === "figure") feedback.current?.focus();
-  }, [right, question.kind]);
+    if (right && held.kind === "figure") feedback.current?.focus();
+  }, [right, held.kind]);
   const badge = (
     <span className="flex size-[26px] shrink-0 items-center justify-center rounded-lg border-[1.5px] border-sel font-mono text-[12px] text-sel">
       {number}
@@ -171,11 +161,11 @@ export function TryQuestion({
         </div>
       )}
 
-      {question.figure && question.kind !== "figure" && (
+      {question.figure && held.kind !== "figure" && (
         <Figure record={asked} stem={question.figure} caption="" number={null} />
       )}
 
-      {question.kind === "figure" ? (
+      {held.kind === "figure" ? (
         asked === undefined ? (
           <Figure record={undefined} stem={question.figure ?? ""} caption="" number={null} />
         ) : (
@@ -191,7 +181,7 @@ export function TryQuestion({
             again={wrong > 0}
           />
         )
-      ) : question.kind === "choice" ? (
+      ) : held.kind === "choice" ? (
         <div
           className={
             big
@@ -199,7 +189,7 @@ export function TryQuestion({
               : "grid gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]"
           }
         >
-          {(question.options ?? []).map((option) => {
+          {held.options.map((option) => {
             // An option is its text, or a figure drawn and named by its alt text (M6FA.3).
             const said = option.figure || option.text;
             const chosen = picked === said;
@@ -262,9 +252,9 @@ export function TryQuestion({
             );
           })}
         </div>
-      ) : question.kind === "sequence" ? (
+      ) : held.kind === "sequence" ? (
         <SequenceAnswer disabled={right} onCheck={check} />
-      ) : question.kind === "order" ? (
+      ) : held.kind === "order" ? (
         <OrderAnswer
           steps={orderSteps}
           disabled={right}
@@ -297,7 +287,7 @@ export function TryQuestion({
             onChange={(event) => setGiven(event.target.value)}
             className="w-36 rounded-control border-[1.5px] border-border-2 bg-surface px-3 py-2 font-mono text-[14px] focus:border-sel focus:outline-none"
           />
-          {question.unit ? <span className="text-[14px] text-ink-2">{question.unit}</span> : null}
+          {held.unit ? <span className="text-[14px] text-ink-2">{held.unit}</span> : null}
           <button
             type="submit"
             disabled={right}
@@ -316,8 +306,8 @@ export function TryQuestion({
       {wrong > 0 && !right ? (
         <p className="text-[13.5px] text-open">
           <b className="font-semibold">
-            {question.kind === "order" && lastOrder !== null
-              ? `${pairsInOrder(question, lastOrder).join(" of ")} pairs in order.`
+            {held.kind === "order" && lastOrder !== null
+              ? `${pairsInOrder(held, lastOrder).join(" of ")} pairs in order.`
               : "Not quite."}
           </b>
           {done ? "" : " Try again, or take a hint."}
@@ -381,7 +371,7 @@ export function TryQuestion({
           >
             <span className="text-btn">
               {right
-                ? `Right — ${question.kind === "figure" ? path(selection) : answer}.`
+                ? `Right — ${held.kind === "figure" ? path(selection) : answer}.`
                 : `The answer is ${answer}.`}
             </span>{" "}
             <span className="font-medium text-ink-2">Why:</span>

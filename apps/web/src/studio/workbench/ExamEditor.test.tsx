@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FigureOut, StudioExamQuestionOut, StudioFigureOut } from "../../api/schema";
+import type { ExamQuestion, FigureOut, StudioFigureOut } from "../../api/schema";
 import { ERROR_BUBBLE } from "../../figures/answer/answers.fixture";
 import { type Answer, type answering, holding } from "../../test-kit";
 import { renderPool } from "./examKit";
@@ -9,7 +9,7 @@ import { DRAFT, examQuestion, NODE } from "./fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const savedWith = (exam: StudioExamQuestionOut[]): Answer => ({
+const savedWith = (exam: ExamQuestion[]): Answer => ({
   body: { draft: { ...DRAFT, revision: 4, node: { ...NODE, exam } }, warnings: [] },
 });
 const writes = (fake: ReturnType<typeof answering>) =>
@@ -81,12 +81,12 @@ describe("ExamEditor", () => {
     const body = await bodyOf(fake, "POST");
     expect(body.question).toMatchObject({
       id: "k-mers-q1",
-      kind: "choice",
+      answer: { kind: "choice" },
       title: "Which mark?",
       stem: [{ kind: "text", markdown: "Which mark does it leave?\n" }],
       rationale: "A bubble.",
     });
-    expect(body.question.options[2]).toMatchObject({ text: "A clean path", plain: true });
+    expect(body.question.answer.options[2]).toMatchObject({ text: "A clean path", plain: true });
     await vi.waitFor(() => expect(row("Which mark\\?")).toHaveAttribute("aria-current", "true"));
     expect(screen.getByText("Q1 · choice")).toBeInTheDocument();
   });
@@ -182,8 +182,8 @@ describe("ExamEditor", () => {
       caption: "Reads and lengths.\n",
     } as const;
     const a = { ...examQuestion("a", "draft"), stem: [examQuestion("a", "draft").stem[0], figure] };
-    const fake = renderPool([a as StudioExamQuestionOut], {
-      "PUT /api/studio/drafts/d-1/exam/a": savedWith([a as StudioExamQuestionOut]),
+    const fake = renderPool([a as ExamQuestion], {
+      "PUT /api/studio/drafts/d-1/exam/a": savedWith([a as ExamQuestion]),
     });
     expect(
       await screen.findByText("two-transcripts", { selector: ".font-mono" }),
@@ -201,8 +201,8 @@ describe("ExamEditor", () => {
   it("a stem's figure opens in the composer, the question saved first (M6CO.1)", async () => {
     const figure = { kind: "figure", file: "two-transcripts", caption: "Reads.\n" } as const;
     const a = { ...examQuestion("a", "draft"), stem: [examQuestion("a", "draft").stem[0], figure] };
-    const fake = renderPool([a as StudioExamQuestionOut], {
-      "PUT /api/studio/drafts/d-1/exam/a": savedWith([a as StudioExamQuestionOut]),
+    const fake = renderPool([a as ExamQuestion], {
+      "PUT /api/studio/drafts/d-1/exam/a": savedWith([a as ExamQuestion]),
     });
     const caption = await screen.findByLabelText("Stem block 2 caption");
     await userEvent.clear(caption);
@@ -265,7 +265,7 @@ describe("an exam question answered by a figure (M6.6b spec, M6FA.7)", () => {
     );
     await leave();
     const body = await bodyOf(fake, "PUT");
-    expect(body.question.kind).toBe("figure");
+    expect(body.question.answer.kind).toBe("figure");
     expect(body.question.stem.at(-1)).toEqual({
       kind: "figure",
       file: "error-bubble",

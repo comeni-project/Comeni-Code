@@ -53,16 +53,16 @@ def build_messages(
         "reply_schema": DraftAnswer.model_json_schema(),
     }
     if prompt_id == "draft-block@1":
-        from code_api.studio.edit_inputs import ExamQuestionIn, TryQuestionIn
+        from code_schema import ExamQuestion, TryQuestion
 
         schema: type[Any] = (
             Block.KINDS[current["kind"]]
             if target.startswith("block/")
-            else TryQuestionIn
+            else TryQuestion
             if target.startswith("try/")
-            else ExamQuestionIn
+            else ExamQuestion
         )
-        if current.get("variants"):
+        if current.get("answer", {}).get("kind") == "varied":
             context["varies"] = VARIES
         context["item_schema"] = (
             {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}

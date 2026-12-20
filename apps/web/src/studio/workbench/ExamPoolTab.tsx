@@ -2,17 +2,18 @@
 // editor, and its preview and checks. The tab brings its own side panel.
 
 import { useCallback, useRef, useState } from "react";
-import type { DraftNodeOut, ExamQuestionIn } from "../../api/schema";
+import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
+import { asks } from "../../node/grading";
 import { ExamEditor } from "./ExamEditor";
 import { ExamSidePanel } from "./ExamSidePanel";
-import { examIn, newExamQuestion } from "./exam";
+import { newExamQuestion } from "./exam";
 import { RequestNote } from "./Requests";
 import { useAfterSaves } from "./useDraftEdit";
 
 /** The question open in the editor: one the draft holds, or a new one not saved yet; null (or an
  * id the pool no longer holds) opens the first. */
-export type Selected = { id: string } | { fresh: ExamQuestionIn } | null;
+export type Selected = { id: string } | { fresh: ExamQuestion } | null;
 
 const NOTE = `A node needs at least ${LIMITS.examQuestions} approved questions to be included in tests. No hints in exam questions.`;
 
@@ -30,9 +31,9 @@ export function ExamPoolTab({
   const after = useAfterSaves(draftId);
   const [selected, setSelected] = useState<Selected>(null);
   // What the editor holds now, for the preview: unsaved changes included (M4P.7).
-  const [shown, setShown] = useState<{ question: ExamQuestionIn; changed: boolean } | null>(null);
+  const [shown, setShown] = useState<{ question: ExamQuestion; changed: boolean } | null>(null);
   const report = useCallback(
-    (question: ExamQuestionIn, changed: boolean) => setShown({ question, changed }),
+    (question: ExamQuestion, changed: boolean) => setShown({ question, changed }),
     [],
   );
   // A choice waits for the editor's save to land, and stays put if it is refused (#255).
@@ -43,13 +44,13 @@ export function ExamPoolTab({
     flush.current?.();
     after((draft) => setSelected(next(draft.node ?? node)));
   };
-  const approved = node.exam.filter((q) => q.state === "approved").length;
+  const approved = node.approved?.length ?? 0;
   const fresh = selected !== null && "fresh" in selected ? selected.fresh : null;
   const chosen = selected !== null && "id" in selected ? selected.id : null;
   const open =
     fresh === null ? (node.exam.find((q) => q.id === chosen) ?? node.exam[0] ?? null) : null;
   const openId = open?.id ?? null;
-  const editing = fresh ?? (open === null ? null : examIn(open));
+  const editing = fresh ?? open;
   const live =
     shown !== null && editing !== null && shown.question.id === editing.id ? shown : null;
   const number =
@@ -80,8 +81,8 @@ export function ExamPoolTab({
             <Row
               n={at + 1}
               title={q.title || q.id}
-              kind={q.kind}
-              state={q.state}
+              kind={asks(q.answer)}
+              state={node.approved?.includes(q.id) ? "approved" : "draft"}
               on={openId === q.id}
               onClick={() => choose(() => ({ id: q.id }))}
             />
@@ -92,7 +93,7 @@ export function ExamPoolTab({
           <Row
             n={node.exam.length + 1}
             title={fresh.title || "New question"}
-            kind={fresh.kind}
+            kind={asks(fresh.answer)}
             state="new"
             on
             onClick={() => {}}
@@ -105,7 +106,7 @@ export function ExamPoolTab({
           <ExamEditor
             key={fresh !== null ? `fresh:${fresh.id}` : open?.id}
             draftId={draftId}
-            initial={editing as ExamQuestionIn}
+            initial={editing as ExamQuestion}
             fresh={fresh !== null}
             number={number}
             editable={editable}

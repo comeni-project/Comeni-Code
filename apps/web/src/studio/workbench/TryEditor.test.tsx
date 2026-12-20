@@ -16,18 +16,14 @@ const WITH_TRY: DraftNodeOut = {
   questions: [
     {
       id: "k-mers-q1",
-      kind: "choice",
+      answer: {
+        kind: "choice",
+        options: [
+          { text: "96", right: true, misconception: "", plain: false },
+          { text: "100", right: false, misconception: "", plain: false },
+        ],
+      },
       ask: "How many 5-mers does a 100-base read contain?",
-      options: [
-        { text: "96", right: true, misconception: "", plain: false },
-        { text: "100", right: false, misconception: "", plain: false },
-      ],
-      answer: null,
-      unit: "",
-      tolerance: null,
-      accept: [],
-      exact: false,
-      steps: null,
       hints: ["A window needs five bases."],
       rationale: "One window starts at each of the first 96 bases.",
     },
@@ -59,7 +55,11 @@ describe("TryEditor", () => {
     const body = await sent(fake);
     expect(body.block).toEqual({ kind: "try", question: "k-mers-q1" });
     expect(body.question.ask).toBe("How many 5-mers does a 100-base read contain? Count them.");
-    expect(body.question.options[1]).toEqual({ text: "100", right: false, misconception: "" });
+    expect(body.question.answer.options[1]).toMatchObject({
+      text: "100",
+      right: false,
+      misconception: "",
+    });
   });
 
   it("offers no misconception on a try option: those belong to the exam pool (#257)", async () => {
@@ -84,7 +84,10 @@ describe("TryEditor", () => {
     expect(body.at).toBe(0);
     expect(body.block).toEqual({ kind: "try", question: "k-mers-q2" });
     expect(body.question.id).toBe("k-mers-q2");
-    expect(body.question.options.map((o: { right: boolean }) => o.right)).toEqual([false, true]);
+    expect(body.question.answer.options.map((o: { right: boolean }) => o.right)).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it("adds and removes options", async () => {
@@ -125,11 +128,7 @@ describe("TryEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     const body = await sent(fake);
     expect(body.question).toMatchObject({
-      kind: "number",
-      answer: 96,
-      unit: "k-mers",
-      tolerance: 0,
-      options: null,
+      answer: { kind: "number", value: 96, unit: "k-mers", tolerance: 0 },
     });
   });
 
@@ -150,15 +149,8 @@ describe("TryEditor", () => {
       questions: [
         {
           id: "k-mers-q1",
-          kind: "order",
+          answer: { kind: "order", steps: ["Cut", "Build", "Walk"] },
           ask: "Put the steps in order.",
-          options: null,
-          answer: null,
-          unit: "",
-          tolerance: null,
-          accept: [],
-          exact: false,
-          steps: ["Cut", "Build", "Walk"],
           hints: [],
           rationale: "Each needs the one before.",
         },
@@ -175,7 +167,7 @@ describe("TryEditor", () => {
     expect(screen.getByLabelText("Step 2")).toHaveValue("Build");
     await userEvent.type(screen.getByLabelText("Step 3"), " the path");
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect((await sent(fake)).question.steps).toEqual(["Cut", "Build", "Walk the path"]);
+    expect((await sent(fake)).question.answer.steps).toEqual(["Cut", "Build", "Walk the path"]);
   });
 });
 
@@ -214,7 +206,6 @@ describe("a try answered by a figure (M6.6b spec, M6FA.7)", () => {
     await userEvent.click(screen.getByRole("heading", { level: 1 }));
     const body = await sent(fake);
     expect(body.question.figure).toBe("trace-path");
-    expect(body.question.kind).toBe("figure");
-    expect(body.question.options).toBeNull();
+    expect(body.question.answer).toEqual({ kind: "figure", figure: "trace-path" });
   });
 });

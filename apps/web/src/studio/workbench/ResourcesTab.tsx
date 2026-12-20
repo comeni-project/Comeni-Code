@@ -4,7 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { refusalOf } from "../../api/refusal";
-import type { DraftNodeOut, Level, ResourceIn, StudioResourceOut } from "../../api/schema";
+import type { DraftNodeOut, Level, Resource } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { DraftAI } from "../drafting/DraftAI";
 import { Origin } from "../drafting/Origin";
@@ -15,7 +15,7 @@ import { RequestNote } from "./Requests";
 import { ResourceCard, titleOf } from "./ResourceCard";
 import { reloadDraft, useAfterSaves, useDraftEdit } from "./useDraftEdit";
 
-const toIn = (r: StudioResourceOut): ResourceIn => ({ ...r, level: r.level as Level });
+const toIn = (r: Resource): Resource => ({ ...r, level: r.level as Level });
 
 export function ResourcesTab({
   draftId,

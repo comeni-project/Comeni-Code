@@ -1,12 +1,11 @@
 """A node's problem in the index (M6.7 spec, M6PR.6): stored with its computed sample, read back
-whole by the snapshot. The learner's page is test_learner_problem.py's. Needs Compose's Postgres."""
+whole by the live index. The learner's page is test_learner_problem.py's. Needs Postgres."""
 
 import pytest
 from places import SALMON
 
+from code_api.content import live
 from code_api.content.index import rebuild_index
-from code_api.content.models import NodeProblem
-from code_api.content.snapshot import node_from_index
 from code_schema import read_content
 
 pytestmark = pytest.mark.django_db
@@ -14,18 +13,23 @@ pytestmark = pytest.mark.django_db
 
 def test_a_rebuild_stores_the_problem_and_its_sample() -> None:
     rebuild_index(SALMON)
-    row = NodeProblem.objects.get(node_id="de-bruijn-graphs")
+    node = live.node("de-bruijn-graphs")
+    assert node is not None and node.problem is not None
     folder = SALMON / "algorithms" / "de-bruijn-graphs"
-    assert row.text == (folder / "problem.yaml").read_text()
-    assert (row.title, row.rung, row.kit) == ("Construct a de Bruijn graph", 3, "de-bruijn-edges")
-    assert row.sample_dataset.startswith("3\n")
-    assert "->" in row.sample_output
-    assert NodeProblem.objects.count() == 1
+    assert node.problem.text == (folder / "problem.yaml").read_text()
+    assert (node.problem.title, node.problem.rung, node.problem.kit) == (
+        "Construct a de Bruijn graph",
+        3,
+        "de-bruijn-edges",
+    )
+    assert node.problem.sample.dataset.text.startswith("3\n")
+    assert "->" in node.problem.sample.answer
+    assert sum(n.problem is not None for n in live.current().nodes.values()) == 1
 
 
-def test_the_snapshot_gives_the_problem_back() -> None:
+def test_the_index_gives_the_problem_back() -> None:
     rebuild_index(SALMON)
-    node = node_from_index("de-bruijn-graphs")
+    node = live.node("de-bruijn-graphs")
     assert node is not None
     assert node.problem == read_content(SALMON).nodes["de-bruijn-graphs"].problem
 
@@ -42,16 +46,14 @@ def test_a_problem_a_tightened_kit_refuses_still_reads_back(
     from code_schema import problem_file
 
     rebuild_index(SALMON)
+    sample = read_content(SALMON).nodes["de-bruijn-graphs"].problem.sample  # type: ignore[union-attr]
     kit = registry.KITS["de-bruijn-edges"]
     monkeypatch.setitem(registry.KITS, kit.name, replace(kit, max_bytes=10))
     monkeypatch.setattr(problem_file, "_RUNS", {})
-    node = node_from_index("de-bruijn-graphs")
+    node = live.node("de-bruijn-graphs")
     assert node is not None and node.problem is not None
     assert (
         node.problem.text
         == (SALMON / "algorithms" / "de-bruijn-graphs" / "problem.yaml").read_text()
     )
-    assert (
-        node.problem.sample.dataset.text
-        == NodeProblem.objects.get(node_id="de-bruijn-graphs").sample_dataset
-    )
+    assert node.problem.sample == sample

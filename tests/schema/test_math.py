@@ -99,6 +99,6 @@ def test_formulas_inside_code_are_never_checked() -> None:
 def test_a_formulas_problem_is_not_unfaithful_writing() -> None:
     # The save refuses it by its code; the writer only guards how blocks are written.
     from code_schema.blocks import MathBlock
-    from code_schema.edits import write_faithfully
+    from code_schema.edits import faithful
 
-    assert write_faithfully([MathBlock("\\href{x}{y}\n")]) == ":::{math}\n\\href{x}{y}\n:::\n"
+    assert faithful([MathBlock("\\href{x}{y}\n")]) == (MathBlock("\\href{x}{y}\n"),)

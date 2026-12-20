@@ -1,9 +1,9 @@
-// One resource, open (the WorkbenchResources board, M4K.3): every field ResourceIn has, a video's
+// One resource, open (the WorkbenchResources board, M4K.3): every field Resource has, a video's
 // id only for a video. Leaving a changed card sends the whole list with it in place.
 
 import { useId, useState } from "react";
 import { refusalOf } from "../../api/refusal";
-import type { Level, ResourceIn } from "../../api/schema";
+import type { Level, Resource } from "../../api/schema";
 import { DISPLAYS, LEVELS, RESOURCE_KINDS } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { shownLevel } from "../../start/format";
@@ -14,7 +14,7 @@ import { RefusalNotice } from "./RefusalNotice";
 import { useDraftEdit } from "./useDraftEdit";
 import { useLeaveWarning } from "./useLeaveWarning";
 
-export const BLANK: ResourceIn = {
+export const BLANK: Resource = {
   kind: "video",
   provider: "",
   url: "",
@@ -27,26 +27,26 @@ export const BLANK: ResourceIn = {
 };
 
 /** How a resource is named in its card: "Video · khan-academy". */
-export const titleOf = (r: ResourceIn) =>
+export const titleOf = (r: Resource) =>
   `${r.kind.charAt(0).toUpperCase()}${r.kind.slice(1)} · ${r.provider}`;
 
-const blank = (r: ResourceIn) =>
+const blank = (r: Resource) =>
   [r.provider, r.url, r.covers, r.licence].every((v) => v.trim() === "");
 
 export function ResourceCard(props: {
   draftId: string;
-  list: ResourceIn[];
+  list: Resource[];
   at: number | null;
   onClose: () => void;
   onRemove?: (() => void) | undefined;
   onReload: () => void;
 }) {
   const { draftId, list, at, onClose, onRemove, onReload } = props;
-  const initial = at === null ? BLANK : (list[at] as ResourceIn);
+  const initial = at === null ? BLANK : (list[at] as Resource);
   const [r, setR] = useState(initial);
   const edit = useDraftEdit(draftId);
   useLeaveWarning(JSON.stringify(r) !== JSON.stringify(initial));
-  const put = <K extends keyof ResourceIn>(key: K, value: ResourceIn[K]) =>
+  const put = <K extends keyof Resource>(key: K, value: Resource[K]) =>
     setR({ ...r, [key]: value });
   const leave = () => {
     if (edit.isPending) return;

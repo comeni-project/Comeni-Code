@@ -6,13 +6,14 @@
 
 import { useState } from "react";
 import { Link } from "react-router";
-import type { NodeOut, ResourceOut, StopOut } from "../api/schema";
+import type { NodeOut, Resource, StopOut } from "../api/schema";
 import { useEvidence } from "../learner/useEvidence";
 import { withRoute } from "../url";
 import { Body } from "./Body";
 import { splitReading } from "./body";
 import { playerSrc } from "./embed";
 import { Known } from "./Known";
+import { providerName } from "./LearnIt";
 import { imageUrl } from "./Picture";
 import { LevelTag } from "./tags";
 
@@ -28,9 +29,9 @@ function minutesOf(part: string): number | null {
   return Math.max(1, Math.round((to - from) / 60));
 }
 
-function Watch({ resource, src }: { resource: ResourceOut; src: string }) {
+function Watch({ resource, src, provider }: { resource: Resource; src: string; provider: string }) {
   const [watching, setWatching] = useState(false);
-  const long = minutesOf(resource.part);
+  const long = minutesOf(resource.part ?? "");
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-surface px-[18px] py-3.5">
@@ -61,7 +62,7 @@ function Watch({ resource, src }: { resource: ResourceOut; src: string }) {
       {watching ? (
         <div className="aspect-video overflow-hidden rounded-[16px] border border-border bg-ink">
           <iframe
-            title={`${resource.provider.name}: ${resource.covers}`}
+            title={`${provider}: ${resource.covers}`}
             src={src}
             loading="lazy"
             allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
@@ -119,9 +120,9 @@ export function FirstSteps({
   const { blocks, reading } = splitReading(node.blocks);
   const { append } = useEvidence();
   const video = node.resources.find(
-    (resource) => resource.display === "embed" && resource.video !== null,
+    (resource) => resource.display === "embed" && Boolean(resource.video),
   );
-  const src = video?.video ? playerSrc(video.video, video.part) : null;
+  const src = video?.video ? playerSrc(video.video, video.part ?? "") : null;
   const linked = node.resources.filter((resource) => resource !== video);
 
   return (
@@ -138,7 +139,9 @@ export function FirstSteps({
           <p className="text-[21px] leading-[1.6] text-ink">{node.claim}</p>
         </div>
 
-        {video !== undefined && src !== null ? <Watch resource={video} src={src} /> : null}
+        {video !== undefined && src !== null ? (
+          <Watch resource={video} src={src} provider={providerName(node.providers, video)} />
+        ) : null}
 
         <Body
           blocks={blocks}
@@ -172,8 +175,8 @@ export function FirstSteps({
                 rel="noopener noreferrer"
                 className="text-sel hover:text-ink"
               >
-                {resource.provider.name}
-                {resource.part === "" ? "" : ` · ${resource.part}`} · {resource.licence}
+                {providerName(node.providers, resource)}
+                {resource.part ? ` · ${resource.part}` : ""} · {resource.licence}
               </a>
             ))}
             {reading.trim() === "" ? null : (

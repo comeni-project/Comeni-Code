@@ -11,6 +11,7 @@ from django.test import Client
 from places import SALMON
 from pytest_django import DjangoAssertNumQueries
 
+from code_api.content import live
 from code_api.content.index import rebuild_index
 
 pytestmark = pytest.mark.django_db
@@ -38,26 +39,27 @@ def test_a_pool_comes_back_in_file_order_with_its_answers(client: Client, index:
         "tpm-unit-name",
     ]
     by_id = {question["id"]: question for question in questions}
-    assert by_id["tpm-sums-to"]["answer"] == 1000000
+    assert by_id["tpm-sums-to"]["answer"]["value"] == 1000000
     assert by_id["tpm-sums-to"]["stem"][0]["kind"] == "text"
-    assert by_id["tpm-of-a"]["unit"] == "TPM"
-    assert by_id["tpm-of-a"]["tolerance"] == 1
-    assert by_id["tpm-unit-name"]["accept"] == ["transcripts per million mapped"]
-    assert len(by_id["tpm-steps"]["steps"]) == 4
+    assert by_id["tpm-of-a"]["answer"]["unit"] == "TPM"
+    assert by_id["tpm-of-a"]["answer"]["tolerance"] == 1
+    assert by_id["tpm-unit-name"]["answer"]["accept"] == ["transcripts per million mapped"]
+    assert len(by_id["tpm-steps"]["answer"]["steps"]) == 4
 
 
 def test_a_question_takes_its_nodes_level_unless_it_names_one(client: Client, index: None) -> None:
-    levels = {q["id"]: q["level"] for q in pool(client, "tpm")["questions"]}
+    body = pool(client, "tpm")
+    levels = {q["id"]: q["level"] or body["level"] for q in body["questions"]}
     assert levels["tpm-sums-to"] == "introductory"
     assert levels["tpm-or-count"] == "foundations"
 
 
 def test_a_wrong_option_names_its_misconception(client: Client, index: None) -> None:
     (question,) = [q for q in pool(client, "tpm")["questions"] if q["id"] == "tpm-or-count"]
-    assert [option["misconception"] for option in question["options"]] == [
-        None,
+    assert [option["misconception"] for option in question["answer"]["options"]] == [
+        "",
         "TPM is not a count of reads",
-        None,
+        "",
     ]
 
 
@@ -77,7 +79,12 @@ def test_the_pool_holds_the_figures_its_stems_and_options_place(
 
 
 def test_a_node_with_no_pool_answers_empty_lists(client: Client, index: None) -> None:
-    assert pool(client, "splicing") == {"questions": [], "figures": [], "images": []}
+    assert pool(client, "splicing") == {
+        "questions": [],
+        "level": "foundations",
+        "figures": [],
+        "images": [],
+    }
 
 
 def test_an_unknown_node_is_404_ca0002(client: Client, index: None) -> None:
@@ -90,10 +97,11 @@ def test_before_any_build_it_is_503(client: Client) -> None:
     assert client.get("/api/nodes/tpm/exam").status_code == 503
 
 
-def test_a_pool_costs_four_queries(
+def test_a_pool_costs_one_query(
     client: Client, index: None, django_assert_num_queries: DjangoAssertNumQueries
 ) -> None:
-    with django_assert_num_queries(4):
+    live.current()  # read once per build; a request then asks only its id
+    with django_assert_num_queries(1):
         pool(client, "tpm")
 
 
@@ -118,12 +126,12 @@ def test_a_drawn_question_reads_as_a_written_one(client: Client, index: None) ->
     body = seeded(client, "18446744073709551615")
     by_id = {question["id"]: question for question in body["questions"]}
     count = by_id["kmers-of-a-read"]
-    assert count["kind"] == "number"
-    assert count["rationale"].endswith(f"= {count['answer']:.0f}.")
+    assert count["answer"]["kind"] == "number"
+    assert count["rationale"].endswith(f"= {count['answer']['value']:.0f}.")
     graphs = by_id["which-graph"]
-    assert sum(option["right"] for option in graphs["options"]) == 1
+    assert sum(option["right"] for option in graphs["answer"]["options"]) == 1
     drawn = {figure["stem"]: figure for figure in body["figures"]}
-    for option in graphs["options"]:
+    for option in graphs["answer"]["options"]:
         figure = drawn[option["figure"]]
         assert figure["derived"]["edges"] and figure["alt"]
     assert "{{" not in str(body)
@@ -185,7 +193,8 @@ def test_a_test_asks_for_fifteen_topics_at_most(client: Client, index: None) -> 
 def test_many_pools_cost_what_one_does(
     client: Client, index: None, django_assert_num_queries: DjangoAssertNumQueries
 ) -> None:
-    with django_assert_num_queries(4):
+    live.current()  # read once per build; a request then asks only its id
+    with django_assert_num_queries(1):
         pools(client, "tpm")
-    with django_assert_num_queries(4):
+    with django_assert_num_queries(1):
         pools(client, "tpm", "k-mers", "probability", "likelihood", "de-bruijn-graphs")

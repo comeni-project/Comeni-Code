@@ -252,7 +252,7 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
         draft,
         based_on=1,
         edit=lambda n: set_resources(
-            replace(n, body=tpm.body, exam=tpm.exam, figures=tpm.figures), [reading]
+            replace(n, blocks=tpm.blocks, exam=tpm.exam, figures=tpm.figures), [reading]
         ),
         by=ada,
         change="write it",

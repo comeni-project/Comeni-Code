@@ -1,83 +1,63 @@
 import { describe, expect, it } from "vitest";
-import type { ExamQuestionOut, FigureOut } from "../api/schema";
+import type { ExamQuestion } from "../api/schema";
 import { type Event, entryOf } from "../learner/log";
 import { grade, pick, testAsk } from "./grade";
 
-const base: ExamQuestionOut = {
-  id: "q",
-  kind: "choice",
-  title: "",
-  claim: "",
-  stem: [{ kind: "text", markdown: "Which?\n" }],
-  options: null,
-  answer: null,
-  unit: null,
-  tolerance: null,
-  accept: [],
-  exact: false,
-  steps: null,
-  level: "foundations",
-  rationale: "",
-};
-const option = (text: string, right = false, misconception: string | null = null) => ({
+const option = (text: string, right = false, misconception = "") => ({
   text,
   right,
   misconception,
   figure: null,
 });
-const choice: ExamQuestionOut = {
-  ...base,
+const asking = (answer: ExamQuestion["answer"]): ExamQuestion => ({
+  id: "q",
+  title: "",
+  claim: "",
+  stem: [{ kind: "text", markdown: "Which?\n" }],
+  answer,
+  level: "foundations",
+  rationale: "",
+});
+const choice = asking({
+  kind: "choice",
   options: [option("A share", true), option("A count", false, "Not a count"), option("A length")],
-};
+});
 
 describe("grade", () => {
   it("reads a choice by its option's place, and names the misconception", () => {
-    expect(grade(choice, 0, [])).toEqual({ right: true, misconception: null });
-    expect(grade(choice, 1, [])).toEqual({ right: false, misconception: "Not a count" });
-    expect(grade(choice, 2, [])).toEqual({ right: false, misconception: null });
+    expect(grade(choice, 0)).toEqual({ right: true, misconception: null });
+    expect(grade(choice, 1)).toEqual({ right: false, misconception: "Not a count" });
+    expect(grade(choice, 2)).toEqual({ right: false, misconception: null });
   });
 
   it("tells two options with the same words apart by place", () => {
-    const twice = { ...choice, options: [option("Same"), option("Same", true)] };
-    expect(grade(twice, 0, []).right).toBe(false);
-    expect(grade(twice, 1, []).right).toBe(true);
+    const twice = asking({ kind: "choice", options: [option("Same"), option("Same", true)] });
+    expect(grade(twice, 0).right).toBe(false);
+    expect(grade(twice, 1).right).toBe(true);
   });
 
   it("takes a number within its tolerance", () => {
-    const number = { ...base, kind: "number" as const, answer: 0.25, tolerance: 0.001 };
-    expect(grade(number, 0.2505, []).right).toBe(true);
-    expect(grade(number, 0.26, []).right).toBe(false);
+    const number = asking({ kind: "number", value: 0.25, tolerance: 0.001 });
+    expect(grade(number, 0.2505).right).toBe(true);
+    expect(grade(number, 0.26).right).toBe(false);
   });
 
   it("takes a sequence in an accepted form", () => {
-    const sequence = { ...base, kind: "sequence" as const, answer: "U", accept: ["uracil"] };
-    expect(grade(sequence, "Uracil", []).right).toBe(true);
-    expect(grade(sequence, "T", []).right).toBe(false);
+    const sequence = asking({ kind: "sequence", value: "U", accept: ["uracil"] });
+    expect(grade(sequence, "Uracil").right).toBe(true);
+    expect(grade(sequence, "T").right).toBe(false);
   });
 
   it("wants an order wholly right", () => {
-    const order = { ...base, kind: "order" as const, steps: ["a", "b", "c"] };
-    expect(grade(order, ["a", "b", "c"], []).right).toBe(true);
-    expect(grade(order, ["b", "a", "c"], []).right).toBe(false);
+    const order = asking({ kind: "order", steps: ["a", "b", "c"] });
+    expect(grade(order, ["a", "b", "c"]).right).toBe(true);
+    expect(grade(order, ["b", "a", "c"]).right).toBe(false);
   });
 
-  it("grades a figure question by the figure its stem places", () => {
-    const traced = {
-      ...base,
-      kind: "figure" as const,
-      stem: [...base.stem, { kind: "figure" as const, file: "path", caption: "" }],
-    };
-    const figure = {
-      stem: "path",
-      component: "kmer-graph",
-      alt: "",
-      data: {},
-      derived: { answer: { accept: [["AC", "CG"]] } },
-      source: null,
-      interact: { task: "trace" },
-    } as FigureOut;
-    expect(grade(traced, ["AC", "CG"], [figure]).right).toBe(true);
-    expect(grade(traced, ["CG"], [figure]).right).toBe(false);
+  it("grades a figure question by the selections its figure computes", () => {
+    const traced = asking({ kind: "figure", figure: "path", accept: [["AC", "CG"]] });
+    expect(grade(traced, ["AC", "CG"]).right).toBe(true);
+    expect(grade(traced, ["CG"]).right).toBe(false);
   });
 });
 

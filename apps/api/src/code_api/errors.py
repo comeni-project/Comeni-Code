@@ -10,6 +10,7 @@ from typing import ClassVar
 
 from django.http import HttpRequest, HttpResponse
 from ninja import NinjaAPI, Schema
+from ninja.errors import ValidationError
 
 from code_schema import Problem
 
@@ -85,6 +86,18 @@ def sentence(said: object) -> str:
     return f"{text[:1].upper()}{text[1:]}."
 
 
+class Unreadable(DomainError):
+    """A request's body that is not what the route takes, named by its first wrong field."""
+
+    code, status = "CA0013", 422
+
+    @staticmethod
+    def of(error: ValidationError) -> Unreadable:
+        first = error.errors[0] if error.errors else {}
+        where = ".".join(str(part) for part in first.get("loc", ())[2:]) or "the body"
+        return Unreadable(f"{where}: {first.get('msg', 'not what this route takes')}.")
+
+
 def install_refusals(api: NinjaAPI) -> None:
     """Every `DomainError` raised under `api`, as its status and its body, empty lists left out."""
 
@@ -93,4 +106,11 @@ def install_refusals(api: NinjaAPI) -> None:
         body = error.body().model_dump(mode="json", exclude_defaults=True)
         return api.create_response(request, body, status=error.status)
 
+    def unreadable(
+        request: HttpRequest, error: ValidationError | type[ValidationError]
+    ) -> HttpResponse:
+        assert isinstance(error, ValidationError)  # Ninja types a handler for either
+        return refuse(request, Unreadable.of(error))
+
     api.add_exception_handler(DomainError, refuse)
+    api.add_exception_handler(ValidationError, unreadable)

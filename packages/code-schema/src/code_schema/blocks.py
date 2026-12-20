@@ -9,8 +9,10 @@ stored, sent by the API and edited: a block's fields are its JSON.
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
+from functools import reduce
+from operator import or_
 from re import compile as pattern
-from typing import Any, ClassVar, Literal, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self
 
 from code_schema.fields import Wrong
 from code_schema.math import inline_formulas
@@ -378,3 +380,11 @@ class ProblemBlock(Block):
     @property
     def label(self) -> str:
         return "Problem"
+
+
+# The kinds as one type, for a schema that says which there are: read from the classes, so a new one
+# needs nothing here. To a type checker it is a `Block`.
+if TYPE_CHECKING:
+    AnyBlock = Block
+else:
+    AnyBlock = reduce(or_, Block.KINDS.values())

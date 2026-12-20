@@ -5,7 +5,7 @@
 // needs between lines shortest, leave the stop they branch from at 45°, run level, and turn in
 // to meet at the goal. Pure: the same route gives the same geometry, and the tests read it.
 
-import type { RegionOut, RouteOut } from "../api/schema";
+import type { Region, RouteOut } from "../api/schema";
 
 export const COLUMN = 230; // x between depths, at the least: a gap widens to fit its climbs
 export const LANE = 100; // y between neighbouring lines
@@ -102,7 +102,7 @@ export interface Placed extends Point {
 }
 
 export interface Line {
-  region: RegionOut;
+  region: Region;
   /** 0 is the goal's line; negative lanes are above it, positive below. */
   lane: number;
   stops: string[];
@@ -247,7 +247,7 @@ export function layout(route: RouteOut): Layout {
   const column = (id: string) => depth.get(id) ?? 0;
   const regionOf = new Map(route.stops.map((stop) => [stop.id, stop.region.id]));
 
-  const regions: RegionOut[] = [];
+  const regions: Region[] = [];
   for (const stop of route.stops) {
     if (!regions.some((region) => region.id === stop.region.id)) regions.push(stop.region);
   }

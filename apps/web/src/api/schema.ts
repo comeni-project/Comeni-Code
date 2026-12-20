@@ -41,6 +41,7 @@ export interface ApiSchemas {
   CalloutKind: CalloutKind;
   CheckOut: CheckOut;
   ChecklistOut: ChecklistOut;
+  ChoiceAnswer: ChoiceAnswer;
   CommonsIn: CommonsIn;
   ConnectIn: ConnectIn;
   ConnectionChangeIn: ConnectionChangeIn;
@@ -63,18 +64,17 @@ export interface ApiSchemas {
   EventOut: EventOut;
   EvidenceRefusedOut: EvidenceRefusedOut;
   ExamIn: ExamIn;
-  ExamOptionOut: ExamOptionOut;
   ExamPoolOut: ExamPoolOut;
-  ExamQuestionIn: ExamQuestionIn;
-  ExamQuestionOut: ExamQuestionOut;
+  ExamQuestion: ExamQuestion;
   ExampleBlock: ExampleBlock;
   ExploreOut: ExploreOut;
   ExploreTopicOut: ExploreTopicOut;
   FieldsIn: FieldsIn;
+  FigureAnswer: FigureAnswer;
   FigureAssociationIn: FigureAssociationIn;
   FigureBlock: FigureBlock;
   FigureOut: FigureOut;
-  FigureSourceOut: FigureSourceOut;
+  FigureSource: FigureSource;
   FigureTextIn: FigureTextIn;
   FileChangeOut: FileChangeOut;
   FilesOut: FilesOut;
@@ -82,8 +82,8 @@ export interface ApiSchemas {
   GoalSuggestIn: GoalSuggestIn;
   HealthOut: HealthOut;
   ImageBlock: ImageBlock;
+  ImageRecord: ImageRecord;
   ImageRecordIn: ImageRecordIn;
-  ImageRecordOut: ImageRecordOut;
   IndexOut: IndexOut;
   InsertBlockIn: InsertBlockIn;
   InviteIn: InviteIn;
@@ -98,9 +98,8 @@ export interface ApiSchemas {
   LandingState: LandingState;
   LearnerProblemOut: LearnerProblemOut;
   Level: Level;
-  LinkIn: LinkIn;
+  Link: Link;
   LinkKind: LinkKind;
-  LinkOut: LinkOut;
   LinkTargetOut: LinkTargetOut;
   LinksIn: LinksIn;
   MappedMistakeOut: MappedMistakeOut;
@@ -115,9 +114,10 @@ export interface ApiSchemas {
   NewNodeIn: NewNodeIn;
   NodeOut: NodeOut;
   NodeProblemOut: NodeProblemOut;
+  NumberAnswer: NumberAnswer;
   OpenIn: OpenIn;
-  OptionIn: OptionIn;
-  OptionOut: OptionOut;
+  Option: Option;
+  OrderAnswer: OrderAnswer;
   PageOut: PageOut;
   PartScore: PartScore;
   PendingInviteOut: PendingInviteOut;
@@ -131,13 +131,12 @@ export interface ApiSchemas {
   PublishTrackIn: PublishTrackIn;
   QuestionChecksOut: QuestionChecksOut;
   QuestionKitOut: QuestionKitOut;
-  QuestionOut: QuestionOut;
   QueueKeyOut: QueueKeyOut;
   QueuedDraftOut: QueuedDraftOut;
   ReadyDraftOut: ReadyDraftOut;
   ReceiptOut: ReceiptOut;
+  Region: Region;
   RegionChoiceOut: RegionChoiceOut;
-  RegionOut: RegionOut;
   RegionTargetIn: RegionTargetIn;
   RenameIn: RenameIn;
   RequestFacetsOut: RequestFacetsOut;
@@ -145,9 +144,8 @@ export interface ApiSchemas {
   RequestOut: RequestOut;
   RequestRegionIn: RequestRegionIn;
   RequestsOut: RequestsOut;
-  ResourceIn: ResourceIn;
+  Resource: Resource;
   ResourceKind: ResourceKind;
-  ResourceOut: ResourceOut;
   ResourcesIn: ResourcesIn;
   ResultOut: ResultOut;
   ReviewContentOut: ReviewContentOut;
@@ -166,6 +164,7 @@ export interface ApiSchemas {
   SearchOut: SearchOut;
   SendBackIn: SendBackIn;
   SendSkeletonIn: SendSkeletonIn;
+  SequenceAnswer: SequenceAnswer;
   SequenceBlock: SequenceBlock;
   SideCardOut: SideCardOut;
   SignInOut: SignInOut;
@@ -184,11 +183,7 @@ export interface ApiSchemas {
   StoredOut: StoredOut;
   StubMapping: StubMapping;
   StubProposal: StubProposal;
-  StudioExamQuestionOut: StudioExamQuestionOut;
   StudioFigureOut: StudioFigureOut;
-  StudioOptionOut: StudioOptionOut;
-  StudioQuestionOut: StudioQuestionOut;
-  StudioResourceOut: StudioResourceOut;
   SubmitIn: SubmitIn;
   TeamMemberOut: TeamMemberOut;
   TextBlock: TextBlock;
@@ -196,11 +191,10 @@ export interface ApiSchemas {
   TextDecisionIn: TextDecisionIn;
   TopicPoolOut: TopicPoolOut;
   TryBlock: TryBlock;
-  TryQuestionIn: TryQuestionIn;
+  TryQuestion: TryQuestion;
   UpdateBlockIn: UpdateBlockIn;
   UsageOut: UsageOut;
-  VariantsIn: VariantsIn;
-  VariantsOut: VariantsOut;
+  Varied: Varied;
   VerdictIn: VerdictIn;
   VerdictsIn: VerdictsIn;
   VerifyOut: VerifyOut;
@@ -328,6 +322,7 @@ export interface MemberOut {
   role: string;
 }
 export interface DraftNodeOut {
+  approved?: string[];
   blocks: (
     | TextBlock
     | TryBlock
@@ -340,21 +335,21 @@ export interface DraftNodeOut {
     | ProblemBlock
   )[];
   claim: string;
-  exam: StudioExamQuestionOut[];
+  exam: ExamQuestion[];
   figures?: StudioFigureOut[];
-  goes_deeper: LinkOut[];
-  images?: ImageRecordOut[];
+  goes_deeper: Link[];
+  images?: ImageRecord[];
   level: Level;
   minutes: number;
-  needs: LinkOut[];
+  needs: Link[];
   problem?: NodeProblemOut | null;
   provenance?: {
     [k: string]: unknown;
   } | null;
-  questions: StudioQuestionOut[];
+  questions: TryQuestion[];
   region: string;
-  related: LinkOut[];
-  resources: StudioResourceOut[];
+  related: Link[];
+  resources: Resource[];
   title: string;
 }
 /**
@@ -425,20 +420,14 @@ export interface ProblemBlock {
   kind: "problem";
 }
 /**
- * An exam question as the builder edits it (M4Q.5): its stem as blocks and as the text the
- * file holds, and whether the live index holds it unchanged.
+ * A question asked in a self-test (T7.1). `level` is None when it is the node's own.
  */
-export interface StudioExamQuestionOut {
-  accept: string[];
-  answer: number | string | null;
-  claim: string;
-  exact: boolean;
+export interface ExamQuestion {
+  answer: ChoiceAnswer | NumberAnswer | SequenceAnswer | OrderAnswer | FigureAnswer | Varied;
+  claim?: string;
   id: string;
-  kind: AnswerKind;
-  level: Level | null;
-  options: StudioOptionOut[] | null;
+  level?: Level | null;
   rationale: string;
-  state: "approved" | "draft";
   stem: (
     | TextBlock
     | TryBlock
@@ -450,24 +439,64 @@ export interface StudioExamQuestionOut {
     | FigureBlock
     | ProblemBlock
   )[];
-  stem_text: string;
-  steps: string[] | null;
   title: string;
-  tolerance: number | null;
-  unit: string;
-  variants?: VariantsOut | null;
 }
-export interface StudioOptionOut {
+/**
+ * Answered by picking one of its options; exactly one is right.
+ */
+export interface ChoiceAnswer {
+  kind: "choice";
+  options: Option[];
+}
+export interface Option {
   figure?: string | null;
-  misconception: string;
-  plain: boolean;
-  right: boolean;
+  misconception?: string;
+  plain?: boolean;
+  right?: boolean;
   text: string;
 }
 /**
- * The kit a question is drawn by, and the params it draws within (M8.6 spec, V1).
+ * Answered with a value, right within its tolerance; none means exactly.
  */
-export interface VariantsOut {
+export interface NumberAnswer {
+  kind: "number";
+  tolerance?: number | null;
+  unit?: string;
+  value: number;
+}
+/**
+ * Answered by typing: case and spaces ignored unless `exact`; any accepted form is right.
+ */
+export interface SequenceAnswer {
+  accept?: string[];
+  exact?: boolean;
+  kind: "sequence";
+  value: string;
+}
+/**
+ * Answered by putting the steps in order; written in the right one (M4.8c spec, M4Q.3).
+ */
+export interface OrderAnswer {
+  kind: "order";
+  steps: string[];
+}
+/**
+ * Answered by working its figure (M6.6b spec, M6FA.3): right when the k-mers picked, in
+ * order, are one of `accept`, which the figure's component computes and the folder's read fills.
+ * In a try `figure` is the question's own; in the exam pool, the one figure its stem places.
+ */
+export interface FigureAnswer {
+  accept?: string[][];
+  figure: string;
+  kind: "figure";
+}
+/**
+ * An exam question whose values and answer a kit draws from a seed (M8.6 spec, V1). It takes
+ * an answer's place until `draw` gives the question its own, of the kind it `answers`.
+ */
+export interface Varied {
+  answers: string;
+  kind: "varied";
   kit: string;
   params: {
     [k: string]: unknown;
@@ -488,25 +517,22 @@ export interface StudioFigureOut {
   interact?: {
     [k: string]: unknown;
   } | null;
-  source: FigureSourceOut | null;
+  source: FigureSource | null;
   stem: string;
   text: string;
 }
 /**
- * Where a figure's data came from, when it came from elsewhere (M6FG.1).
+ * Where a figure's data came from, when it came from elsewhere; drawn as *Data: <title>*.
  */
-export interface FigureSourceOut {
+export interface FigureSource {
   title: string;
-  url: string | null;
+  url?: string | null;
 }
-export interface LinkOut {
+export interface Link {
   node: string;
   reason: string;
 }
-/**
- * An image's credit, as node.yaml records it (M6IM.1).
- */
-export interface ImageRecordOut {
+export interface ImageRecord {
   alt: string;
   author: string;
   file: string;
@@ -539,34 +565,26 @@ export interface MappedMistakeOut {
   name: string;
 }
 /**
- * A try question; `options` for a choice, `answer` with unit and tolerance for a number, or
- * as text with `accept` and `exact` for a sequence; `steps` for an order (M4Q.5).
+ * A question asked inside the prose, with hints. Exam questions are not these (M4E.2).
  */
-export interface StudioQuestionOut {
-  accept: string[];
-  answer: number | string | null;
+export interface TryQuestion {
+  answer: ChoiceAnswer | NumberAnswer | SequenceAnswer | OrderAnswer | FigureAnswer;
   ask: string;
-  exact: boolean;
   figure?: string | null;
   hints: string[];
   id: string;
-  kind: AnswerKind;
-  options: StudioOptionOut[] | null;
   rationale: string;
-  steps: string[] | null;
-  tolerance: number | null;
-  unit: string;
 }
-export interface StudioResourceOut {
+export interface Resource {
   covers: string;
   display: Display;
   kind: ResourceKind;
   level: Level;
   licence: string;
-  part: string;
+  part?: string;
   provider: string;
   url: string;
-  video: string;
+  video?: string;
 }
 /**
  * One problem, as `code-schema validate` reports it; `text` is its printed line.
@@ -936,68 +954,18 @@ export interface EvidenceRefusedOut {
   problems?: ProblemOut[];
 }
 export interface ExamIn {
-  question: ExamQuestionIn;
+  question: ExamQuestion;
   revision: number;
 }
-export interface ExamQuestionIn {
-  accept?: string[];
-  answer?: number | string | null;
-  claim?: string;
-  exact?: boolean;
-  id: string;
-  kind: AnswerKind;
-  level?: Level | null;
-  options?: OptionIn[] | null;
-  rationale: string;
-  stem: (
-    | TextBlock
-    | TryBlock
-    | CalloutBlock
-    | SequenceBlock
-    | MathBlock
-    | ExampleBlock
-    | ImageBlock
-    | FigureBlock
-    | ProblemBlock
-  )[];
-  steps?: string[] | null;
-  title: string;
-  tolerance?: number | null;
-  unit?: string;
-  variants?: VariantsIn | null;
-}
 /**
- * An option's text, or a figure's stem (M6FA.3): one or the other.
- */
-export interface OptionIn {
-  figure?: string | null;
-  misconception?: string;
-  plain?: boolean;
-  right?: boolean;
-  text?: string;
-}
-/**
- * A question drawn from a seed: its kit, and the params it draws within (M8.6 spec, V1).
- */
-export interface VariantsIn {
-  kit: string;
-  params: {
-    [k: string]: unknown;
-  };
-}
-export interface ExamOptionOut {
-  figure?: string | null;
-  misconception: string | null;
-  right: boolean;
-  text: string;
-}
-/**
- * A node's exam pool, with the figures and images its stems and options place.
+ * A node's exam pool, its answers included: exam answers are not a secret in v1, so the
+ * browser grades (M4E.6, M8.3 P5). With the figures and images its stems and options place.
  */
 export interface ExamPoolOut {
   figures: FigureOut[];
-  images: ImageRecordOut[];
-  questions: ExamQuestionOut[];
+  images: ImageRecord[];
+  level: Level;
+  questions: ExamQuestion[];
 }
 /**
  * A figure's file, read: its component, alt text and data, and what its component computes
@@ -1015,38 +983,8 @@ export interface FigureOut {
   interact?: {
     [k: string]: unknown;
   } | null;
-  source: FigureSourceOut | null;
+  source: FigureSource | null;
   stem: string;
-}
-/**
- * A question of a node's exam pool, its answer included: exam answers are not a secret in v1,
- * so the browser grades (M4E.6, M8.3 P5). Its answer fields are a try question's.
- */
-export interface ExamQuestionOut {
-  accept: string[];
-  answer: number | string | null;
-  claim: string;
-  exact: boolean;
-  id: string;
-  kind: AnswerKind;
-  level: Level;
-  options: ExamOptionOut[] | null;
-  rationale: string;
-  stem: (
-    | TextBlock
-    | TryBlock
-    | CalloutBlock
-    | SequenceBlock
-    | MathBlock
-    | ExampleBlock
-    | ImageBlock
-    | FigureBlock
-    | ProblemBlock
-  )[];
-  steps: string[] | null;
-  title: string;
-  tolerance: number | null;
-  unit: string | null;
 }
 export interface ExploreOut {
   topics: ExploreTopicOut[];
@@ -1061,10 +999,10 @@ export interface ExploreTopicOut {
   level: Level;
   minutes: number;
   needs: string[];
-  region: RegionOut;
+  region: Region;
   title: string;
 }
-export interface RegionOut {
+export interface Region {
   id: string;
   name: string;
 }
@@ -1147,23 +1085,8 @@ export interface InsertBlockIn {
     | ImageBlock
     | FigureBlock
     | ProblemBlock;
-  question?: TryQuestionIn | null;
+  question?: TryQuestion | null;
   revision: number;
-}
-export interface TryQuestionIn {
-  accept?: string[];
-  answer?: number | string | null;
-  ask: string;
-  exact?: boolean;
-  figure?: string | null;
-  hints: string[];
-  id: string;
-  kind: AnswerKind;
-  options?: OptionIn[] | null;
-  rationale: string;
-  steps?: string[] | null;
-  tolerance?: number | null;
-  unit?: string;
 }
 export interface InviteIn {
   email: string;
@@ -1233,10 +1156,6 @@ export interface LearnerProblemOut {
   title: string;
   version: string;
 }
-export interface LinkIn {
-  node: string;
-  reason: string;
-}
 /**
  * A node a link may name: a landed node, or a live draft of a new one (M6.1 spec, M6LD.4).
  */
@@ -1246,7 +1165,7 @@ export interface LinkTargetOut {
   title: string;
 }
 export interface LinksIn {
-  links: LinkIn[];
+  links: Link[];
   revision: number;
 }
 export interface MeOut {
@@ -1304,7 +1223,7 @@ export interface NodeOut {
   folder: string;
   goes_deeper: SideCardOut[];
   id: string;
-  images?: ImageRecordOut[];
+  images?: ImageRecord[];
   level: Level;
   minutes: number;
   needed_by: SideCardOut[];
@@ -1313,10 +1232,11 @@ export interface NodeOut {
   provenance?: {
     [k: string]: unknown;
   } | null;
-  questions: QuestionOut[];
-  region: RegionOut;
+  providers: ProviderOut[];
+  questions: TryQuestion[];
+  region: Region;
   related: SideCardOut[];
-  resources: ResourceOut[];
+  resources: Resource[];
   title: string;
 }
 /**
@@ -1330,46 +1250,8 @@ export interface SideCardOut {
   title: string;
 }
 /**
- * A try question, its answer included: it is formative, and the page checks it (M3P1.4).
- *
- * `options` for a choice; `answer`, a number with its unit and tolerance or a sequence's text
- * with what else it accepts; `steps` for an order, in the right order — the page shuffles them
- * (M4.8c spec, M4Q.5). An exam question is an `ExamQuestionOut`.
+ * The name a page shows for a resource's provider.
  */
-export interface QuestionOut {
-  accept: string[];
-  answer: number | string | null;
-  ask: string;
-  exact: boolean;
-  figure?: string | null;
-  hints: string[];
-  id: string;
-  kind: AnswerKind;
-  options: OptionOut[] | null;
-  rationale: string;
-  steps: string[] | null;
-  tolerance: number | null;
-  unit: string | null;
-}
-export interface OptionOut {
-  figure?: string | null;
-  right: boolean;
-  text: string;
-}
-/**
- * One entry of the Learn it section (M3P1.2). Our sentence and a link, never their text.
- */
-export interface ResourceOut {
-  covers: string;
-  display: Display;
-  kind: ResourceKind;
-  level: Level;
-  licence: string;
-  part: string;
-  provider: ProviderOut;
-  url: string;
-  video: string | null;
-}
 export interface ProviderOut {
   id: string;
   name: string;
@@ -1517,19 +1399,8 @@ export interface RequestRegionIn {
   items: [RegionTargetIn, ...RegionTargetIn[]];
   region: string;
 }
-export interface ResourceIn {
-  covers: string;
-  display: Display;
-  kind: ResourceKind;
-  level: Level;
-  licence: string;
-  part?: string;
-  provider: string;
-  url: string;
-  video?: string;
-}
 export interface ResourcesIn {
-  resources: ResourceIn[];
+  resources: Resource[];
   revision: number;
 }
 /**
@@ -1540,7 +1411,7 @@ export interface ResultOut {
   id: string;
   level: Level;
   minutes: number;
-  region: RegionOut;
+  region: Region;
   title: string;
 }
 /**
@@ -1548,36 +1419,34 @@ export interface ResultOut {
  */
 export interface ReviewContentOut {
   block:
-    | (
-        | TextBlock
-        | TryBlock
-        | CalloutBlock
-        | SequenceBlock
-        | MathBlock
-        | ExampleBlock
-        | ImageBlock
-        | FigureBlock
-        | ProblemBlock
-      )
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
     | null;
   fields: ReviewFieldsOut | null;
   figures?: StudioFigureOut[];
-  image?: ImageRecordOut | null;
+  image?: ImageRecord | null;
   problem?: NodeProblemOut | null;
   question: ReviewQuestionOut | null;
-  resource: StudioResourceOut | null;
+  resource: Resource | null;
 }
 /**
  * The `node` key's content: the node's own fields and its links (M4V.1).
  */
 export interface ReviewFieldsOut {
   claim: string;
-  goes_deeper: LinkOut[];
+  goes_deeper: Link[];
   level: Level;
   minutes: number;
-  needs: LinkOut[];
+  needs: Link[];
   region: string;
-  related: LinkOut[];
+  related: Link[];
   title: string;
 }
 /**
@@ -1614,7 +1483,7 @@ export interface ReviewQuestionOut {
   tolerance: number | null;
   unit: string;
   value: number | string | null;
-  variants?: VariantsOut | null;
+  variants?: Varied | null;
 }
 /**
  * One key of your review (M4V.4): its content, your verdict and note, and what it was before
@@ -1623,28 +1492,26 @@ export interface ReviewQuestionOut {
 export interface ReviewItemOut {
   before: ReviewContentOut | null;
   block:
-    | (
-        | TextBlock
-        | TryBlock
-        | CalloutBlock
-        | SequenceBlock
-        | MathBlock
-        | ExampleBlock
-        | ImageBlock
-        | FigureBlock
-        | ProblemBlock
-      )
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
     | null;
   change: string;
   fields: ReviewFieldsOut | null;
   figures?: StudioFigureOut[];
-  image?: ImageRecordOut | null;
+  image?: ImageRecord | null;
   key: string;
   kind: string;
   note: string;
   problem?: NodeProblemOut | null;
   question: ReviewQuestionOut | null;
-  resource: StudioResourceOut | null;
+  resource: Resource | null;
   score?: JudgeScoreOut | null;
   score_agreement?: boolean | null;
   verdict: string | null;
@@ -1716,7 +1583,7 @@ export interface StopOut {
   level: Level;
   minutes: number;
   needed_by: NeighbourOut[];
-  region: RegionOut;
+  region: Region;
   title: string;
 }
 export interface SavedOut {
@@ -2084,9 +1951,10 @@ export interface TextDecisionIn {
  */
 export interface TopicPoolOut {
   figures: FigureOut[];
-  images: ImageRecordOut[];
+  images: ImageRecord[];
+  level: Level;
   node: string;
-  questions: ExamQuestionOut[];
+  questions: ExamQuestion[];
 }
 export interface UpdateBlockIn {
   block:
@@ -2099,7 +1967,7 @@ export interface UpdateBlockIn {
     | ImageBlock
     | FigureBlock
     | ProblemBlock;
-  question?: TryQuestionIn | null;
+  question?: TryQuestion | null;
   revision: number;
 }
 export interface UsageOut {

@@ -9,8 +9,8 @@ import pytest
 from places import SALMON
 
 from code_api.accounts.models import User
+from code_api.content import live
 from code_api.content.index import rebuild_index
-from code_api.content.snapshot import node_from_index
 from code_api.studio import drafts
 from code_schema import read_node, write_node_folder
 from code_schema.provenance import attach
@@ -39,7 +39,7 @@ def test_a_public_receipt_survives_index_and_a_new_draft(tmp_path: Path, ada: Us
     assert node.provenance is not None
     write_node_folder(node, folder)
     first = rebuild_index(root)
-    indexed = node_from_index("dna-and-genes")
+    indexed = live.node("dna-and-genes")
     assert indexed is not None and indexed.provenance == node.provenance
     draft = drafts.open_existing("dna-and-genes", by=ada)
     assert drafts.latest(draft).provenance == node.provenance
@@ -62,5 +62,5 @@ def test_a_public_receipt_survives_index_and_a_new_draft(tmp_path: Path, ada: Us
     broken["receipts"][IDENTITY]["excerpt"] = "PRIVATE"
     (folder / "provenance.json").write_text(json.dumps(broken))
     assert rebuild_index(root).outcome == "refused"
-    survived = node_from_index("dna-and-genes")
+    survived = live.node("dna-and-genes")
     assert survived is not None and "PRIVATE" not in json.dumps(survived.provenance)

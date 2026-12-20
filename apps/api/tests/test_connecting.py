@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+import reindexed
 from django.utils import timezone
 from places import SALMON
 
@@ -12,7 +13,6 @@ from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
-from code_api.content.models import Node
 from code_api.studio import connecting
 from code_api.studio.connecting_api import out
 from code_api.studio.models import RouteBundle
@@ -64,7 +64,7 @@ def test_unknown_or_duplicate_text_keys_refuse_the_entire_reply(
 def test_claim_changes_flag_old_text_and_create_a_fresh_bundle(indexed: None) -> None:
     bundle = connecting.request(["dna-and-genes"])
     bundle.texts.update(text="Old explanation.", state="approved")
-    Node.objects.filter(id="dna-and-genes").update(claim="A changed claim.")
+    reindexed.changed("dna-and-genes", claim="A changed claim.")
     assert not connecting.current(bundle)
     assert out(bundle, *connecting.woven([bundle])).state == "flagged"
     assert all(item.text == "" for item in out(bundle, *connecting.woven([bundle])).texts)

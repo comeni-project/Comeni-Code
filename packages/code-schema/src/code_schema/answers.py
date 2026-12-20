@@ -12,6 +12,8 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import reduce
+from operator import or_
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, TypeGuard
 
 from code_schema.fields import Wrong, one_line, shown
@@ -69,10 +71,10 @@ class Answer(ABC):
 
     kind: str = field(kw_only=True)
 
-    def __init_subclass__(cls, **rest: Any) -> None:
+    def __init_subclass__(cls, written_as_kind: bool = True, **rest: Any) -> None:
         super().__init_subclass__(**rest)
         kind = cls.__dict__.get("kind")
-        if kind is not None:  # one that is every kind at once, a Varied, is no kind itself
+        if kind is not None and written_as_kind:
             Answer.KINDS[kind if isinstance(kind, str) else kind.default] = cls
 
     @classmethod
@@ -90,6 +92,11 @@ class Answer(ABC):
     def score(self, given: object) -> float:
         """How right `given` is, from 0 to 1: only an order scores between (M4Q.3). Raises
         NotAnAnswer for what cannot answer it."""
+
+    @property
+    def asks(self) -> str:
+        """The kind of question it makes: what a file's `kind:` says."""
+        return self.kind
 
     def is_right(self, given: object) -> bool:
         """Right only when wholly right: a partly ordered answer is not (M4Q.3)."""
@@ -533,5 +540,7 @@ def _is_number(value: object) -> TypeGuard[int | float]:
 # needs nothing here. To a type checker it is text, as `Answer.kind` is.
 if TYPE_CHECKING:
     AnswerKind = str
+    AnyAnswer = Answer
 else:
     type AnswerKind = Literal[tuple(Answer.KINDS)]
+    AnyAnswer = reduce(or_, Answer.KINDS.values())

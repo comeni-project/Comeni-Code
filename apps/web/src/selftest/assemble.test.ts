@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "vitest";
-import type { ExamQuestionOut, StopOut, TopicPoolOut } from "../api/schema";
+import type { ExamQuestion, StopOut, TopicPoolOut } from "../api/schema";
 import { type Entry, type Event, entryOf } from "../learner/log";
 import { lengths, picks, testable, topics } from "./assemble";
 
@@ -17,7 +17,8 @@ const stops = (count: number, exam = 6) =>
   Array.from({ length: count }, (_, at) => stop(`t${at}`, exam));
 const pool = (node: string, size = 6): TopicPoolOut => ({
   node,
-  questions: Array.from({ length: size }, (_, at) => ({ id: `${node}-q${at}` }) as ExamQuestionOut),
+  questions: Array.from({ length: size }, (_, at) => ({ id: `${node}-q${at}` }) as ExamQuestion),
+  level: "foundations",
   figures: [],
   images: [],
 });

@@ -2,7 +2,7 @@
 // list when you leave it. A row left without a node is dropped.
 import { useRef } from "react";
 import { refusalOf } from "../../api/refusal";
-import type { LinkKind, LinkOut } from "../../api/schema";
+import type { Link, LinkKind } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { CARD, HINT, INPUT } from "./bench";
 import { links } from "./edits";
@@ -14,14 +14,14 @@ import { useLeaveEdit } from "./useLeaveEdit";
 export const LINK_TARGETS = "link-targets";
 
 const ROW = "grid gap-2.5 sm:grid-cols-[220px_minmax(0,1fr)_auto] sm:items-center";
-const kept = (rows: LinkOut[]) => rows.filter((row) => row.node.trim() !== "");
+const kept = (rows: Link[]) => rows.filter((row) => row.node.trim() !== "");
 
 export function LinkList(props: {
   draftId: string;
   kind: LinkKind;
   title: string;
   sub: string;
-  saved: LinkOut[];
+  saved: Link[];
   editable: boolean;
   after?: string;
   onReload: () => void;
@@ -31,7 +31,7 @@ export function LinkList(props: {
     JSON.stringify(kept(rows)) === JSON.stringify(saved) ? null : links(kind, kept(rows)),
   );
   const rows = list.shown;
-  const put = (at: number, row: LinkOut) => list.set(rows.map((r, i) => (i === at ? row : r)));
+  const put = (at: number, row: Link) => list.set(rows.map((r, i) => (i === at ? row : r)));
   const refusal = refusalOf(list.edit.error);
   // Focus stays in the list when a row goes, so leaving the list afterwards still saves it.
   const add = useRef<HTMLButtonElement>(null);

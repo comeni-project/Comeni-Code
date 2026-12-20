@@ -103,7 +103,7 @@ def _stems_without(
 ) -> tuple[ExamQuestion, ...]:
     """Each exam stem with `kept`'s blocks only. A stem it would leave empty is refused, naming its
     question, since an empty stem does not read (CS0816): the author edits it first (#377)."""
-    emptied = [q.id for q in node.exam if q.blocks and not write_faithfully(kept(q.blocks)).strip()]
+    emptied = [q.id for q in node.exam if q.stem and not write_blocks(kept(q.stem)).strip()]
     if emptied:
         named = ", ".join(emptied)
         whose = "question" if len(emptied) == 1 else "questions"
@@ -111,7 +111,7 @@ def _stems_without(
             f"{what} is the whole stem of the exam {whose} {named}: edit or delete it first"
         )
     return tuple(
-        q if kept(q.blocks) == list(q.blocks) else replace(q, stem=write_faithfully(kept(q.blocks)))
+        q if kept(q.stem) == list(q.stem) else replace(q, stem=faithful(kept(q.stem)))
         for q in node.exam
     )
 
@@ -200,15 +200,15 @@ def _answered_by(node: Node, question_id: str, stem: str, caption: str) -> Node:
             # question's stem places one figure (CS0824): they remove it, rather than lose it
             # without a word (#414).
             tasked = {f.stem for f in node.figures if f.interact is not None and f.stem != stem}
-            if any(isinstance(b, FigureBlock) and b.file not in tasked for b in asked.blocks):
+            if any(isinstance(b, FigureBlock) and b.file not in tasked for b in asked.stem):
                 raise EditError(
                     f"the stem of {question_id} already places a figure: remove it first, "
                     "a figure question is answered by its stem's one figure"
                 )
-            kept = [b for b in asked.blocks if not isinstance(b, FigureBlock)]
+            kept = [b for b in asked.stem if not isinstance(b, FigureBlock)]
             said = (caption or ASKED_CAPTION).rstrip("\n") + "\n"
-            stem_text = write_faithfully([*kept, FigureBlock(stem, said)], file="exam.yaml")
-            changed_exam = replace(asked, stem=stem_text, answer=answer)
+            shown = faithful([*kept, FigureBlock(stem, said)], file="exam.yaml")
+            changed_exam = replace(asked, stem=shown, answer=answer)
             return replace(node, exam=tuple(changed_exam if q is asked else q for q in node.exam))
     raise EditError(f"this node has no question {question_id}")
 
@@ -320,9 +320,9 @@ def _asked_before(blocks: Sequence[Block], at: int) -> int:
     return sum(isinstance(block, TryBlock) for block in blocks[:at])
 
 
-def write_faithfully(blocks: Sequence[Block], *, file: str = "body.md") -> str:
-    """The blocks as MyST, adjacent texts joined as paragraphs, only if it reads back as exactly
-    them: a body, or an exam question's stem (M4.8d spec, M4P.3; #268)."""
+def faithful(blocks: Sequence[Block], *, file: str = "body.md") -> tuple[Block, ...]:
+    """The blocks as they will be read back, adjacent texts joined as paragraphs; refused when
+    they would read back as anything else: a body, or an exam question's stem (M4P.3; #268)."""
     intended = _merged(blocks)
     text = write_blocks(intended)
     read, _, problems = parse_blocks(text, file=file)
@@ -333,12 +333,34 @@ def write_faithfully(blocks: Sequence[Block], *, file: str = "body.md") -> str:
             "the blocks would read back as something else: keep a title on one line, and ::: "
             "lines out of a block's text"
         )
-    return text
+    return read
 
 
 def _with_blocks(node: Node, blocks: Sequence[Block], questions: Sequence[TryQuestion]) -> Node:
     """The node with these blocks as its body, only if the body reads back as exactly them."""
-    return replace(node, body=write_faithfully(blocks), questions=tuple(questions))
+    return replace(node, blocks=faithful(blocks), questions=tuple(questions))
+
+
+def _asked(question: TryQuestion) -> TryQuestion:
+    """A figure question is answered by the figure it shows (M6FA.3)."""
+    if not isinstance(question.answer, FigureAnswer) or question.answer.figure == question.figure:
+        return question
+    if question.figure is None:
+        raise EditError("a figure question needs the figure it is answered by")
+    return replace(question, answer=FigureAnswer(figure=question.figure))
+
+
+def _tested(question: ExamQuestion) -> ExamQuestion:
+    """Its stem as it will be read back; a figure question is answered by the one figure there."""
+    stem = faithful(question.stem, file="exam.yaml")
+    if not isinstance(question.answer, FigureAnswer):
+        return replace(question, stem=stem)
+    placed = [figure for block in stem for figure in block.figures]
+    if len(placed) != 1:
+        raise EditError("a figure question needs the figure it is answered by")
+    if question.answer.figure == placed[0]:
+        return replace(question, stem=stem)
+    return replace(question, stem=stem, answer=FigureAnswer(figure=placed[0]))
 
 
 def _question_for(
@@ -377,7 +399,7 @@ def insert_block(node: Node, at: int, block: Block, question: TryQuestion | None
     _question_for(block, question, questions)
     if isinstance(block, TryBlock):
         assert question is not None
-        questions.insert(min(_asked_before(blocks, at), len(questions)), question)
+        questions.insert(min(_asked_before(blocks, at), len(questions)), _asked(question))
     blocks.insert(at, block)
     return _with_blocks(node, blocks, questions)
 
@@ -415,7 +437,7 @@ def update_block(node: Node, at: int, block: Block, question: TryQuestion | None
     _question_for(block, question, questions)
     if isinstance(block, TryBlock):
         assert question is not None
-        questions.insert(place, question)
+        questions.insert(place, _asked(question))
     return _with_blocks(node, blocks, questions)
 
 
@@ -441,14 +463,14 @@ def _exam_index(node: Node, question_id: str) -> int:
 def add_exam_question(node: Node, question: ExamQuestion) -> Node:
     if any(asked.id == question.id for asked in node.exam):
         raise EditError(f"{question.id} is already in the exam pool")
-    return replace(node, exam=(*node.exam, question))
+    return replace(node, exam=(*node.exam, _tested(question)))
 
 
 @tracked
 def update_exam_question(node: Node, question_id: str, question: ExamQuestion) -> Node:
     index = _exam_index(node, question_id)
     exam = list(node.exam)
-    exam[index] = question
+    exam[index] = _tested(question)
     return replace(node, exam=tuple(exam))
 
 

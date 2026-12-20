@@ -10,9 +10,8 @@ from fake_github import FakeGitHub
 from places import SALMON
 
 from code_api.accounts.models import User
+from code_api.content import live
 from code_api.content.index import rebuild_index
-from code_api.content.models import NodeFigure
-from code_api.content.snapshot import figures_from_index, node_from_index
 from code_api.studio import drafts, landing
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent
@@ -25,6 +24,12 @@ DBG = SALMON / "algorithms" / "de-bruijn-graphs"
 FIGURE = "algorithms/de-bruijn-graphs/figures/kmers-by-k.yaml"
 
 
+def landed_figures(node_id: str) -> dict[str, str]:
+    node = live.node(node_id)
+    assert node is not None
+    return {figure.name: figure.text for figure in node.figures}
+
+
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any) -> None:
     rebuild_index(SALMON, commit="base-1")
@@ -32,8 +37,9 @@ def _indexed(settings: Any) -> None:
 
 
 def test_the_index_keeps_each_figure_with_its_text() -> None:
-    rows = NodeFigure.objects.filter(node_id="de-bruijn-graphs").order_by("position")
-    assert [row.stem for row in rows] == [
+    node = live.node("de-bruijn-graphs")
+    assert node is not None
+    assert [figure.stem for figure in node.figures] == [
         "compare-graphs",
         "error-bubble",
         "graph-artifacts",
@@ -46,10 +52,10 @@ def test_the_index_keeps_each_figure_with_its_text() -> None:
         "salmon-steps",
         "trace-path",
     ]
-    track = rows.get(stem="primer-on-exon")
+    track = next(figure for figure in node.figures if figure.stem == "primer-on-exon")
     assert track.text == (DBG / "figures" / "primer-on-exon.yaml").read_text()
-    assert track.derived == {"lanes": [0, 0, 0, 1]}
-    assert NodeFigure.objects.filter(node_id="tpm").count() == 1
+    tpm = live.node("tpm")
+    assert tpm is not None and len(tpm.figures) == 1
 
 
 def test_the_api_sends_a_nodes_figures_beside_its_blocks(client: Client) -> None:
@@ -82,9 +88,9 @@ def test_node_without_figures_reads(client: Client) -> None:
 
 
 def test_a_landed_node_reads_back_with_its_figures_as_written() -> None:
-    node = node_from_index("de-bruijn-graphs")
+    node = live.node("de-bruijn-graphs")
     assert node is not None
-    texts = figures_from_index("de-bruijn-graphs")
+    texts = landed_figures("de-bruijn-graphs")
     assert texts["salmon-steps.yaml"] == (DBG / "figures" / "salmon-steps.yaml").read_text()
     assert {figure.name: figure.text for figure in node.figures} == texts
     assert node.questions[0].figure == "kmer-counts"
@@ -92,7 +98,7 @@ def test_a_landed_node_reads_back_with_its_figures_as_written() -> None:
 
 def test_a_draft_opens_from_the_index_with_its_figures(ada: User) -> None:
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
-    assert NodeFiles(drafts.latest(draft).texts).figures == figures_from_index("de-bruijn-graphs")
+    assert NodeFiles(drafts.latest(draft).texts).figures == landed_figures("de-bruijn-graphs")
     node, problems = drafts.node_of(draft)
     assert [p for p in problems if p.refuses] == [] and node is not None
 
@@ -137,8 +143,10 @@ def test_the_index_follows_a_folder_with_figures(tmp_path: Path) -> None:
         .replace("[3, 64, 41, 98]", "[3, 65, 41, 98]")
     )
     rebuild_index(root)
-    row = NodeFigure.objects.get(node_id="de-bruijn-graphs", stem="kmer-counts")
-    assert row.data["rows"][0] == [3, 65, 41, 98]
+    node = live.node("de-bruijn-graphs")
+    assert node is not None
+    counts = next(figure for figure in node.figures if figure.stem == "kmer-counts")
+    assert counts.data["rows"][0] == [3, 65, 41, 98]  # type: ignore[index]
 
 
 def test_an_added_figure_lands_as_its_file_and_the_index_serves_it(

@@ -1,7 +1,7 @@
 // One question about one topic: the answers, I don't know, and Check (M8.3 P6). It says nothing
 // of whether the answer was right; the route gets shorter, or it does not.
 import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
-import type { ExamPoolOut, ExamQuestionOut } from "../api/schema";
+import type { ExamPoolOut, ExamQuestion } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import type { Event } from "../learner/log";
 import { NOT_A_NUMBER, readings } from "../node/grading";
@@ -22,7 +22,7 @@ export function Ask({
   topic?: string;
   /** What the button that answers says. */
   action: string;
-  question: ExamQuestionOut;
+  question: ExamQuestion;
   pool: ExamPoolOut;
   onAnswer: (answer: Answer, event: Event, given: Given | null) => void;
 }) {
@@ -40,11 +40,11 @@ export function Ask({
   const check = (submitted: FormEvent) => {
     submitted.preventDefault();
     if (given === null) return;
-    if (question.kind === "number" && readings(String(given)).length === 0) {
+    if (question.answer.kind === "number" && readings(String(given)).length === 0) {
       setUnread(true);
       return;
     }
-    const { right, misconception } = grade(question, given, pool.figures);
+    const { right, misconception } = grade(question, given);
     const event: Event = { kind: "answer", check: id, right, hints: 0, misconception };
     onAnswer(right ? "right" : "wrong", event, given);
   };

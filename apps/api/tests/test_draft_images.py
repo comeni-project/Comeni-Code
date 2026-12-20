@@ -291,7 +291,7 @@ def test_a_second_image_of_the_same_name_gets_a_free_name(client: Client) -> Non
 
 def test_a_landed_image_is_the_same_in_review(client: Client) -> None:
     # #354: the live node's keys carry the landed files' sha256, so an untouched image is same.
-    from code_api.content.snapshot import image_shas_from_index, node_from_index
+    from code_api.content import live
     from code_api.studio.keys import review_keys, same
 
     answer = client.post(
@@ -299,11 +299,11 @@ def test_a_landed_image_is_the_same_in_review(client: Client) -> None:
     )
     row = Draft.objects.get(public_id=answer.json()["public_id"])
     node, _ = drafts.node_of(row)
-    live = node_from_index("de-bruijn-graphs")
-    assert node is not None and live is not None
+    landed = live.node("de-bruijn-graphs")
+    assert node is not None and landed is not None
     [now] = [k for k in review_keys(node, drafts.latest(row).images) if k.kind == "image"]
     [was] = [
-        k for k in review_keys(live, image_shas_from_index("de-bruijn-graphs")) if k.kind == "image"
+        k for k in review_keys(landed, live.image_shas("de-bruijn-graphs")) if k.kind == "image"
     ]
     assert same(was, now)
 

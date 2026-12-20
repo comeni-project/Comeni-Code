@@ -1,22 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { QuestionOut } from "../api/schema";
+import type { TryQuestion as Asked } from "../api/schema";
 import { ERROR_BUBBLE, OPTIONS, PATH, TRACE_PATH } from "../figures/answer/answers.fixture";
 import type { Event } from "../learner/log";
+import { accepted } from "./grading";
 import { TryQuestion } from "./TryQuestion";
 
-const COUNT: QuestionOut = {
+const COUNT: Asked = {
   id: "kmers-per-read",
-  kind: "number",
+  answer: { kind: "number", value: 5 },
   ask: "How many 4-mers does an 8-letter transcript contain?",
-  options: null,
-  answer: 5,
-  unit: null,
-  tolerance: null,
-  accept: [],
-  exact: false,
-  steps: null,
   hints: [
     "Slide a window of width k along the sequence and count the places where it still fits.",
     "The first row above lists them for transcript A.",
@@ -24,26 +18,22 @@ const COUNT: QuestionOut = {
   rationale: "A sequence of length L has L − k + 1 k-mers, so 8 − 4 + 1 = 5.",
 };
 
-const CHOICE: QuestionOut = {
+const CHOICE: Asked = {
   id: "shared-unitig",
-  kind: "choice",
+  answer: {
+    kind: "choice",
+    options: [
+      { text: "ACGTTG", right: true },
+      { text: "TTGCA", right: false },
+      { text: "ACGTTGCA", right: false },
+    ],
+  },
   ask: "Which stretch can be merged into one unitig for both transcripts?",
-  options: [
-    { text: "ACGTTG", right: true },
-    { text: "TTGCA", right: false },
-    { text: "ACGTTGCA", right: false },
-  ],
-  answer: null,
-  unit: null,
-  tolerance: null,
-  accept: [],
-  exact: false,
-  steps: null,
   hints: ["A unitig is a stretch with no branch in it."],
   rationale: "Both transcripts share ACGT → CGTT → GTTG, which merges to ACGTTG.",
 };
 
-const opened = async (question: QuestionOut, number = 1) => {
+const opened = async (question: Asked, number = 1) => {
   render(<TryQuestion question={question} number={number} />);
   await userEvent.click(screen.getByRole("button", { name: /Try it/ }));
 };
@@ -84,7 +74,10 @@ describe("a try question", () => {
   });
 
   it("accepts a count within its tolerance", async () => {
-    await opened({ ...COUNT, answer: 0.5, tolerance: 0.05, unit: "TPM" });
+    await opened({
+      ...COUNT,
+      answer: { kind: "number", value: 0.5, tolerance: 0.05, unit: "TPM" },
+    });
     expect(screen.getByText("TPM")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "Your answer" }), "0.53");
     await userEvent.click(screen.getByRole("button", { name: "Check" }));
@@ -121,32 +114,18 @@ describe("a try question", () => {
   });
 });
 
-const SPELL: QuestionOut = {
+const SPELL: Asked = {
   id: "spell-the-path",
-  kind: "sequence",
+  answer: { kind: "sequence", value: "ACGTTGA" },
   ask: "What sequence does the path spell?",
-  options: null,
-  answer: "ACGTTGA",
-  unit: null,
-  tolerance: null,
-  accept: [],
-  exact: false,
-  steps: null,
   hints: [],
   rationale: "Each edge adds one letter.",
 };
 
-const STEPS: QuestionOut = {
+const STEPS: Asked = {
   id: "assembly-order",
-  kind: "order",
+  answer: { kind: "order", steps: ["A", "B", "C", "D"] },
   ask: "Put the steps in order.",
-  options: null,
-  answer: null,
-  unit: null,
-  tolerance: null,
-  accept: [],
-  exact: false,
-  steps: ["A", "B", "C", "D"],
   hints: [],
   rationale: "Each needs the one before.",
 };
@@ -175,7 +154,7 @@ describe("a sequence or an order try (M4Q.6)", () => {
   it("says how many pairs were in order when an order is not right", async () => {
     render(
       <TryQuestion
-        question={{ ...STEPS, steps: ["A", "B", "C"] }}
+        question={{ ...STEPS, answer: { kind: "order", steps: ["A", "B", "C"] } }}
         number={1}
         shuffle={(s) => [...s].reverse()}
       />,
@@ -187,17 +166,10 @@ describe("a sequence or an order try (M4Q.6)", () => {
 });
 
 describe("a try answered by the figure (M6.6b spec, M6FA.4)", () => {
-  const TRACE_TRY: QuestionOut = {
+  const TRACE_TRY: Asked = {
     id: "trace-the-path",
-    kind: "figure",
+    answer: { kind: "figure", figure: "trace-path", accept: accepted(TRACE_PATH) },
     ask: "Trace the path that spells ACGTTAG.",
-    options: null,
-    answer: null,
-    unit: null,
-    tolerance: null,
-    accept: [],
-    exact: false,
-    steps: null,
     hints: ["ACGTTAG has 7 letters, so its path has 7 − 3 + 1 = 5 k-mers."],
     rationale: "Each step to the next k-mer adds its last letter.",
     figure: "trace-path",
@@ -233,15 +205,18 @@ describe("a try answered by the figure (M6.6b spec, M6FA.4)", () => {
   });
 
   it("offers figures as options, each named by its alt text", async () => {
-    const which: QuestionOut = {
+    const which: Asked = {
       ...CHOICE,
       id: "which-graph",
       ask: "In which graph does a read have a wrong base in its middle?",
-      options: OPTIONS.map((o) => ({
-        text: "",
-        right: o.stem === "options-bubble",
-        figure: o.stem,
-      })),
+      answer: {
+        kind: "choice",
+        options: OPTIONS.map((o) => ({
+          text: "",
+          right: o.stem === "options-bubble",
+          figure: o.stem,
+        })),
+      },
     };
     render(<TryQuestion question={which} number={1} figures={OPTIONS} big />);
     await userEvent.click(screen.getByRole("button", { name: "options-tip: a graph of k-mers." }));
@@ -254,17 +229,10 @@ describe("a try answered by the figure (M6.6b spec, M6FA.4)", () => {
 });
 
 describe("a figure try's meta and focus (#414)", () => {
-  const PICK_TRY: QuestionOut = {
+  const PICK_TRY: Asked = {
     id: "error-pick",
-    kind: "figure",
+    answer: { kind: "figure", figure: "error-bubble", accept: accepted(ERROR_BUBBLE) },
     ask: "Click a k-mer only the wrong read holds.",
-    options: null,
-    answer: null,
-    unit: null,
-    tolerance: null,
-    accept: [],
-    exact: false,
-    steps: null,
     hints: ["The wrong read leaves the path."],
     rationale: "The bubble's k-mers are one read's.",
     figure: "error-bubble",

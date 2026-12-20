@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
-from code_api.content.models import Node
+from code_api.content import live
 from code_api.studio.models import ContentRequest
 
 
@@ -68,7 +68,7 @@ def generate(identity: str) -> None:
     }
     nodes = {
         node.id: {"title": node.title, "claim": node.claim[:600]}
-        for node in Node.objects.order_by("id")[:100]
+        for node in list(live.current().nodes.values())[:100]
     }
     prompt = files("code_api.ai.prompts").joinpath("request-grouping.v1.txt").read_text()
     result = gateway.call(

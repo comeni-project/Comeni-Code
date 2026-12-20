@@ -12,7 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from places import SALMON
 
-from code_api.content import reads
+from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_api.studio import connecting, requests, tracks
 from code_api.studio.models import ContentRequest, NamedTrack, RequestSubmission
@@ -150,16 +150,17 @@ def test_the_track_catalogue_loads_the_index_once(
             tracks.review(bundle.public_id, item.key, edited.version, "approve", by=otto)
         tracks.publish(bundle.public_id, goal, by=grace)
     loads: list[int] = []
-    real = reads._index
+    real = live._read
 
     def counted() -> Any:
         loads.append(1)
         return real()
 
-    monkeypatch.setattr(reads, "_index", counted)
+    live.forget()
+    monkeypatch.setattr(live, "_read", counted)
     assert NamedTrack.objects.count() == 2
     assert len(client.get("/api/explore").json()["tracks"]) == 2
     assert len(loads) == 1
     client.force_login(grace)
     assert len(client.get("/api/studio/tracks").json()) == 2
-    assert len(loads) == 2
+    assert len(loads) == 1  # the build is read once, whatever asks

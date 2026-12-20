@@ -2,17 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { OPTIONS, TRACE_PATH } from "../../figures/answer/answers.fixture";
-import { AnswerEditor, type AnswerFields, switchedKind } from "./AnswerEditor";
+import type { Answer } from "../../node/grading";
+import { AnswerEditor, blankAnswer } from "./AnswerEditor";
 
-function Harness({
-  start,
-  exam = false,
-  seen,
-}: {
-  start: AnswerFields;
-  exam?: boolean;
-  seen: AnswerFields[];
-}) {
+function Harness({ start, exam = false, seen }: { start: Answer; exam?: boolean; seen: Answer[] }) {
   const [value, setValue] = useState(start);
   return (
     <AnswerEditor
@@ -26,7 +19,7 @@ function Harness({
   );
 }
 
-const CHOICE: AnswerFields = {
+const CHOICE: Answer = {
   kind: "choice",
   options: [
     { text: "A", right: true, misconception: "" },
@@ -42,82 +35,71 @@ describe("AnswerEditor", () => {
     }
   });
 
-  it("switching kind clears the other kinds' fields (CS0337)", () => {
-    const back = switchedKind(
-      switchedKind({ ...CHOICE, answer: 3 }, "number", false),
-      "choice",
-      false,
-    );
-    expect(back.answer ?? null).toBeNull();
-    expect(switchedKind(CHOICE, "order", false)).toMatchObject({
-      options: null,
-      answer: null,
-      steps: ["", "", ""],
-    });
-    expect(switchedKind(CHOICE, "sequence", false)).toMatchObject({
-      options: null,
-      answer: "",
-      accept: [],
-      exact: false,
-    });
+  it("a new kind starts anew, keeping nothing of the last (CS0337)", () => {
+    expect(blankAnswer("order", false)).toEqual({ kind: "order", steps: ["", "", ""] });
+    expect(blankAnswer("sequence", false)).toEqual({ kind: "sequence", value: "" });
+    expect(blankAnswer("choice", true)).toMatchObject({ kind: "choice" });
   });
 
   it("switches kind from its radio", () => {
-    const seen: AnswerFields[] = [];
+    const seen: Answer[] = [];
     render(<Harness start={CHOICE} seen={seen} />);
     fireEvent.click(screen.getByRole("radio", { name: "Order" }));
-    expect(seen.at(-1)).toMatchObject({ kind: "order", options: null });
+    expect(seen.at(-1)).toEqual({ kind: "order", steps: ["", "", ""] });
   });
 
   it("edits a sequence's answer, accepted answers and exact", () => {
-    const seen: AnswerFields[] = [];
-    render(<Harness start={switchedKind(CHOICE, "sequence", false)} seen={seen} />);
+    const seen: Answer[] = [];
+    render(<Harness start={blankAnswer("sequence", false)} seen={seen} />);
     fireEvent.change(screen.getByLabelText("Answer"), { target: { value: "ACGTT" } });
     fireEvent.change(screen.getByLabelText("Also accepted"), {
       target: { value: "acgtt\nAC GTT" },
     });
     fireEvent.click(screen.getByLabelText("Exact: letter for letter"));
     expect(seen.at(-1)).toMatchObject({
-      answer: "ACGTT",
+      value: "ACGTT",
       accept: ["acgtt", "AC GTT"],
       exact: true,
     });
   });
 
   it("edits an order's steps, in their right order", () => {
-    const seen: AnswerFields[] = [];
-    render(<Harness start={switchedKind(CHOICE, "order", false)} seen={seen} />);
+    const seen: Answer[] = [];
+    render(<Harness start={blankAnswer("order", false)} seen={seen} />);
     fireEvent.change(screen.getByLabelText("Step 1"), {
       target: { value: "Cut reads into k-mers" },
     });
     fireEvent.click(screen.getByRole("button", { name: "+ Step" }));
-    expect(seen.at(-1)?.steps).toEqual(["Cut reads into k-mers", "", "", ""]);
+    expect(seen.at(-1)).toMatchObject({ steps: ["Cut reads into k-mers", "", "", ""] });
     expect(screen.getByRole("button", { name: "Remove step 1" })).toBeEnabled();
   });
 
   it("keeps at least three steps", () => {
-    render(<Harness start={switchedKind(CHOICE, "order", false)} seen={[]} />);
+    render(<Harness start={blankAnswer("order", false)} seen={[]} />);
     expect(screen.getByRole("button", { name: "Remove step 1" })).toBeDisabled();
   });
 
   it("in the exam pool, a wrong option names a misconception or is plain", () => {
-    const seen: AnswerFields[] = [];
+    const seen: Answer[] = [];
     render(<Harness start={CHOICE} exam seen={seen} />);
     fireEvent.change(screen.getByLabelText("Misconception of option B"), {
       target: { value: "reads a repeat as an error" },
     });
-    expect(seen.at(-1)?.options?.[1]).toMatchObject({
+    expect((seen.at(-1) as Extract<Answer, { kind: "choice" }>).options[1]).toMatchObject({
       misconception: "reads a repeat as an error",
       plain: false,
     });
     fireEvent.click(screen.getByLabelText("Option B is plain on purpose"));
-    expect(seen.at(-1)?.options?.[1]).toMatchObject({ misconception: "", plain: true });
+    expect((seen.at(-1) as Extract<Answer, { kind: "choice" }>).options[1]).toMatchObject({
+      misconception: "",
+      plain: true,
+    });
     expect(screen.queryByLabelText("Misconception of option A")).toBeNull();
     expect(screen.getByText("Options are shuffled per learner.")).toBeInTheDocument();
   });
 
   it("marking an option right clears its misconception and plain", () => {
-    const seen: AnswerFields[] = [];
+    const seen: Answer[] = [];
     const start = {
       ...CHOICE,
       options: [
@@ -127,7 +109,7 @@ describe("AnswerEditor", () => {
     };
     render(<Harness start={start} exam seen={seen} />);
     fireEvent.click(screen.getByLabelText("Option B is the right answer"));
-    expect(seen.at(-1)?.options?.[1]).toMatchObject({
+    expect((seen.at(-1) as Extract<Answer, { kind: "choice" }>).options[1]).toMatchObject({
       right: true,
       misconception: "",
       plain: false,
@@ -158,23 +140,14 @@ describe("figure answers and figure options (M6.6b spec, M6FA.7)", () => {
   it("offers Figure as a fifth kind, clearing the other kinds' fields", () => {
     render(<Harness start={CHOICE} seen={[]} />);
     expect(screen.getByRole("radio", { name: "Figure" })).toBeInTheDocument();
-    expect(switchedKind(CHOICE, "figure", false)).toEqual({
-      kind: "figure",
-      options: null,
-      answer: null,
-      unit: "",
-      tolerance: null,
-      accept: [],
-      exact: false,
-      steps: null,
-    });
+    expect(blankAnswer("figure", false)).toEqual({ kind: "figure", figure: "" });
   });
 
   it("answers by a figure with a task, its computed answer named", () => {
     const chosen: string[] = [];
     render(
       <AnswerEditor
-        value={{ kind: "figure" }}
+        value={{ kind: "figure", figure: "trace-path" }}
         onChange={() => {}}
         figures={{ ...FIGURES, chosen: "trace-path", onChoose: (s) => chosen.push(s) }}
       />,
@@ -189,7 +162,7 @@ describe("figure answers and figure options (M6.6b spec, M6FA.7)", () => {
   });
 
   it("makes an option a figure, saved as its stem", () => {
-    const seen: AnswerFields[] = [];
+    const seen: Answer[] = [];
     render(<AnswerEditor value={CHOICE} onChange={(next) => seen.push(next)} figures={FIGURES} />);
     const select = screen.getByRole("combobox", { name: "Option A is" });
     expect([...select.querySelectorAll("option")].map((o) => o.value)).toEqual([
@@ -197,7 +170,7 @@ describe("figure answers and figure options (M6.6b spec, M6FA.7)", () => {
       ...OPTIONS.map((o) => o.stem),
     ]);
     fireEvent.change(select, { target: { value: "options-tip" } });
-    expect(seen.at(-1)?.options?.[0]).toEqual({
+    expect((seen.at(-1) as Extract<Answer, { kind: "choice" }>).options[0]).toEqual({
       text: "",
       right: true,
       misconception: "",

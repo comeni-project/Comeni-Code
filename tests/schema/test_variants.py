@@ -49,7 +49,7 @@ def only(text: str) -> ExamQuestion:
 def test_a_varied_question_reads_as_its_kit_and_params() -> None:
     question = only(COUNT)
     assert question.kind == "number"
-    assert question.answer == Varied("kmer-count", {"length": [8, 20], "k": [3, 6]}, kind="number")
+    assert question.answer == Varied("kmer-count", {"length": [8, 20], "k": [3, 6]}, "number")
 
 
 def test_a_pool_with_a_varied_question_writes_back_byte_for_byte() -> None:
@@ -169,8 +169,8 @@ def test_tex_is_left_alone_and_a_slot_inside_it_is_filled() -> None:
     )
     drawn = draw(question, 1).question
     values = only(COUNT.replace(stem, "{{k}} {{length}}"))
-    k, length = draw(values, 1).question.stem.split()
-    assert drawn.stem.strip() == f"In $G_{{k}}$ with $k = {k}$ and $L_{{{length}}}$, how many?"
+    k, length = draw(values, 1).question.stem_text.split()
+    assert drawn.stem_text.strip() == f"In $G_{{k}}$ with $k = {k}$ and $L_{{{length}}}$, how many?"
 
 
 def test_braces_mean_nothing_without_variants() -> None:
@@ -178,7 +178,7 @@ def test_braces_mean_nothing_without_variants() -> None:
     written = "How many {{k}}-mers does a read of {{length}} bases hold?"
     plain = COUNT[: COUNT.index("    variants")] + "    answer: 3\n    rationale: So.\n"
     question = only(plain.replace(written, stem))
-    assert stem in question.stem
+    assert stem in question.stem_text
     assert draw(question, 4).question is question
     assert draw(question, 4).figures == ()
 
@@ -189,7 +189,7 @@ def test_a_drawn_question_is_an_ordinary_one() -> None:
     assert one == again != other
     assert isinstance(one.answer, NumberAnswer)
     assert one.rationale.endswith(f"= {one.answer.value}.")
-    assert "{{" not in one.stem + one.rationale
+    assert "{{" not in one.stem_text + one.rationale
     assert (one.id, one.title, one.kind) == (question.id, question.title, "number")
 
 

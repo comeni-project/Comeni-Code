@@ -17,6 +17,7 @@ def test_the_public_api_is_what_the_spec_names() -> None:
         "Link",
         "Node",
         "NodeFiles",
+        "blocks_of",
         "node_texts",
         "NumberAnswer",
         "OrderAnswer",

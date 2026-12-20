@@ -10,6 +10,7 @@ from django.test import Client
 from places import SALMON
 from pytest_django import DjangoAssertNumQueries
 
+from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_schema import read_content
 from code_weaver.cli import targets_of
@@ -89,6 +90,7 @@ def test_a_search_costs_one_query(
     client: Client, django_assert_num_queries: DjangoAssertNumQueries
 ) -> None:
     rebuild_index(SALMON)
+    live.current()  # read once per build; a request then asks only its id
     with django_assert_num_queries(1):
         assert search(client, "reads").status_code == 200
 

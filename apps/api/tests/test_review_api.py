@@ -8,6 +8,7 @@ from django.test import Client
 
 from code_api.accounts.models import User
 from code_api.ai.models import AICall
+from code_api.content import live
 from code_api.studio import drafts
 from code_api.studio.ai_edits import payload
 from code_api.studio.models import Draft, DraftProposal, DraftScore
@@ -395,6 +396,7 @@ def test_the_review_of_a_node_that_no_longer_reads_is_ca0208(
 
     draft = submitted(ada, ready)
     Provider.objects.update(licences=[])
+    live.forget()
     assert code_of(call(grace, "get", at(draft, "/review"))) == (422, "CA0208")
 
 

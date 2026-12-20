@@ -2,14 +2,14 @@
 // questions, what was answered, what is right and why.
 import { useId, useState } from "react";
 import { Link } from "react-router";
-import type { ExamQuestionOut, FigureOut, TopicPoolOut } from "../api/schema";
-import { type Given, testAsk } from "../exam/grade";
+import type { ExamQuestion, FigureOut, TopicPoolOut } from "../api/schema";
+import type { Given } from "../exam/grade";
 import { Figure } from "../figures/Figure";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { useFocusHere } from "../layout/Failed";
 import type { Result } from "../learner/log";
 import { Body } from "../node/Body";
-import { accepted } from "../node/grading";
+import { rightAnswer } from "../node/grading";
 import { imageUrl } from "../node/Picture";
 import { componentsFor, Prose } from "../node/prose";
 import { NAMED, ResultTag } from "./ResultTag";
@@ -41,32 +41,29 @@ function Answer({
   pool,
   one,
 }: {
-  question: ExamQuestionOut;
+  question: ExamQuestion;
   pool: TopicPoolOut;
   one: Answered;
 }) {
-  const ask = testAsk(question);
   const drawn = (stem: string | null | undefined) =>
     stem ? pool.figures.find((figure) => figure.stem === stem) : undefined;
-  const option = (at: number) => question.options?.[at];
-  const unit = question.unit ? ` ${question.unit}` : "";
+  const { answer } = question;
+  const options = answer.kind === "choice" ? answer.options : [];
+  const option = (at: number) => options[at];
+  const unit = answer.kind === "number" && answer.unit ? ` ${answer.unit}` : "";
   const told = (given: Given) =>
-    question.kind === "choice"
+    answer.kind === "choice"
       ? (option(Number(given))?.text ?? "")
       : Array.isArray(given)
         ? given.join(" → ")
         : `${given}${unit}`;
-  const rightAt = question.options?.findIndex((each) => each.right) ?? -1;
+  const rightAt = options.findIndex((each) => each.right);
   const right =
-    question.kind === "choice"
+    answer.kind === "choice"
       ? (option(rightAt)?.text ?? "")
-      : question.kind === "order"
-        ? (question.steps ?? []).join(" → ")
-        : question.kind === "figure"
-          ? accepted(drawn(ask.figure))
-              .map((selection) => selection.join(" → "))
-              .join(" or ")
-          : `${question.answer}${unit}`;
+      : answer.kind === "varied"
+        ? ""
+        : rightAnswer(answer);
   return (
     <div className="flex flex-col gap-1 text-[14px] leading-normal">
       <div className="font-medium">

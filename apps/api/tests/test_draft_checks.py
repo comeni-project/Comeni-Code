@@ -14,6 +14,7 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
+from code_api.content import live
 from code_schema import NodeFiles, read_content
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -53,7 +54,6 @@ RESOURCE = {
 def exam_question(n: int) -> dict[str, Any]:
     return {
         "id": f"rate-{n}",
-        "kind": "number",
         "title": f"Reads at {n * 10} per kilobase",
         "stem": [
             {
@@ -62,11 +62,7 @@ def exam_question(n: int) -> dict[str, Any]:
                 "how many reads does a 2 kb transcript collect?\n",
             }
         ],
-        "answer": n * 20,
-        "unit": "",
-        "tolerance": None,
-        "options": None,
-        "level": None,
+        "answer": {"kind": "number", "value": n * 20},
         "rationale": "Reads scale with length at a fixed rate.",
     }
 
@@ -213,6 +209,7 @@ def test_verify_on_a_draft_that_no_longer_parses_lists_its_problems(client: Clie
 
     draft = opened(client, {"node_id": "de-bruijn-graphs"})
     Provider.objects.update(licences=[])
+    live.forget()
     body = call(client, "get", f"/api/studio/drafts/{draft}/verify").json()
     assert body["clean"] is False and body["problems"]
     assert call(client, "get", f"/api/studio/drafts/{draft}/checklist").json()["passed"] is False
@@ -246,11 +243,11 @@ def test_each_exam_question_has_its_checks(client: Client) -> None:
     body = call(client, "get", f"/api/studio/drafts/{draft}/checklist").json()
     pool = call(client, "get", f"/api/studio/drafts/{draft}").json()["node"]["exam"]
     assert [q["id"] for q in body["questions"]] == [q["id"] for q in pool]
-    choice = next(q for q in pool if q["kind"] == "choice")
+    choice = next(q for q in pool if q["answer"]["kind"] == "choice")
     assert "One right option of three to five" in [
         item["rule"] for item in _checks_of(body, choice["id"])
     ]
-    number = next(q for q in pool if q["kind"] == "number")
+    number = next(q for q in pool if q["answer"]["kind"] == "number")
     assert "One right option of three to five" not in [
         item["rule"] for item in _checks_of(body, number["id"])
     ]

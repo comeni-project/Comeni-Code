@@ -1,17 +1,17 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { ImageRecordOut } from "../api/schema";
+import type { ImageRecord } from "../api/schema";
 import { Body } from "./Body";
 import { deedOf } from "./licence";
 
-const COMMONS: ImageRecordOut = {
+const COMMONS: ImageRecord = {
   file: "kmers.png",
   alt: "Three reads cut into overlapping k-mers.",
   author: "Jane Doe",
   source: "https://commons.wikimedia.org/wiki/File:Kmers.png",
   licence: "CC BY-SA 3.0 de",
 };
-const OWN: ImageRecordOut = {
+const OWN: ImageRecord = {
   file: "graph.png",
   alt: "A graph.",
   author: "Comeni Code",
@@ -52,7 +52,7 @@ describe("Picture (M6IM.5)", () => {
   });
 
   it("draws a credit without a source when none is recorded (#360)", () => {
-    const bare: ImageRecordOut = { ...COMMONS, file: "bare.png", source: null };
+    const bare: ImageRecord = { ...COMMONS, file: "bare.png", source: null };
     render(
       <Body
         blocks={[{ kind: "image", file: "bare.png", caption: "Bare.\n" }]}

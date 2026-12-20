@@ -16,7 +16,8 @@ from code_api.accounts.roles import Role
 from code_api.ai import gateway
 from code_api.ai.evaluation import PartScore
 from code_api.ai.resolve import Refused
-from code_api.content.models import Node, Region
+from code_api.content import live
+from code_api.content.models import Region
 from code_api.errors import DomainError
 from code_api.studio.models import ContentRequest, SkeletonImport
 from code_graph import rings
@@ -125,7 +126,7 @@ def create(
     context = {
         "nodes": {
             node.id: {"title": node.title, "claim": node.claim[:600]}
-            for node in Node.objects.order_by("id")[:100]
+            for node in list(live.current().nodes.values())[:100]
         },
         "regions": list(Region.objects.order_by("position").values_list("id", flat=True)),
     }
@@ -289,12 +290,12 @@ def send(
             if made.mappings.get(key) != mapping.model_dump():
                 raise SkeletonError("A sent stub cannot be remapped.")
             continue
-        if mapping.action != "new" and not Node.objects.filter(id=mapping.target).exists():
+        if mapping.action != "new" and mapping.target not in live.current().nodes:
             raise SkeletonError("An existing/merge mapping must name a current indexed node.")
         if mapping.action == "new":
             for need in stubs[key].needs:
                 if need.target.startswith("node/"):
-                    if not Node.objects.filter(id=need.target[5:]).exists():
+                    if need.target[5:] not in live.current().nodes:
                         raise SkeletonError("A prerequisite left the index; remap it.")
                 else:
                     target = need.target[5:]
@@ -307,10 +308,7 @@ def send(
                         raise SkeletonError(
                             "Select each new prerequisite or map it to an existing node."
                         )
-                    if (
-                        mapped["action"] != "new"
-                        and not Node.objects.filter(id=mapped["target"]).exists()
-                    ):
+                    if mapped["action"] != "new" and mapped["target"] not in live.current().nodes:
                         raise SkeletonError("A mapped prerequisite left the index; remap it.")
     for key, mapping in mappings.items():
         if key in made.sent:

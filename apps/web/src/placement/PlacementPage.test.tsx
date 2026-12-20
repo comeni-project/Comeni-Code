@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ExamPoolOut, ExamQuestionOut, Level, RouteOut, StopOut } from "../api/schema";
+import type { ExamPoolOut, ExamQuestion, Level, RouteOut, StopOut } from "../api/schema";
 import { OPTIONS } from "../figures/answer/answers.fixture";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
@@ -34,28 +34,25 @@ const route = (stops: StopOut[], known: string[] = []): RouteOut => ({
   missing_goals: [],
 });
 
-const question = (id: string): ExamQuestionOut => ({
+const question = (id: string): ExamQuestion => ({
   id,
-  kind: "choice",
+  answer: {
+    kind: "choice",
+    options: [
+      { text: "yes", right: true, misconception: "" },
+      { text: "no", right: false, misconception: "A count" },
+      { text: "maybe", right: false, misconception: "" },
+    ],
+  },
   title: "",
   claim: "",
   stem: [{ kind: "text", markdown: `Ask ${id}?\n` }],
-  options: [
-    { text: "yes", right: true, misconception: null },
-    { text: "no", right: false, misconception: "A count" },
-    { text: "maybe", right: false, misconception: null },
-  ],
-  answer: null,
-  unit: null,
-  tolerance: null,
-  accept: [],
-  exact: false,
-  steps: null,
   level: "foundations",
   rationale: "Because yes.",
 });
 const pool = (node: string): ExamPoolOut => ({
   questions: [1, 2, 3, 4].map((at) => question(`${node}${at}`)),
+  level: "foundations",
   figures: [],
   images: [],
 });
@@ -401,13 +398,17 @@ describe("a pool that changes while it is read (M8.6)", () => {
     const [first, second] = OPTIONS;
     if (!first || !second) throw new Error("the fixture holds four graphs");
     const graphs = (figure: typeof first): ExamPoolOut => ({
+      level: "foundations",
       questions: [
         {
           ...question("b1"),
-          options: [
-            { text: "", right: true, misconception: null, figure: "b1--1" },
-            { text: "", right: false, misconception: null, figure: "b1--2" },
-          ],
+          answer: {
+            kind: "choice",
+            options: [
+              { text: "", right: true, misconception: "", figure: "b1--1" },
+              { text: "", right: false, misconception: "", figure: "b1--2" },
+            ],
+          },
         },
         ...pool("b").questions.slice(1),
       ],
@@ -439,12 +440,9 @@ describe("a pool that changes while it is read (M8.6)", () => {
 });
 
 describe("from the final review", () => {
-  const number: ExamQuestionOut = {
+  const number: ExamQuestion = {
     ...question("n1"),
-    kind: "number",
-    options: null,
-    answer: 0.8,
-    tolerance: 0.001,
+    answer: { kind: "number", value: 0.8, tolerance: 0.001 },
   };
   const numbers = {
     ...API,

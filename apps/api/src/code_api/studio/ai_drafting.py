@@ -26,7 +26,8 @@ from code_api.ai.evaluation import (
 from code_api.ai.models import AICall, SiteSetting
 from code_api.ai.resolve import Refused
 from code_api.ai.resolve import resolve as route_for
-from code_api.content.models import Resource as IndexedResource
+from code_api.codec import as_json
+from code_api.content import live
 from code_api.errors import DomainError
 from code_api.studio import drafts
 from code_api.studio.ai_context import build_messages
@@ -43,9 +44,8 @@ from code_api.studio.ai_refusals import (
 )
 from code_api.studio.ai_replay import Replay, replay, resolve
 from code_api.studio.ai_schemas import CreateProposalIn, DraftAnswer
-from code_api.studio.edit_inputs import ResourceIn
 from code_api.studio.models import Draft, DraftProposal, DraftScore, Revision
-from code_schema import Node, NodeFiles
+from code_schema import Node, NodeFiles, Resource
 from code_schema.provenance import attach, digest
 from code_schema.writer import node_texts
 
@@ -108,21 +108,21 @@ def _candidates(
 ) -> list[dict[str, Any]]:
     given = body.candidates
     if not given:
-        fields = list(ResourceIn.model_fields)
         taken = {r.url for r in node.resources}
+        offered = {
+            resource.url: (indexed.id, at, resource)
+            for indexed in live.current().nodes.values()
+            for at, resource in enumerate(indexed.resources)
+            if resource.url not in taken
+        }
         given = [
-            {"id": f"indexed-{row['id']}", **{k: row[k] for k in fields}}
-            for row in IndexedResource.objects.exclude(url__in=taken).values(
-                "id", *["provider_id" if k == "provider" else k for k in fields]
-            )[:30]
-            for row in [{**row, "provider": row["provider_id"]}]
+            {"id": f"indexed-{node_id}-{at}", **as_json(resource)}
+            for node_id, at, resource in list(offered.values())[:30]
         ]
     captured = []
     for at, entry in enumerate(given):
         identity = str(entry.get("id", f"candidate-{at}"))
-        resource = checked(ResourceIn, {k: v for k, v in entry.items() if k != "id"}).model_dump(
-            mode="json"
-        )
+        resource = as_json(checked(Resource, {k: v for k, v in entry.items() if k != "id"}))
         url = urlsplit(resource["url"])
         if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
             raise BadSource("A candidate needs an HTTP(S) URL without credentials.")

@@ -4,22 +4,14 @@ The views import their schemas from here, never from one another. The names are 
 what openapi.json and the web app's generated types call them.
 """
 
-from functools import reduce
-from operator import or_
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import Any, Self
 
 from ninja import Schema
-from pydantic import Field
 
-from code_schema import Level
-from code_schema.answers import AnswerKind
-from code_schema.blocks import Block
-from code_schema.vocabulary import Display, ResourceKind
-
-
-class RegionOut(Schema):
-    id: str
-    name: str
+from code_figures import derived
+from code_schema import ExamQuestion, ImageRecord, Level, Region, Resource, TryQuestion
+from code_schema.blocks import AnyBlock
+from code_schema.figures import FigureFile, FigureSource
 
 
 class NeighbourOut(Schema):
@@ -38,58 +30,10 @@ class SideCardOut(NeighbourOut):
 
 
 class ProviderOut(Schema):
+    """The name a page shows for a resource's provider."""
+
     id: str
     name: str
-
-
-class ResourceOut(Schema):
-    """One entry of the Learn it section (M3P1.2). Our sentence and a link, never their text."""
-
-    kind: ResourceKind
-    provider: ProviderOut
-    url: str
-    video: str | None  # player:id, which the page plays in place (M3P5.3)
-    part: str
-    covers: str
-    licence: str
-    display: Display
-    level: Level
-
-
-class OptionOut(Schema):
-    text: str  # "" for an option that is a figure
-    right: bool
-    figure: str | None = None  # a figure's stem, drawn as the option (M6FA.3)
-
-
-class QuestionOut(Schema):
-    """A try question, its answer included: it is formative, and the page checks it (M3P1.4).
-
-    `options` for a choice; `answer`, a number with its unit and tolerance or a sequence's text
-    with what else it accepts; `steps` for an order, in the right order — the page shuffles them
-    (M4.8c spec, M4Q.5). An exam question is an `ExamQuestionOut`.
-    """
-
-    id: str
-    kind: AnswerKind
-    ask: str
-    options: list[OptionOut] | None
-    answer: float | str | None
-    unit: str | None
-    tolerance: float | None
-    accept: list[str]
-    exact: bool
-    steps: list[str] | None
-    hints: list[str]
-    rationale: str
-    figure: str | None = None  # a figure's stem, drawn above the ask (M6FG.1)
-
-
-class FigureSourceOut(Schema):
-    """Where a figure's data came from, when it came from elsewhere (M6FG.1)."""
-
-    title: str
-    url: str | None
 
 
 class FigureOut(Schema):
@@ -101,27 +45,27 @@ class FigureOut(Schema):
     alt: str
     data: dict[str, Any]
     derived: dict[str, Any]
-    source: FigureSourceOut | None
+    source: FigureSource | None
     # Its task, when it asks a question; `derived.answer` then holds what is right (M6FA.1).
     interact: dict[str, Any] | None = None
 
-
-class ImageRecordOut(Schema):
-    """An image's credit, as node.yaml records it (M6IM.1)."""
-
-    file: str
-    alt: str
-    author: str
-    source: str | None  # optional (#360)
-    licence: str
-
-
-# A block is sent, and taken, as it is: the content format's classes are the schema (N4). The union
-# is every kind there is, so a new one needs nothing here.
-if TYPE_CHECKING:
-    BlockOut = Block
-else:
-    BlockOut = Annotated[reduce(or_, Block.KINDS.values()), Field(discriminator="kind")]
+    @classmethod
+    def of(cls, figure: FigureFile, *, keyed: bool = True, **more: Any) -> Self:
+        """`keyed`: with what a task makes right (`derived.answer`); a reviewer's question figure
+        goes without it until they answer (#414)."""
+        computed = derived(figure.component, figure.data, figure.interact)
+        if not keyed:
+            computed.pop("answer", None)
+        return cls(
+            stem=figure.stem,
+            component=figure.component,
+            alt=figure.alt,
+            data=dict(figure.data),
+            derived=computed,
+            source=figure.source,
+            interact=None if figure.interact is None else dict(figure.interact),
+            **more,
+        )
 
 
 class ProblemShownOut(Schema):
@@ -171,52 +115,31 @@ class NodeOut(Schema):
     id: str
     title: str
     claim: str
-    region: RegionOut
+    region: Region
     level: Level
     minutes: int
-    blocks: list[BlockOut]
+    blocks: list[AnyBlock]
     folder: str
     needs: list[SideCardOut]
     goes_deeper: list[SideCardOut]
     related: list[SideCardOut]
     needed_by: list[SideCardOut]
-    resources: list[ResourceOut]
-    questions: list[QuestionOut]
-    images: list[ImageRecordOut] = []  # each file's credit; the file at /images/{file} (M6IM.5)
-    figures: list[FigureOut] = []  # each figure, read; a figure block names one by stem (M6FG.5)
+    resources: list[Resource]
+    providers: list[ProviderOut]  # the names of the resources' providers
+    questions: list[TryQuestion]
+    images: list[ImageRecord] = []  # each file's credit; the file at /images/{file} (M6IM.5)
+    figures: list[FigureOut] = []  # the figures its page draws (M6FG.5)
     problem: LearnerProblemOut | None = None  # where its block sits in `blocks` (M6LP.2)
 
 
-class ExamOptionOut(OptionOut):
-    misconception: str | None  # the callout a wrong option names; None when right or plain
-
-
-class ExamQuestionOut(Schema):
-    """A question of a node's exam pool, its answer included: exam answers are not a secret in v1,
-    so the browser grades (M4E.6, M8.3 P5). Its answer fields are a try question's."""
-
-    id: str
-    kind: AnswerKind
-    title: str
-    claim: str
-    stem: list[BlockOut]
-    options: list[ExamOptionOut] | None
-    answer: float | str | None
-    unit: str | None
-    tolerance: float | None
-    accept: list[str]
-    exact: bool
-    steps: list[str] | None
-    level: Level  # the node's own when the question names none
-    rationale: str
-
-
 class ExamPoolOut(Schema):
-    """A node's exam pool, with the figures and images its stems and options place."""
+    """A node's exam pool, its answers included: exam answers are not a secret in v1, so the
+    browser grades (M4E.6, M8.3 P5). With the figures and images its stems and options place."""
 
-    questions: list[ExamQuestionOut]
+    questions: list[ExamQuestion]
+    level: Level  # a question's own when it names none
     figures: list[FigureOut]
-    images: list[ImageRecordOut]
+    images: list[ImageRecord]
 
 
 class TopicPoolOut(ExamPoolOut):
@@ -234,7 +157,7 @@ class StopOut(Schema):
     claim: str
     level: Level
     minutes: int
-    region: RegionOut
+    region: Region
     needed_by: list[NeighbourOut]
     exam: int = 0  # how many exam questions it holds: what placement can ask (M8.3 P5)
 
@@ -262,7 +185,7 @@ class ResultOut(Schema):
     claim: str
     level: Level
     minutes: int
-    region: RegionOut
+    region: Region
 
 
 class ExploreTopicOut(ResultOut):

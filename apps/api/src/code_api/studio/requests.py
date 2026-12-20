@@ -9,7 +9,8 @@ from django.utils import timezone
 from code_api.accounts.access import active
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.models import Node, Region
+from code_api.content import live
+from code_api.content.models import Region
 from code_api.errors import DomainError
 from code_api.studio.models import ContentRequest, RequestDecision
 
@@ -103,7 +104,7 @@ def decide(
                 raise RequestError(
                     "Choose one live request other than this request as the merge target."
                 )
-        elif not Node.objects.filter(id=node_id).exists():
+        elif node_id not in live.current().nodes:
             raise RequestError("Choose an existing indexed node to merge into.")
     if action == "snooze" and (
         until is None or timezone.is_naive(until) or until <= timezone.now()

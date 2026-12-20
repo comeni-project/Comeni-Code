@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
-import type { DraftOut, ExamQuestionIn } from "../../api/schema";
+import type { DraftOut, ExamQuestion } from "../../api/schema";
 import { answering } from "../../test-kit";
 import {
   addExam,
@@ -40,7 +40,7 @@ describe("edit commands", () => {
   });
 
   it("names an exam question in the path", () => {
-    const q = { id: "k-mers-q1" } as ExamQuestionIn;
+    const q = { id: "k-mers-q1" } as ExamQuestion;
     expect(addExam(q)).toEqual({ method: "POST", path: "exam", body: { question: q } });
     expect(updateExam("k-mers-q1", q)).toEqual({
       method: "PUT",
