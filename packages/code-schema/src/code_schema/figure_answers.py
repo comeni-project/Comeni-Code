@@ -14,13 +14,12 @@ from dataclasses import replace
 from code_figures import derived
 from code_schema.answers import FigureAnswer
 from code_schema.blocks import Block
-from code_schema.exam import EXAM_FILE, ExamQuestion
+from code_schema.exam import ExamQuestion
 from code_schema.figures import FigureFile
+from code_schema.files import BODY_FILE, EXAM_FILE, NODE_FILE
 from code_schema.problems import Problem
 from code_schema.questions import TryQuestion
 
-BODY_FILE = "body.md"
-NODE_FILE = "node.yaml"
 ASKS = "CS1029"  # a figure with a task placed where nothing answers it
 
 

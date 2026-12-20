@@ -60,7 +60,7 @@ def test_a_problem_is_saved_whole_and_reads_back(client: Client, ada: User) -> N
     node = at(client, draft)["node"]
     assert node["problem"]["text"] == changed
     revision = drafts.latest(Draft.objects.get(public_id=draft))
-    assert revision.problem_yaml == changed
+    assert revision.texts["problem.yaml"] == changed
 
 
 def test_a_failing_problem_is_refused_with_its_codes(client: Client, ada: User) -> None:
@@ -113,14 +113,6 @@ def test_review_keys_the_problem_once(ada: User) -> None:
     assert f"block/{place}" not in keys
 
 
-class _Main:
-    def __init__(self, held: set[str]) -> None:
-        self.held = held
-
-    def exists(self, path: str, head: str) -> bool:
-        return path in self.held
-
-
 def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User) -> None:
     draft_id = opened(ada)
     draft = Draft.objects.get(public_id=draft_id)
@@ -132,10 +124,9 @@ def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User
         content_type="application/json",
     )
     entry = SimpleNamespace(draft=draft, revision=2)
-    files = landing._files(entry, "head", _Main(set()))  # type: ignore[arg-type]  # noqa: SLF001
+    files = landing._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] == changed
     client.delete(f"/api/studio/drafts/{draft_id}/problem?revision=2")
     entry = SimpleNamespace(draft=draft, revision=3)
-    held = _Main({f"{folder}/problem.yaml"})
-    files = landing._files(entry, "head", held)  # type: ignore[arg-type]  # noqa: SLF001
+    files = landing._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] is None

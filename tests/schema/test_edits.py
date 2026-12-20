@@ -8,6 +8,7 @@ from dataclasses import replace
 
 import pytest
 from places import SALMON
+from schema.content_helpers import reread as written_and_read
 
 from code_schema import (
     ChoiceAnswer,
@@ -19,7 +20,6 @@ from code_schema import (
     Option,
     Resource,
     TryQuestion,
-    parse_node_files,
     read_content,
 )
 from code_schema.blocks import CalloutBlock, SequenceBlock, TextBlock, TryBlock
@@ -36,8 +36,6 @@ from code_schema.edits import (
     update_block,
     update_exam_question,
 )
-from code_schema.figures import figure_texts
-from code_schema.writer import write_exam_yaml, write_node_yaml
 
 CONTENT = read_content(SALMON)
 DBG = CONTENT.nodes["de-bruijn-graphs"]
@@ -66,21 +64,7 @@ EXAM = ExamQuestion(
 
 
 def reread(node: Node) -> Node:
-    """Write the node's files and read them back as a draft's save does; no problems allowed."""
-    again, problems = parse_node_files(
-        write_node_yaml(node),
-        node.body,
-        write_exam_yaml(node) if node.exam else None,
-        node_id=node.id,
-        regions=set(CONTENT.regions),
-        providers=CONTENT.providers,
-        where=f"{CONTENT.folders[node.id]}/",
-        figures=figure_texts(node.figures),
-        problem_yaml=None if node.problem is None else node.problem.text,
-    )
-    assert problems == [], [str(problem) for problem in problems]
-    assert again is not None
-    return again
+    return written_and_read(node, CONTENT)
 
 
 def test_fields_change_and_nothing_else() -> None:

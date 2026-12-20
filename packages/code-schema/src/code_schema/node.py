@@ -8,7 +8,7 @@ problem, not two.
 from __future__ import annotations
 
 import difflib
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
@@ -16,7 +16,7 @@ from typing import Any
 
 from code_schema.blocks import Block, CalloutBlock, ProblemBlock, TryBlock
 from code_schema.body import parse_blocks
-from code_schema.exam import EXAM_FILE, ExamQuestion, parse_exam
+from code_schema.exam import ExamQuestion, parse_exam
 from code_schema.fields import (
     Spec,
     exactly,
@@ -28,21 +28,24 @@ from code_schema.fields import (
     whole_number,
 )
 from code_schema.figure_answers import figure_answers, placements
-from code_schema.figures import (
-    FIGURE_FOLDER,
-    STEM,
-    FigureFile,
-    figure_problems,
-    parse_figures,
+from code_schema.figures import STEM, FigureFile, figure_problems, parse_figures
+from code_schema.files import (
+    BODY_FILE,
+    EXAM_FILE,
+    NEEDED,
+    NODE_FILE,
+    PROBLEM_FILE,
+    PROVENANCE_FILE,
+    NodeFiles,
 )
-from code_schema.images import IMAGE_FIELD, IMAGE_FOLDER, ImageRecord, image_problems, parse_images
+from code_schema.images import IMAGE_FIELD, ImageRecord, image_problems, parse_images
 
 # Re-exported: every earlier part imports Level from here (M1P1.3).
 from code_schema.levels import Level as Level
 from code_schema.links import Link, parse_links
-from code_schema.problem_file import PROBLEM_FILE, ProblemFile, read_problem
+from code_schema.problem_file import ProblemFile, read_problem
 from code_schema.problems import Problem
-from code_schema.provenance import PROVENANCE_FILE, read_provenance
+from code_schema.provenance import read_provenance
 from code_schema.providers import Provider
 from code_schema.questions import TRY_FIELD, TryQuestion, parse_questions
 from code_schema.resources import RESOURCE_FIELD, Resource, parse_resources
@@ -50,8 +53,6 @@ from code_schema.vocabulary import LINK_KINDS, LinkKind
 from code_schema.yaml_lines import Lines, load_mapping
 
 SCHEMA = 1
-NODE_FILE = "node.yaml"
-BODY_FILE = "body.md"
 MAX_MINUTES = 600  # one sitting (#175); a larger number is a typo
 _EXAM_SPELLINGS = {f"{stem}.{ext}" for stem in ("exam", "exams") for ext in ("yaml", "yml")}
 
@@ -342,14 +343,6 @@ def _parse_all_links(
     return parsed
 
 
-def _read_text(path: Path) -> tuple[str | None, str | None]:
-    """The file's text, exactly — line endings untranslated — or why it could not be read."""
-    try:
-        return path.read_text(encoding="utf-8", newline=""), None
-    except UnicodeDecodeError:
-        return None, "the file is not UTF-8"
-
-
 def read_node(
     folder: Path,
     *,
@@ -380,129 +373,65 @@ def read_node(
                 ),
             )
         )
-    for name in (NODE_FILE, BODY_FILE):
+    for name in NEEDED:
         if not (folder / name).is_file():
             problems.append(Problem(file=where, code="CS0021", message=f"{name} is missing"))
     if problems:
         return None, problems
 
-    node_yaml, node_error = _read_text(folder / NODE_FILE)
-    body, body_error = _read_text(folder / BODY_FILE)
-    for name, error in ((NODE_FILE, node_error), (BODY_FILE, body_error)):
-        if error is not None:
-            problems.append(Problem(file=f"{where}{name}", code="CS0022", message=error))
-    if node_yaml is None or body is None:
-        return None, problems
-
-    near_misses = _near_misses_of_exam(folder, where)
-    exam_text: str | None = None
-    if (folder / EXAM_FILE).is_file():
-        exam_text, exam_error = _read_text(folder / EXAM_FILE)
-        if exam_error is not None:
-            near_misses.append(
-                Problem(file=f"{where}{EXAM_FILE}", code="CS0022", message=exam_error)
-            )
-    image_folder = folder / IMAGE_FOLDER
-    images = (
-        {path.name: path.read_bytes() for path in sorted(image_folder.iterdir()) if path.is_file()}
-        if image_folder.is_dir()
-        else {}
-    )
-    problem_text: str | None = None
-    if (folder / PROBLEM_FILE).is_file():
-        problem_text, problem_error = _read_text(folder / PROBLEM_FILE)
-        if problem_error is not None:
-            near_misses.append(
-                Problem(file=f"{where}{PROBLEM_FILE}", code="CS0022", message=problem_error)
-            )
-    figure_folder = folder / FIGURE_FOLDER
-    figures = (
-        {
-            path.name: path.read_text(encoding="utf-8")
-            for path in sorted(figure_folder.iterdir())
-            if path.is_file()
-        }
-        if figure_folder.is_dir()
-        else {}
-    )
-    provenance_text: str | None = None
-    if (folder / PROVENANCE_FILE).is_file():
-        provenance_text, provenance_error = _read_text(folder / PROVENANCE_FILE)
-        if provenance_error is not None:
-            near_misses.append(
-                Problem(file=f"{where}{PROVENANCE_FILE}", code="CS0022", message=provenance_error)
-            )
+    files, unread = NodeFiles.read(folder, where=where)
+    if any(name not in files.texts for name in NEEDED):
+        return None, unread
     node, problems = parse_node_files(
-        node_yaml,
-        body,
-        exam_text,
-        node_id=folder.name,
-        regions=regions,
-        providers=providers,
-        where=where,
-        images=images,
-        figures=figures,
-        provenance_json=provenance_text,
-        problem_yaml=problem_text,
+        files, node_id=folder.name, regions=regions, providers=providers, where=where
     )
-    if not near_misses:
-        return node, problems
-    problems = sorted([*problems, *near_misses], key=Problem.sort_key)
-    if node is None or any(problem.refuses for problem in problems):
-        return None, problems
-    return node, problems
+    problems = sorted(
+        [*problems, *unread, *_near_misses_of_exam(folder, where)], key=Problem.sort_key
+    )
+    return (None if any(problem.refuses for problem in problems) else node), problems
 
 
 def parse_node_files(
-    node_yaml: str,
-    body: str,
-    exam_yaml: str | None,
+    files: NodeFiles,
     *,
     node_id: str,
     regions: Collection[str],
     providers: dict[str, Provider] | None,
     where: str,
-    images: Mapping[str, bytes] | None = None,
-    figures: Mapping[str, str] | None = None,
-    problem_yaml: str | None = None,
-    provenance_json: str | None = None,
 ) -> tuple[Node | None, list[Problem]]:
-    """A node from its three texts, as a folder holds them (M4.4 spec, M4W.3). Never raises.
+    """A node from its files, as a folder holds them (M4.4 spec, M4W.3). Never raises.
 
     `read_node` reads a folder with it, and a draft is read with it, so both are checked by one
-    path. `exam_yaml` is None when there is no exam.yaml; `where` is the folder's path, ending
-    in a slash, that each problem's file is named under. `images` is the folder's images/ by
-    name; None skips the files' own checks, when only the texts are at hand (M6IM.1). `figures`
-    is the folder's figures/ by file name, as text; a figure is text, so it is always at hand.
+    path. `where` is the folder's path, ending in a slash, that each problem's file is named under.
     """
+    texts = files.texts
     node, problems = parse_node(
-        node_yaml,
-        body,
+        texts[NODE_FILE],
+        texts[BODY_FILE],
         node_id=node_id,
         regions=regions,
         providers=providers,
         file=f"{where}{NODE_FILE}",
     )
     exam: tuple[ExamQuestion, ...] = ()
-    if exam_yaml is not None:
-        exam, exam_problems = parse_exam(exam_yaml, file=f"{where}{EXAM_FILE}", node=node)
+    if (written := texts.get(EXAM_FILE)) is not None:
+        exam, exam_problems = parse_exam(written, file=f"{where}{EXAM_FILE}", node=node)
         problems = [*problems, *exam_problems]
     if node is not None:
         # Placed by the body or by an exam stem, as a stem's image is the node's (M6IM.1).
         stems = [block for question in exam for block in question.blocks]
         placed = {file for block in (*node.blocks, *stems) for file in block.images}
         problems += image_problems(
-            node.images, images, placed, file=f"{where}{NODE_FILE}", where=where
+            node.images, files.images, placed, file=f"{where}{NODE_FILE}", where=where
         )
-    texts = figures or {}
-    read, figure_found = parse_figures(texts, where=where)
+    read, figure_found = parse_figures(files.figures, where=where)
     problems += figure_found
     if node is not None:
         # Placed by the body, an exam stem, a try question's figure or an option (M6FG.1, M6FA.3).
         shown = placements(node.blocks, node.questions, exam)
         # A file refused for its name is not also unplaced: CS1022 says enough.
-        names = {n.removesuffix(".yaml") for n in texts if STEM.match(n.removesuffix(".yaml"))}
-        names &= {n.removesuffix(".yaml") for n in texts if n.endswith(".yaml")}
+        stems_of = {name.removesuffix(".yaml") for name in files.figures if name.endswith(".yaml")}
+        names = {stem for stem in stems_of if STEM.match(stem)}
         problems += figure_problems(names, shown, file=f"{where}{NODE_FILE}", where=where)
         # A figure that asks a question answers one, and its right selections are computed.
         questions, exam, asked = figure_answers(
@@ -512,14 +441,16 @@ def parse_node_files(
         node = replace(node, questions=questions)
     problem: ProblemFile | None = None
     if node is not None:
-        problem, found = _problem(node, problem_yaml, where=where)
+        problem, found = _problem(node, texts.get(PROBLEM_FILE), where=where)
         problems += found
     problems.sort(key=Problem.sort_key)
     if node is None or any(problem.refuses for problem in problems):
         return None, problems
     # Only warnings, if anything: the node is kept, and its warnings go with it (spec M4E.4).
     complete = replace(node, exam=exam, figures=read, problem=problem)
-    provenance, found = read_provenance(provenance_json, complete, file=f"{where}{PROVENANCE_FILE}")
+    provenance, found = read_provenance(
+        texts.get(PROVENANCE_FILE), complete, file=f"{where}{PROVENANCE_FILE}"
+    )
     problems += found
     return (None if found else replace(complete, provenance=provenance)), problems
 

@@ -14,12 +14,12 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from code_schema.fields import Wrong, one_line, one_sentence, shown
+from code_schema.files import IMAGE_FOLDER
 from code_schema.problems import Problem
 from code_schema.records import Field
 from code_schema.yaml_lines import Lines
 
 IMAGE_FIELD = "images"
-IMAGE_FOLDER = "images"
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 _KEYS = ("file", "alt", "author", "source", "licence")
 _REQUIRED = ("file", "alt", "author", "licence")  # a source is optional (#360)

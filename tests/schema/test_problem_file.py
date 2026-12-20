@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from schema.content_helpers import node_yaml
 
+from code_schema.files import NodeFiles
 from code_schema.node import Node, parse_node_files
 from code_schema.problems import Problem
 from code_schema.writer import write_node_folder
@@ -31,15 +32,15 @@ BODY = f"A body.\n\n{CALLOUT}\n:::{{problem}}\n:::\n"
 
 
 def read(problem: str | None = PROBLEM, body: str = BODY) -> tuple[Node | None, list[Problem]]:
+    texts = {"node.yaml": node_yaml(), "body.md": body}
+    if problem is not None:
+        texts["problem.yaml"] = problem
     return parse_node_files(
-        node_yaml(),
-        body,
-        None,
+        NodeFiles(texts),
         node_id="graphs",
         regions={"sequence-analysis"},
         providers=None,
         where="graphs/",
-        problem_yaml=problem,
     )
 
 

@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import difflib
 
-from code_schema.node import NODE_FILE, Level, Node
+from code_schema.files import NODE_FILE
+from code_schema.node import Level, Node
 from code_schema.problems import Problem
 
 _ORDER = {level: index for index, level in enumerate(Level)}

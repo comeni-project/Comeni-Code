@@ -55,10 +55,6 @@ class FakeGitHub:
         under = sorted((p, t) for p, t in self.files.items() if p.startswith(f"{path}/"))
         return f"tree-{hash(tuple(under))}" if under else None
 
-    def exists(self, path: str, ref: str) -> bool:
-        self._step("exists")
-        return any(each == path or each.startswith(f"{path}/") for each in self.files)
-
     def commit(self, *, parent: str, files: dict[str, str | bytes | None], message: str) -> str:
         self._step("commit")
         for path, text in files.items():

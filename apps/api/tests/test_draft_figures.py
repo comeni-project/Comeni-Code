@@ -10,6 +10,7 @@ from code_api.accounts.models import User
 from code_api.studio import drafts
 from code_api.studio.keys import review_keys
 from code_api.studio.models import Draft
+from code_schema import NodeFiles
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -59,6 +60,10 @@ def put(client: Client, draft: str, text: str, revision: int = 2, stem: str = "f
     )
 
 
+def figures_held(draft: str) -> dict[str, str]:
+    return NodeFiles(drafts.latest(Draft.objects.get(public_id=draft)).texts).figures
+
+
 def test_adding_a_figure_saves_its_file_and_its_block(client: Client) -> None:
     draft = opened(client)
     answer = add(client, draft)
@@ -78,7 +83,7 @@ def test_adding_a_figure_saves_its_file_and_its_block(client: Client) -> None:
     assert figure["text"].startswith("component: flow\n")
     assert figure["data"]["edges"] == [{"from": "reads", "to": "k-mers"}]
     latest = drafts.latest(Draft.objects.get(public_id=draft))
-    assert latest.figures == {"flow.yaml": figure["text"]}
+    assert NodeFiles(latest.texts).figures == {"flow.yaml": figure["text"]}
 
 
 def test_a_figure_is_set_and_its_text_kept_byte_for_byte(client: Client) -> None:
@@ -87,7 +92,7 @@ def test_a_figure_is_set_and_its_text_kept_byte_for_byte(client: Client) -> None
     answer = put(client, draft, TEXT)
     assert answer.status_code == 200, answer.content
     assert answer.json()["draft"]["node"]["figures"][0]["text"] == TEXT
-    assert drafts.latest(Draft.objects.get(public_id=draft)).figures == {"flow.yaml": TEXT}
+    assert figures_held(draft) == {"flow.yaml": TEXT}
 
 
 def test_a_figure_that_would_not_validate_is_refused_with_its_path(client: Client) -> None:
@@ -123,7 +128,7 @@ def test_a_figure_is_added_from_its_whole_file(client: Client) -> None:
         "caption": "Reads, then k-mers.\n",
     }
     assert node["figures"][0]["text"] == TEXT
-    assert drafts.latest(Draft.objects.get(public_id=draft)).figures == {"flow.yaml": TEXT}
+    assert figures_held(draft) == {"flow.yaml": TEXT}
 
 
 def test_a_figure_is_added_by_its_text_or_its_component_never_both(client: Client) -> None:

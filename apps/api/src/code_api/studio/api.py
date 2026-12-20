@@ -296,9 +296,7 @@ def revision_files(
         200,
         FilesOut(
             number=revision.number,
-            node_yaml=revision.node_yaml,
-            body_md=revision.body_md,
-            exam_yaml=revision.exam_yaml,
+            texts=revision.texts,
         ),
     )
 

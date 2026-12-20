@@ -24,12 +24,7 @@ from code_api.studio.github import GitHub, GitHubError, Pull
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent, Landing, LandingDraft, Revision
 from code_schema import Problem
-from code_schema.exam import EXAM_FILE
-from code_schema.figures import FIGURE_FOLDER
-from code_schema.images import IMAGE_FOLDER
-from code_schema.node import BODY_FILE, NODE_FILE
-from code_schema.problem_file import PROBLEM_FILE
-from code_schema.provenance import PROVENANCE_FILE, write_provenance
+from code_schema.files import IMAGE_FOLDER, NODE_FILE, PROVENANCE_FILE, TEXTS
 
 
 class NotConfigured(Exception):
@@ -215,42 +210,18 @@ def _stale(entry: LandingDraft, head: str, client: GitHub) -> tuple[str, str] | 
     return None
 
 
-def _files(entry: LandingDraft, head: str, client: GitHub) -> dict[str, str | bytes | None]:
-    revision = entry.draft.revisions.get(number=entry.revision)
-    folder = entry.draft.folder
-    files: dict[str, str | bytes | None] = {
-        f"{folder}/{NODE_FILE}": revision.node_yaml,
-        f"{folder}/{BODY_FILE}": revision.body_md,
-    }
-    public_path = f"{folder}/{PROVENANCE_FILE}"
-    if revision.provenance is not None:
-        files[public_path] = write_provenance(revision.provenance)
-    elif client.exists(public_path, head):
-        files[public_path] = None
-    if revision.exam_yaml:
-        files[f"{folder}/{EXAM_FILE}"] = revision.exam_yaml
-    elif client.exists(f"{folder}/{EXAM_FILE}", head):
-        files[f"{folder}/{EXAM_FILE}"] = None  # the pool was removed
-    if revision.problem_yaml:
-        files[f"{folder}/{PROBLEM_FILE}"] = revision.problem_yaml
-    elif client.exists(f"{folder}/{PROBLEM_FILE}", head):
-        files[f"{folder}/{PROBLEM_FILE}"] = None  # the problem was removed (M6PR.6)
-    # Images: what changed since revision 1, which holds the node as the draft began (M6IM.3).
-    started = entry.draft.revisions.get(number=1).images
-    now = drafts.images_of(revision)
-    for name, sha in revision.images.items():
-        if started.get(name) != sha:
-            files[f"{folder}/{IMAGE_FOLDER}/{name}"] = now[name]
-    for name in set(started) - set(revision.images):
-        files[f"{folder}/{IMAGE_FOLDER}/{name}"] = None
-    # Figures, as text, the same way (M6FG.5).
-    began = entry.draft.revisions.get(number=1).figures
-    for name, text in revision.figures.items():
-        if began.get(name) != text:
-            files[f"{folder}/{FIGURE_FOLDER}/{name}"] = text
-    for name in set(began) - set(revision.figures):
-        files[f"{folder}/{FIGURE_FOLDER}/{name}"] = None
-    return files
+def _files(entry: LandingDraft) -> dict[str, str | bytes | None]:
+    """The folder as it lands, by path; None for a file to remove. Revision 1 holds the node as the
+    draft began, which is what main still has: a folder that changed since is dropped."""
+    draft = entry.draft
+    began, now = draft.revisions.get(number=1), draft.revisions.get(number=entry.revision)
+    images = drafts.images_of(now)
+    files: dict[str, str | bytes | None] = dict(now.texts)
+    files |= dict.fromkeys(began.texts.keys() - now.texts.keys())
+    for name in began.images.keys() | now.images.keys():
+        if began.images.get(name) != now.images.get(name):
+            files[f"{IMAGE_FOLDER}/{name}"] = images.get(name)
+    return {f"{draft.folder}/{path}": data for path, data in files.items()}
 
 
 def _approval(draft: Draft) -> DraftEvent:
@@ -259,39 +230,27 @@ def _approval(draft: Draft) -> DraftEvent:
     return found
 
 
-# A revision's files by name, in the order Land shows them (M4.9c spec, M4LS.1).
-_FILES = (
-    ("node", "node_yaml"),
-    ("body", "body_md"),
-    ("exam", "exam_yaml"),
-    ("problem", "problem_yaml"),
-    ("provenance", "provenance"),
-)
-
-
 def changes(first: Revision | None, last: Revision) -> list[tuple[str, str]]:
-    """Which of `last`'s files differ from the draft's first revision, and how. Revision 1 holds
-    the live node as the draft started from it; a new node has none, so all it carries is new."""
+    """Which of `last`'s files differ from the draft's first revision, and how, as Land shows them
+    (M4LS.1). Revision 1 holds the live node as the draft started from it; a new node has none, so
+    all it carries is new. An image is compared by its sha256 (#358)."""
+
+    def held(revision: Revision | None) -> dict[str, str]:
+        if revision is None:
+            return {}
+        images = {f"{IMAGE_FOLDER}/{name}": sha for name, sha in revision.images.items()}
+        return {**revision.texts, **images}
+
+    before, now = held(first), held(last)
+    top = [path for path in TEXTS if path in before or path in now]
     found: list[tuple[str, str]] = []
-    for name, attribute in _FILES:
-        before = "" if first is None else getattr(first, attribute)
-        now = getattr(last, attribute)
-        if before != now:
-            found.append((name, "new" if not before else "removed" if not now else "changed"))
-    # Each image by its sha256 (M6IM.3, #358).
-    started: dict[str, str] = {} if first is None else first.images
-    for name in sorted(set(started) | set(last.images)):
-        was, is_now = started.get(name), last.images.get(name)
+    for path in (*top, *sorted((before.keys() | now.keys()) - set(top))):
+        was, is_now = before.get(path), now.get(path)
         if was != is_now:
-            change = "new" if was is None else "removed" if is_now is None else "changed"
-            found.append((f"{IMAGE_FOLDER}/{name}", change))
-    # Each figure by its text (M6FG.5).
-    began: dict[str, str] = {} if first is None else first.figures
-    for name in sorted(set(began) | set(last.figures)):
-        was, is_now = began.get(name), last.figures.get(name)
-        if was != is_now:
-            change = "new" if was is None else "removed" if is_now is None else "changed"
-            found.append((f"{FIGURE_FOLDER}/{name}", change))
+            name = path if "/" in path else path.split(".")[0]
+            found.append(
+                (name, "new" if was is None else "removed" if is_now is None else "changed")
+            )
     return found
 
 
@@ -502,7 +461,7 @@ def _land(made: Landing, client: GitHub) -> Landing:
         return _end(made, Landing.State.REFUSED, "Nothing landed: every draft was dropped.")
     files: dict[str, str | bytes | None] = {}
     for entry in kept:
-        files.update(_files(entry, head, client))
+        files.update(_files(entry))
     ids = ", ".join(entry.draft.node_id for entry in kept)
     noun = "node" if len(kept) == 1 else "nodes"
     message = f"content: land {len(kept)} {noun} ({ids})"

@@ -10,7 +10,6 @@ a stale one is refused (optimistic concurrency, M4W.0).
 import hashlib
 from collections.abc import Callable, Container, Mapping
 from dataclasses import dataclass, field
-from typing import Any
 
 from django.db import IntegrityError, connection, transaction
 
@@ -30,18 +29,16 @@ from code_api.studio.ai_origins import require_mapping
 from code_api.studio.ai_origins import snapshot as origin_snapshot
 from code_api.studio.log import record
 from code_api.studio.models import LIVE_STATES, Asset, Draft, DraftEvent, Revision
-from code_schema import Level, Node, Problem, parse_node_files
+from code_schema import Level, Node, NodeFiles, Problem, parse_node_files
 from code_schema.advice import advice
 from code_schema.edits import without_unplaced_figures
 from code_schema.exam import MIN_EXAM
-from code_schema.figures import figure_texts
+from code_schema.files import NODE_FILE
 from code_schema.graph import graph_problems
 from code_schema.images import sniff
 from code_schema.links import locate_links
-from code_schema.node import NODE_FILE
-from code_schema.provenance import write_provenance
 from code_schema.question_rules import question_checks
-from code_schema.writer import write_exam_yaml, write_node_yaml
+from code_schema.writer import node_texts, write_node_yaml
 
 Edit = Callable[[Node], Node]
 
@@ -95,39 +92,14 @@ class Saved:
     warnings: list[Problem]
 
 
-def _files(node: Node) -> tuple[str, str, str]:
-    return write_node_yaml(node), node.body, write_exam_yaml(node) if node.exam else ""
-
-
-def _problem_text(node: Node) -> str:
-    """The node's problem.yaml as written, or empty for none (M6PR.6)."""
-    return "" if node.problem is None else node.problem.text
-
-
-def _read(
-    node_id: str,
-    folder: str,
-    node_yaml: str,
-    body: str,
-    exam: str,
-    images: Mapping[str, bytes] | None = None,
-    figures: Mapping[str, str] | None = None,
-    problem: str = "",
-    provenance: dict[str, Any] | None = None,
-) -> tuple[Node | None, list[Problem]]:
+def read(node_id: str, folder: str, files: NodeFiles) -> tuple[Node | None, list[Problem]]:
     """The draft's files read as CI reads a node folder, against the index's registries."""
     return parse_node_files(
-        node_yaml,
-        body,
-        exam or None,
+        files,
         node_id=node_id,
         regions=set(regions_from_index()),
         providers=providers_from_index(),
         where=f"{folder}/",
-        images={} if images is None else images,
-        figures=figures,
-        problem_yaml=problem or None,
-        provenance_json=None if provenance is None else write_provenance(provenance),
     )
 
 
@@ -170,17 +142,8 @@ def node_of(draft: Draft, revision: Revision | None = None) -> tuple[Node | None
     say why, never a 500 (#173). Such a draft is discarded, or the registry is restored.
     """
     shown = revision or latest(draft)
-    return _read(
-        draft.node_id,
-        draft.folder,
-        shown.node_yaml,
-        shown.body_md,
-        shown.exam_yaml,
-        images_of(shown),
-        shown.figures,
-        shown.problem_yaml,
-        shown.provenance,
-    )
+    files = NodeFiles(shown.texts, images_of(shown))
+    return read(draft.node_id, draft.folder, files)
 
 
 def contributors(draft: Draft) -> list[User]:
@@ -200,12 +163,8 @@ def _start(
     change: str,
     images: Mapping[str, bytes] | None = None,
 ) -> Draft:
-    node_yaml, body, exam = _files(node)
-    figures = figure_texts(node.figures)
-    problem = _problem_text(node)
-    _, problems = _read(
-        node.id, folder, node_yaml, body, exam, images or {}, figures, problem, node.provenance
-    )
+    files = NodeFiles(node_texts(node), images or {})
+    _, problems = read(node.id, folder, files)
     if any(problem.refuses for problem in problems):
         raise Refused(problems)
     try:
@@ -216,13 +175,8 @@ def _start(
             Revision.objects.create(
                 draft=draft,
                 number=1,
-                node_yaml=node_yaml,
-                body_md=body,
-                exam_yaml=exam,
-                problem_yaml=problem,
+                texts=files.texts,
                 images=_stored(images or {}),
-                figures=figures,
-                provenance=node.provenance,
                 origins=origin_snapshot(node),
                 saved_by=by,
                 change=change,
@@ -316,26 +270,14 @@ def save(
         edited = edit(node)
         require_mapping(node, edited)
         edited = without_unplaced_figures(edited)
-        node_yaml, body, exam = _files(edited)
-        files = images_of(current)
+        held = images_of(current)
         for name, data in (images or {}).items():
             if data is None:
-                files.pop(name, None)
+                held.pop(name, None)
             else:
-                files[name] = data
-        figures = figure_texts(edited.figures)
-        problem = _problem_text(edited)
-        again, problems = _read(
-            locked.node_id,
-            locked.folder,
-            node_yaml,
-            body,
-            exam,
-            files,
-            figures,
-            problem,
-            edited.provenance,
-        )
+                held[name] = data
+        files = NodeFiles(node_texts(edited), held)
+        again, problems = read(locked.node_id, locked.folder, files)
         if any(problem.refuses for problem in problems):
             raise Refused(problems)
         if again != edited:
@@ -345,13 +287,8 @@ def save(
         revision = Revision.objects.create(
             draft=locked,
             number=current.number + 1,
-            node_yaml=node_yaml,
-            body_md=body,
-            exam_yaml=exam,
-            problem_yaml=problem,
-            images=_stored(files),
-            figures=figures,
-            provenance=edited.provenance,
+            texts=files.texts,
+            images=_stored(held),
             origins=origin_snapshot(edited),
             saved_by=by,
             change=change,

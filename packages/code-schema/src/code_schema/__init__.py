@@ -35,6 +35,7 @@ from code_schema.content import Content, read_content
 from code_schema.diagnostics import Diagnostic, UnknownDiagnostic, diagnostic
 from code_schema.exam import ExamQuestion
 from code_schema.figures import FigureFile, FigureSource
+from code_schema.files import NodeFiles
 from code_schema.images import ImageRecord
 from code_schema.links import Link
 from code_schema.node import Level, Node, parse_node, parse_node_files, read_node
@@ -44,7 +45,7 @@ from code_schema.questions import TryQuestion
 from code_schema.regions import Region, parse_regions, read_regions
 from code_schema.resources import Resource
 from code_schema.variants import Varied
-from code_schema.writer import write_node_folder, write_node_yaml
+from code_schema.writer import node_texts, write_node_folder, write_node_yaml
 
 __all__ = [
     "Answer",
@@ -58,6 +59,7 @@ __all__ = [
     "Level",
     "Link",
     "Node",
+    "NodeFiles",
     "NotAnAnswer",
     "NumberAnswer",
     "OrderAnswer",
@@ -82,6 +84,7 @@ __all__ = [
     "Varied",
     "UnknownDiagnostic",
     "diagnostic",
+    "node_texts",
     "parse_blocks",
     "parse_node",
     "parse_node_files",

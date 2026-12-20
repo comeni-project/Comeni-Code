@@ -4,14 +4,17 @@ A draft names its node by id, never a foreign key into the index (R1, M1P5.3), s
 index never touches a draft. Its state is its latest revision; a revision is never changed.
 """
 
+import json
 import uuid
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+
+from code_schema.files import PROVENANCE_FILE
 
 
 class DraftState(models.TextChoices):
@@ -69,21 +72,15 @@ class Revision(models.Model):
 
     draft = models.ForeignKey(Draft, on_delete=models.CASCADE, related_name="revisions")
     number = models.PositiveIntegerField()
-    node_yaml = models.TextField()
-    body_md = models.TextField(blank=True)
-    exam_yaml = models.TextField(blank=True)  # empty: the node has no exam pool
-    problem_yaml = models.TextField(blank=True)  # empty: the node has no problem (M6PR.6)
+    texts = models.JSONField()  # its text files, by path: `NodeFiles.texts`
     # Each image file in the node's images/ by name, as its Asset's sha256 (M6.3 spec, M6IM.3).
     images = models.JSONField(default=dict, blank=True)
-    # Each figure file in the node's figures/ by name, as its text: small, so kept here (M6FG.5).
-    figures = models.JSONField(default=dict, blank=True)
     saved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
     )
     saved_at = models.DateTimeField(default=timezone.now)
     change = models.TextField()
     origins = models.JSONField(default=dict, blank=True)
-    provenance = models.JSONField(null=True, blank=True)
 
     class Meta:
         constraints: ClassVar = [
@@ -92,6 +89,12 @@ class Revision(models.Model):
 
     def __str__(self) -> str:
         return f"{self.draft.node_id} r{self.number}"
+
+    @property
+    def provenance(self) -> dict[str, Any] | None:
+        """What its provenance.json holds; it parsed when it was saved."""
+        text = self.texts.get(PROVENANCE_FILE)
+        return None if text is None else json.loads(text)
 
 
 class DraftProposal(models.Model):

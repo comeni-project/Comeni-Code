@@ -4,6 +4,9 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from code_api.studio.models import Revision
+from code_schema.provenance import write_provenance
+
 BODY = "Lead.\n\n{% try kmers-per-read %}\n\nAfter.\n"
 
 
@@ -171,3 +174,34 @@ def test_request_keys_become_v2_and_live_collisions_keep_the_earliest() -> None:
     assert keys["Café"] == titles.key("cafe")
     executor.loader.build_graph()
     executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_revisions_files_become_one_map() -> None:
+    executor = MigrationExecutor(connection)
+    before = [("studio", "0021_request_title_key_v2")]
+    executor.migrate(before)
+    old = executor.loader.project_state(before).apps
+    draft = old.get_model("studio", "Draft").objects.create(node_id="tpm", folder="t/tpm")
+    held = {"version": 1, "receipts": {}, "items": {}}
+    kept = old.get_model("studio", "Revision").objects.create(
+        draft=draft,
+        number=1,
+        node_yaml="title: TPM\n",
+        body_md="Prose.\n",
+        exam_yaml="exam: []\n",
+        figures={"flow.yaml": "component: flow\n"},
+        provenance=held,
+        change="a save",
+    )
+    executor = MigrationExecutor(connection)
+    executor.migrate(executor.loader.graph.leaf_nodes())
+    revision = Revision.objects.get(pk=kept.pk)
+    assert dict(revision.texts) == {
+        "node.yaml": "title: TPM\n",
+        "body.md": "Prose.\n",
+        "exam.yaml": "exam: []\n",
+        "figures/flow.yaml": "component: flow\n",
+        "provenance.json": write_provenance(held),
+    }
+    assert revision.provenance == held

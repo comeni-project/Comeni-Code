@@ -11,9 +11,10 @@ import difflib
 from dataclasses import dataclass
 from pathlib import Path
 
+from code_schema.files import BODY_FILE, NODE_FILE
 from code_schema.graph import graph_problems
 from code_schema.links import locate_links
-from code_schema.node import BODY_FILE, NODE_FILE, Node, read_node
+from code_schema.node import Node, read_node
 from code_schema.problems import Problem
 from code_schema.providers import REGISTRY as PROVIDER_REGISTRY
 from code_schema.providers import Provider, read_providers
