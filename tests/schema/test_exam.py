@@ -371,7 +371,7 @@ def test_a_question_has_a_title_a_claim_and_a_stem(tmp_path: Path) -> None:
     question = node.exam[0]
     assert question.title == "Which mark does a mid-read error leave?"
     assert question.claim == "spots a bubble left by a mid-read error"
-    assert question.blocks[1] == SequenceBlock("ACGTAGCA\n")
+    assert question.stem[1] == SequenceBlock("ACGTAGCA\n")
 
 
 def test_a_question_needs_a_title(tmp_path: Path) -> None:

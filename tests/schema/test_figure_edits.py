@@ -10,7 +10,7 @@ import pytest
 from places import SALMON
 from schema.content_helpers import reread as written_and_read
 
-from code_schema import Node, read_content
+from code_schema import Node, blocks_of, read_content
 from code_schema.blocks import FigureBlock, TextBlock, TryBlock
 from code_schema.edits import EditError, add_figure, remove_figure, set_figure
 
@@ -120,12 +120,12 @@ def test_remove_figure_everywhere() -> None:
     assert all(question.figure != "flow" for question in gone.questions)
     assert any(isinstance(block, TextBlock | TryBlock) for block in gone.blocks)
 
-    stem = TPM.exam[0].stem + "\n:::{figure} flow\nThe flow again.\n:::\n"
+    stem = blocks_of(TPM.exam[0].stem_text + "\n:::{figure} flow\nThe flow again.\n:::\n")
     tpm = reread(replace(added(), exam=(replace(TPM.exam[0], stem=stem), *TPM.exam[1:])))
     gone = reread(remove_figure(tpm, "flow"))
     assert all(figure.stem != "flow" for figure in gone.figures)
     assert not any(
-        isinstance(b, FigureBlock) and b.file == "flow" for q in gone.exam for b in q.blocks
+        isinstance(b, FigureBlock) and b.file == "flow" for q in gone.exam for b in q.stem
     )
 
 
@@ -146,7 +146,7 @@ def test_a_figure_that_is_a_stems_only_block_is_not_removed() -> None:
     naming the question; the author edits or deletes it first."""
     from code_schema.edits import EditError
 
-    alone = replace(TPM.exam[0], stem=":::{figure} flow\nThe flow alone.\n:::\n")
+    alone = replace(TPM.exam[0], stem=blocks_of(":::{figure} flow\nThe flow alone.\n:::\n"))
     tpm = reread(replace(added(), exam=(alone, *TPM.exam[1:])))
     with pytest.raises(EditError, match=f"the exam question {alone.id}"):
         remove_figure(tpm, "flow")
@@ -186,7 +186,7 @@ def test_a_figure_made_for_an_exam_question_is_its_stems_figure() -> None:
     node = reread(add_figure(TPM, None, caption="", text=TRACE, question=asked.id))
     again = next(q for q in node.exam if q.id == asked.id)
     assert isinstance(again.answer, FigureAnswer) and again.answer.figure == "kmer-graph"
-    assert [b.file for b in again.blocks if isinstance(b, FigureBlock)] == ["kmer-graph"]
+    assert [b.file for b in again.stem if isinstance(b, FigureBlock)] == ["kmer-graph"]
 
 
 def test_a_figure_for_no_such_question_is_refused() -> None:
@@ -198,7 +198,9 @@ def test_a_figure_for_an_exam_question_whose_stem_has_one_is_refused() -> None:
     """#414: an author's figure in the stem is not dropped without a word; it is asked to go."""
     from code_schema.edits import add_exam_question
 
-    asked = replace(TPM.exam[0], stem=TPM.exam[0].stem + "\n:::{figure} flow\nA figure.\n:::\n")
+    asked = replace(
+        TPM.exam[0], stem=blocks_of(TPM.exam[0].stem_text + "\n:::{figure} flow\nA figure.\n:::\n")
+    )
     node = add_exam_question(remove_exam(TPM, asked.id), asked)
     with pytest.raises(EditError, match="already places a figure"):
         add_figure(node, None, caption="", text=TRACE, question=asked.id)
@@ -221,4 +223,4 @@ def test_a_new_figure_for_an_exam_question_replaces_the_one_it_was_answered_by()
     )
     again = next(q for q in twice.exam if q.id == asked.id)
     assert isinstance(again.answer, FigureAnswer) and again.answer.figure == "kmer-graph-2"
-    assert [b.file for b in again.blocks if isinstance(b, FigureBlock)] == ["kmer-graph-2"]
+    assert [b.file for b in again.stem if isinstance(b, FigureBlock)] == ["kmer-graph-2"]

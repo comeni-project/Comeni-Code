@@ -10,12 +10,11 @@ from __future__ import annotations
 import difflib
 from collections.abc import Collection
 from dataclasses import dataclass, field, replace
-from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from code_schema.blocks import Block, CalloutBlock, ProblemBlock, TryBlock
-from code_schema.body import parse_blocks
+from code_schema.blocks import AnyBlock, Block, CalloutBlock, ProblemBlock, TryBlock
+from code_schema.body import parse_blocks, write_blocks
 from code_schema.exam import ExamQuestion, parse_exam
 from code_schema.fields import (
     Spec,
@@ -65,7 +64,7 @@ class Node:
     region: str
     level: Level
     minutes: int
-    body: str
+    blocks: tuple[AnyBlock, ...]  # body.md, read
     needs: tuple[Link, ...] = ()
     goes_deeper: tuple[Link, ...] = ()
     related: tuple[Link, ...] = ()
@@ -97,13 +96,10 @@ class Node:
             if isinstance(block, CalloutBlock) and block.callout == "misconception"
         }
 
-    @cached_property
-    def blocks(self) -> tuple[Block, ...]:
-        """The body read as blocks (M4.1.2), derived so the two never disagree (spec M4R.3).
-
-        `parse_node` refuses a body with any problem, so for a node it returns these are the body.
-        """
-        return parse_blocks(self.body, file=BODY_FILE)[0]
+    @property
+    def body(self) -> str:
+        """The blocks as body.md holds them."""
+        return write_blocks(self.blocks)
 
 
 def fields(regions: Collection[str]) -> tuple[Spec, ...]:
@@ -233,7 +229,7 @@ def parse_node(
             region=region,
             level=Level(level),
             minutes=minutes,
-            body=body,
+            blocks=blocks,
             needs=links["needs"],
             goes_deeper=links["goes-deeper"],
             related=links["related"],
@@ -419,7 +415,7 @@ def parse_node_files(
         problems = [*problems, *exam_problems]
     if node is not None:
         # Placed by the body or by an exam stem, as a stem's image is the node's (M6IM.1).
-        stems = [block for question in exam for block in question.blocks]
+        stems = [block for question in exam for block in question.stem]
         placed = {file for block in (*node.blocks, *stems) for file in block.images}
         problems += image_problems(
             node.images, files.images, placed, file=f"{where}{NODE_FILE}", where=where

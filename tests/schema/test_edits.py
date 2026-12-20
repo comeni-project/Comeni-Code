@@ -20,6 +20,7 @@ from code_schema import (
     Option,
     Resource,
     TryQuestion,
+    blocks_of,
     read_content,
 )
 from code_schema.blocks import CalloutBlock, SequenceBlock, TextBlock, TryBlock
@@ -56,7 +57,7 @@ EXAM = ExamQuestion(
     id="tpm-share",
     title="If one transcript holds half the molecules in a sample, what is its TPM?",
     claim="",
-    stem="If one transcript holds half the molecules in a sample, what is its TPM?\n",
+    stem=blocks_of("If one transcript holds half the molecules in a sample, what is its TPM?\n"),
     answer=NumberAnswer(value=500000),
     level=None,
     rationale="TPM is a share of a million, so half the molecules is 500,000.",
@@ -256,7 +257,7 @@ def test_a_block_must_end_its_line(block: TextBlock | CalloutBlock) -> None:
 
 
 def test_a_block_uses_the_bodys_line_endings() -> None:
-    crlf = replace(DBG, body=DBG.body.replace("\n", "\r\n"))
+    crlf = replace(DBG, blocks=blocks_of(DBG.body.replace("\n", "\r\n")))
     with pytest.raises(EditError, match="line endings"):
         insert_block(crlf, 0, TextBlock(markdown="Lead.\n\n"))
     edited = reread(insert_block(crlf, 0, TextBlock(markdown="Lead.\r\n\r\n")))

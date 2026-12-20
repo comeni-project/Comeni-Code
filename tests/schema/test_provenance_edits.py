@@ -3,7 +3,7 @@
 from dataclasses import replace
 from typing import Any
 
-from code_schema import CalloutBlock, Level, Node, TextBlock, write_blocks
+from code_schema import CalloutBlock, Level, Node, TextBlock
 from code_schema.edits import delete_block, insert_block, move_block, update_block
 from code_schema.provenance import fingerprints, read_provenance, write_provenance
 
@@ -11,14 +11,12 @@ R = "12345678-1234-4234-8234-123456789abc"
 
 
 def tracked() -> Node:
-    body = write_blocks(
-        [
-            TextBlock("Same.\n"),
-            CalloutBlock("between", "Between.\n", "caveat"),
-            TextBlock("Same.\n"),
-        ]
-    )
-    node = Node("test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, body)
+    blocks = [
+        TextBlock("Same.\n"),
+        CalloutBlock("between", "Between.\n", "caveat"),
+        TextBlock("Same.\n"),
+    ]
+    node = Node("test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, tuple(blocks))
     public: dict[str, Any] = {
         "version": 1,
         "receipts": {

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from code_schema.answers import Answer, FigureAnswer, answer_keys, read_answer
+from code_schema.answers import Answer, AnyAnswer, FigureAnswer, answer_keys, read_answer
 from code_schema.fields import one_line, one_of, one_sentence, shown, slug
 from code_schema.figures import STEM
 from code_schema.problems import Problem
@@ -35,14 +35,14 @@ class TryQuestion:
 
     id: str
     ask: str
-    answer: Answer
+    answer: AnyAnswer
     hints: tuple[str, ...]
     rationale: str
     figure: str | None = None  # a figure's stem, drawn above the ask (M6.4 spec, M6FG.1)
 
     @property
     def kind(self) -> str:
-        return self.answer.kind
+        return self.answer.asks
 
     @property
     def figures(self) -> list[str]:

@@ -30,7 +30,7 @@ from code_schema.blocks import (
     TextBlock,
     TryBlock,
 )
-from code_schema.body import parse_blocks, write_blocks
+from code_schema.body import blocks_of, parse_blocks, write_blocks
 from code_schema.content import Content, read_content
 from code_schema.diagnostics import Diagnostic, UnknownDiagnostic, diagnostic
 from code_schema.exam import ExamQuestion
@@ -85,6 +85,7 @@ __all__ = [
     "UnknownDiagnostic",
     "diagnostic",
     "node_texts",
+    "blocks_of",
     "parse_blocks",
     "parse_node",
     "parse_node_files",

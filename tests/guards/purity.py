@@ -58,6 +58,7 @@ ALLOWED: Mapping[str, frozenset[str]] = {
             "code_graph",
             "hashlib",
             "json",
+            "operator",
             "__future__",
             "abc",
             "argparse",

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from places import SALMON
 
+from code_schema import blocks_of
 from code_schema.answers import ChoiceAnswer, NumberAnswer, Option
 from code_schema.exam import ExamQuestion
 from code_schema.links import Link
@@ -24,7 +25,7 @@ NODE = Node(
     region="sequence-analysis",
     level=Level.INTERMEDIATE,
     minutes=12,
-    body="Salmon reads a transcriptome and counts what it finds.\n",
+    blocks=blocks_of("Salmon reads a transcriptome and counts what it finds.\n"),
 )
 
 CANONICAL = """\
@@ -172,7 +173,7 @@ PROVIDERS = {
 
 TAUGHT = replace(
     NODE,
-    body=(
+    blocks=blocks_of(
         "Salmon reads a transcriptome.\n\n:::{try} kmer-count\n:::\n\n:::{try} node-or-edge\n:::\n"
     ),
     resources=(
@@ -315,13 +316,13 @@ CALLOUT = ":::{misconception} TPM is not a count of reads\nEqual reads, unequal 
 
 EXAMINED = replace(
     NODE,
-    body=NODE.body + "\n" + CALLOUT,
+    blocks=blocks_of(NODE.body + "\n" + CALLOUT),
     exam=(
         ExamQuestion(
             id="tpm-or-count",
             title="What does a transcript's TPM tell you?",
             claim="",
-            stem="What does a transcript's TPM tell you?",
+            stem=blocks_of("What does a transcript's TPM tell you?"),
             answer=ChoiceAnswer(
                 options=(
                     Option(text="Its share of the sample, corrected for length", right=True),
@@ -339,7 +340,9 @@ EXAMINED = replace(
             id="tpm-sums-to",
             title="TPM adds up to what?",
             claim="knows TPM is a share of a million",
-            stem="Across all transcripts in one sample,\nwhat do the TPM values add up to?\n",
+            stem=blocks_of(
+                "Across all transcripts in one sample,\nwhat do the TPM values add up to?\n"
+            ),
             answer=NumberAnswer(value=1000000, unit="TPM", tolerance=0),
             level=None,
             rationale="The shares are scaled so they add up to a million.",

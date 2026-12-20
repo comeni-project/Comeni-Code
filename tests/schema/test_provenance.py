@@ -7,10 +7,18 @@ from typing import Any
 
 import pytest
 
-from code_schema import Level, Node, read_node, write_node_folder
+from code_schema import Level, Node, blocks_of, read_node, write_node_folder
 from code_schema.provenance import fingerprints, read_provenance, write_provenance
 
-NODE = Node("test", "Test", "Count the windows.", "biology", Level.FOUNDATIONS, 5, "Two windows.\n")
+NODE = Node(
+    "test",
+    "Test",
+    "Count the windows.",
+    "biology",
+    Level.FOUNDATIONS,
+    5,
+    blocks_of("Two windows.\n"),
+)
 RECEIPT = "12345678-1234-4234-8234-123456789abc"
 
 
@@ -57,7 +65,7 @@ def test_private_fields_never_enter_a_public_receipt(field: str) -> None:
 
 def test_bad_targets_and_receipt_references_are_refused() -> None:
     value = receipt()
-    changed = replace(NODE, body="Three windows.\n")
+    changed = replace(NODE, blocks=blocks_of("Three windows.\n"))
     assert read_provenance(json.dumps(value), changed)[1][0].code == "CS1202"
     value["items"]["block/0"]["receipts"] = ["missing"]
     assert read_provenance(json.dumps(value), NODE)[1][0].code == "CS1203"

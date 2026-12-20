@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from code_schema import Block
+from code_schema import Block, blocks_of
 from code_schema.blocks import ImageBlock
 from code_schema.body import parse_blocks, write_blocks
 from code_schema.images import (
@@ -211,7 +211,7 @@ def test_removing_an_image_takes_it_from_the_body_and_every_stem(tmp_path: Path)
         id="paths",
         title="Paths",
         claim="",
-        stem=stem,
+        stem=blocks_of(stem),
         answer=NumberAnswer(value=3, unit="", tolerance=None),
         level=None,
         rationale="Count them.",
@@ -219,7 +219,7 @@ def test_removing_an_image_takes_it_from_the_body_and_every_stem(tmp_path: Path)
     gone = remove_image(replace(node, exam=(asked,)), "graph.png")
     assert gone.images == ()
     assert not any(isinstance(b, ImageBlock) for b in gone.blocks)
-    assert gone.exam[0].stem == "How many paths?\n\n"
+    assert gone.exam[0].stem_text == "How many paths?\n\n"
 
 
 def test_an_image_that_is_a_stems_only_block_is_not_removed(tmp_path: Path) -> None:
@@ -235,7 +235,7 @@ def test_an_image_that_is_a_stems_only_block_is_not_removed(tmp_path: Path) -> N
         id="paths",
         title="Paths",
         claim="",
-        stem=":::{image} graph.png\nThe graph.\n:::\n",
+        stem=blocks_of(":::{image} graph.png\nThe graph.\n:::\n"),
         answer=NumberAnswer(value=3, unit="", tolerance=None),
         level=None,
         rationale="Count them.",

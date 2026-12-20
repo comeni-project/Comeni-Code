@@ -160,6 +160,11 @@ def parse_blocks(body: str, *, file: str) -> Read:
     return tuple(reader.blocks), tuple(reader.starts), reader.problems
 
 
+def blocks_of(text: str) -> tuple[Block, ...]:
+    """The blocks of a text known to be sound: what `write_blocks` wrote, or a drawn stem."""
+    return parse_blocks(text, file="")[0]
+
+
 def write_blocks(blocks: Sequence[Block]) -> str:
     """The body the blocks came from: the inverse of parse_blocks on a body it accepts.
 

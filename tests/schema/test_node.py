@@ -4,7 +4,7 @@ from pathlib import Path
 
 from places import SALMON
 
-from code_schema import NodeFiles, parse_node_files, read_content
+from code_schema import NodeFiles, blocks_of, parse_node_files, read_content
 from code_schema.blocks import TextBlock, TryBlock
 from code_schema.links import Link
 from code_schema.node import Level, Node, parse_node, read_node
@@ -40,7 +40,7 @@ def test_a_good_node_parses() -> None:
         region="sequence-analysis",
         level=Level.INTERMEDIATE,
         minutes=12,
-        body=BODY,
+        blocks=blocks_of(BODY),
     )
 
 
@@ -409,8 +409,8 @@ def test_invalid_yaml_and_a_missing_field_have_their_codes() -> None:
     assert [(problem.field, problem.code) for problem in missing] == [("minutes", "CS0005")]
 
 
-def test_a_hand_built_node_reads_its_blocks_from_its_body() -> None:
-    # M4.1.3 (#134): blocks are derived, so a Node cannot hold blocks its body does not have.
+def test_a_node_holds_its_blocks_and_writes_its_body_from_them() -> None:
+    body = "Prose.\n\n:::{try} kmer-count\n:::\n"
     node = Node(
         id="a",
         title="A",
@@ -418,9 +418,9 @@ def test_a_hand_built_node_reads_its_blocks_from_its_body() -> None:
         region="sequence-analysis",
         level=Level.FOUNDATIONS,
         minutes=5,
-        body="Prose.\n\n:::{try} kmer-count\n:::\n",
+        blocks=(TextBlock("Prose.\n\n"), TryBlock("kmer-count")),
     )
-    assert node.blocks == (TextBlock("Prose.\n\n"), TryBlock("kmer-count"))
+    assert node.body == body
 
 
 # M4.4 (spec M4W.3): a node is parsed from its files, so a folder and a draft share one path.
