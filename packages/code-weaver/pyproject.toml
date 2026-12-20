@@ -4,12 +4,13 @@ version = "0.0.0"
 description = "Comeni Code's weaver: goal targets to a route over needs links. Pure: no web framework, HTTP client or model library."
 requires-python = ">=3.14"
 license = "Apache-2.0"
-dependencies = ["code-schema"]
+dependencies = ["code-graph", "code-schema"]
 
 [project.scripts]
 code-weaver = "code_weaver.cli:run"
 
 [tool.uv.sources]
+code-graph = { workspace = true }
 code-schema = { workspace = true }
 
 [build-system]

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import difflib
 
+from code_graph import rings
 from code_schema.files import NODE_FILE
 from code_schema.node import Level, Node
 from code_schema.problems import Problem
@@ -72,116 +73,32 @@ def graph_problems(
     return problems
 
 
-def strongly_connected(graph: dict[str, list[str]]) -> list[list[str]]:
-    """Tarjan's algorithm, iteratively, so a deep chain cannot hit Python's recursion limit.
-
-    Each group is sorted, and nodes and neighbours are visited in sorted order.
-    """
-    index: dict[str, int] = {}
-    low: dict[str, int] = {}
-    stack: list[str] = []
-    on_stack: set[str] = set()
-    groups: list[list[str]] = []
-    counter = 0
-
-    def visit(node: str) -> None:
-        nonlocal counter
-        index[node] = low[node] = counter
-        counter += 1
-        stack.append(node)
-        on_stack.add(node)
-
-    for start in sorted(graph):
-        if start in index:
-            continue
-        visit(start)
-        work = [(start, iter(sorted(graph.get(start, []))))]
-        while work:
-            node, successors = work[-1]
-            descended = False
-            for successor in successors:
-                if successor not in index:
-                    visit(successor)
-                    work.append((successor, iter(sorted(graph.get(successor, [])))))
-                    descended = True
-                    break
-                if successor in on_stack:
-                    low[node] = min(low[node], index[successor])
-            if descended:
-                continue
-            work.pop()
-            if work:
-                parent = work[-1][0]
-                low[parent] = min(low[parent], low[node])
-            if low[node] == index[node]:
-                group: list[str] = []
-                while True:
-                    member = stack.pop()
-                    on_stack.discard(member)
-                    group.append(member)
-                    if member == node:
-                        break
-                groups.append(sorted(group))
-    return groups
-
-
-def shortest_ring(graph: dict[str, list[str]], start: str, members: set[str]) -> list[str]:
-    """The shortest way from `start` back to itself inside `members`, ending where it began.
-
-    Breadth-first over sorted neighbours, so the same tangle always gives the same ring.
-    """
-    parent: dict[str, str] = {}
-    frontier = [start]
-    seen = {start}
-    while frontier:
-        following: list[str] = []
-        for node in frontier:
-            for successor in sorted(graph.get(node, [])):
-                if successor not in members:
-                    continue
-                if successor == start:
-                    chain = [node]
-                    while chain[-1] != start:
-                        chain.append(parent[chain[-1]])
-                    return [*reversed(chain), start]
-                if successor not in seen:
-                    seen.add(successor)
-                    parent[successor] = node
-                    following.append(successor)
-        frontier = following
-    return [start]
-
-
 def _cycles(
     nodes: dict[str, Node],
     folders: dict[str, str],
     link_lines: dict[str, dict[tuple[str, str], int]],
 ) -> list[Problem]:
-    """One message per tangle, with one whole ring through its alphabetically first node.
-
-    Every elementary cycle can be exponentially many, and five messages about one tangle hide the
-    one wrong edge; the author needs a whole ring to find it.
-    """
+    """One message per tangle, with one whole ring: five messages about one tangle would hide the
+    one wrong edge."""
     problems: list[Problem] = []
     for kind in ("needs", "goes-deeper"):
         graph = {
             node_id: [link.node for of, link in node.links if of == kind and link.node in nodes]
             for node_id, node in nodes.items()
         }
-        for group in strongly_connected(graph):
-            if len(group) < 2:
+        for ring in rings(graph):
+            start = ring.ids[0]
+            if ring.ids == (start, start):
                 continue  # a node linking to itself is refused per node (part 2)
-            start = group[0]
-            ring = shortest_ring(graph, start, set(group))
-            message = f"a cycle — {' → '.join(ring)}"
-            if (more := len(group) - (len(ring) - 1)) > 0:
-                noun, verb = ("node", "is") if more == 1 else ("nodes", "are")
-                message += f", and {more} more {noun} {verb} caught in it"
+            message = f"a cycle — {ring}"
+            if ring.more > 0:
+                noun, verb = ("node", "is") if ring.more == 1 else ("nodes", "are")
+                message += f", and {ring.more} more {noun} {verb} caught in it"
             problems.append(
                 Problem(
                     file=f"{folders[start]}/{NODE_FILE}",
                     field=kind,
-                    line=link_lines.get(start, {}).get((kind, ring[1])),
+                    line=link_lines.get(start, {}).get((kind, ring.ids[1])),
                     code="CS0504",
                     message=message,
                 )

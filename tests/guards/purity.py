@@ -51,8 +51,11 @@ ALLOWED: Mapping[str, frozenset[str]] = {
             "typing",
         }
     ),
+    # The one cycle finder; nothing but the standard library.
+    "code-graph": frozenset({"collections.abc", "dataclasses"}),
     "code-schema": frozenset(
         {
+            "code_graph",
             "hashlib",
             "json",
             "__future__",
@@ -75,6 +78,7 @@ ALLOWED: Mapping[str, frozenset[str]] = {
     ),
     "code-weaver": frozenset(
         {
+            "code_graph",
             "__future__",
             "argparse",
             "code_schema.content",
