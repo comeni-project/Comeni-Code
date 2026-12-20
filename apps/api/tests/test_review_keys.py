@@ -1,21 +1,18 @@
 """A node's review keys (M4.9a spec, M4V.1). Needs Compose's Postgres for the TPM draft."""
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.keys import review_keys
 from code_api.studio.models import Draft
 from code_schema import Node, NumberAnswer, Try, TryQuestion
 from code_schema.edits import insert_block
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 EXAM = [
     "exam/tpm-sums-to",
     "exam/tpm-or-count",
@@ -24,11 +21,6 @@ EXAM = [
     "exam/tpm-steps",
     "exam/tpm-unit-name",
 ]
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 def tpm(ada: User, ready: Callable[[User], Draft]) -> Node:

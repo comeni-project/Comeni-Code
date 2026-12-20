@@ -5,9 +5,9 @@ files it makes.
 """
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
+from places import SALMON
 
 from code_schema import Node, parse_node_files, read_content
 from code_schema.blocks import Figure, Text, Try
@@ -15,8 +15,7 @@ from code_schema.edits import EditError, FigureRefused, add_figure, remove_figur
 from code_schema.figures import figure_texts
 from code_schema.writer import write_exam_yaml, write_node_yaml
 
-ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "salmon"
-CONTENT = read_content(ROOT)
+CONTENT = read_content(SALMON)
 TPM = CONTENT.nodes["tpm"]
 DBG = CONTENT.nodes["de-bruijn-graphs"]
 TEXT = (

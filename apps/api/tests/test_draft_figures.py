@@ -1,21 +1,18 @@
 """A draft's figures (M6.4 spec, M6FG.5): added, set and removed as text, each one save, and their
 review keys. Needs Compose's Postgres."""
 
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.keys import review_keys
 from code_api.studio.models import Draft
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 TEXT = (
     "component: flow\n"
     "alt: Two boxes, reads then k-mers, joined by one arrow.\n"
@@ -27,11 +24,6 @@ TEXT = (
     "  edges:\n"
     "    - {from: reads, to: kmers}\n"
 )
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 @pytest.fixture

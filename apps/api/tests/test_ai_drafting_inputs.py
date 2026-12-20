@@ -1,6 +1,7 @@
 """Only the captured target, schema and supplied sources can enter a drafting call."""
 
 import pytest
+from places import SALMON
 
 from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import apply_candidate, payload
@@ -37,12 +38,11 @@ def test_a_target_is_a_canonical_item_key(target: str) -> None:
 
 
 def test_every_supported_fixture_item_can_use_its_typed_edit_adapter() -> None:
-    from pathlib import Path
 
     from code_api.studio.ai_edits import SUPPORTED
     from code_schema import read_content
 
-    content = read_content(Path(__file__).resolve().parents[3] / "tests/fixtures/salmon")
+    content = read_content(SALMON)
     seen = set()
     for node in content.nodes.values():
         targets = [

@@ -1,25 +1,16 @@
 """The Verdict table (M4.9a spec, M4V.3). Needs Compose's Postgres."""
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 from django.db import IntegrityError
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import review
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent, Review, Verdict
 
-pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 
 def test_one_verdict_per_key_per_review(

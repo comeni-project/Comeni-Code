@@ -2,9 +2,9 @@
 back as the folder would be; the block is not deleted on its own."""
 
 import time
-from pathlib import Path
 
 import pytest
+from places import SALMON
 from schema.test_problem_file import PROBLEM
 
 from code_schema import parse_node_files, read_content
@@ -21,8 +21,7 @@ from code_schema.figures import figure_texts
 from code_schema.node import Node
 from code_schema.writer import write_exam_yaml, write_node_yaml
 
-ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "salmon"
-CONTENT = read_content(ROOT)
+CONTENT = read_content(SALMON)
 TPM = CONTENT.nodes["tpm"]
 
 

@@ -13,8 +13,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
+from places import REPO
 
 _FENCE = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 _CODE_SPAN = re.compile(r"`[^`\n]*`")
@@ -50,18 +49,18 @@ def checked(name: str) -> bool:
 
 def tracked_markdown() -> list[Path]:
     listed = subprocess.run(
-        ["git", "ls-files", "-z", "*.md"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files", "-z", "*.md"], cwd=REPO, capture_output=True, text=True, check=True
     ).stdout
-    return [ROOT / name for name in listed.split("\0") if name and checked(name)]
+    return [REPO / name for name in listed.split("\0") if name and checked(name)]
 
 
 def test_there_is_markdown_to_check() -> None:
     assert len(tracked_markdown()) > 5
 
 
-@pytest.mark.parametrize("path", tracked_markdown(), ids=lambda p: str(p.relative_to(ROOT)))
+@pytest.mark.parametrize("path", tracked_markdown(), ids=lambda p: str(p.relative_to(REPO)))
 def test_relative_links_resolve(path: Path) -> None:
-    assert broken_links(path, ROOT) == []
+    assert broken_links(path, REPO) == []
 
 
 def test_archived_files_are_skipped_and_live_ones_are_not() -> None:

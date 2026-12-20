@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -15,13 +16,12 @@ from code_schema import read_node, write_node_folder
 from code_schema.provenance import attach
 
 pytestmark = pytest.mark.django_db
-ROOT = Path(__file__).resolve().parents[3] / "tests/fixtures/salmon"
 IDENTITY = "12345678-1234-4234-8234-123456789abc"
 
 
 def test_a_public_receipt_survives_index_and_a_new_draft(tmp_path: Path, ada: User) -> None:
     root = tmp_path / "content"
-    shutil.copytree(ROOT, root)
+    shutil.copytree(SALMON, root)
     folder = root / "molecular-biology/dna-and-genes"
     # The fixture's actual folder is discovered, not inferred from its region label.
     folder = next(p.parent for p in root.rglob("node.yaml") if p.parent.name == "dna-and-genes")

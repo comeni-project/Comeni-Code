@@ -3,10 +3,10 @@ GitHub call. Needs Compose's Postgres."""
 
 import uuid
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import pytest
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -18,13 +18,12 @@ from code_schema.edits import set_links
 
 pytestmark = pytest.mark.django_db
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 APP_ON = object()  # any non-None value: start() only asks whether landing is configured
 
 
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any) -> None:
-    rebuild_index(FIXTURES, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = APP_ON
 
 

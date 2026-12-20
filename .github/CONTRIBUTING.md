@@ -79,7 +79,7 @@ as an argument.
 
 ## Conduct and security
 
-Everyone taking part follows the [Code of Conduct](../CODE_OF_CONDUCT.md). Security problems —
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems —
 including ways learner data or model keys could leak — go through
 [private reporting](SECURITY.md), not public issues.
 

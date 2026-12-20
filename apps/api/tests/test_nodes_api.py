@@ -10,14 +10,14 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 from pytest_django import DjangoAssertNumQueries
 
 from code_api.content.index import rebuild_index
 from code_api.content.models import Node as StoredNode
 from code_schema import Link, Node, read_content
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-CONTENT = read_content(FIXTURES)
+CONTENT = read_content(SALMON)
 
 pytestmark = pytest.mark.django_db
 
@@ -81,7 +81,7 @@ def with_an_embedded_video(root: Path) -> None:
 
 
 def test_a_node_comes_with_the_three_kinds_of_link(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     salmon: Node = CONTENT.nodes["salmon"]
     response = get(client, "salmon")
     assert response.status_code == 200
@@ -119,7 +119,7 @@ def test_a_node_comes_with_the_three_kinds_of_link(client: Client) -> None:
 
 
 def test_needed_by_is_derived_with_the_needing_nodes_reason(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     body = get(client, "em-algorithm").json()
     # Sorted by title ignoring case: kallisto, Salmon, Variational Bayesian EM.
     expected = []
@@ -139,7 +139,7 @@ def test_needed_by_is_derived_with_the_needing_nodes_reason(client: Client) -> N
 
 
 def test_a_first_steps_node_needs_nothing(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     body = get(client, "probability").json()
     assert (body["level"], body["needs"]) == ("first-steps", [])
     assert [card["id"] for card in body["needed_by"]] == ["likelihood"]
@@ -147,7 +147,7 @@ def test_a_first_steps_node_needs_nothing(client: Client) -> None:
 
 @pytest.mark.parametrize("node_id", ["no-such-topic", "Bad_ID"])
 def test_an_id_not_in_the_index_is_404(client: Client, node_id: str) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     response = get(client, node_id)
     assert response.status_code == 404
     assert response.json() == {
@@ -164,7 +164,7 @@ def test_no_index_yet_is_503(client: Client) -> None:
 
 def test_refused_builds_are_no_index(client: Client, tmp_path: Path) -> None:
     broken = tmp_path / "content"
-    shutil.copytree(FIXTURES, broken)
+    shutil.copytree(SALMON, broken)
     shutil.rmtree(broken / "statistics" / "em-algorithm")
     assert rebuild_index(broken).outcome == "refused"
     assert get(client, "salmon").status_code == 503
@@ -175,7 +175,7 @@ def test_a_node_costs_seven_queries(
 ) -> None:
     # The sixth reads the image records, never their bytes (M6.3 spec, M6IM.3); the seventh the
     # figures, never their files' text (M6FG.5).
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     with django_assert_num_queries(7):
         assert get(client, "salmon").status_code == 200
 
@@ -189,7 +189,7 @@ def test_the_schema_lists_the_node_route(client: Client) -> None:
 
 
 def test_a_node_returns_its_resources_in_the_authors_order(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     body = get(client, "de-bruijn-graphs").json()
     assert [resource["display"] for resource in body["resources"]] == ["link", "link", "link"]
     first = body["resources"][0]
@@ -204,7 +204,7 @@ def test_a_node_returns_its_resources_in_the_authors_order(client: Client) -> No
 
 def test_an_embedded_resource_names_the_video_it_plays(client: Client, tmp_path: Path) -> None:
     root = tmp_path / "content"
-    shutil.copytree(FIXTURES, root)
+    shutil.copytree(SALMON, root)
     with_an_embedded_video(root)
     rebuild_index(root)
     first = get(client, "de-bruijn-graphs").json()["resources"][0]
@@ -213,7 +213,7 @@ def test_an_embedded_resource_names_the_video_it_plays(client: Client, tmp_path:
 
 
 def test_a_number_question_comes_with_its_hints_and_rationale(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     question = get(client, "de-bruijn-graphs").json()["questions"][0]
     assert question["id"] == "kmers-per-read"
     assert question["kind"] == "number"
@@ -225,7 +225,7 @@ def test_a_number_question_comes_with_its_hints_and_rationale(client: Client) ->
 
 
 def test_a_choice_question_comes_with_its_options(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     question = get(client, "de-bruijn-graphs").json()["questions"][1]
     assert question["kind"] == "choice"
     assert question["answer"] is None
@@ -238,7 +238,7 @@ def test_a_choice_question_comes_with_its_options(client: Client) -> None:
 
 def test_a_sequence_and_an_order_question_come_with_their_answers(client: Client) -> None:
     """M4.8c (spec M4Q.5): a page asks the new kinds, so it is sent what checks them."""
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     questions = {q["id"]: q for q in get(client, "de-bruijn-graphs").json()["questions"]}
     spelled, ordered = questions["spell-the-path"], questions["assembly-order"]
     assert (spelled["kind"], spelled["answer"], spelled["accept"], spelled["exact"]) == (
@@ -253,13 +253,13 @@ def test_a_sequence_and_an_order_question_come_with_their_answers(client: Client
 
 
 def test_a_node_sends_a_sequence_block(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     blocks = get(client, "de-bruijn-graphs").json()["blocks"]
     assert {"kind": "sequence", "letters": "ACGTTGCA\n"} in blocks
 
 
 def test_a_node_with_neither_returns_empty_lists(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     body = get(client, "probability").json()
     assert body["resources"] == []
     assert body["questions"] == []
@@ -269,7 +269,7 @@ def test_a_node_with_neither_returns_empty_lists(client: Client) -> None:
 
 
 def test_a_node_serves_its_blocks_and_no_body(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     body = get(client, "tpm").json()
     assert "body" not in body
     assert [block["kind"] for block in body["blocks"]] == ["text", "callout", "text"]
@@ -283,7 +283,7 @@ def test_a_node_serves_its_blocks_and_no_body(client: Client) -> None:
 
 
 def test_a_placed_question_is_a_try_block(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     blocks = get(client, "de-bruijn-graphs").json()["blocks"]
     assert [block["question"] for block in blocks if block["kind"] == "try"] == [
         "kmers-per-read",
@@ -299,7 +299,7 @@ def test_a_placed_question_is_a_try_block(client: Client) -> None:
 
 
 def test_a_stored_block_kind_the_api_does_not_know_is_an_error(client: Client) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     StoredNode.objects.filter(id="tpm").update(blocks=[{"kind": "claim", "markdown": "x"}])
     with pytest.raises(ValueError, match="claim"):
         get(client, "tpm")
@@ -316,7 +316,7 @@ def test_a_callouts_kind_is_one_of_three_in_the_schema(client: Client) -> None:
 
 def test_a_node_serves_its_math_and_example_blocks(client: Client) -> None:
     # M6.2 (M6MX.4): the de Bruijn fixture's formal definition and worked example.
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     blocks = get(client, "de-bruijn-graphs").json()["blocks"]
     [math] = [block for block in blocks if block["kind"] == "math"]
     [example] = [block for block in blocks if block["kind"] == "example"]
@@ -327,7 +327,7 @@ def test_a_node_serves_its_math_and_example_blocks(client: Client) -> None:
 
 def test_a_nodes_image_is_served_with_its_credit(client: Client) -> None:
     # M6.3 (M6IM.3, M6IM.5): learners load the file from the index; the record comes with the node.
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     body = get(client, "de-bruijn-graphs").json()
     assert body["images"] == [
         {
@@ -345,7 +345,7 @@ def test_a_nodes_image_is_served_with_its_credit(client: Client) -> None:
     assert served.status_code == 200
     assert served["Content-Type"] == "image/png"
     assert "max-age" in served["Cache-Control"]
-    path = FIXTURES / "algorithms" / "de-bruijn-graphs" / "images" / "kmers-in-a-row.png"
+    path = SALMON / "algorithms" / "de-bruijn-graphs" / "images" / "kmers-in-a-row.png"
     assert served.content == path.read_bytes()
     missing = client.get("/api/nodes/de-bruijn-graphs/images/nope.png")
     assert (missing.status_code, missing.json()["code"]) == (404, "CA0008")

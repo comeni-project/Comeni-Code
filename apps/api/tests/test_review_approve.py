@@ -1,20 +1,17 @@
 """Approve, and an operator's self-approval (M4.5 spec, M4R.2–M4R.3). Needs Compose's Postgres."""
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts, review
 from code_api.studio.log import history
 from code_api.studio.models import Draft
 from code_schema.edits import set_fields
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 Ready = Callable[[User], Draft]
 TPM_KEYS: dict[str, object] = {
     "tpm-sums-to": 1000000,
@@ -29,11 +26,6 @@ TPM_KEYS: dict[str, object] = {
     ],
     "tpm-unit-name": "Transcripts per million",
 }
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 def answered_all(draft: Draft, by: User, wrong: str | None = None) -> None:

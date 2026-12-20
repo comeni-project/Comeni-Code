@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from places import REPO
 
 from code_schema.diagnostics import (
     BANDS,
@@ -73,7 +74,7 @@ def test_load_refuses_an_entry_missing_a_field() -> None:
 
 
 def test_the_registry_ships_in_the_wheel(tmp_path: Path) -> None:
-    root = Path(__file__).resolve().parents[2] / "packages" / "code-schema"
+    root = REPO / "packages" / "code-schema"
     subprocess.run(
         ["uv", "build", "--wheel", "--out-dir", str(tmp_path), str(root)],
         check=True,

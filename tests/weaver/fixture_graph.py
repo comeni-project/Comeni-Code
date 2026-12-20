@@ -3,19 +3,18 @@
 Tests never read the real content repository (R1).
 """
 
-from pathlib import Path
+from places import SALMON
 
 from code_schema.content import read_content
 from code_schema.node import Level
 from code_weaver.graph import Graph, Need, Topic
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "salmon"
 LEVELS = [level.value for level in Level]
 
 
 def fixture_graph(*, every_level: str | None = None) -> Graph:
     """The fixtures' graph; with `every_level`, every topic is given that level instead."""
-    content = read_content(FIXTURES)
+    content = read_content(SALMON)
     assert content.problems == ()
     topics = [
         Topic(

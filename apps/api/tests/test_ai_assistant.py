@@ -2,11 +2,11 @@
 
 import json
 import uuid
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
@@ -16,7 +16,6 @@ from code_api.studio import ai_drafting, drafts
 from code_api.studio.models import AssistantAction, AssistantSession, AssistantTurn, DraftProposal
 
 pytestmark = pytest.mark.django_db
-ROOT = Path(__file__).resolve().parents[3] / "tests/fixtures/salmon"
 
 
 @pytest.fixture
@@ -24,7 +23,7 @@ def draft(client: Client, ada: Any, settings: Any) -> tuple[Any, Any]:
     settings.CODE_AI_MODEL = None
     settings.CODE_AI_API_KEY = None
     settings.CODE_AI_BASE_URL = None
-    rebuild_index(ROOT, commit="assistant")
+    rebuild_index(SALMON, commit="assistant")
     opened = drafts.open_existing("salmon", by=ada)
     client.force_login(ada)
     return opened, ada

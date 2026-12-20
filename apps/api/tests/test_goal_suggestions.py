@@ -1,11 +1,11 @@
 """Goal suggestions choose only indexed topics and fall back to deterministic search."""
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
@@ -13,7 +13,6 @@ from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.content.index import rebuild_index
 
 pytestmark = pytest.mark.django_db
-ROOT = Path(__file__).resolve().parents[3] / "tests/fixtures/salmon"
 
 
 @pytest.fixture
@@ -21,7 +20,7 @@ def indexed(settings: Any) -> None:
     settings.CODE_AI_MODEL = None
     settings.CODE_AI_API_KEY = None
     settings.CODE_AI_BASE_URL = None
-    rebuild_index(ROOT, commit="goals")
+    rebuild_index(SALMON, commit="goals")
 
 
 def configured() -> None:

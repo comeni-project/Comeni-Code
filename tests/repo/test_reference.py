@@ -1,11 +1,11 @@
 """docs/reference/diagnostics.md is generated from the registry (spec M4D.5)."""
 
-from pathlib import Path
+from places import REPO
 
 from code_schema.diagnostics import BANDS, DIAGNOSTICS
 from code_schema.reference import render
 
-PAGE = Path(__file__).resolve().parents[2] / "docs" / "reference" / "diagnostics.md"
+PAGE = REPO / "docs" / "reference" / "diagnostics.md"
 
 
 def test_the_reference_page_is_current() -> None:

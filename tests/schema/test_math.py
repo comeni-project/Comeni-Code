@@ -1,9 +1,9 @@
 """Formulas found as remark-math finds them, and checked (M6.2 spec, M6MX.1, M6MX.3)."""
 
 import json
-from pathlib import Path
 
 import pytest
+from places import FIXTURES
 
 from code_schema.blocks import parse_blocks
 from code_schema.math import formula_problems, inline_formulas
@@ -32,9 +32,7 @@ def test_inline_formulas_follow_remark_math(markdown: str, found: list[tuple[int
     assert inline_formulas(markdown) == found
 
 
-SHARED = json.loads(
-    (Path(__file__).resolve().parents[1] / "fixtures" / "math-cases.json").read_text()
-)["cases"]
+SHARED = json.loads((FIXTURES / "math-cases.json").read_text())["cases"]
 
 
 @pytest.mark.parametrize("case", SHARED, ids=lambda case: repr(case["markdown"])[:40])

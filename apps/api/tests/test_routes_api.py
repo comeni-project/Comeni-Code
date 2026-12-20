@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 from pytest_django import DjangoAssertNumQueries
 
 from code_api.content import reads
@@ -17,8 +18,7 @@ from code_api.content.models import Link
 from code_schema import read_content
 from code_weaver.cli import main
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-CONTENT = read_content(FIXTURES)
+CONTENT = read_content(SALMON)
 
 pytestmark = pytest.mark.django_db
 
@@ -45,7 +45,7 @@ SALMON_ROUTE = [
 
 @pytest.fixture
 def index() -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
 
 
 def route(client: Client, query: str) -> tuple[int, Any]:
@@ -177,7 +177,7 @@ def test_the_api_and_the_command_agree(
 ) -> None:
     """Files and index weave alike: the command's titles, in order, are the endpoint's."""
     _, body = route(client, "goal=salmon&known=read-mapping")
-    assert main(["route", "salmon", "--root", str(FIXTURES), "--known", "read-mapping"]) == 0
+    assert main(["route", "salmon", "--root", str(SALMON), "--known", "read-mapping"]) == 0
     printed = capsys.readouterr().out.splitlines()
     titles = [line.split("  ")[0][4:].strip() for line in printed[2:]]
     # The command cuts a title to its column; the endpoint does not.
@@ -209,7 +209,7 @@ def test_the_route_is_in_the_openapi_schema() -> None:
 
 def test_a_stop_carries_its_claim(client: Client) -> None:
     """The Route page's panel and its outcome sentence both read the claim (M3P4.1)."""
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     stops = client.get("/api/routes", {"goal": "salmon"}).json()["stops"]
     assert [stop["claim"] for stop in stops[:1]] == [CONTENT.nodes[stops[0]["id"]].claim]
     assert all(stop["claim"] == CONTENT.nodes[stop["id"]].claim for stop in stops)

@@ -3,24 +3,22 @@
 Exam answers are not a secret in v1 (M4E.6): the browser grades. Needs Compose's Postgres.
 """
 
-from pathlib import Path
 from typing import Any
 
 import pytest
 from code_problems import QUESTION_KITS
 from django.test import Client
+from places import SALMON
 from pytest_django import DjangoAssertNumQueries
 
 from code_api.content.index import rebuild_index
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def index() -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
 
 
 def pool(client: Client, node: str) -> Any:

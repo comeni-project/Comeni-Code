@@ -1,24 +1,14 @@
 """A landing and its drafts (M4.6 spec, M4L.3). Needs Compose's Postgres."""
 
-from pathlib import Path
-
 import pytest
 from django.db import IntegrityError, transaction
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.log import AFTER, record, replay
 from code_api.studio.models import DraftEvent, Landing, LandingDraft
 
-pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 
 def test_a_draft_is_in_one_live_landing_at_most(otto: User) -> None:

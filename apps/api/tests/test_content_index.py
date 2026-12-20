@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from places import SALMON
 from schema.content_helpers import SMALL_POOL
 
 from code_api.content import index
@@ -39,8 +40,6 @@ from code_schema import (
 from code_schema import Link as SchemaLink
 from code_schema import Node as SchemaNode
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
 pytestmark = pytest.mark.django_db
 
 
@@ -59,7 +58,7 @@ def dump() -> tuple[list[Any], ...]:
 
 def copy_of_fixtures(tmp_path: Path) -> Path:
     root = tmp_path / "content"
-    shutil.copytree(FIXTURES, root)
+    shutil.copytree(SALMON, root)
     return root
 
 
@@ -82,12 +81,12 @@ def with_an_embedded_video(root: Path) -> None:
 
 
 def test_the_fixtures_rebuild_into_the_index() -> None:
-    content = read_content(FIXTURES)
+    content = read_content(SALMON)
     links = sum(
         len(node.needs) + len(node.goes_deeper) + len(node.related)
         for node in content.nodes.values()
     )
-    build = rebuild_index(FIXTURES, commit="abc123")
+    build = rebuild_index(SALMON, commit="abc123")
     assert build.outcome == IndexBuild.Outcome.APPLIED
     assert (build.node_count, build.problems, build.commit) == (26, [], "abc123")
     assert len(build.digest) == 64
@@ -105,17 +104,17 @@ def test_the_fixtures_rebuild_into_the_index() -> None:
 
 
 def test_two_rebuilds_give_the_same_index() -> None:
-    first = rebuild_index(FIXTURES)
+    first = rebuild_index(SALMON)
     before = dump()
-    second = rebuild_index(FIXTURES)
+    second = rebuild_index(SALMON)
     assert dump() == before
     assert second.digest == first.digest
     assert IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED).count() == 2
 
 
 def test_links_keep_the_authors_order() -> None:
-    rebuild_index(FIXTURES)
-    salmon = read_content(FIXTURES).nodes["salmon"]
+    rebuild_index(SALMON)
+    salmon = read_content(SALMON).nodes["salmon"]
     for kind, links in (("needs", salmon.needs), ("goes-deeper", salmon.goes_deeper)):
         stored = (
             Link.objects.filter(source_id="salmon", kind=kind)
@@ -126,7 +125,7 @@ def test_links_keep_the_authors_order() -> None:
 
 
 def test_a_folder_with_problems_changes_nothing(tmp_path: Path) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     before = dump()
     root = copy_of_fixtures(tmp_path)
     shutil.rmtree(root / "statistics" / "em-algorithm")
@@ -152,7 +151,7 @@ def test_the_digest_tracks_the_index_only(tmp_path: Path) -> None:
 
 
 def test_a_failure_while_writing_leaves_the_old_index(monkeypatch: pytest.MonkeyPatch) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     before = dump()
 
     def fail(content: object) -> list[Link]:
@@ -160,7 +159,7 @@ def test_a_failure_while_writing_leaves_the_old_index(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(index, "_link_rows", fail)
     with pytest.raises(RuntimeError):
-        rebuild_index(FIXTURES)
+        rebuild_index(SALMON)
     assert dump() == before
     assert IndexBuild.objects.count() == 1
 
@@ -234,7 +233,7 @@ def test_a_rebuild_after_an_edit_equals_a_fresh_build(tmp_path: Path) -> None:
         .values_list("target_id", flat=True)
     )
     assert list(needs) == [
-        link.node for link in reversed(read_content(FIXTURES).nodes["salmon"].needs)
+        link.node for link in reversed(read_content(SALMON).nodes["salmon"].needs)
     ]
 
 
@@ -242,7 +241,7 @@ def test_a_rebuild_after_an_edit_equals_a_fresh_build(tmp_path: Path) -> None:
 
 
 def test_a_rebuild_stores_providers_resources_and_questions() -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     assert list(Provider.objects.order_by("position").values_list("id", flat=True)) == [
         "khan-academy",
         "openstax",
@@ -281,20 +280,20 @@ def test_an_embedded_video_is_stored_with_the_video_it_plays(tmp_path: Path) -> 
 
 
 def test_a_node_with_no_resources_has_none() -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     assert Node.objects.get(id="probability").resources.count() == 0
     assert Node.objects.get(id="probability").questions.count() == 0
 
 
 def test_a_second_rebuild_replaces_them() -> None:
-    rebuild_index(FIXTURES)
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
+    rebuild_index(SALMON)
     assert Resource.objects.filter(node_id="de-bruijn-graphs").count() == 3
     assert Question.objects.filter(node_id="de-bruijn-graphs").count() == 6  # and trace-the-path
 
 
 def test_the_digest_covers_providers_yaml(tmp_path: Path) -> None:
-    before = content_digest(FIXTURES, read_content(FIXTURES))
+    before = content_digest(SALMON, read_content(SALMON))
     root = copy_of_fixtures(tmp_path)
     registry = root / "providers.yaml"
     registry.write_text(registry.read_text().replace("Khan Academy", "Khan academy"))
@@ -315,7 +314,7 @@ def test_a_warning_does_not_refuse_a_build(tmp_path: Path) -> None:
 
 
 def test_a_refused_build_leaves_the_resources_standing(tmp_path: Path) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     root = copy_of_fixtures(tmp_path)
     (root / "providers.yaml").unlink()
     build = rebuild_index(root)
@@ -328,7 +327,7 @@ def test_a_refused_build_leaves_the_resources_standing(tmp_path: Path) -> None:
 
 
 def test_a_rebuild_stores_each_nodes_blocks() -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     stored = Node.objects.get(id="de-bruijn-graphs").blocks
     assert [block["kind"] for block in stored] == [
         "text",
@@ -387,8 +386,8 @@ def test_a_rebuild_stores_each_nodes_blocks() -> None:
 
 
 def test_the_tpm_exam_pool_is_indexed_as_parsed() -> None:
-    rebuild_index(FIXTURES)
-    parsed = read_content(FIXTURES).nodes["tpm"].exam
+    rebuild_index(SALMON)
+    parsed = read_content(SALMON).nodes["tpm"].exam
     rows = list(ExamQuestion.objects.filter(node_id="tpm").order_by("position"))
     assert [row.question_id for row in rows] == [question.id for question in parsed]
     assert [row.position for row in rows] == list(range(6))
@@ -427,16 +426,16 @@ def test_the_tpm_exam_pool_is_indexed_as_parsed() -> None:
 
 
 def test_the_pools_are_stored_and_a_rebuild_replaces_them() -> None:
-    rebuild_index(FIXTURES)
-    rebuild_index(FIXTURES)
-    pools = {name: len(node.exam) for name, node in read_content(FIXTURES).nodes.items()}
+    rebuild_index(SALMON)
+    rebuild_index(SALMON)
+    pools = {name: len(node.exam) for name, node in read_content(SALMON).nodes.items()}
     held = Counter(ExamQuestion.objects.values_list("node_id", flat=True))
     assert held == {name: size for name, size in pools.items() if size}
     assert held["tpm"] == 6
 
 
 def test_a_refused_build_leaves_the_exam_pool_standing(tmp_path: Path) -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     root = copy_of_fixtures(tmp_path)
     (root / "providers.yaml").unlink()
     assert rebuild_index(root).outcome == IndexBuild.Outcome.REFUSED
@@ -444,7 +443,7 @@ def test_a_refused_build_leaves_the_exam_pool_standing(tmp_path: Path) -> None:
 
 
 def test_the_digest_covers_exam_yaml(tmp_path: Path) -> None:
-    before = content_digest(FIXTURES, read_content(FIXTURES))
+    before = content_digest(SALMON, read_content(SALMON))
     root = copy_of_fixtures(tmp_path)
     exam = root / "transcriptomics" / "tpm" / "exam.yaml"
     exam.write_text(exam.read_text().replace("answer: 750000", "answer: 750001"))

@@ -1,6 +1,6 @@
 """Two revisions' keys matched, and a key's label (M4.9b spec, M4RS.1–M4RS.2). Pure."""
 
-from pathlib import Path
+from places import SALMON
 
 from code_api.studio.keys import Key, align, label, review_keys, same
 from code_schema import (
@@ -17,13 +17,11 @@ from code_schema import (
 )
 from code_schema.edits import delete_block, insert_block, move_block, set_resources, update_block
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
 
 def tpm() -> Node:
-    regions, _ = read_regions(FIXTURES)
+    regions, _ = read_regions(SALMON)
     node, problems = read_node(
-        FIXTURES / "transcriptomics" / "tpm", regions=set(regions), root=FIXTURES
+        SALMON / "transcriptomics" / "tpm", regions=set(regions), root=SALMON
     )
     assert node is not None, problems
     return node

@@ -3,13 +3,13 @@ forbidding eval, inline scripts and outside connections, and naming every embed 
 builds. A backstop for the whole app, charts first."""
 
 import re
-from pathlib import Path
+
+from places import REPO
 
 from code_schema.providers import PLAYERS
 
-ROOT = Path(__file__).resolve().parents[2]
-CONF = (ROOT / "ops" / "nginx" / "default.conf").read_text(encoding="utf-8")
-EMBED = (ROOT / "apps" / "web" / "src" / "node" / "embed.ts").read_text(encoding="utf-8")
+CONF = (REPO / "ops" / "nginx" / "default.conf").read_text(encoding="utf-8")
+EMBED = (REPO / "apps" / "web" / "src" / "node" / "embed.ts").read_text(encoding="utf-8")
 
 
 def app_location() -> str:

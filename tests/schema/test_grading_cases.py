@@ -1,10 +1,10 @@
 """The cases the browser's grading runs too (one-representation spec, N5; #563)."""
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
+from places import FIXTURES
 
 from code_schema import (
     Answer,
@@ -17,7 +17,7 @@ from code_schema import (
 )
 from code_schema.grading import score
 
-FILE = Path(__file__).resolve().parents[1] / "fixtures" / "grading-cases.json"
+FILE = FIXTURES / "grading-cases.json"
 CASES = json.loads(FILE.read_text(encoding="utf-8"))["cases"]
 
 

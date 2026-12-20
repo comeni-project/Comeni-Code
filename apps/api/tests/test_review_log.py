@@ -1,25 +1,15 @@
 """The draft's log (M4.5 spec, M4R.5). Needs Compose's Postgres."""
 
-from pathlib import Path
-
 import pytest
 from django.db import IntegrityError
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.log import AFTER, history, replay
 from code_api.studio.models import Draft, DraftEvent
 
-pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 
 def test_opening_and_discarding_are_logged_in_order() -> None:

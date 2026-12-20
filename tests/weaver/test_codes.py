@@ -5,11 +5,12 @@ what ties them to the registry.
 """
 
 import re
-from pathlib import Path
+
+from places import REPO
 
 from code_schema.diagnostics import DIAGNOSTICS
 
-SOURCE = Path(__file__).resolve().parents[2] / "packages" / "code-weaver" / "src" / "code_weaver"
+SOURCE = REPO / "packages" / "code-weaver" / "src" / "code_weaver"
 
 
 def test_every_code_the_weaver_writes_is_declared_as_the_weavers() -> None:

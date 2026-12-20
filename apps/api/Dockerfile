@@ -1,6 +1,6 @@
 # The API, the Celery worker and beat: one image, three commands (M0 part 8 spec, P8.2). They run
 # the same code with the same settings, so one image keeps one set of versions.
-# Build from the repository root: docker build -f Dockerfile.api .
+# Build from the repository root: docker build -f apps/api/Dockerfile .
 # Base images are pinned by digest; Dependabot bumps them (.github/dependabot.yml).
 
 FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:768543c09cfe47d3d08c3cbfffadead2029a96d19c3c05285c8b6c6f637aa3a8 AS build

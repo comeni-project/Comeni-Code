@@ -10,10 +10,10 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from places import REPO
 
-ROOT = Path(__file__).resolve().parents[2]
-PACKAGES = {path.name for path in (ROOT / "packages").iterdir() if path.is_dir()}
-APPS = [ROOT / "apps" / "api"]
+PACKAGES = {path.name for path in (REPO / "packages").iterdir() if path.is_dir()}
+APPS = [REPO / "apps" / "api"]
 
 
 def imported_packages(source: Path) -> set[str]:

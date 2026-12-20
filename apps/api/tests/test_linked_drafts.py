@@ -1,25 +1,16 @@
 """Verify sees every live draft (M6.1 spec, M6LD.1–M6LD.2). Needs Compose's Postgres."""
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
 from code_api.accounts.models import User
-from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.models import Draft
 from code_schema import Level, Link, Problem
 from code_schema.edits import set_links
 
-pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 
 def new(node_id: str, by: User) -> Draft:

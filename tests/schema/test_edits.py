@@ -5,9 +5,9 @@ draft's save runs, so an edit is only as good as the files it makes. Nodes come 
 """
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
+from places import SALMON
 
 from code_schema import (
     ChoiceAnswer,
@@ -39,8 +39,7 @@ from code_schema.edits import (
 from code_schema.figures import figure_texts
 from code_schema.writer import write_exam_yaml, write_node_yaml
 
-ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "salmon"
-CONTENT = read_content(ROOT)
+CONTENT = read_content(SALMON)
 DBG = CONTENT.nodes["de-bruijn-graphs"]
 # Where kmers-per-read is asked: found, not counted, so a block added to the fixture moves nothing
 # here (M6.6a added the domain figures and the green-path try).

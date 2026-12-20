@@ -2,13 +2,13 @@
 
 from collections.abc import Callable
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import pytest
 from allauth.socialaccount.models import SocialAccount
 from django.utils import timezone
 from fake_github import FakeGitHub
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -20,12 +20,10 @@ from code_schema.edits import set_fields
 
 pytestmark = pytest.mark.django_db
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
 
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any) -> None:
-    rebuild_index(FIXTURES, commit="base-1")
+    rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
 
 
@@ -330,7 +328,7 @@ def test_a_replaced_image_lands_as_its_bytes(
     otto: User, ada: User, grace: User, queued: None
 ) -> None:
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
-    redrawn = (FIXTURES / IMAGE).read_bytes() + b"\x00"  # still a PNG by its first bytes
+    redrawn = (SALMON / IMAGE).read_bytes() + b"\x00"  # still a PNG by its first bytes
     drafts.save(
         draft,
         based_on=1,

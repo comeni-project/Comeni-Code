@@ -82,7 +82,7 @@ docs/
 Start with [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md). The most useful
 contributions are critique of the specs and the screens, and topic requests — what you would
 want to learn, and what it would need. Please follow the
-[Code of Conduct](CODE_OF_CONDUCT.md), and report security problems privately as described in
+[Code of Conduct](.github/CODE_OF_CONDUCT.md), and report security problems privately as described in
 [`.github/SECURITY.md`](.github/SECURITY.md).
 
 ## Licence
@@ -92,7 +92,3 @@ want to learn, and what it would need. Please follow the
   [CC BY 4.0](LICENSE-CONTENT.md), as in
   [comeni-registry](https://github.com/comeni-project/comeni-registry).
 - Images included in content keep their own licence, which is recorded beside each one.
-
-## Citing
-
-GitHub's *Cite this repository* button reads [`CITATION.cff`](CITATION.cff).

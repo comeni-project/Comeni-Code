@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from fake_github import FakeGitHub
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
@@ -15,8 +16,6 @@ from code_api.studio.log import history, record
 from code_api.studio.models import Draft, DraftEvent, Landing
 
 pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 
 
 @pytest.fixture
@@ -28,7 +27,7 @@ def merged(
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
     monkeypatch.setattr("code_api.studio.tasks.follow_main.delay", lambda: queued.append("follow"))
     settings.CODE_GITHUB_APP = object()
-    fake = FakeGitHub(main="c0", trees={"c0": FIXTURES})
+    fake = FakeGitHub(main="c0", trees={"c0": SALMON})
     follow.follow(GitHubSource(fake))
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
@@ -50,7 +49,7 @@ def test_a_merge_queues_a_follow(
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
     monkeypatch.setattr("code_api.studio.tasks.follow_main.delay", lambda: queued.append("follow"))
     settings.CODE_GITHUB_APP = object()
-    rebuild_index(FIXTURES, commit="c0")
+    rebuild_index(SALMON, commit="c0")
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=otto, revision=1, reason="r", self_approved=True)
@@ -66,7 +65,7 @@ def test_drafts_land_once_the_live_build_contains_the_merge(
     merged: tuple[Landing, FakeGitHub],
 ) -> None:
     made, fake = merged
-    fake.main, fake.trees["c1"] = "c1", FIXTURES
+    fake.main, fake.trees["c1"] = "c1", SALMON
     fake.ancestry.add(("merge-1", "c1"))
     done = follow.follow(GitHubSource(fake))
     assert done.landed == 1
@@ -79,7 +78,7 @@ def test_drafts_land_once_the_live_build_contains_the_merge(
 def test_a_refused_build_lands_nothing(merged: tuple[Landing, FakeGitHub], tmp_path: Path) -> None:
     made, fake = merged
     broken = tmp_path / "broken"
-    shutil.copytree(FIXTURES, broken)
+    shutil.copytree(SALMON, broken)
     shutil.rmtree(broken / "statistics" / "em-algorithm")
     fake.main, fake.trees["c1"] = "c1", broken
     fake.ancestry.add(("merge-1", "c1"))
@@ -90,7 +89,7 @@ def test_a_refused_build_lands_nothing(merged: tuple[Landing, FakeGitHub], tmp_p
 
 def test_landing_is_safe_to_repeat(merged: tuple[Landing, FakeGitHub]) -> None:
     _, fake = merged
-    fake.main, fake.trees["c1"] = "c1", FIXTURES
+    fake.main, fake.trees["c1"] = "c1", SALMON
     fake.ancestry.add(("merge-1", "c1"))
     assert follow.follow(GitHubSource(fake)).landed == 1
     assert follow.follow(GitHubSource(fake)).landed == 0
@@ -103,7 +102,7 @@ def test_a_landing_merged_through_close_records_its_merge(
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
     monkeypatch.setattr("code_api.studio.tasks.follow_main.delay", lambda: None)
     settings.CODE_GITHUB_APP = object()
-    rebuild_index(FIXTURES, commit="c0")
+    rebuild_index(SALMON, commit="c0")
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=otto, revision=1, reason="r", self_approved=True)
@@ -131,7 +130,7 @@ def test_one_landing_github_cannot_check_does_not_stop_the_others(
     second = landing.run(landing.start([draft.public_id], by=otto), fake)
     fake.merged.add(second.pull_number or 0)
     landing.watch(second, fake)
-    fake.main, fake.trees["c1"] = "c1", FIXTURES
+    fake.main, fake.trees["c1"] = "c1", SALMON
     fake.ancestry.add(("merge-2", "c1"))
     real = fake.contains
 
@@ -160,7 +159,7 @@ def test_a_merge_seen_while_the_broker_is_down_still_answers(
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
     monkeypatch.setattr("code_api.studio.tasks.follow_main.delay", down)
     settings.CODE_GITHUB_APP = object()
-    rebuild_index(FIXTURES, commit="c0")
+    rebuild_index(SALMON, commit="c0")
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=otto, revision=1, reason="r", self_approved=True)

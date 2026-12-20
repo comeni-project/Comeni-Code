@@ -2,12 +2,12 @@
 a seed's dataset and the answer checked by the kit. Needs Compose's Postgres."""
 
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
 from code_problems import KITS, Case, Dataset, registry
 from django.test import Client
+from places import SALMON
 
 from code_api.content import problems
 from code_api.content.index import rebuild_index
@@ -15,14 +15,13 @@ from code_schema import read_content
 
 pytestmark = pytest.mark.django_db
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
 NODE = "de-bruijn-graphs"
-FOLDER = FIXTURES / "algorithms" / NODE
+FOLDER = SALMON / "algorithms" / NODE
 
 
 @pytest.fixture
 def page() -> dict[str, Any]:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     body: dict[str, Any] = Client().get(f"/api/nodes/{NODE}").json()
     return body
 
@@ -48,13 +47,13 @@ def test_the_de_bruijn_page_sends_its_problem(page: dict[str, Any]) -> None:
 
 
 def test_the_block_is_in_its_place(page: dict[str, Any]) -> None:
-    blocks = read_content(FIXTURES).nodes[NODE].blocks
+    blocks = read_content(SALMON).nodes[NODE].blocks
     at = next(i for i, block in enumerate(blocks) if type(block).__name__ == "ProblemBlock")
     assert page["blocks"][at] == {"kind": "problem"}
 
 
 def test_a_node_without_a_problem_sends_null() -> None:
-    rebuild_index(FIXTURES)
+    rebuild_index(SALMON)
     page = Client().get("/api/nodes/salmon").json()
     assert page["problem"] is None
     assert all(block["kind"] != "problem" for block in page["blocks"])

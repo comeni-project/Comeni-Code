@@ -3,9 +3,8 @@
 Parts 5 and 6 load the same folder as their graph.
 """
 
-from pathlib import Path
-
 import pytest
+from places import SALMON
 
 from code_schema.blocks import Callout, Figure, Try, write_blocks
 from code_schema.cli import main
@@ -13,8 +12,6 @@ from code_schema.content import Content, read_content
 from code_schema.node import Level
 from code_schema.questions import ChoiceAnswer, NumberAnswer, Option
 from code_schema.writer import write_exam_yaml, write_node_yaml
-
-ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "salmon"
 
 ROUTE = {
     "dna-and-genes",
@@ -54,7 +51,7 @@ LEVELS = list(Level)
 
 @pytest.fixture(scope="module")
 def content() -> Content:
-    return read_content(ROOT)
+    return read_content(SALMON)
 
 
 def needs_closure(content: Content, start: str) -> set[str]:
@@ -87,14 +84,14 @@ def test_the_fixtures_have_no_problems(content: Content) -> None:
 
 
 def test_the_command_accepts_them(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["validate", str(ROOT)]) == 0
+    assert main(["validate", str(SALMON)]) == 0
     # 24 of the 26 hold no try question: CS0340, a warning (M8.2 D6).
     assert capsys.readouterr().out.splitlines()[-1] == "26 nodes, no problems, 24 warnings"
 
 
 def test_every_node_yaml_is_canonical(content: Content) -> None:
     for node_id, folder in content.folders.items():
-        written = (ROOT / folder / "node.yaml").read_text(encoding="utf-8")
+        written = (SALMON / folder / "node.yaml").read_text(encoding="utf-8")
         assert written == write_node_yaml(content.nodes[node_id]), node_id
 
 
@@ -278,7 +275,7 @@ def test_every_exam_yaml_is_canonical(content: Content) -> None:
     pooled = [node_id for node_id, node in content.nodes.items() if node.exam]
     assert set(pooled) == {"de-bruijn-graphs", "tpm"} | PLACED
     for node_id in pooled:
-        written = (ROOT / content.folders[node_id] / "exam.yaml").read_text(encoding="utf-8")
+        written = (SALMON / content.folders[node_id] / "exam.yaml").read_text(encoding="utf-8")
         assert written == write_exam_yaml(content.nodes[node_id]), node_id
 
 

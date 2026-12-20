@@ -4,7 +4,6 @@ Every edit names the revision it was based on; a refused one answers with code-s
 Needs Compose's Postgres.
 """
 
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -12,12 +11,9 @@ from django.test import Client
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.index import rebuild_index
 from code_api.studio.models import Revision
 
-pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 TRY_QUESTION = {
     "id": "edge-count",
@@ -48,11 +44,6 @@ EXAM_QUESTION = {
     "level": None,
     "rationale": "TPM is a share of a million, so half the molecules is 500,000.",
 }
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
 
 
 @pytest.fixture

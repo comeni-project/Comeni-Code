@@ -10,20 +10,13 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.index import rebuild_index
 from code_schema import read_content
 
-pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "salmon"
-
-
-@pytest.fixture(autouse=True)
-def _indexed() -> None:
-    rebuild_index(FIXTURES)
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 
 @pytest.fixture
@@ -207,7 +200,7 @@ def test_a_new_node_built_only_through_the_api_validates_beside_the_content(
 
     files = call(client, "get", f"/api/studio/drafts/{draft}/revisions/{revision}").json()
     root = tmp_path / "content"
-    shutil.copytree(FIXTURES, root)
+    shutil.copytree(SALMON, root)
     folder = root / "transcriptomics" / "effective-length"
     folder.mkdir()
     (folder / "node.yaml").write_text(files["node_yaml"], encoding="utf-8")
