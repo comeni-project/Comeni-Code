@@ -1,5 +1,6 @@
 // The paths the app answers (M3 part 3 spec, M3P3.2). Part 4 adds /route, part 5 /node/:id.
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { lazy, Suspense } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { AccountPage } from "./account/AccountPage";
 import { JoinPage } from "./account/JoinPage";
 import { RequestResetPage, ResetPasswordPage } from "./account/ResetPassword";
@@ -19,21 +20,9 @@ import { RoutePage } from "./route/RoutePage";
 import { TestPage } from "./selftest/TestPage";
 import { Home } from "./start/Home";
 import { StartPage } from "./start/StartPage";
-import { AIPage } from "./studio/ai/AIPage";
-import { AssistantPage } from "./studio/assistant/AssistantPage";
-import { ComposerPage } from "./studio/composer/ComposerPage";
-import { DraftsPage } from "./studio/drafts/DraftsPage";
-import { ImplementingPage } from "./studio/implementing/ImplementingPage";
-import { LandPage } from "./studio/land/LandPage";
-import { RequestsPage } from "./studio/requests/RequestsPage";
-import { ReviewPage } from "./studio/review/ReviewPage";
-import { StudioHome } from "./studio/StudioHome";
-import { StudioShell } from "./studio/StudioShell";
-import { SkeletonsPage } from "./studio/skeletons/SkeletonsPage";
-import { TeamPage } from "./studio/team/TeamPage";
-import { TracksPage as WeaveReviewPage } from "./studio/tracks/TracksPage";
-import { PreviewPage } from "./studio/workbench/PreviewPage";
-import { WorkbenchPage } from "./studio/workbench/WorkbenchPage";
+
+/** Studio is a bundle of its own: only its pages load it. */
+const StudioRoutes = lazy(() => import("./studio/StudioRoutes"));
 
 function NotFound() {
   const { pathname } = useLocation();
@@ -44,9 +33,9 @@ function NotFound() {
         <h1 className="text-[30px] font-semibold tracking-[-0.02em]">Not found</h1>
         <p className="text-[15px] text-ink-2">
           Nothing lives at <code className="font-mono text-[13px]">{pathname}</code>. Try{" "}
-          <a className="text-sel underline" href="/start">
+          <Link className="text-sel underline" to="/start">
             the Start page
-          </a>
+          </Link>
           .
         </p>
       </main>
@@ -78,23 +67,14 @@ export function App() {
         <Route path="/join/:token" element={<JoinPage />} />
         <Route path="/reset-password" element={<RequestResetPage />} />
         <Route path="/reset-password/:key" element={<ResetPasswordPage />} />
-        <Route path="/studio" element={<StudioShell />}>
-          <Route index element={<StudioHome />} />
-          <Route path="drafts" element={<DraftsPage />} />
-          <Route path="skeletons" element={<SkeletonsPage />} />
-          <Route path="tracks" element={<WeaveReviewPage />} />
-          <Route path="implementing" element={<ImplementingPage />} />
-          <Route path="requests" element={<RequestsPage />} />
-          <Route path="assistant" element={<AssistantPage />} />
-          <Route path="drafts/:id" element={<WorkbenchPage />} />
-          <Route path="drafts/:id/preview" element={<PreviewPage />} />
-          <Route path="drafts/:id/figures/:stem" element={<ComposerPage />} />
-          <Route path="review" element={<ReviewPage />} />
-          <Route path="land" element={<LandPage />} />
-          <Route path="ai" element={<AIPage />} />
-          <Route path="team" element={<TeamPage />} />
-          <Route path="*" element={<p className="text-[15px] text-ink-2">Nothing lives here.</p>} />
-        </Route>
+        <Route
+          path="/studio/*"
+          element={
+            <Suspense fallback={null}>
+              <StudioRoutes />
+            </Suspense>
+          }
+        />
         <Route path="/health" element={<HealthPage />} />
         <Route path="/identity" element={<Specimen />} />
         <Route path="*" element={<NotFound />} />

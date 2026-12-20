@@ -4,7 +4,7 @@
 // Everything is in the URL — goal, known, the selected stop and the view — so a route, a stop and
 // a shortened map are each a link someone can send (M3P3.2).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
@@ -66,9 +66,9 @@ function Missing({ missing, goals }: { missing: string[]; goals: string[] }) {
       <ul>
         {missing.map((goal) => (
           <li key={goal}>
-            <a className="text-sm text-sel" href={requestHref(goal, goals)}>
+            <Link className="text-sm text-sel" to={requestHref(goal, goals)}>
               Request {goal}
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
@@ -144,7 +144,7 @@ function TheRoute({ whole, left }: { whole: RouteOut; left: RouteOut }) {
 
   const next = upNext(left, known, entries);
   const states = statesOf(whole, left, known, next?.id ?? null);
-  const drawn = layout(whole);
+  const drawn = useMemo(() => layout(whole), [whole]);
   const bySubject = subjects(
     whole,
     drawn.lines.map((line) => line.region.id),
@@ -272,9 +272,9 @@ export function RoutePage() {
             {error instanceof ApiUnreachable &&
               error.status === 404 &&
               goals.map((goal) => (
-                <a className="text-sel" key={goal} href={requestHref(goal, goals)}>
+                <Link className="text-sel" key={goal} to={requestHref(goal, goals)}>
                   Request {goal} · not written yet
-                </a>
+                </Link>
               ))}
           </div>
         ) : whole.data === undefined || left.data === undefined ? (

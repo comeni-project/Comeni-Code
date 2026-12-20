@@ -195,12 +195,12 @@ export function StartPage() {
                 <p className="text-[15px] text-ink-2">
                   Nothing here is about “{search.data.unmatched.join("”, “") || words}” yet. Try
                   another word, or a tool's name.{" "}
-                  <a
+                  <Link
                     className="text-sel hover:underline"
-                    href={`/request?goal=${encodeURIComponent(words)}`}
+                    to={`/request?goal=${encodeURIComponent(words)}`}
                   >
                     Request this topic
-                  </a>
+                  </Link>
                 </p>
               ) : (
                 <>

@@ -1,5 +1,6 @@
 // The way into placement (M8.3 P6), from Start and from the route; nothing when no stop can be
 // asked about.
+import { Link } from "react-router";
 import type { RouteOut } from "../api/schema";
 import { withRoute } from "../url";
 import { askable } from "./next";
@@ -21,8 +22,8 @@ export function SkipKnown({
   const href = skipHref(route, known);
   if (href === null) return null;
   return (
-    <a href={href} className={className}>
+    <Link to={href} className={className}>
       Skip what I know
-    </a>
+    </Link>
   );
 }

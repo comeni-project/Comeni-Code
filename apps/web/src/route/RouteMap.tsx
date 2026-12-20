@@ -5,7 +5,7 @@
 // never slides over its neighbour. Each stop also gets a real HTML button laid over it, so it can
 // be reached with the keyboard and named for a screen reader. One colour for every line — W10
 // gives one meaning per colour — and the lines are named in the page's rail, as the board does.
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { RouteOut } from "../api/schema";
 import { GOAL_WRAP, LABEL, layout, type Placed, wrapTitle } from "./layout";
 import type { State } from "./states";
@@ -171,7 +171,7 @@ export function RouteMap({
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
-  const drawn = layout(route);
+  const drawn = useMemo(() => layout(route), [route]);
   const { box } = drawn;
   const stops = new Map(route.stops.map((stop) => [stop.id, stop]));
   const goalTitles = route.stops

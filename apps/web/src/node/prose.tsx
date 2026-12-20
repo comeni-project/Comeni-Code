@@ -4,7 +4,7 @@
 // react-markdown renders to React elements and skips raw HTML, so nothing an author writes
 // reaches the page as markup (invariant 6). The page's title is the only h1: a `#` in a body is
 // drawn as a section heading.
-import type { ReactNode } from "react";
+import { createContext, memo, type ReactNode, useContext } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -20,39 +20,30 @@ function textOf(children: ReactNode): string {
   return "";
 }
 
-/** First steps numbers its sections, as its own board does: "1 · The instructions are inside". */
-function Section({
-  big,
-  number,
-  children,
-}: {
-  big: boolean;
-  number: number;
-  children?: ReactNode;
-}) {
+/** The number each section of a First steps page carries, by its id, as its own board draws it:
+ * "1 · The instructions are inside". Empty on every other page. */
+export const SectionNumbers = createContext<ReadonlyMap<string, number>>(new Map());
+
+function Section({ big, children }: { big: boolean; children?: ReactNode }) {
+  const id = slugOf(textOf(children));
+  const number = useContext(SectionNumbers).get(id);
   return (
     <h2
-      id={slugOf(textOf(children))}
+      id={id}
       className={`scroll-mt-20 font-semibold tracking-[-0.01em] text-ink ${
         big ? "mt-3 text-[30px]" : "mt-2.5 text-[23px]"
       }`}
     >
-      {big ? `${number} · ` : ""}
+      {number === undefined ? "" : `${number} · `}
       {children}
     </h2>
   );
 }
 
-export const componentsFor = (big: boolean): Components => {
-  const count = { n: 0 };
-  const heading = ({ children }: { children?: ReactNode }) => {
-    count.n += 1;
-    return (
-      <Section big={big} number={count.n}>
-        {children}
-      </Section>
-    );
-  };
+const made = (big: boolean): Components => {
+  const heading = ({ children }: { children?: ReactNode }) => (
+    <Section big={big}>{children}</Section>
+  );
   return {
     h1: heading,
     h2: heading,
@@ -119,10 +110,25 @@ export const componentsFor = (big: boolean): Components => {
   };
 };
 
-export function Prose({ markdown, components }: { markdown: string; components: Components }) {
+// Made once: components made while drawing are new ones each time, and React would take every
+// paragraph and formula out of the page and put it back.
+const PLAIN = made(false);
+const BIG = made(true);
+
+export const componentsFor = (big: boolean): Components => (big ? BIG : PLAIN);
+
+const PLUGINS = [remarkGfm, remarkMath];
+
+export const Prose = memo(function Prose({
+  markdown,
+  components,
+}: {
+  markdown: string;
+  components: Components;
+}) {
   return (
-    <Markdown skipHtml remarkPlugins={[remarkGfm, remarkMath]} components={components}>
+    <Markdown skipHtml remarkPlugins={PLUGINS} components={components}>
       {markdown}
     </Markdown>
   );
-}
+});

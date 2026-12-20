@@ -7,13 +7,13 @@
 import type { FigureOut, QuestionOut } from "../api/schema";
 import { Figure } from "../figures/Figure";
 import type { Event } from "../learner/log";
-import type { Block } from "./body";
+import { type Block, headingsOf } from "./body";
 import { Callout } from "./Callout";
 import { Example } from "./Example";
 import { Formula } from "./Formula";
 import { Picture, type Pictures } from "./Picture";
 import { type NamedCallout, Problem, type ProblemLive, type ProblemShown } from "./Problem";
-import { componentsFor, Prose } from "./prose";
+import { componentsFor, Prose, SectionNumbers } from "./prose";
 import { SequenceBlock } from "./SequenceBlock";
 import { TryQuestion } from "./TryQuestion";
 
@@ -49,8 +49,10 @@ export function Body({
   });
   let asked = 0;
   let figured = 0;
+  // First steps numbers its sections.
+  const numbers = new Map(big ? headingsOf(blocks).map(({ id }, at) => [id, at + 1]) : []);
   return (
-    <>
+    <SectionNumbers.Provider value={numbers}>
       {blocks.map((block, index) => {
         if (block.kind === "text") {
           if (block.markdown.trim() === "") return null;
@@ -157,6 +159,6 @@ export function Body({
           />
         );
       })}
-    </>
+    </SectionNumbers.Provider>
   );
 }
