@@ -48,7 +48,7 @@ def test_the_public_api_is_what_the_spec_names() -> None:
         "read_node",
         "read_providers",
         "read_regions",
-        "score",
+        "NotAnAnswer",
         "write_blocks",
         "write_node_folder",
         "write_node_yaml",

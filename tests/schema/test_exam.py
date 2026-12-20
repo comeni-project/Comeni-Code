@@ -9,11 +9,11 @@ from pathlib import Path
 from places import SALMON
 from schema.content_helpers import SMALL_POOL, content_root, node_yaml
 
+from code_schema.answers import ChoiceAnswer, NumberAnswer, Option
 from code_schema.blocks import SequenceBlock
 from code_schema.content import read_content
 from code_schema.node import Level, read_node
 from code_schema.problems import Problem
-from code_schema.questions import ChoiceAnswer, NumberAnswer, Option
 
 REGIONS = {"sequence-analysis"}
 

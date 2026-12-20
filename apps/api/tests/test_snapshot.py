@@ -68,6 +68,6 @@ def test_a_number_answer_reads_back_as_written(
     rebuild_index(root)
     node = node_from_index("tpm")
     assert node == content.nodes["tpm"]
-    assert node is not None and node.exam[0].answer.value == value  # type: ignore[union-attr]
-    assert type(node.exam[0].answer.value) is type(value)  # type: ignore[union-attr]
+    assert node is not None and node.exam[0].answer.value == value  # type: ignore[attr-defined]
+    assert type(node.exam[0].answer.value) is type(value)  # type: ignore[attr-defined]
     assert write_exam_yaml(node) == exam.read_text()

@@ -58,6 +58,7 @@ from code_api.studio.schemas import (
     review_question_out,
 )
 from code_schema import ImageBlock, ImageRecord, Level, Link, Problem, Resource
+from code_schema.answers import NotAnAnswer
 from code_schema.edits import (
     EditError,
     FigureRefused,
@@ -81,7 +82,6 @@ from code_schema.edits import (
     update_block,
     update_exam_question,
 )
-from code_schema.grading import NotAnAnswer
 from code_schema.images import MAX_IMAGE_BYTES, free_name, sniff
 from code_schema.variants import draw
 

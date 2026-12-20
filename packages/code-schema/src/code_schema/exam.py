@@ -3,7 +3,7 @@
 An exam question is asked in a self-test, never in the prose: it has no hints, may carry its own
 level, and a wrong option names the misconception it targets or says it is plain. It has a title,
 a free-text claim and a stem of the page's blocks (M4.8c spec, M4Q.2). How it is answered, and the
-rules for that, are the try question's (`code_schema.questions`), so a rule reads the same in both
+rules for that, are the try question's (`code_schema.answers`), so a rule reads the same in both
 pools. The pool's own rules are here.
 """
 
@@ -13,23 +13,15 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import TYPE_CHECKING
 
+from code_schema.answers import Answer, ChoiceAnswer, FigureAnswer, OptionRules, read_answer
 from code_schema.blocks import Block, CalloutBlock, FigureBlock
 from code_schema.body import parse_blocks
 from code_schema.fields import one_line, one_of, shown
 from code_schema.levels import Level
 from code_schema.problems import Problem
-from code_schema.questions import (
-    Answer,
-    ChoiceAnswer,
-    FigureAnswer,
-    OptionRules,
-    read_answer,
-    read_head,
-    read_rationale,
-    repeated,
-)
+from code_schema.questions import read_head, read_rationale, repeated
 from code_schema.records import Entry, Field
-from code_schema.variants import VARIANTS, flag_slots, read_varied
+from code_schema.variants import VARIANTS, Varied, flag_slots
 from code_schema.vocabulary import AnswerKind
 from code_schema.yaml_lines import load_mapping
 
@@ -192,7 +184,7 @@ def parse_exam(
         )
         if (head := read_head(entry, ask=False)) is None:
             continue
-        name, kind = head
+        name, _ = head
         if "hints" in written:
             entry.problem(
                 "CS0807",
@@ -207,9 +199,9 @@ def parse_exam(
         if entry.check("level", _level, prefix=f"the level of {name} ") and node is not None:
             _level_distance(entry, name, written.get("level"), node.level)
         answer = (
-            read_varied(entry, name, kind)
+            Varied.read(entry, name)
             if VARIANTS in written
-            else read_answer(entry, name, kind, field, rules=_OPTIONS)
+            else read_answer(entry, name, rules=_OPTIONS)
         )
         if VARIANTS not in written:
             flag_slots(entry, name)

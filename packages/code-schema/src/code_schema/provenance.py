@@ -10,7 +10,6 @@ from dataclasses import fields, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from code_schema.blocks import FigureBlock, ImageBlock, ProblemBlock, TextBlock, TryBlock
-from code_schema.figure_answers import option_figures
 from code_schema.problems import Problem
 
 if TYPE_CHECKING:
@@ -70,7 +69,7 @@ def items(node: Node) -> dict[str, Any]:
         stems: list[str | None] = []
         if isinstance(block, TryBlock):
             question = questions[block.question]
-            stems = [question.figure, *option_figures(question.answer)]
+            stems = [question.figure, *question.answer.option_figures]
         elif isinstance(block, FigureBlock):
             stems = [block.file]
         result[key] = {
@@ -80,7 +79,7 @@ def items(node: Node) -> dict[str, Any]:
     result.update({f"resource/{at}": _plain(r) for at, r in enumerate(node.resources)})
     for exam_question in node.exam:
         stems = [b.file for b in exam_question.blocks if isinstance(b, FigureBlock)]
-        stems += list(option_figures(exam_question.answer))
+        stems += exam_question.answer.option_figures
         result[f"exam/{exam_question.id}"] = {
             "content": _plain(exam_question),
             "figures": {s: figures[s] for s in stems if s is not None and s in figures},

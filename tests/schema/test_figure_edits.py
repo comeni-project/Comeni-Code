@@ -184,7 +184,7 @@ TRACE = (
 
 
 def test_a_figure_made_for_a_try_question_answers_it() -> None:
-    from code_schema.questions import FigureAnswer
+    from code_schema.answers import FigureAnswer
 
     node = reread(add_figure(DBG, None, caption="", text=TRACE, question="spell-the-path"))
     asked = next(q for q in node.questions if q.id == "spell-the-path")
@@ -194,7 +194,7 @@ def test_a_figure_made_for_a_try_question_answers_it() -> None:
 
 
 def test_a_figure_made_for_an_exam_question_is_its_stems_figure() -> None:
-    from code_schema.questions import FigureAnswer
+    from code_schema.answers import FigureAnswer
 
     asked = TPM.exam[0]
     node = reread(add_figure(TPM, None, caption="", text=TRACE, question=asked.id))
@@ -223,7 +223,7 @@ def remove_exam(node: Node, question_id: str) -> Node:
 
 
 def test_a_new_figure_for_an_exam_question_replaces_the_one_it_was_answered_by() -> None:
-    from code_schema.questions import FigureAnswer
+    from code_schema.answers import FigureAnswer
 
     asked = TPM.exam[0]
     once = reread(add_figure(TPM, None, caption="", text=TRACE, question=asked.id))

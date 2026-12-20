@@ -31,7 +31,6 @@ from code_api.studio.models import (
 )
 from code_api.studio.reading import Reading
 from code_schema import ExamQuestion, FigureFile, TryQuestion, Varied
-from code_schema.grading import is_right
 from code_schema.variants import draw
 
 State = Draft.State
@@ -294,7 +293,7 @@ def _given(draft: Draft, by: User) -> dict[str, object]:
 def _graded(question: Asked, given: object | None) -> Answered:
     if given is None:
         return Answered(question, None, None)
-    return Answered(question, given, is_right(question.question.answer, given))
+    return Answered(question, given, question.question.answer.is_right(given))
 
 
 @dataclass(frozen=True)
@@ -368,7 +367,7 @@ def answer(draft: Draft, question_id: str, given: object, *, by: User) -> Answer
         question = next((q for q in asked(locked) if q.id == question_id), None)
         if question is None:
             raise NoSuchQuestion(question_id)
-        right = is_right(question.question.answer, given)
+        right = question.question.answer.is_right(given)
         review = _review_for(locked, by)
         review.answers = {**review.answers, question_id: given}
         review.save(update_fields=["answers"])
@@ -572,7 +571,7 @@ def approve(draft: Draft, *, revision: int, reason: str, by: User) -> Draft:
         )
         questions = [question for key in keys if (question := question_of(key)) is not None]
         given = _given(locked, by)
-        wrong = sum(not is_right(q.question.answer, given[q.id]) for q in questions)
+        wrong = sum(not q.question.answer.is_right(given[q.id]) for q in questions)
         _move(locked, State.APPROVED)
         record(
             locked,

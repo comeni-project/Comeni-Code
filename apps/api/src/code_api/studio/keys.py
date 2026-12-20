@@ -22,7 +22,6 @@ from code_schema import (
     TryBlock,
     TryQuestion,
 )
-from code_schema.figure_answers import option_figures
 from code_schema.problem_file import ProblemFile
 
 QUESTIONS = ("try", "exam")
@@ -70,7 +69,7 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
     for at, block in enumerate(node.blocks):
         if isinstance(block, TryBlock):
             question = asked[block.question]
-            stems = (question.figure, *option_figures(question.answer))
+            stems = (question.figure, *question.answer.option_figures)
             keys.append(Key(f"try/{question.id}", "try", question, shown(*stems)))
         elif isinstance(block, ImageBlock):
             sha = (shas or {}).get(block.file, "")
@@ -90,7 +89,7 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
             question,
             shown(
                 *(b.file for b in question.blocks if isinstance(b, FigureBlock)),
-                *option_figures(question.answer),
+                *question.answer.option_figures,
             ),
         )
         for question in node.exam

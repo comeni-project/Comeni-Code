@@ -6,10 +6,10 @@ from places import SALMON
 
 from code_figures import figure_findings
 from code_schema import read_content
+from code_schema.answers import ChoiceAnswer, NumberAnswer, SequenceAnswer
 from code_schema.diagnostics import diagnostic
 from code_schema.exam import ExamQuestion, parse_exam
-from code_schema.questions import ChoiceAnswer, NumberAnswer, SequenceAnswer, Varied
-from code_schema.variants import draw
+from code_schema.variants import Varied, draw
 from code_schema.writer import write_exam_yaml
 
 COUNT = """exam:
@@ -49,7 +49,7 @@ def only(text: str) -> ExamQuestion:
 def test_a_varied_question_reads_as_its_kit_and_params() -> None:
     question = only(COUNT)
     assert question.kind == "number"
-    assert question.answer == Varied("number", "kmer-count", {"length": [8, 20], "k": [3, 6]})
+    assert question.answer == Varied("kmer-count", {"length": [8, 20], "k": [3, 6]}, kind="number")
 
 
 def test_a_pool_with_a_varied_question_writes_back_byte_for_byte() -> None:

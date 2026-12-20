@@ -7,8 +7,8 @@ import pytest
 from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
+from code_schema.answers import NotAnAnswer
 from code_schema.edits import set_fields
-from code_schema.grading import NotAnAnswer
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 

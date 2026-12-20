@@ -287,7 +287,7 @@ docs/notes/journal/       session records, append-only; archive/ holds compacted
 docs/notes/research/      studies decisions were built on (the Khan Academy report)
 docs/superpowers/specs/   design documents; archive/ holds finished part specs
 docs/superpowers/plans/   one plan per part; archive/ holds finished ones
-packages/code-schema/     pure: the node format (fields, links, resources, questions — answers of four kinds, choice, number, sequence, order, scored by grading.py —, blocks with the sequence block, the exam pool in exam.py, each question a title, a claim and a stem of blocks; records.py reads nested entries, each problem naming its question; question_rules.py, a question's checks), its validation messages and warnings, the canonical writer
+packages/code-schema/     pure: the node format (fields, links, resources, questions — answers of four kinds, choice, number, sequence, order, read, written and scored by answers.py —, blocks.py, a class per kind, read by body.py, the exam pool in exam.py, each question a title, a claim and a stem of blocks; records.py reads nested entries, each problem naming its question; question_rules.py, a question's checks), its validation messages and warnings, the canonical writer
 packages/code-figures/    pure: figure schemas as data, their validator and the four kits (M6.4)
 packages/code-problems/   pure: problem kits (generate, solve, check, mistakes), splitmix64, the 20-seed self-test (M6.7); questions/, the kits an exam question is drawn by (M8.6)
 packages/code-weaver/     pure: Graph, weave, find, and the route and find commands (M2, M3 part 2)

@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from code_figures import COMPONENTS
+from code_schema.answers import FigureAnswer
 from code_schema.blocks import (
     Block,
     CalloutBlock,
@@ -35,7 +36,7 @@ from code_schema.node import Node
 from code_schema.problem_file import PROBLEM_FILE, read_problem
 from code_schema.problems import Problem
 from code_schema.provenance import tracked
-from code_schema.questions import FigureAnswer, TryQuestion
+from code_schema.questions import TryQuestion
 from code_schema.resources import Resource
 
 

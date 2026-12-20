@@ -6,11 +6,12 @@ from pathlib import Path
 
 from places import SALMON
 
+from code_schema.answers import ChoiceAnswer, NumberAnswer, Option
 from code_schema.exam import ExamQuestion
 from code_schema.links import Link
 from code_schema.node import Level, Node, read_node
 from code_schema.providers import Provider
-from code_schema.questions import ChoiceAnswer, NumberAnswer, Option, TryQuestion
+from code_schema.questions import TryQuestion
 from code_schema.resources import Resource
 from code_schema.writer import write_exam_yaml, write_node_folder, write_node_yaml
 

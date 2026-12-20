@@ -64,7 +64,6 @@ from code_schema import (
     SequenceAnswer,
 )
 from code_schema import ExamQuestion as AskedQuestion
-from code_schema.figure_answers import option_figures
 from code_schema.variants import Drawn, draw
 from code_weaver.find import Target, find
 from code_weaver.graph import Graph, Need, Topic
@@ -259,7 +258,7 @@ def pool_out(
     asked = [one.question for one in drawn]
     stems = [block for question in asked for block in question.blocks]
     placed = {block.file for block in stems if isinstance(block, FigureBlock)}
-    placed |= {stem for question in asked for stem in option_figures(question.answer)}
+    placed |= {stem for question in asked for stem in question.answer.option_figures}
     shown = {block.file for block in stems if isinstance(block, ImageBlock)}
     return ExamPoolOut(
         questions=[_exam_question(question, level) for question in asked],

@@ -8,6 +8,16 @@ content folder; `code-schema validate` is the command around it.
 
 from __future__ import annotations
 
+from code_schema.answers import (
+    Answer,
+    ChoiceAnswer,
+    FigureAnswer,
+    NotAnAnswer,
+    NumberAnswer,
+    Option,
+    OrderAnswer,
+    SequenceAnswer,
+)
 from code_schema.blocks import (
     Block,
     CalloutBlock,
@@ -25,25 +35,15 @@ from code_schema.content import Content, read_content
 from code_schema.diagnostics import Diagnostic, UnknownDiagnostic, diagnostic
 from code_schema.exam import ExamQuestion
 from code_schema.figures import FigureFile, FigureSource
-from code_schema.grading import score
 from code_schema.images import ImageRecord
 from code_schema.links import Link
 from code_schema.node import Level, Node, parse_node, parse_node_files, read_node
 from code_schema.problems import Problem
 from code_schema.providers import Provider, parse_providers, read_providers
-from code_schema.questions import (
-    Answer,
-    ChoiceAnswer,
-    FigureAnswer,
-    NumberAnswer,
-    Option,
-    OrderAnswer,
-    SequenceAnswer,
-    TryQuestion,
-    Varied,
-)
+from code_schema.questions import TryQuestion
 from code_schema.regions import Region, parse_regions, read_regions
 from code_schema.resources import Resource
+from code_schema.variants import Varied
 from code_schema.writer import write_node_folder, write_node_yaml
 
 __all__ = [
@@ -58,6 +58,7 @@ __all__ = [
     "Level",
     "Link",
     "Node",
+    "NotAnAnswer",
     "NumberAnswer",
     "OrderAnswer",
     "Option",
@@ -90,7 +91,6 @@ __all__ = [
     "read_node",
     "read_providers",
     "read_regions",
-    "score",
     "write_blocks",
     "write_node_folder",
     "write_node_yaml",

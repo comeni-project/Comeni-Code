@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from code_problems import (
     QUESTION_KITS,
@@ -22,16 +22,19 @@ from code_problems import (
 )
 
 from code_figures import Finding
-from code_schema.fields import shown
-from code_schema.figures import FigureFile, starter_text
-from code_schema.questions import (
-    ANSWER_KEYS,
+from code_schema.answers import (
+    TRY_OPTIONS,
+    Answer,
     ChoiceAnswer,
+    NotAnAnswer,
     NumberAnswer,
     Option,
+    OptionRules,
     SequenceAnswer,
-    Varied,
+    answer_keys,
 )
+from code_schema.fields import shown
+from code_schema.figures import FigureFile, starter_text
 from code_schema.records import Entry
 
 if TYPE_CHECKING:
@@ -58,38 +61,54 @@ def _checked(kit: QuestionKit, params: Mapping[str, object], name: str) -> tuple
     return _RUNS[key]
 
 
-def read_varied(entry: Entry, name: str, kind: str) -> Varied | None:
-    """The question's `variants`, in place of an answer; None with its problems on the entry."""
-    written = entry.mapping
-    given = written[VARIANTS]
-    for key in written:
-        if key in ANSWER_KEYS:
-            said = f"{name} has variants and `{key}`: its kit gives the answer"
-            entry.problem("CS0826", said, key=str(key))
-    if (
-        not isinstance(given, dict)
-        or set(given) != _KEYS
-        or not isinstance(given["kit"], str)
-        or not isinstance(given["params"], dict)
-    ):
-        entry.problem("CS0826", f"the variants of {name} are a kit and its params", key=VARIANTS)
-        return None
-    at = entry.field.lines.of
-    kit = QUESTION_KITS.get(given["kit"])
-    if kit is None:
-        known = ", ".join(sorted(QUESTION_KITS))
-        said = f"{shown(given['kit'])} is not a question kit ({known})"
-        entry.problem("CS0826", said, line=at(given, "kit"))
-        return None
-    if kind != kit.kind:
-        said = f"{kit.name} answers a {kit.kind} question, not a {kind} question"
-        entry.problem("CS0826", said, line=at(given, "kit"))
-        return None
-    _slots(entry, name, kit)
-    for finding in _checked(kit, given["params"], name):
-        line = at(given, "kit" if finding.path == "kit" else "params")
-        entry.problem(finding.code, f"{finding.path}: {finding.message}", line=line)
-    return Varied(kind, kit.name, given["params"]) if entry.sound else None
+@dataclass(frozen=True)
+class Varied(Answer):
+    """An exam question whose values and answer a kit draws from a seed (M8.6 spec, V1). It takes
+    an answer's place, of the kind its kit answers, until `draw` gives the question its own."""
+
+    kit: str
+    params: Mapping[str, object]
+
+    @classmethod
+    def read(cls, entry: Entry, name: str, rules: OptionRules = TRY_OPTIONS) -> Self | None:
+        """The question's `variants`, checked over twenty seeds."""
+        given, kind = entry.mapping[VARIANTS], str(entry.mapping["kind"])
+        for key in entry.mapping:
+            if key in answer_keys():
+                said = f"{name} has variants and `{key}`: its kit gives the answer"
+                entry.problem("CS0826", said, key=str(key))
+        if (
+            not isinstance(given, dict)
+            or set(given) != _KEYS
+            or not isinstance(given["kit"], str)
+            or not isinstance(given["params"], dict)
+        ):
+            said = f"the variants of {name} are a kit and its params"
+            entry.problem("CS0826", said, key=VARIANTS)
+            return None
+        at = entry.field.lines.of
+        kit = QUESTION_KITS.get(given["kit"])
+        if kit is None:
+            known = ", ".join(sorted(QUESTION_KITS))
+            said = f"{shown(given['kit'])} is not a question kit ({known})"
+            entry.problem("CS0826", said, line=at(given, "kit"))
+            return None
+        if kind != kit.kind:
+            said = f"{kit.name} answers a {kit.kind} question, not a {kind} question"
+            entry.problem("CS0826", said, line=at(given, "kit"))
+            return None
+        _slots(entry, name, kit)
+        for finding in _checked(kit, given["params"], name):
+            line = at(given, "kit" if finding.path == "kit" else "params")
+            entry.problem(finding.code, f"{finding.path}: {finding.message}", line=line)
+        return cls(kit.name, given["params"], kind=kit.kind) if entry.sound else None
+
+    @property
+    def written(self) -> dict[str, object]:
+        return {VARIANTS: {"kit": self.kit, "params": dict(self.params)}}
+
+    def score(self, given: object) -> float:
+        raise NotAnAnswer("a question that varies is drawn before it is answered")
 
 
 def _slots(entry: Entry, name: str, kit: QuestionKit) -> None:

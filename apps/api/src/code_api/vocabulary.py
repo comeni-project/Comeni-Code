@@ -7,11 +7,12 @@ from typing import Any
 from code_api.accounts.roles import Role
 from code_api.config.limits import MAX_GOALS, MIN_PASSWORD
 from code_schema import Block, Level
+from code_schema.answers import STEPS
 from code_schema.exam import MIN_EXAM
 from code_schema.images import MAX_IMAGE_BYTES, OFFERED_LICENCES
 from code_schema.links import MAX_PEERS
 from code_schema.node import MAX_MINUTES
-from code_schema.questions import MAX_HINTS, STEPS
+from code_schema.questions import MAX_HINTS
 from code_schema.vocabulary import CALLOUT_KINDS, DISPLAYS, RESOURCE_KINDS
 
 # Each list by the name it has in TypeScript, with the type there that its words are.
