@@ -12,6 +12,9 @@ numbers like R4 refer to this one.
 is now the current statement of the product. The stack and phases here stand. The phases below
 say where that spec adds work.
 
+**Revised 2026-12-20:** the package list in R2 is replaced by
+[one representation](2026-12-20-one-representation-design.md) (N6).
+
 ---
 
 ## R1. Decisions

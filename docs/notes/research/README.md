@@ -6,6 +6,7 @@ journal, these are dated and not maintained. The decisions they led to are in th
 
 | Date | Study | Led to |
 |---|---|---|
+| 2026-12-19 | [Code audit](2026-12-19-code-audit.md). Every package, app and web folder read: what is wasted, what is tangled, what adding one thing costs, with a target structure and an index. | [one representation](../../superpowers/specs/2026-12-20-one-representation-design.md) |
 | 2026-09-18 | [What understanding Salmon depends on](2026-09-18-salmon-dependencies.md). Salmon's method from its papers and documentation, sorted into *needs*, *goes deeper* and *related* under the need rule; a tension with W1 over *de Bruijn graphs*. | the region registry in `comeni-code-content`; M1 part 4's fixtures |
 | 2026-09-17 | [Khan Academy: what to take, where it is weak](2026-09-17-khan-academy.html). Its philosophy, course anatomy, mastery system, Khanmigo, evidence, licences and terms, with sources. Open the file in a browser. | [the tutor spec](../../superpowers/specs/2026-09-17-code-as-tutor-design.md) |
 

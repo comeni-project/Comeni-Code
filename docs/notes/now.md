@@ -10,8 +10,8 @@ form is in [the archive](journal/archive/).
 
 - **Done**: M0–M3 (#79); M4 but its landing (#74); M5 (#445); M6 (#325); M7 (#481); **M8, the learner
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
-- **Now: the operator's walkthrough**, its fixes in rounds → M4.9d's real landing (#324) → M9, the Salmon
-  demo. DNA is the first content candidate. (operator, 11-17)
+- **Now: the refactor** to one source per fact (parts in the journal, 12-20) → the operator's walkthrough →
+  M4.9d's real landing (#324) → M9, the Salmon demo. DNA is the first content candidate. (operator, 12-20)
 
 ## How work is done now
 
