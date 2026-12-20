@@ -320,7 +320,7 @@ def test_a_discarded_draft_takes_no_saves() -> None:
     ada = member()
     draft = drafts.open_existing("tpm", by=ada)
     drafts.discard(draft, by=ada)
-    with pytest.raises(drafts.NotOpen):
+    with pytest.raises(drafts.Discarded):
         drafts.save(draft, based_on=1, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
     assert Revision.objects.filter(draft=draft).count() == 1
 

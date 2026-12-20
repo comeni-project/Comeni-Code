@@ -6,7 +6,6 @@ Each Django app adds its own Router here. The schema is at /api/openapi.json and
 
 from ninja import NinjaAPI
 
-from code_api.accounts.access import install_access_handlers
 from code_api.accounts.account_api import router as account_router
 from code_api.accounts.api import router as accounts_router
 from code_api.ai.settings_api import router as ai_router
@@ -16,6 +15,7 @@ from code_api.content.goals import router as goals_router
 from code_api.content.routes import router as routes_router
 from code_api.content.search import router as search_router
 from code_api.content.search import topics_router
+from code_api.errors import install_refusals
 from code_api.health.api import router as health_router
 from code_api.learning.evidence_api import router as evidence_router
 from code_api.studio.ai_api import router as drafting_router
@@ -36,7 +36,7 @@ from code_api.studio.tracks_api import staff as tracks_staff
 from code_api.vocabulary import OPENAPI
 
 api = NinjaAPI(title="Comeni Code API", version="0.1.0", openapi_extra=OPENAPI)
-install_access_handlers(api)
+install_refusals(api)
 api.add_router("", accounts_router)
 api.add_router("/account", account_router)
 api.add_router("/account/evidence", evidence_router)

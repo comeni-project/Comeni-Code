@@ -3,9 +3,8 @@
 from django.http import HttpRequest
 from ninja import Router
 
-from code_api.accounts.access import studio
+from code_api.accounts.access import member, studio
 from code_api.accounts.api import MemberOut
-from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.studio import drafts, review
 from code_api.studio.keys import label
@@ -16,7 +15,6 @@ router = Router(tags=["studio"], auth=studio(Role.REVIEWER))
 
 @router.get("", response=list[QueuedDraftOut], summary="The drafts to review, and their keys")
 def queue(request: HttpRequest) -> list[QueuedDraftOut]:
-    assert isinstance(request.user, User)
     return [
         QueuedDraftOut(
             public_id=queued.draft.public_id,
@@ -39,5 +37,5 @@ def queue(request: HttpRequest) -> list[QueuedDraftOut]:
                 for k in queued.keys
             ],
         )
-        for queued in review.queue(request.user)
+        for queued in review.queue(member(request))
     ]

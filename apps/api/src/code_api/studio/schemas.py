@@ -18,6 +18,7 @@ from code_api.content.schemas import (
     ImageRecordOut,
     ProblemShownOut,
 )
+from code_api.errors import ItemOut, ProblemOut
 from code_api.studio.keys import Key, Pictured
 from code_api.studio.models import DraftState, LandingState
 from code_api.studio.review import Answered, Reviewed, SentBack, Sheet, question_of
@@ -33,7 +34,6 @@ from code_schema import (
     Node,
     NumberAnswer,
     OrderAnswer,
-    Problem,
     Resource,
     SequenceAnswer,
     TryQuestion,
@@ -277,46 +277,6 @@ class FilesOut(Schema):
 
     number: int
     texts: dict[str, str]
-
-
-class ProblemOut(Schema):
-    """One problem, as `code-schema validate` reports it; `text` is its printed line."""
-
-    file: str
-    line: int | None
-    field: str | None
-    code: str
-    message: str
-    text: str
-    question: str | None = None  # the question it was found in (M4P.2)
-
-    @staticmethod
-    def of(problem: Problem) -> ProblemOut:
-        return ProblemOut(
-            file=problem.file,
-            line=problem.line,
-            field=problem.field,
-            code=problem.code,
-            message=problem.message,
-            text=str(problem),
-            question=problem.question,
-        )
-
-
-class ItemOut(Schema):
-    rule: str
-    passed: bool
-    detail: str
-
-
-class RefusedOut(Schema):
-    """A refusal: why, every problem the draft's files would have (M4W.3), and for a checklist
-    that fails, its items (M4.5 spec, M4R.6)."""
-
-    detail: str
-    code: str
-    problems: list[ProblemOut]
-    items: list[ItemOut] = []
 
 
 def _answer_out(answer: Answer) -> dict[str, object]:

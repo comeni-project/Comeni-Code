@@ -12,10 +12,9 @@ from django.db.models import Count, Q, Sum
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ninja import Router, Status
+from ninja import Router
 
-from code_api.accounts.access import studio
-from code_api.accounts.models import User
+from code_api.accounts.access import member, studio
 from code_api.accounts.roles import Role
 from code_api.ai import chatgpt, gateway, secrets
 from code_api.ai.models import AICall, Connection, SiteSetting
@@ -43,7 +42,7 @@ from code_api.ai.schemas import (
     UsageOut,
 )
 from code_api.ai.sites import SITES, site
-from code_api.content.schemas import Message
+from code_api.errors import DomainError, Message
 
 router = Router(tags=["studio"], auth=studio(Role.OPERATOR))
 
@@ -134,8 +133,37 @@ def state() -> AISettingsOut:
     )
 
 
-def _refused(status: int, refusal: Refused) -> Status[Message]:
-    return Status(status, Message(detail=refusal.sentence, code=refusal.code))
+class NoSuchSite(DomainError):
+    code, status = "CA0400", 404
+
+    def __init__(self, key: str) -> None:
+        super().__init__(f"{key} is not a call site.")
+
+
+class NotAModelName(DomainError):
+    code, status = "CA0401", 422
+
+    def __init__(self, model: str) -> None:
+        super().__init__(f"{model} is not written as provider/model.")
+
+
+class SetInEnv(DomainError):
+    code = "CA0407"
+    says = "The default model is set in .env."
+
+
+class OutOfRange(DomainError):
+    code, status = "CA0408", 422
+
+
+class NotUsable(DomainError):
+    """The gateway's own refusal, met while setting a connection up."""
+
+    status = 422
+
+    def __init__(self, refusal: Refused) -> None:
+        super().__init__(refusal.sentence)
+        self.code = refusal.code
 
 
 def _v1(endpoint: str) -> str:
@@ -151,11 +179,9 @@ def listed_models(endpoint: str) -> list[str]:
     return sorted(str(item["id"]) for item in answer.json().get("data", []))
 
 
-def _seal(key: str) -> tuple[bytes, str] | Refused:
-    try:
-        return secrets.seal(key), key[-4:]
-    except secrets.NoSettingsKey:
-        return Refused("CA0402", "Keeping a key needs CODE_SETTINGS_KEY in .env.")
+def _keep_key(row: Connection, key: str | None) -> None:
+    if key:
+        row.key_sealed, row.key_last4 = secrets.seal(key), key[-4:]
 
 
 @router.get("/settings", response=AISettingsOut, summary="The AI page's state")
@@ -166,15 +192,11 @@ def read_settings(request: HttpRequest) -> AISettingsOut:
 @router.post(
     "/connections", response={200: AISettingsOut, 422: Message}, summary="Add a connection"
 )
-def add_connection(request: HttpRequest, body: ConnectionIn) -> AISettingsOut | Status[Message]:
+def add_connection(request: HttpRequest, body: ConnectionIn) -> AISettingsOut:
     row = Connection(name=body.name.strip(), kind=body.kind)
     if body.kind == "self-hosted":
         row.endpoint = _v1(body.endpoint)
-    if body.key:
-        sealed = _seal(body.key)
-        if isinstance(sealed, Refused):
-            return _refused(422, sealed)
-        row.key_sealed, row.key_last4 = sealed
+    _keep_key(row, body.key)
     row.save()
     return state()
 
@@ -186,17 +208,13 @@ def add_connection(request: HttpRequest, body: ConnectionIn) -> AISettingsOut | 
 )
 def change_connection(
     request: HttpRequest, connection_id: int, body: ConnectionChangeIn
-) -> AISettingsOut | Status[Message]:
+) -> AISettingsOut:
     row = get_object_or_404(Connection, pk=connection_id)
     if body.name is not None:
         row.name = body.name.strip()
     if body.endpoint is not None and row.kind == "self-hosted":
         row.endpoint = _v1(body.endpoint)
-    if body.key:
-        sealed = _seal(body.key)
-        if isinstance(sealed, Refused):
-            return _refused(422, sealed)
-        row.key_sealed, row.key_last4 = sealed
+    _keep_key(row, body.key)
     row.test_outcome = ""
     row.save()
     return state()
@@ -240,8 +258,7 @@ def test_connection(request: HttpRequest, connection_id: int) -> AISettingsOut:
 
 
 def _try(row: Connection, model: str, request: HttpRequest) -> str:
-    by = request.user
-    assert isinstance(by, User)  # `studio` let only a signed-in operator through
+    by = member(request)
     route = route_for(row, model)
     if isinstance(route, Refused):
         return route.sentence
@@ -289,30 +306,26 @@ def _try(row: Connection, model: str, request: HttpRequest) -> str:
     response={200: AISettingsOut, 404: Message, 409: Message, 422: Message},
     summary="Set a call site's model, cap and call settings",
 )
-def set_site(request: HttpRequest, key: str, body: SiteIn) -> AISettingsOut | Status[Message]:
-    try:
-        site(key)
-    except KeyError:
-        return Status(404, Message(detail=f"{key} is not a call site.", code="CA0400"))
+def set_site(request: HttpRequest, key: str, body: SiteIn) -> AISettingsOut:
+    if key not in {known.key for known in SITES}:
+        raise NoSuchSite(key)
     if key == "default" and env_route() is not None:
-        return _refused(409, Refused("CA0407", "The default model is set in .env."))
+        raise SetInEnv()
     if key == "block-evaluation" and not 1 <= body.minimum_score <= 5:
-        return _refused(422, Refused("CA0408", "The minimum score must be from 1 to 5."))
+        raise OutOfRange("The minimum score must be from 1 to 5.")
     if key == "block-evaluation" and not 0 <= body.max_redrafts <= 3:
-        return _refused(422, Refused("CA0408", "The redraft limit must be from 0 to 3."))
+        raise OutOfRange("The redraft limit must be from 0 to 3.")
     connection = None
     if not body.same_as_default or key == "default":
         if body.connection is not None:
             connection = get_object_or_404(Connection, pk=body.connection)
         hosted = connection is not None and connection.kind == "hosted"
         if hosted and not PROVIDER_MODEL.match(body.model):
-            return _refused(
-                422, Refused("CA0401", f"{body.model} is not written as provider/model.")
-            )
+            raise NotAModelName(body.model)
         if connection is not None and connection.kind == "chatgpt":
             refused = route_for(connection, body.model)
             if isinstance(refused, Refused):
-                return _refused(422, refused)
+                raise NotUsable(refused)
     same_as_default = body.same_as_default and key != "default"
     model = "" if same_as_default else body.model
     previous = SiteSetting.objects.filter(site=key).first()
@@ -342,22 +355,22 @@ def set_site(request: HttpRequest, key: str, body: SiteIn) -> AISettingsOut | St
 @router.post(
     "/chatgpt/sign-in", response={200: SignInOut, 422: Message}, summary="Start a ChatGPT sign-in"
 )
-def start_sign_in(request: HttpRequest) -> SignInOut | Status[Message]:
+def start_sign_in(request: HttpRequest) -> SignInOut:
     started = chatgpt.start()
     if isinstance(started, Refused):
-        return _refused(422, started)
+        raise NotUsable(started)
     return SignInOut(user_code=started.user_code, link=started.link, expires_at=started.expires_at)
 
 
 @router.get(
     "/chatgpt/sign-in",
-    response={200: SignInStateOut, 409: Message},
+    response={200: SignInStateOut, 422: Message},
     summary="Ask once whether the code was approved",
 )
-def poll_sign_in(request: HttpRequest) -> SignInStateOut | Status[Message]:
+def poll_sign_in(request: HttpRequest) -> SignInStateOut:
     polled = chatgpt.poll()
     if isinstance(polled, Refused):
-        return _refused(409, polled)
+        raise NotUsable(polled)
     return SignInStateOut(state=polled)
 
 

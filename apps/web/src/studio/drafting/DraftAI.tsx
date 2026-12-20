@@ -1,9 +1,9 @@
 /** Proposals remain private working material until an explicit, revision-checked Keep. */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ApiUnreachable } from "../../api/client";
 import { createProposal, discardProposal } from "../../api/drafting";
 import { queryKeys, useDraft, useDraftProposal, useDraftProposals } from "../../api/queries";
+import { refusalOf } from "../../api/refusal";
 import type { CreateProposalIn, ProposalOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
@@ -235,10 +235,6 @@ function Panel({
       guard.current = false;
     }
   };
-  const failure =
-    error instanceof ApiUnreachable
-      ? (error.body as { code?: string; findings?: Record<string, unknown>[] })
-      : undefined;
   const complete =
     proposal?.conflicts.every(
       (c) => Object.hasOwn(resolutions, String(c.path)) || Object.hasOwn(custom, String(c.path)),
@@ -564,9 +560,9 @@ function Panel({
         </>
       )}
       {error && <ErrorNotice error={error} />}
-      {failure?.findings?.map((f) => (
-        <p key={`${String(f.code)}:${String(f.message)}`} className="text-[12px] text-open">
-          {String(f.code)} {String(f.message)}
+      {refusalOf(error)?.problems.map((problem) => (
+        <p key={problem.text} className="text-[12px] text-open">
+          {problem.code} {problem.message}
         </p>
       ))}
     </section>

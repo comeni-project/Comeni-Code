@@ -5,6 +5,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useState } from "react";
 import { queryKeys, useProblemKits } from "../../api/queries";
+import { refusalOf } from "../../api/refusal";
 import type { DraftNodeOut, ProblemKitOut, ProblemOut } from "../../api/schema";
 import type { Finding } from "../../figures/validate";
 import { ErrorNotice } from "../../layout/ErrorNotice";
@@ -13,7 +14,6 @@ import { useLeaveGuard } from "../composer/useLeaveGuard";
 import { DraftAI } from "../drafting/DraftAI";
 import { removeProblem, setProblem } from "../workbench/edits";
 import { RefusalNotice } from "../workbench/RefusalNotice";
-import { refusalOf } from "../workbench/refusal";
 import { useHoldTab } from "../workbench/tabHold";
 import { useDraftEdit } from "../workbench/useDraftEdit";
 import { problemFindings } from "./findings";

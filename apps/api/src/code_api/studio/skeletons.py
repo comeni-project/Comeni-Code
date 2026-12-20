@@ -10,14 +10,16 @@ from django.db import transaction
 from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field
 
+from code_api.accounts.access import active
 from code_api.accounts.models import User
+from code_api.accounts.roles import Role
 from code_api.ai import gateway
 from code_api.ai.evaluation import PartScore
 from code_api.ai.resolve import Refused
 from code_api.content.models import Node, Region
-from code_api.studio.implementing import actor
+from code_api.errors import DomainError
 from code_api.studio.models import ContentRequest, SkeletonImport
-from code_api.studio.requests import RequestError
+from code_graph import rings
 from code_schema import Level
 
 SOURCES = {
@@ -31,6 +33,17 @@ SOURCES = {
         "librarycarpentry.org",
     ),
 }
+
+
+class SkeletonError(DomainError):
+    """An import or a mapping that cannot proceed."""
+
+    code = "CA0603"
+
+
+class NoSuchImport(SkeletonError):
+    status = 404
+    says = "No skeleton import has that id."
 
 
 class NeedProposal(BaseModel):
@@ -91,8 +104,11 @@ def _send(identity: str) -> None:
 def create(
     *, by: User, kind: str, url: str, version: str, licence: str, outline: str, rights: bool
 ) -> SkeletonImport:
-    user = actor(by)
-    parsed = urlparse(url)
+    user = active(by, Role.AUTHOR, "import an outline")
+    try:
+        parsed = urlparse(url)
+    except ValueError as wrong:
+        raise SkeletonError("The outline's link is not a web address.") from wrong
     if (
         kind not in SOURCES
         or parsed.scheme != "https"
@@ -101,11 +117,11 @@ def create(
         or parsed.password
         or not rights
     ):
-        raise RequestError("Use an allowed outline source and confirm permission to use it.")
+        raise SkeletonError("Use an allowed outline source and confirm permission to use it.")
     if not version.strip() or len(version) > 240 or not licence.strip() or len(licence) > 240:
-        raise RequestError("Record the source version and licence (at most 240 characters each).")
+        raise SkeletonError("Record the source version and licence (at most 240 characters each).")
     if not outline.strip() or len(outline) > 16000:
-        raise RequestError("Paste an outline of 1–16,000 characters.")
+        raise SkeletonError("Paste an outline of 1–16,000 characters.")
     context = {
         "nodes": {
             node.id: {"title": node.title, "claim": node.claim[:600]}
@@ -129,7 +145,7 @@ def create(
 def validate(reply: SkeletonReply, context: dict[str, Any]) -> None:
     ids = {stub.id for stub in reply.stubs}
     if len(ids) != len(reply.stubs):
-        raise RequestError("The proposal repeats a stub id.")
+        raise SkeletonError("The proposal repeats a stub id.")
     edges: dict[str, list[str]] = {}
     for stub in reply.stubs:
         if (
@@ -137,30 +153,19 @@ def validate(reply: SkeletonReply, context: dict[str, Any]) -> None:
             or not stub.title.strip()
             or not stub.claim.strip()
         ):
-            raise RequestError("A stub needs a registered region, title and claim.")
+            raise SkeletonError("A stub needs a registered region, title and claim.")
         targets = [need.target for need in stub.needs]
         if len(set(targets)) != len(targets) or any(not need.reason.strip() for need in stub.needs):
-            raise RequestError("Needs must be distinct and have reasons.")
+            raise SkeletonError("Needs must be distinct and have reasons.")
         for target in targets:
             if target.startswith("stub/") and target[5:] in ids and target[5:] != stub.id:
                 continue
             if target.startswith("node/") and target[5:] in context["nodes"]:
                 continue
-            raise RequestError("A proposed need names an unknown or self target.")
+            raise SkeletonError("A proposed need names an unknown or self target.")
         edges[stub.id] = [target[5:] for target in targets if target.startswith("stub/")]
-    visited: set[str] = set()
-
-    def visit(node: str, stack: set[str]) -> None:
-        if node in stack:
-            raise RequestError("The proposed needs contain a cycle.")
-        if node in visited:
-            return
-        for target in edges[node]:
-            visit(target, stack | {node})
-        visited.add(node)
-
-    for identity in ids:
-        visit(identity, set())
+    if rings(edges):
+        raise SkeletonError("The proposed needs contain a cycle.")
 
 
 def score_keys(reply: SkeletonReply) -> set[str]:
@@ -209,7 +214,7 @@ def generate(identity: str) -> None:
         calls.append(result.call_id)
         try:
             validate(result.value, made.candidates)
-        except RequestError:
+        except SkeletonError:
             code = "CA0603"
             break
         proposed = result.value
@@ -266,29 +271,31 @@ def generate(identity: str) -> None:
 def send(
     identity: UUID, version: int, mappings: dict[str, StubMapping], *, by: User, note: str
 ) -> SkeletonImport:
-    user = actor(by)
+    if len(mappings) > 20:
+        raise SkeletonError("Choose at most 20 proposed stubs.")
+    user = active(by, Role.AUTHOR, "import an outline")
     made = SkeletonImport.objects.select_for_update().filter(public_id=identity).first()
     if made is None or made.state != "ready" or made.version != version:
-        raise RequestError("This outline changed or is not ready; reload first.")
+        raise SkeletonError("This outline changed or is not ready; reload first.")
     if not note.strip() or len(note) > 4000:
-        raise RequestError("Record a review note before sending to Requests.")
+        raise SkeletonError("Record a review note before sending to Requests.")
     reply = SkeletonReply.model_validate(made.result)
     stubs = {stub.id: stub for stub in reply.stubs}
     if not mappings or set(mappings) - set(stubs):
-        raise RequestError("Choose existing proposed stubs.")
+        raise SkeletonError("Choose existing proposed stubs.")
     combined = {**made.mappings, **{key: value.model_dump() for key, value in mappings.items()}}
     for key, mapping in mappings.items():
         if key in made.sent:
             if made.mappings.get(key) != mapping.model_dump():
-                raise RequestError("A sent stub cannot be remapped.")
+                raise SkeletonError("A sent stub cannot be remapped.")
             continue
         if mapping.action != "new" and not Node.objects.filter(id=mapping.target).exists():
-            raise RequestError("An existing/merge mapping must name a current indexed node.")
+            raise SkeletonError("An existing/merge mapping must name a current indexed node.")
         if mapping.action == "new":
             for need in stubs[key].needs:
                 if need.target.startswith("node/"):
                     if not Node.objects.filter(id=need.target[5:]).exists():
-                        raise RequestError("A prerequisite left the index; remap it.")
+                        raise SkeletonError("A prerequisite left the index; remap it.")
                 else:
                     target = need.target[5:]
                     mapped = combined.get(target)
@@ -297,14 +304,14 @@ def send(
                         and target not in mappings
                         and target not in made.sent
                     ):
-                        raise RequestError(
+                        raise SkeletonError(
                             "Select each new prerequisite or map it to an existing node."
                         )
                     if (
                         mapped["action"] != "new"
                         and not Node.objects.filter(id=mapped["target"]).exists()
                     ):
-                        raise RequestError("A mapped prerequisite left the index; remap it.")
+                        raise SkeletonError("A mapped prerequisite left the index; remap it.")
     for key, mapping in mappings.items():
         if key in made.sent:
             continue

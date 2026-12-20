@@ -1,23 +1,20 @@
 """S9 reviewer controls, and Explore: every topic and the currently eligible named tracks."""
 
-from collections.abc import Callable
 from typing import Any, Literal
 from uuid import UUID
 
-from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest
-from ninja import Router, Schema, Status
+from ninja import Router, Schema
 from pydantic import Field
 
-from code_api.accounts.access import studio
-from code_api.accounts.models import User
+from code_api.accounts.access import member, studio
 from code_api.accounts.roles import Role
 from code_api.content import reads
-from code_api.content.schemas import ExploreTopicOut, Message, RouteOut
+from code_api.content.schemas import ExploreTopicOut, RouteOut
+from code_api.errors import Message
 from code_api.studio import connecting, tracks
 from code_api.studio.connecting_api import RouteBundleOut, out
 from code_api.studio.models import NamedTrack, RouteBundle
-from code_api.studio.requests import RequestError
 
 public = Router(tags=["content"])
 CATALOGUE = 100  # the most named tracks the catalogue reads at once
@@ -92,19 +89,12 @@ def review_out(bundle: RouteBundle) -> WeaveReviewOut:
     )
 
 
-def handled(action: Callable[[], Any]) -> Any:
-    try:
-        return action()
-    except (RequestError, ObjectDoesNotExist) as error:
-        return Status(409, Message(code="CA0600", detail=str(error)))
-
-
 @public.get("", response={200: ExploreOut, 503: Message}, summary="Every topic and every track")
 def explore(request: HttpRequest) -> Any:
     """What there is to learn (M8.9 spec, X5); what is known of it is added in the browser."""
     topics = reads.explore()
-    if not topics and (never := reads.unbuilt()) is not None:
-        return never
+    if not topics:
+        reads.require_built()
     return ExploreOut(topics=topics, tracks=catalogue())
 
 
@@ -131,48 +121,29 @@ def queue(request: HttpRequest) -> Any:
     return [out(bundle, route) for bundle, route in zip(bundles, routes, strict=True)]
 
 
-@staff.get("/{identity}", response={200: WeaveReviewOut, 409: Message})
-def read(request: HttpRequest, identity: UUID) -> Any:
-    return handled(lambda: review_out(RouteBundle.objects.get(public_id=identity)))
+@staff.get("/{identity}", response={200: WeaveReviewOut, 404: Message})
+def read(request: HttpRequest, identity: UUID) -> WeaveReviewOut:
+    return review_out(connecting.get(identity))
 
 
-@staff.post("/{identity}/review", response={200: WeaveReviewOut, 409: Message})
-def review(request: HttpRequest, identity: UUID, body: TextDecisionIn) -> Any:
-    user = request.user
-    assert isinstance(user, User)
-
-    def apply() -> WeaveReviewOut:
-        if body.action == "rewrite":
-            tracks.rewrite(identity, body.key, body.version, by=user, note=body.note)
-        else:
-            tracks.review(
-                identity,
-                body.key,
-                body.version,
-                body.action,
-                by=user,
-                text=body.text,
-                note=body.note,
-            )
-        return review_out(RouteBundle.objects.get(public_id=identity))
-
-    return handled(apply)
+@staff.post("/{identity}/review", response={200: WeaveReviewOut, 403: Message, 409: Message})
+def review(request: HttpRequest, identity: UUID, body: TextDecisionIn) -> WeaveReviewOut:
+    by = member(request)
+    if body.action == "rewrite":
+        tracks.rewrite(identity, body.key, body.version, by=by, note=body.note)
+    else:
+        tracks.review(
+            identity, body.key, body.version, body.action, by=by, text=body.text, note=body.note
+        )
+    return review_out(connecting.get(identity))
 
 
-@staff.post("/{identity}/refresh", response={200: WeaveReviewOut, 409: Message})
-def refresh(request: HttpRequest, identity: UUID) -> Any:
-    def apply() -> WeaveReviewOut:
-        old = RouteBundle.objects.get(public_id=identity)
-        try:
-            return review_out(connecting.request(old.snapshot["goals"], retry=True))
-        except LookupError as error:
-            raise RequestError("A route goal is no longer in the index.") from error
-
-    return handled(apply)
+@staff.post("/{identity}/refresh", response={200: WeaveReviewOut, 404: Message})
+def refresh(request: HttpRequest, identity: UUID) -> WeaveReviewOut:
+    old = connecting.get(identity)
+    return review_out(connecting.request(old.snapshot["goals"], retry=True))
 
 
-@staff.post("/{identity}/publish", response={200: NamedTrackOut, 409: Message})
-def publish(request: HttpRequest, identity: UUID, body: PublishTrackIn) -> Any:
-    user = request.user
-    assert isinstance(user, User)
-    return handled(lambda: track_out(tracks.publish(identity, body.name, by=user)))
+@staff.post("/{identity}/publish", response={200: NamedTrackOut, 403: Message, 409: Message})
+def publish(request: HttpRequest, identity: UUID, body: PublishTrackIn) -> NamedTrackOut:
+    return track_out(tracks.publish(identity, body.name, by=member(request)))

@@ -9,7 +9,7 @@ from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_schema import TextBlock
-from code_schema.edits import EditError, update_block
+from code_schema.edits import update_block
 from code_schema.provenance import attach
 
 pytestmark = pytest.mark.django_db
@@ -38,7 +38,7 @@ def test_a_save_retains_the_baseline_and_refuses_an_unmapped_overwrite(ada: User
         change="human",
     )
     assert saved.revision.origins[f"block/{at}"]["baseline"] == IDENTITY
-    with pytest.raises(EditError, match="explicit mapping"):
+    with pytest.raises(drafts.CannotEdit, match="explicit mapping"):
         drafts.save(
             draft,
             based_on=3,

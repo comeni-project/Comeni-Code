@@ -21,7 +21,7 @@ class Command(BaseCommand):
         try:
             invite, token = mint(options["email"], Role.OPERATOR, by=None)
         except AlreadyAMember as member:
-            raise CommandError(f"{member} already holds a Studio role") from member
+            raise CommandError(str(member)) from member
         self.stdout.write(
             f"Invited {invite.email} as operator, until {invite.expires_at:%Y-%m-%d}."
         )

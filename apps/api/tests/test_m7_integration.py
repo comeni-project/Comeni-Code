@@ -8,6 +8,7 @@ import pytest
 from django.test import Client
 from places import SALMON
 
+from code_api.accounts.access import RoleTooLow
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import Connection, SiteSetting
@@ -263,7 +264,7 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     item.refresh_from_db()
     assert implementing.stage(item) == "waiting for review"
 
-    with pytest.raises((review.RoleTooLow, review.Contributor)):
+    with pytest.raises((RoleTooLow, review.Contributor)):
         review.approve(draft, revision=revision, reason="", by=ada)  # nobody approves their own
     for question in tpm.exam:
         review.answer(draft, question.id, TPM_ANSWERS[question.id], by=grace)

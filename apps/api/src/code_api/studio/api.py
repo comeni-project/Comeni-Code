@@ -5,7 +5,7 @@ Every route is the team's: `studio(Role.AUTHOR)`, so any author or above (M4W.1)
 review step past that is `studio.review`'s to say; too low a role is CA0102, as M4.3's gate says.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, Literal
 from uuid import UUID
@@ -14,15 +14,14 @@ from django.http import HttpRequest, HttpResponse
 from ninja import File, Form, Router, Schema, Status
 from ninja.files import UploadedFile
 
-from code_api.accounts.access import studio
+from code_api.accounts.access import member, studio
 from code_api.accounts.api import MemberOut
-from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.api import NOT_A_SEED
 from code_api.content.problems import seed_of
 from code_api.content.reads import pool_out
-from code_api.content.schemas import ExamPoolOut, Message
+from code_api.content.schemas import ExamPoolOut
 from code_api.content.snapshot import node_from_index
+from code_api.errors import DomainError, Message, ProblemOut
 from code_api.studio import commons, drafts, landing, review
 from code_api.studio.ai_schemas import FigureAssociationIn
 from code_api.studio.edit_inputs import (
@@ -44,10 +43,7 @@ from code_api.studio.schemas import (
     DraftSummaryOut,
     EventOut,
     FilesOut,
-    ItemOut,
-    ProblemOut,
     QuestionChecksOut,
-    RefusedOut,
     ReviewOut,
     ReviewQuestionOut,
     RevisionOut,
@@ -57,13 +53,8 @@ from code_api.studio.schemas import (
     review_out,
     review_question_out,
 )
-from code_schema import ImageBlock, ImageRecord, Level, Link, Problem, Resource
-from code_schema.answers import NotAnAnswer
+from code_schema import ImageBlock, ImageRecord, Level, Link, Resource
 from code_schema.edits import (
-    EditError,
-    FigureRefused,
-    ProblemRefused,
-    Unfaithful,
     add_exam_question,
     add_figure,
     delete_block,
@@ -88,7 +79,24 @@ from code_schema.vocabulary import LinkKind
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
-_NO_DRAFT = Message(detail="No draft has this id.", code="CA0201")
+
+class NoSuchRevision(DomainError):
+    code, status = "CA0209", 404
+    says = "No revision has this number."
+
+
+class NoSuchImage(DomainError):
+    code, status = "CA0225", 404
+
+    def __init__(self, file: str) -> None:
+        super().__init__(f"This draft has no image {file}.")
+
+
+class NoSuchExamQuestion(DomainError):
+    code, status = "CA0201", 404
+
+    def __init__(self, question_id: str) -> None:
+        super().__init__(f"This draft has no exam question {question_id}.")
 
 
 class NewNodeIn(Schema):
@@ -104,11 +112,6 @@ class OpenIn(Schema):
 
     node_id: str
     new: NewNodeIn | None = None
-
-
-def _member(request: HttpRequest) -> User:
-    assert isinstance(request.user, User)  # `studio` let only a signed-in member through
-    return request.user
 
 
 def summary_out(draft: Draft) -> DraftSummaryOut:
@@ -140,79 +143,25 @@ def draft_out(draft: Draft) -> DraftOut:
     )
 
 
-def refused(problems: list[object], detail: str) -> RefusedOut:
-    return RefusedOut(
-        detail=detail,
-        code="CA0208",
-        problems=[ProblemOut.of(problem) for problem in problems],  # type: ignore[arg-type]
-    )
-
-
-def already_open(held: Draft) -> Message:
-    names = ", ".join(user.email for user in drafts.contributors(held)) or "nobody"
-    return Message(
-        detail=f"{held.node_id} already has a draft ({held.state}), {held.public_id}, by {names}.",
-        code="CA0202",
-    )
-
-
-def find(public_id: UUID) -> Draft | None:
-    return Draft.objects.filter(public_id=public_id).first()
-
-
-def wrong_state(state: str, needs: tuple[str, ...]) -> Message:
-    detail = f"This draft is {state}; this step needs it {' or '.join(needs)}."
-    return Message(detail=detail, code="CA0211")
-
-
-def not_open(draft: Draft | None) -> Status[Message] | None:
-    """For a step that needs the draft open (M4.4's edits, discard): 404 for no draft or a
-    discarded one, as M4.4 answered; 409 CA0211 for one under review or approved (#188)."""
-    if draft is None or draft.state == Draft.State.DISCARDED:
-        return Status(404, Message(detail="No open draft has this id.", code="CA0201"))
-    if draft.state != Draft.State.OPEN:
-        return Status(409, wrong_state(draft.state, (Draft.State.OPEN,)))
-    return None
-
-
 @router.post(
     "",
-    response={201: DraftOut, 404: Message, 409: Message, 422: RefusedOut},
+    response={201: DraftOut, 404: Message, 409: Message, 422: Message},
     summary="Open a draft of a node",
 )
-def open_draft(
-    request: HttpRequest, body: OpenIn
-) -> Status[DraftOut] | Status[Message] | Status[RefusedOut]:
-    by = _member(request)
-    try:
-        if body.new is None:
-            draft = drafts.open_existing(body.node_id, by=by)
-        else:
-            draft = drafts.open_new(
-                body.node_id,
-                title=body.new.title,
-                claim=body.new.claim,
-                region=body.new.region,
-                level=body.new.level,
-                minutes=body.new.minutes,
-                by=by,
-            )
-    except drafts.AlreadyOpen as held:
-        return Status(409, already_open(held.draft))
-    except drafts.NotIndexed:
-        detail = f"The index has no node {body.node_id}; open it as a new node instead."
-        return Status(404, Message(detail=detail, code="CA0204"))
-    except drafts.AlreadyANode:
-        detail = f"{body.node_id} is already a node; open a draft of it instead."
-        return Status(409, Message(detail=detail, code="CA0207"))
-    except drafts.Refused as no:
-        detail = (
-            "The new node's files would not validate."
-            if body.new is not None
-            else "This node's files do not validate against the index's registries; "
-            "rebuild the index (manage.py rebuild_index), then open it again."
+def open_draft(request: HttpRequest, body: OpenIn) -> Status[DraftOut]:
+    by, new = member(request), body.new
+    if new is None:
+        draft = drafts.open_existing(body.node_id, by=by)
+    else:
+        draft = drafts.open_new(
+            body.node_id,
+            title=new.title,
+            claim=new.claim,
+            region=new.region,
+            level=new.level,
+            minutes=new.minutes,
+            by=by,
         )
-        return Status(422, refused(list(no.problems), detail))
     return Status(201, draft_out(draft))
 
 
@@ -236,48 +185,36 @@ class CreditOut(Schema):
 
 # Before /{public_id}: routes match in the order they are registered.
 @router.get("/commons", response={200: CreditOut, 422: Message}, summary="A Commons file's credit")
-def commons_credit(request: HttpRequest, link: str) -> Status[CreditOut] | Status[Message]:
-    try:
-        found = commons.look_up(link)
-    except commons.CommonsError as no:
-        return Status(422, Message(detail=str(no), code="CA0226"))
-    return Status(
-        200,
-        CreditOut(
-            file=found.file,
-            author=found.author,
-            source=found.source,
-            licence=found.licence,
-            thumb_url=found.thumb_url,
-        ),
+def commons_credit(request: HttpRequest, link: str) -> CreditOut:
+    found = commons.look_up(link)
+    return CreditOut(
+        file=found.file,
+        author=found.author,
+        source=found.source,
+        licence=found.licence,
+        thumb_url=found.thumb_url,
     )
 
 
 @router.get("/{public_id}", response={200: DraftOut, 404: Message}, summary="A draft")
-def read_draft(request: HttpRequest, public_id: UUID) -> Status[DraftOut] | Status[Message]:
-    draft = find(public_id)
-    return Status(404, _NO_DRAFT) if draft is None else Status(200, draft_out(draft))
+def read_draft(request: HttpRequest, public_id: UUID) -> DraftOut:
+    return draft_out(drafts.get(public_id))
 
 
 @router.get(
     "/{public_id}/revisions", response={200: list[RevisionOut], 404: Message}, summary="History"
 )
-def revisions(request: HttpRequest, public_id: UUID) -> Status[list[RevisionOut]] | Status[Message]:
-    draft = find(public_id)
-    if draft is None:
-        return Status(404, _NO_DRAFT)
-    return Status(
-        200,
-        [
-            RevisionOut(
-                number=revision.number,
-                saved_by=None if revision.saved_by is None else MemberOut.of(revision.saved_by),
-                saved_at=revision.saved_at,
-                change=revision.change,
-            )
-            for revision in draft.revisions.order_by("number").select_related("saved_by")
-        ],
-    )
+def revisions(request: HttpRequest, public_id: UUID) -> list[RevisionOut]:
+    made = drafts.get(public_id).revisions.order_by("number").select_related("saved_by")
+    return [
+        RevisionOut(
+            number=revision.number,
+            saved_by=None if revision.saved_by is None else MemberOut.of(revision.saved_by),
+            saved_at=revision.saved_at,
+            change=revision.change,
+        )
+        for revision in made
+    ]
 
 
 @router.get(
@@ -285,20 +222,11 @@ def revisions(request: HttpRequest, public_id: UUID) -> Status[list[RevisionOut]
     response={200: FilesOut, 404: Message},
     summary="A revision's files",
 )
-def revision_files(
-    request: HttpRequest, public_id: UUID, number: int
-) -> Status[FilesOut] | Status[Message]:
-    draft = find(public_id)
-    revision = None if draft is None else draft.revisions.filter(number=number).first()
+def revision_files(request: HttpRequest, public_id: UUID, number: int) -> FilesOut:
+    revision = drafts.get(public_id).revisions.filter(number=number).first()
     if revision is None:
-        return Status(404, Message(detail="No revision has this number.", code="CA0209"))
-    return Status(
-        200,
-        FilesOut(
-            number=revision.number,
-            texts=revision.texts,
-        ),
-    )
+        raise NoSuchRevision()
+    return FilesOut(number=revision.number, texts=revision.texts)
 
 
 @router.post(
@@ -306,20 +234,8 @@ def revision_files(
     response={200: DraftOut, 403: Message, 404: Message, 409: Message},
     summary="Discard a draft",
 )
-def discard(request: HttpRequest, public_id: UUID) -> Status[DraftOut] | Status[Message]:
-    draft = find(public_id)
-    if (refusal := not_open(draft)) is not None:
-        return refusal
-    assert draft is not None
-    try:
-        draft = drafts.discard(draft, by=_member(request))
-    except drafts.NotOpen as moved:
-        draft.state = moved.state
-        return not_open(draft)  # type: ignore[return-value]
-    except drafts.NotAllowed:
-        detail = "Only someone who saved this draft, or an operator, may discard it."
-        return Status(403, Message(detail=detail, code="CA0206"))
-    return Status(200, draft_out(draft))
+def discard(request: HttpRequest, public_id: UUID) -> DraftOut:
+    return draft_out(drafts.discard(drafts.get(public_id), by=member(request)))
 
 
 # ── The content API's edits (M4W.4) ─────────────────────────────────────────────────────────────
@@ -331,8 +247,7 @@ class SavedOut(Schema):
     warnings: list[ProblemOut]
 
 
-SaveAnswer = Status[SavedOut] | Status[Message] | Status[RefusedOut]
-_EDIT_RESPONSES = {200: SavedOut, 404: Message, 409: Message, 422: RefusedOut}
+_EDIT_RESPONSES = {200: SavedOut, 404: Message, 409: Message, 422: Message}
 
 
 def _edit(
@@ -343,97 +258,27 @@ def _edit(
     change: str,
     images: Mapping[str, bytes | None] | None = None,
     ai_figure: dict[str, Any] | None = None,
-) -> SaveAnswer:
-    """One save through `drafts.save`, each outcome in the API's words."""
-    draft = find(public_id)
-    if (refusal := not_open(draft)) is not None:
-        return refusal
-    assert draft is not None
-    try:
+) -> SavedOut:
+    """One save through `drafts.save`."""
+    draft, by = drafts.get(public_id), member(request)
+    if ai_figure is None:
+        saved = drafts.save(
+            draft, based_on=based_on, edit=edit, by=by, change=change, images=images
+        )
+    else:
         from code_api.studio import ai_drafting
-        from code_api.studio.ai_schemas import DraftingError
 
-        save = drafts.save if ai_figure is None else ai_drafting.save_figure
-        extra = {"images": images} if ai_figure is None else ai_figure
-        saved = save(
-            draft,
-            based_on=based_on,
-            edit=edit,
-            by=_member(request),
-            change=change,
-            **extra,
+        saved = ai_drafting.save_figure(
+            draft, based_on=based_on, edit=edit, by=by, change=change, **ai_figure
         )
-    except DraftingError as wrong_ai:
-        return Status(
-            422,
-            RefusedOut(
-                detail=wrong_ai.detail,
-                code=wrong_ai.code,
-                problems=[
-                    ProblemOut.of(
-                        Problem(
-                            file=str(f.get("file", "")),
-                            code=str(f["code"]),
-                            message=str(f["message"]),
-                        )
-                    )
-                    for f in wrong_ai.findings
-                ],
-            ),
-        )
-    except drafts.NotOpen as moved:
-        draft.state = moved.state
-        return not_open(draft)  # type: ignore[return-value]
-    except drafts.Stale as stale:
-        who = "nobody" if stale.latest.saved_by is None else stale.latest.saved_by.email
-        detail = (
-            f"This draft is at revision {stale.latest.number}, saved by {who}; "
-            "reload it and make the change again."
-        )
-        return Status(409, Message(detail=detail, code="CA0203"))
-    except drafts.Garbled:
-        detail = (
-            "The save's files would read back as something else than was sent: a title holds "
-            "a newline, or a block's text holds a ::: line. Nothing was stored."
-        )
-        return Status(422, RefusedOut(detail=detail, code="CA0210", problems=[]))
-    except Unfaithful:
-        detail = (
-            "The save's files would read back as something else than was sent: keep a title on "
-            "one line, and keep ::: lines out of a block's text. Nothing was stored."
-        )
-        return Status(422, RefusedOut(detail=detail, code="CA0210", problems=[]))
-    except EditError as wrong:
-        # A figure that would not validate says why, as a save's files do (M6FG.5).
-        if isinstance(wrong, FigureRefused | ProblemRefused) and wrong.problems:
-            return Status(
-                422,
-                refused(
-                    list(wrong.problems),
-                    "The problem would not validate."
-                    if isinstance(wrong, ProblemRefused)
-                    else "The figure's file would not validate.",
-                ),
-            )
-        return Status(
-            422,
-            RefusedOut(
-                detail=f"{str(wrong)[:1].upper()}{str(wrong)[1:]}.", code="CA0205", problems=[]
-            ),
-        )
-    except drafts.Refused as no:
-        return Status(422, refused(list(no.problems), "The save's files would not validate."))
-    return Status(
-        200,
-        SavedOut(
-            draft=draft_out(draft),
-            warnings=[ProblemOut.of(problem) for problem in saved.warnings],
-        ),
+    return SavedOut(
+        draft=draft_out(draft),
+        warnings=[ProblemOut.of(problem) for problem in saved.warnings],
     )
 
 
 @router.patch("/{public_id}/fields", response=_EDIT_RESPONSES, summary="Set fields")
-def edit_fields(request: HttpRequest, public_id: UUID, body: FieldsIn) -> SaveAnswer:
+def edit_fields(request: HttpRequest, public_id: UUID, body: FieldsIn) -> SavedOut:
     given = body.dict(exclude={"revision"}, exclude_none=True)
     return _edit(
         request,
@@ -445,7 +290,7 @@ def edit_fields(request: HttpRequest, public_id: UUID, body: FieldsIn) -> SaveAn
 
 
 @router.put("/{public_id}/links/{kind}", response=_EDIT_RESPONSES, summary="Replace a link list")
-def edit_links(request: HttpRequest, public_id: UUID, kind: LinkKind, body: LinksIn) -> SaveAnswer:
+def edit_links(request: HttpRequest, public_id: UUID, kind: LinkKind, body: LinksIn) -> SavedOut:
     links = [Link(node=link.node, reason=link.reason) for link in body.links]
     return _edit(
         request,
@@ -457,7 +302,7 @@ def edit_links(request: HttpRequest, public_id: UUID, kind: LinkKind, body: Link
 
 
 @router.post("/{public_id}/blocks", response=_EDIT_RESPONSES, summary="Insert a block")
-def insert(request: HttpRequest, public_id: UUID, body: InsertBlockIn) -> SaveAnswer:
+def insert(request: HttpRequest, public_id: UUID, body: InsertBlockIn) -> SavedOut:
     return _edit(
         request,
         public_id,
@@ -468,7 +313,7 @@ def insert(request: HttpRequest, public_id: UUID, body: InsertBlockIn) -> SaveAn
 
 
 @router.put("/{public_id}/blocks/{at}", response=_EDIT_RESPONSES, summary="Update a block")
-def update(request: HttpRequest, public_id: UUID, at: int, body: UpdateBlockIn) -> SaveAnswer:
+def update(request: HttpRequest, public_id: UUID, at: int, body: UpdateBlockIn) -> SavedOut:
     return _edit(
         request,
         public_id,
@@ -479,7 +324,7 @@ def update(request: HttpRequest, public_id: UUID, at: int, body: UpdateBlockIn) 
 
 
 @router.post("/{public_id}/blocks/{at}/move", response=_EDIT_RESPONSES, summary="Move a block")
-def move(request: HttpRequest, public_id: UUID, at: int, body: MoveBlockIn) -> SaveAnswer:
+def move(request: HttpRequest, public_id: UUID, at: int, body: MoveBlockIn) -> SavedOut:
     return _edit(
         request,
         public_id,
@@ -490,7 +335,7 @@ def move(request: HttpRequest, public_id: UUID, at: int, body: MoveBlockIn) -> S
 
 
 @router.delete("/{public_id}/blocks/{at}", response=_EDIT_RESPONSES, summary="Delete a block")
-def delete(request: HttpRequest, public_id: UUID, at: int, revision: int) -> SaveAnswer:
+def delete(request: HttpRequest, public_id: UUID, at: int, revision: int) -> SavedOut:
     return _edit(
         request, public_id, revision, lambda node: delete_block(node, at), f"deleted block {at}"
     )
@@ -506,8 +351,7 @@ class ImageRecordIn(Schema):
 
 def _taken(public_id: UUID) -> set[str]:
     """The image names the draft's latest revision holds."""
-    draft = find(public_id)
-    return set() if draft is None else set(drafts.latest(draft).images)
+    return set(drafts.latest(drafts.get(public_id)).images)
 
 
 def _uploaded(upload: UploadedFile) -> bytes:
@@ -528,7 +372,7 @@ def add_image(
     author: Form[str],
     licence: Form[str],
     source: Form[str | None] = None,
-) -> SaveAnswer:
+) -> SavedOut:
     """An uploaded image: its file, its record and its block at `at`, as one save (M6IM.4); a
     name the draft already holds takes the next free one, so nothing is replaced (#355)."""
     file = free_name(file, _taken(public_id))
@@ -557,18 +401,13 @@ class CommonsIn(Schema):
 # Before /{public_id}/images/{file}: routes match in the order they are registered.
 @router.post(
     "/{public_id}/images/commons",
-    response={200: SavedOut, 404: Message, 409: Message, 422: RefusedOut | Message},
+    response={200: SavedOut, 404: Message, 409: Message, 422: Message},
     summary="Add an image from Wikimedia Commons",
 )
-def add_from_commons(
-    request: HttpRequest, public_id: UUID, body: CommonsIn
-) -> SaveAnswer | Status[Message]:
+def add_from_commons(request: HttpRequest, public_id: UUID, body: CommonsIn) -> SavedOut:
     """The file and its credit from Commons, the author's alt text and caption, and its block,
     as one save (M6IM.4)."""
-    try:
-        fetched = commons.fetch(body.link)
-    except commons.CommonsError as no:
-        return Status(422, Message(detail=str(no), code="CA0226"))
+    fetched = commons.fetch(body.link)
     credit = fetched.credit
     credit = replace(credit, file=free_name(credit.file, _taken(public_id)))
     record = ImageRecord(
@@ -599,7 +438,7 @@ def replace_image_file(
     file: str,
     upload: File[UploadedFile],
     revision: Form[int],
-) -> SaveAnswer:
+) -> SavedOut:
     return _edit(
         request,
         public_id,
@@ -613,7 +452,7 @@ def replace_image_file(
 @router.put(
     "/{public_id}/images/{file}", response=_EDIT_RESPONSES, summary="Edit an image's record"
 )
-def edit_image(request: HttpRequest, public_id: UUID, file: str, body: ImageRecordIn) -> SaveAnswer:
+def edit_image(request: HttpRequest, public_id: UUID, file: str, body: ImageRecordIn) -> SavedOut:
     record = ImageRecord(
         file=file, alt=body.alt, author=body.author, source=body.source, licence=body.licence
     )
@@ -627,7 +466,7 @@ def edit_image(request: HttpRequest, public_id: UUID, file: str, body: ImageReco
 
 
 @router.delete("/{public_id}/images/{file}", response=_EDIT_RESPONSES, summary="Remove an image")
-def delete_image(request: HttpRequest, public_id: UUID, file: str, revision: int) -> SaveAnswer:
+def delete_image(request: HttpRequest, public_id: UUID, file: str, revision: int) -> SavedOut:
     """The image whole: its block, its record and its file, as one save (M6IM.3)."""
     return _edit(
         request,
@@ -661,7 +500,7 @@ class FigureTextIn(Schema):
 
 
 @router.post("/{public_id}/figures", response=_EDIT_RESPONSES, summary="Add a figure")
-def add_a_figure(request: HttpRequest, public_id: UUID, body: AddFigureIn) -> SaveAnswer:
+def add_a_figure(request: HttpRequest, public_id: UUID, body: AddFigureIn) -> SavedOut:
     """The figure's file under a free stem, and its block at `at`, as one save."""
     return _edit(
         request,
@@ -689,9 +528,7 @@ def add_a_figure(request: HttpRequest, public_id: UUID, body: AddFigureIn) -> Sa
 
 
 @router.put("/{public_id}/figures/{stem}", response=_EDIT_RESPONSES, summary="Set a figure's file")
-def set_a_figure(
-    request: HttpRequest, public_id: UUID, stem: str, body: FigureTextIn
-) -> SaveAnswer:
+def set_a_figure(request: HttpRequest, public_id: UUID, stem: str, body: FigureTextIn) -> SavedOut:
     return _edit(
         request,
         public_id,
@@ -710,7 +547,7 @@ def set_a_figure(
 
 
 @router.delete("/{public_id}/figures/{stem}", response=_EDIT_RESPONSES, summary="Remove a figure")
-def remove_a_figure(request: HttpRequest, public_id: UUID, stem: str, revision: int) -> SaveAnswer:
+def remove_a_figure(request: HttpRequest, public_id: UUID, stem: str, revision: int) -> SavedOut:
     """The figure whole: its file, its blocks, a try question's figure and each stem's."""
     return _edit(
         request,
@@ -724,18 +561,16 @@ def remove_a_figure(request: HttpRequest, public_id: UUID, stem: str, revision: 
 @router.get(
     "/{public_id}/images/{file}", response={200: None, 404: Message}, summary="An image's file"
 )
-def image_file(request: HttpRequest, public_id: UUID, file: str) -> HttpResponse | Status[Message]:
+def image_file(request: HttpRequest, public_id: UUID, file: str) -> HttpResponse:
     """The latest revision's file, for Studio's preview (M6IM.3)."""
-    draft = find(public_id)
-    if draft is not None:
-        data = drafts.images_of(drafts.latest(draft)).get(file)
-        if data is not None:
-            return HttpResponse(data, content_type=sniff(data) or "application/octet-stream")
-    return Status(404, Message(detail=f"This draft has no image {file}.", code="CA0225"))
+    data = drafts.images_of(drafts.latest(drafts.get(public_id))).get(file)
+    if data is None:
+        raise NoSuchImage(file)
+    return HttpResponse(data, content_type=sniff(data) or "application/octet-stream")
 
 
 @router.put("/{public_id}/resources", response=_EDIT_RESPONSES, summary="Replace the resources")
-def edit_resources(request: HttpRequest, public_id: UUID, body: ResourcesIn) -> SaveAnswer:
+def edit_resources(request: HttpRequest, public_id: UUID, body: ResourcesIn) -> SavedOut:
     resources = [Resource(**resource.dict()) for resource in body.resources]
     return _edit(
         request,
@@ -752,7 +587,7 @@ class ProblemIn(Schema):
 
 
 @router.put("/{public_id}/problem", response=_EDIT_RESPONSES, summary="Set the node's problem")
-def set_the_problem(request: HttpRequest, public_id: UUID, body: ProblemIn) -> SaveAnswer:
+def set_the_problem(request: HttpRequest, public_id: UUID, body: ProblemIn) -> SavedOut:
     """problem.yaml whole, kept as written, its block added when the body has none (M6PR.6)."""
     return _edit(
         request,
@@ -764,13 +599,13 @@ def set_the_problem(request: HttpRequest, public_id: UUID, body: ProblemIn) -> S
 
 
 @router.delete("/{public_id}/problem", response=_EDIT_RESPONSES, summary="Remove the problem")
-def remove_the_problem(request: HttpRequest, public_id: UUID, revision: int) -> SaveAnswer:
+def remove_the_problem(request: HttpRequest, public_id: UUID, revision: int) -> SavedOut:
     """problem.yaml and its block, gone together."""
     return _edit(request, public_id, revision, remove_problem, "removed the problem")
 
 
 @router.post("/{public_id}/exam", response=_EDIT_RESPONSES, summary="Add an exam question")
-def exam_add(request: HttpRequest, public_id: UUID, body: ExamIn) -> SaveAnswer:
+def exam_add(request: HttpRequest, public_id: UUID, body: ExamIn) -> SavedOut:
     return _edit(
         request,
         public_id,
@@ -783,9 +618,7 @@ def exam_add(request: HttpRequest, public_id: UUID, body: ExamIn) -> SaveAnswer:
 @router.put(
     "/{public_id}/exam/{question_id}", response=_EDIT_RESPONSES, summary="Update an exam question"
 )
-def exam_update(
-    request: HttpRequest, public_id: UUID, question_id: str, body: ExamIn
-) -> SaveAnswer:
+def exam_update(request: HttpRequest, public_id: UUID, question_id: str, body: ExamIn) -> SavedOut:
     return _edit(
         request,
         public_id,
@@ -798,9 +631,7 @@ def exam_update(
 @router.delete(
     "/{public_id}/exam/{question_id}", response=_EDIT_RESPONSES, summary="Delete an exam question"
 )
-def exam_delete(
-    request: HttpRequest, public_id: UUID, question_id: str, revision: int
-) -> SaveAnswer:
+def exam_delete(request: HttpRequest, public_id: UUID, question_id: str, revision: int) -> SavedOut:
     return _edit(
         request,
         public_id,
@@ -817,22 +648,15 @@ def exam_delete(
 )
 def exam_drawn(
     request: HttpRequest, public_id: UUID, question_id: str, seed: str = "0"
-) -> Status[ExamPoolOut] | Status[Message]:
+) -> ExamPoolOut:
     """The saved question (M8.6 spec, V6), in the shape a learner's page gets a pool in."""
     drawn = seed_of(seed)
-    if drawn is None:
-        return NOT_A_SEED
-    draft = find(public_id)
-    if draft is None:
-        return Status(404, _NO_DRAFT)
-    node = drafts.node_of(draft)[0]
-    question = None if node is None else next((q for q in node.exam if q.id == question_id), None)
-    if node is None or question is None:
-        said = f"This draft has no exam question {question_id}."
-        return Status(404, Message(detail=said, code="CA0201"))
+    node = drafts.readable(drafts.get(public_id))
+    question = next((q for q in node.exam if q.id == question_id), None)
+    if question is None:
+        raise NoSuchExamQuestion(question_id)
     shown = node_out(node)
-    made = [draw(question, drawn)]
-    return Status(200, pool_out(made, shown.level, shown.figures, shown.images))
+    return pool_out([draw(question, drawn)], shown.level, shown.figures, shown.images)
 
 
 # ── Verify and the checklist (M4W.5) ─────────────────────────────────────────────────────────────
@@ -843,44 +667,32 @@ def exam_drawn(
     response={200: VerifyOut, 404: Message},
     summary="Check against the graph",
 )
-def verify(request: HttpRequest, public_id: UUID) -> Status[VerifyOut] | Status[Message]:
-    draft = find(public_id)
-    if draft is None or draft.state not in LIVE_STATES:
-        return Status(404, Message(detail="No live draft has this id.", code="CA0201"))
+def verify(request: HttpRequest, public_id: UUID) -> VerifyOut:
+    draft = drafts.get(public_id)
+    drafts.need(draft, *LIVE_STATES)
     problems = drafts.verify(draft)
-    return Status(
-        200,
-        VerifyOut(
-            clean=not any(problem.refuses for problem in problems),
-            problems=[ProblemOut.of(problem) for problem in problems],
-        ),
+    return VerifyOut(
+        clean=not any(problem.refuses for problem in problems),
+        problems=[ProblemOut.of(problem) for problem in problems],
     )
 
 
 @router.get(
     "/{public_id}/checklist", response={200: ChecklistOut, 404: Message}, summary="M4's bar"
 )
-def checklist(request: HttpRequest, public_id: UUID) -> Status[ChecklistOut] | Status[Message]:
-    draft = find(public_id)
-    if draft is None or draft.state not in LIVE_STATES:
-        return Status(404, Message(detail="No live draft has this id.", code="CA0201"))
+def checklist(request: HttpRequest, public_id: UUID) -> ChecklistOut:
+    draft = drafts.get(public_id)
+    drafts.need(draft, *LIVE_STATES)
     items, problems, by_question = drafts.checks(draft)
-    return Status(
-        200,
-        ChecklistOut(
-            passed=all(item.passed for item in items),
-            items=[_item_out(item) for item in items],
-            problems=[ProblemOut.of(problem) for problem in problems],
-            questions=[
-                QuestionChecksOut(id=question, items=[_item_out(item) for item in got])
-                for question, got in by_question.items()
-            ],
-        ),
+    return ChecklistOut(
+        passed=all(item.passed for item in items),
+        items=[item.out for item in items],
+        problems=[ProblemOut.of(problem) for problem in problems],
+        questions=[
+            QuestionChecksOut(id=question, items=[item.out for item in got])
+            for question, got in by_question.items()
+        ],
     )
-
-
-def _item_out(item: drafts.Item) -> ItemOut:
-    return ItemOut(rule=item.rule, passed=item.passed, detail=item.detail)
 
 
 # ── Review (M4.5 spec, M4R.6) ────────────────────────────────────────────────────────────────────
@@ -907,147 +719,33 @@ class GivenIn(Schema):
     given: Any
 
 
-Acted = Status[DraftOut] | Status[Message] | Status[RefusedOut]
-_ACT_RESPONSES = {200: DraftOut, 403: Message, 404: Message, 409: Message, 422: RefusedOut}
-
-
-def _sentence(error: Exception) -> str:
-    text = str(error)
-    return f"{text[:1].upper()}{text[1:]}."
-
-
-def _refusal(error: Exception) -> Status[Message] | Status[RefusedOut]:
-    """A review step's refusal, in the API's words (M4R.6)."""
-    match error:
-        case review.WrongState(state=state, needs=needs):
-            return Status(409, wrong_state(state, needs))
-        case review.ChecklistFails(items=items):
-            return Status(
-                422,
-                RefusedOut(
-                    detail="The checklist does not pass.",
-                    code="CA0212",
-                    problems=[],
-                    items=[_item_out(i) for i in items],
-                ),
-            )
-        case review.Contributor():
-            detail = "You saved this draft: a reviewer who did not, or an operator, decides it."
-            return Status(403, Message(detail=detail, code="CA0213"))
-        case review.RoleTooLow():
-            return Status(403, Message(detail="Your role cannot take this step.", code="CA0102"))
-        case review.NeedsReason():
-            detail = "Say why, in a sentence."
-            return Status(422, RefusedOut(detail=detail, code="CA0214", problems=[]))
-        case review.NoSuchKey(keys=keys):
-            detail = f"The submitted revision has no {', '.join(keys)}."
-            return Status(404, Message(detail=detail, code="CA0219"))
-        case review.NotAnswered(keys=keys):
-            detail = f"Answer each question before approving it: {', '.join(keys)}."
-            return Status(422, RefusedOut(detail=detail, code="CA0220", problems=[]))
-        case review.NeedsNote(keys=keys):
-            detail = f"Say what to change: {', '.join(keys)}."
-            return Status(422, RefusedOut(detail=detail, code="CA0221", problems=[]))
-        case review.NeedsScoreAgreement(keys=keys):
-            detail = f"Say whether you agree with the score: {', '.join(keys)}."
-            return Status(422, RefusedOut(detail=detail, code="CA0227", problems=[]))
-        case review.NotApproved(keys=keys):
-            detail = f"Approve every block first; not approved: {', '.join(keys)}."
-            return Status(422, RefusedOut(detail=detail, code="CA0222", problems=[]))
-        case review.NothingToSendBack():
-            detail = "Request a change on a block, or say why, to send it back."
-            return Status(422, RefusedOut(detail=detail, code="CA0223", problems=[]))
-        case review.NotSubmittedRevision(submitted=submitted):
-            detail = f"Revision {submitted} is the one submitted; reload the draft and review it."
-            return Status(409, Message(detail=detail, code="CA0216"))
-        case review.NoSuchQuestion():
-            detail = "The submitted revision asks no question with this id."
-            return Status(404, Message(detail=detail, code="CA0217"))
-        case NotAnAnswer():
-            return Status(422, RefusedOut(detail=_sentence(error), code="CA0218", problems=[]))
-        case drafts.Stale(latest=latest):
-            detail = f"This draft is at revision {latest.number}; reload it and submit that."
-            return Status(409, Message(detail=detail, code="CA0203"))
-        case drafts.NotAllowed():
-            detail = "Only someone who saved this draft, or an operator, may withdraw it."
-            return Status(403, Message(detail=detail, code="CA0206"))
-        case drafts.Refused(problems=problems):
-            detail = "This draft no longer reads against the index's registries."
-            return Status(422, refused(list(problems), detail))
-        case landing.AlreadyLanding(landing=held):
-            detail = f"This draft is in landing {held.public_id} ({held.state})."
-            return Status(409, Message(detail=detail, code="CA0303"))
-    raise error
-
-
-_REFUSALS = (
-    review.WrongState,
-    review.ChecklistFails,
-    review.Contributor,
-    review.RoleTooLow,
-    review.NeedsReason,
-    review.NotSubmittedRevision,
-    review.NoSuchKey,
-    review.NotAnswered,
-    review.NeedsNote,
-    review.NeedsScoreAgreement,
-    review.NotApproved,
-    review.NothingToSendBack,
-    review.NoSuchQuestion,
-    NotAnAnswer,
-    drafts.Stale,
-    drafts.NotAllowed,
-    drafts.Refused,
-    landing.AlreadyLanding,
-)
-
-
-def _act(request: HttpRequest, public_id: UUID, step: Callable[[Draft, User], Draft]) -> Acted:
-    draft = find(public_id)
-    if draft is None:
-        return Status(404, _NO_DRAFT)
-    try:
-        return Status(200, draft_out(step(draft, _member(request))))
-    except _REFUSALS as error:
-        return _refusal(error)
+_ACT_RESPONSES = {200: DraftOut, 403: Message, 404: Message, 409: Message, 422: Message}
 
 
 @router.post("/{public_id}/submit", response=_ACT_RESPONSES, summary="Submit for review")
-def submit(request: HttpRequest, public_id: UUID, body: SubmitIn) -> Acted:
-    return _act(
-        request,
-        public_id,
-        lambda draft, by: review.submit(draft, revision=body.revision, by=by),
-    )
+def submit(request: HttpRequest, public_id: UUID, body: SubmitIn) -> DraftOut:
+    draft = drafts.get(public_id)
+    return draft_out(review.submit(draft, revision=body.revision, by=member(request)))
 
 
 @router.post("/{public_id}/withdraw", response=_ACT_RESPONSES, summary="Withdraw from review")
-def withdraw(request: HttpRequest, public_id: UUID) -> Acted:
-    return _act(request, public_id, lambda draft, by: review.withdraw(draft, by=by))
+def withdraw(request: HttpRequest, public_id: UUID) -> DraftOut:
+    return draft_out(review.withdraw(drafts.get(public_id), by=member(request)))
 
 
 @router.post("/{public_id}/approve", response=_ACT_RESPONSES, summary="Approve")
-def approve(request: HttpRequest, public_id: UUID, body: ApproveIn) -> Acted:
-    return _act(
-        request,
-        public_id,
-        lambda draft, by: review.approve(draft, revision=body.revision, reason=body.reason, by=by),
-    )
+def approve(request: HttpRequest, public_id: UUID, body: ApproveIn) -> DraftOut:
+    draft, by = drafts.get(public_id), member(request)
+    return draft_out(review.approve(draft, revision=body.revision, reason=body.reason, by=by))
 
 
 @router.post("/{public_id}/send-back", response=_ACT_RESPONSES, summary="Send back to its author")
-def send_back(request: HttpRequest, public_id: UUID, body: SendBackIn) -> Acted:
-    return _act(
-        request,
-        public_id,
-        lambda draft, by: review.send_back(
-            draft, reason=body.reason, by=by, revision=body.revision
-        ),
-    )
+def send_back(request: HttpRequest, public_id: UUID, body: SendBackIn) -> DraftOut:
+    draft, by = drafts.get(public_id), member(request)
+    return draft_out(review.send_back(draft, reason=body.reason, by=by, revision=body.revision))
 
 
-ReviewAnswer = Status[ReviewOut] | Status[Message] | Status[RefusedOut]
-_REVIEW_RESPONSES = {200: ReviewOut, 403: Message, 404: Message, 409: Message, 422: RefusedOut}
+_REVIEW_RESPONSES = {200: ReviewOut, 403: Message, 404: Message, 409: Message, 422: Message}
 
 
 @router.get(
@@ -1055,15 +753,8 @@ _REVIEW_RESPONSES = {200: ReviewOut, 403: Message, 404: Message, 409: Message, 4
     response=_REVIEW_RESPONSES,
     summary="Your review of the submitted revision",
 )
-def your_review(request: HttpRequest, public_id: UUID) -> ReviewAnswer:
-    draft = find(public_id)
-    if draft is None:
-        return Status(404, _NO_DRAFT)
-    try:
-        sheet = review.review_of(draft, by=_member(request))
-    except _REFUSALS as error:
-        return _refusal(error)
-    return Status(200, review_out(sheet))
+def your_review(request: HttpRequest, public_id: UUID) -> ReviewOut:
+    return review_out(review.review_of(drafts.get(public_id), by=member(request)))
 
 
 class VerdictIn(Schema):
@@ -1083,59 +774,39 @@ class VerdictsIn(Schema):
     response=_REVIEW_RESPONSES,
     summary="Set verdicts, all or nothing",
 )
-def set_verdicts(request: HttpRequest, public_id: UUID, body: VerdictsIn) -> ReviewAnswer:
-    draft = find(public_id)
-    if draft is None:
-        return Status(404, _NO_DRAFT)
+def set_verdicts(request: HttpRequest, public_id: UUID, body: VerdictsIn) -> ReviewOut:
     given = [review.Given(v.key, v.verdict, v.note, v.score_agreement) for v in body.verdicts]
-    try:
-        sheet = review.set_verdicts(
-            draft, revision=body.revision, verdicts=given, by=_member(request)
-        )
-    except _REFUSALS as error:
-        return _refusal(error)
-    return Status(200, review_out(sheet))
+    draft, by = drafts.get(public_id), member(request)
+    return review_out(review.set_verdicts(draft, revision=body.revision, verdicts=given, by=by))
 
 
 @router.put(
     "/{public_id}/review/answers/{question_id}",
-    response={200: ReviewQuestionOut, 403: Message, 404: Message, 409: Message, 422: RefusedOut},
+    response={200: ReviewQuestionOut, 403: Message, 404: Message, 409: Message, 422: Message},
     summary="Answer one question",
 )
 def answer(
     request: HttpRequest, public_id: UUID, question_id: str, body: GivenIn
-) -> Status[ReviewQuestionOut] | Status[Message] | Status[RefusedOut]:
-    draft = find(public_id)
-    if draft is None:
-        return Status(404, _NO_DRAFT)
-    try:
-        answered = review.answer(draft, question_id, body.given, by=_member(request))
-    except _REFUSALS as error:
-        return _refusal(error)
-    return Status(200, review_question_out(answered))
+) -> ReviewQuestionOut:
+    draft = drafts.get(public_id)
+    return review_question_out(review.answer(draft, question_id, body.given, by=member(request)))
 
 
 @router.get(
     "/{public_id}/events", response={200: list[EventOut], 404: Message}, summary="The draft's log"
 )
-def events(request: HttpRequest, public_id: UUID) -> Status[list[EventOut]] | Status[Message]:
-    draft = find(public_id)
-    if draft is None:
-        return Status(404, _NO_DRAFT)
-    return Status(
-        200,
-        [
-            EventOut(
-                kind=event.kind,
-                by=None if event.by is None else MemberOut.of(event.by),
-                at=event.at,
-                revision=event.revision,
-                reason=event.reason,
-                self_approved=event.self_approved,
-                answered=event.answered,
-                wrong=event.wrong,
-                blocks=event.blocks,
-            )
-            for event in history(draft)
-        ],
-    )
+def events(request: HttpRequest, public_id: UUID) -> list[EventOut]:
+    return [
+        EventOut(
+            kind=event.kind,
+            by=None if event.by is None else MemberOut.of(event.by),
+            at=event.at,
+            revision=event.revision,
+            reason=event.reason,
+            self_approved=event.self_approved,
+            answered=event.answered,
+            wrong=event.wrong,
+            blocks=event.blocks,
+        )
+        for event in history(drafts.get(public_id))
+    ]

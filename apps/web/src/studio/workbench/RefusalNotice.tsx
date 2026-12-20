@@ -1,6 +1,6 @@
 // A refused save, in the API's words (M4K.3): someone else saving first offers Reload; a 422 lists
 // the problems the files would have had. What you typed stays where it was.
-import type { Refusal } from "./refusal";
+import type { Refusal } from "../../api/refusal";
 
 export function RefusalNotice({ refusal, onReload }: { refusal: Refusal; onReload: () => void }) {
   return (

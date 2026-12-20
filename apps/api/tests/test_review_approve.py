@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
+from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.log import history
@@ -76,7 +77,7 @@ def test_a_reviewer_who_answered_everything_approves(ada: User, grace: User, rea
 
 def test_an_authors_own_approval_is_refused(ada: User, ready: Ready) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
-    with pytest.raises(review.RoleTooLow):
+    with pytest.raises(RoleTooLow):
         review.approve(draft, revision=2, reason="Mine.", by=ada)
 
 
@@ -141,7 +142,7 @@ def test_an_approved_draft_cannot_be_edited_in_place(ada: User, grace: User, rea
     draft = review.submit(ready(ada), revision=2, by=ada)
     approved_all(draft, grace)
     review.approve(draft, revision=2, reason="", by=grace)
-    with pytest.raises(drafts.NotOpen):
+    with pytest.raises(drafts.WrongState):
         drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
 
 
@@ -152,7 +153,7 @@ def test_a_second_approval_finds_it_approved(
     approved_all(draft, grace)
     approved_all(draft, otto)
     review.approve(draft, revision=2, reason="", by=grace)
-    with pytest.raises(review.WrongState):
+    with pytest.raises(drafts.WrongState):
         review.approve(draft, revision=2, reason="", by=otto)
 
 

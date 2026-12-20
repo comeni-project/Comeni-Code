@@ -5,6 +5,7 @@ import json
 from datetime import timedelta
 from importlib.resources import files
 from typing import Any
+from uuid import UUID
 
 from django.db import transaction
 from django.utils import timezone
@@ -14,7 +15,9 @@ from code_api.ai import gateway
 from code_api.ai.resolve import Refused
 from code_api.content import reads
 from code_api.content.schemas import RouteOut
+from code_api.errors import DomainError
 from code_api.studio.models import ConnectingText, RouteBundle
+from code_weaver.weave import UnknownGoal
 
 MAX_STOPS = 40
 # A generation no worker finished in this time has failed; a failed one is asked again after RETRY.
@@ -53,6 +56,23 @@ def frozen(route: RouteOut) -> dict[str, Any]:
 
 def digest(value: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+class NoSuchBundle(DomainError):
+    code, status = "CA0602", 404
+    says = "No connecting-text bundle has that id."
+
+
+class GoalGone(DomainError):
+    code, status = "CA0602", 404
+    says = "A route goal is no longer in the index."
+
+
+def get(identity: UUID) -> RouteBundle:
+    found = RouteBundle.objects.filter(public_id=identity).first()
+    if found is None:
+        raise NoSuchBundle()
+    return found
 
 
 def current(bundle: RouteBundle) -> bool:
@@ -113,7 +133,10 @@ def _send(identity: str) -> None:
 @transaction.atomic
 def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
     """The route's one bundle; a failed generation is asked again after RETRY, or now on `retry`."""
-    value = snapshot(goals)
+    try:
+        value = snapshot(goals)
+    except UnknownGoal as gone:
+        raise GoalGone() from gone
     bundle, made = RouteBundle.objects.get_or_create(
         fingerprint=digest(value), defaults={"snapshot": value}
     )

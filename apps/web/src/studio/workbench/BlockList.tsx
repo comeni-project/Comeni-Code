@@ -5,6 +5,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
+import { refusalOf } from "../../api/refusal";
 import type { DraftNodeOut, TryQuestionIn } from "../../api/schema";
 import { type BlockKind, DRAFTED_BLOCKS } from "../../api/vocabulary";
 import type { Block } from "../../node/body";
@@ -19,7 +20,6 @@ import { blank } from "./Outline";
 import { newQuestion, questionIn } from "./question";
 import { RefusalNotice } from "./RefusalNotice";
 import { RequestNote } from "./Requests";
-import { refusalOf } from "./refusal";
 import { follow, reloadDraft, useAfterSaves, useDraftEdit } from "./useDraftEdit";
 
 /** Which editor is open: an existing block's, or a new block's at a place. */

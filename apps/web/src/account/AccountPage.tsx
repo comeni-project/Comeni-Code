@@ -7,8 +7,8 @@ import { Navigate } from "react-router";
 import { deleteAccount, EXPORT_URL, renameAccount } from "../api/account";
 import { ROLE_LABEL } from "../api/accounts";
 import { continueWith, reauthenticate } from "../api/auth";
-import { ApiUnreachable } from "../api/client";
 import { queryKeys, useAccount, useAuthChange, useMe } from "../api/queries";
+import { refusalOf } from "../api/refusal";
 import type { Role } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
@@ -133,9 +133,7 @@ function Details() {
 }
 
 /** The API asks for a recent sign-in (CA0113): a GitHub account gets one through GitHub. */
-const needsSignIn = (error: Error | null) =>
-  error instanceof ApiUnreachable &&
-  (error.body as { code?: string } | undefined)?.code === "CA0113";
+const needsSignIn = (error: Error | null) => refusalOf(error)?.code === "CA0113";
 
 function DeleteSection({ usesPassword }: { usesPassword: boolean }) {
   const me = useMe();

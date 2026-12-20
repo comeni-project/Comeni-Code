@@ -28,7 +28,6 @@ export interface ApiSchemas {
   AssignWorkIn: AssignWorkIn;
   AssignmentIn: AssignmentIn;
   AssistantActionOut: AssistantActionOut;
-  AssistantFailure: AssistantFailure;
   AssistantSessionCreateIn: AssistantSessionCreateIn;
   AssistantSessionListOut: AssistantSessionListOut;
   AssistantSessionOut: AssistantSessionOut;
@@ -57,7 +56,6 @@ export interface ApiSchemas {
   DraftOut: DraftOut;
   DraftState: DraftState;
   DraftSummaryOut: DraftSummaryOut;
-  DraftingFailure: DraftingFailure;
   EarlierOut: EarlierOut;
   EvaluationOut: EvaluationOut;
   EvaluationPartOut: EvaluationPartOut;
@@ -138,7 +136,6 @@ export interface ApiSchemas {
   QueuedDraftOut: QueuedDraftOut;
   ReadyDraftOut: ReadyDraftOut;
   ReceiptOut: ReceiptOut;
-  RefusedOut: RefusedOut;
   RegionChoiceOut: RegionChoiceOut;
   RegionOut: RegionOut;
   RegionTargetIn: RegionTargetIn;
@@ -690,10 +687,6 @@ export interface AssistantActionOut {
   proposal_state: string | null;
   target: string;
 }
-export interface AssistantFailure {
-  code: string;
-  detail: string;
-}
 export interface AssistantSessionCreateIn {
   draft_id: string;
 }
@@ -779,6 +772,9 @@ export interface ChecklistOut {
   problems?: ProblemOut[];
   questions?: QuestionChecksOut[];
 }
+/**
+ * One of the checklist's rules, and whether it passes.
+ */
 export interface ItemOut {
   detail: string;
   passed: boolean;
@@ -914,13 +910,6 @@ export interface DraftSummaryOut {
   state: DraftState;
   submitted_revision: number | null;
 }
-export interface DraftingFailure {
-  code: string;
-  detail: string;
-  findings?: {
-    [k: string]: unknown;
-  }[];
-}
 /**
  * One entry of a draft's log (M4R.5).
  */
@@ -936,13 +925,15 @@ export interface EventOut {
   wrong: number | null;
 }
 /**
- * CA0115: nothing was kept; `entry` is the batch's index of the entry refused, if one was,
- * so the browser stops resending it (final review).
+ * Nothing was kept; `entry` is the batch's index of the entry refused, if one was, so the
+ * browser stops resending it (final review).
  */
 export interface EvidenceRefusedOut {
   code: string;
   detail: string;
   entry: number | null;
+  items?: ItemOut[];
+  problems?: ProblemOut[];
 }
 export interface ExamIn {
   question: ExamQuestionIn;
@@ -1263,11 +1254,14 @@ export interface MeOut {
   user: MemberOut | null;
 }
 /**
- * An error answer: the sentence a person reads, and its diagnostic code (spec M4D.4).
+ * Every error answer: the sentence a person reads and its diagnostic code (spec M4D.4), then
+ * the problems a save's files would have (M4W.3) and the checklist's items (M4R.6), if any.
  */
 export interface Message {
   code: string;
   detail: string;
+  items?: ItemOut[];
+  problems?: ProblemOut[];
 }
 export interface MoveBlockIn {
   revision: number;
@@ -1488,16 +1482,6 @@ export interface ReceiptOut {
   receipt: string;
   state: string;
   title: string;
-}
-/**
- * A refusal: why, every problem the draft's files would have (M4W.3), and for a checklist
- * that fails, its items (M4.5 spec, M4R.6).
- */
-export interface RefusedOut {
-  code: string;
-  detail: string;
-  items?: ItemOut[];
-  problems: ProblemOut[];
 }
 export interface RegionTargetIn {
   identity: string;

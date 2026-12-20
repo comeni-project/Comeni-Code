@@ -4,18 +4,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
-import { ApiUnreachable } from "../../api/client";
 import { startLanding } from "../../api/landing";
 import { landingMoved } from "../../api/queries";
-import type { LandingOut, ProblemOut, ReadyDraftOut } from "../../api/schema";
+import { refusalOf } from "../../api/refusal";
+import type { LandingOut, ReadyDraftOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { fileLabel, who } from "./words";
-
-function problemsOf(error: Error | null): ProblemOut[] {
-  if (!(error instanceof ApiUnreachable)) return [];
-  const body = error.body as { problems?: ProblemOut[] } | undefined;
-  return body?.problems ?? [];
-}
 
 export function ReadyTable({
   rows,
@@ -38,7 +32,7 @@ export function ReadyTable({
       onLanded(made);
     },
   });
-  const problems = problemsOf(land.error);
+  const problems = refusalOf(land.error)?.problems ?? [];
   const under = (row: ReadyDraftOut) => problems.filter((p) => p.file.startsWith(`${row.folder}/`));
   const elsewhere = problems.filter((p) => !rows.some((row) => under(row).includes(p)));
   const tick = (id: string) =>

@@ -43,7 +43,12 @@ from code_schema.vocabulary import LinkKind
 
 
 class EditError(ValueError):
-    """An edit that cannot apply to this node; its message is a sentence for the editor."""
+    """An edit that cannot apply to this node: its message is a sentence for the editor, with the
+    problems of a figure's or a problem's file that would not validate (M6FG.5, M6PR.6)."""
+
+    def __init__(self, message: str, problems: Sequence[Problem] = ()) -> None:
+        super().__init__(message)
+        self.problems = list(problems)
 
 
 class Unfaithful(EditError):
@@ -126,14 +131,6 @@ def remove_image(node: Node, file: str) -> Node:
     )
 
 
-class FigureRefused(EditError):
-    """A figure's file that would not validate, and why (M6FG.5); nothing is saved."""
-
-    def __init__(self, message: str, problems: Sequence[Problem] = ()) -> None:
-        super().__init__(message)
-        self.problems = list(problems)
-
-
 def _figure_file(stem: str) -> str:
     return f"{FIGURE_FOLDER}/{file_name(stem)}"
 
@@ -166,13 +163,13 @@ def add_figure(
     else:
         read, problems = read_figure("figure", text, file=_figure_file("figure"))
         if read is None:
-            raise FigureRefused("the new figure would not validate", problems)
+            raise EditError("the new figure would not validate", problems)
         component = read.component
     taken = {f"{figure.stem}.yaml" for figure in node.figures}
     stem = free_name(f"{component}.yaml", taken).removesuffix(".yaml")
     figure, problems = read_figure(stem, text, file=_figure_file(stem))
     if figure is None:
-        raise FigureRefused("the new figure would not validate", problems)
+        raise EditError("the new figure would not validate", problems)
     block = FigureBlock(stem, caption if caption.endswith("\n") else f"{caption}\n")
     # In file-name order, as figures/ is read, so the edit reads back as itself.
     figures = tuple(sorted((*node.figures, figure), key=lambda each: each.name))
@@ -220,10 +217,10 @@ def _answered_by(node: Node, question_id: str, stem: str, caption: str) -> Node:
 def set_figure(node: Node, stem: str, text: str) -> Node:
     """A figure's file replaced by `text`, kept as written; refused unless it validates."""
     if not any(figure.stem == stem for figure in node.figures):
-        raise FigureRefused(f"this draft has no figure {stem}")
+        raise EditError(f"this draft has no figure {stem}")
     figure, problems = read_figure(stem, text, file=_figure_file(stem))
     if figure is None:
-        raise FigureRefused(f"the figure {stem} would not validate", problems)
+        raise EditError(f"the figure {stem} would not validate", problems)
     figures = tuple(figure if each.stem == stem else each for each in node.figures)
     return replace(node, figures=figures)
 
@@ -257,21 +254,13 @@ def without_unplaced_figures(node: Node) -> Node:
     return node if kept == node.figures else replace(node, figures=kept)
 
 
-class ProblemRefused(EditError):
-    """A problem file that would not validate, and why (M6PR.6); nothing is saved."""
-
-    def __init__(self, message: str, problems: Sequence[Problem] = ()) -> None:
-        super().__init__(message)
-        self.problems = list(problems)
-
-
 @tracked
 def set_problem(node: Node, text: str) -> Node:
     """The node's problem replaced by `text`, kept as written; its block added at the body's end
     when it has none. Refused unless the file validates against this node's callouts."""
     problem, problems = read_problem(text, file=PROBLEM_FILE, misconceptions=node.misconceptions)
     if problem is None:
-        raise ProblemRefused("the problem would not validate", problems)
+        raise EditError("the problem would not validate", problems)
     placed = any(isinstance(block, ProblemBlock) for block in node.blocks)
     with_problem = replace(node, problem=problem)
     return with_problem if placed else insert_block(with_problem, len(node.blocks), ProblemBlock())

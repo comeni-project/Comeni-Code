@@ -13,14 +13,17 @@ from django.utils import timezone
 from ninja import Router, Schema, Status
 from pydantic import Field
 
-from code_api.accounts import account
-from code_api.accounts.access import signed_in
-from code_api.accounts.api import _leaves_an_operator, _team_change
+from code_api.accounts import account, team
+from code_api.accounts.access import member, signed_in
 from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.content.schemas import Message
+from code_api.errors import DomainError, Message
 
 router = Router(tags=["accounts"], auth=signed_in())
+
+
+class SignInAgain(DomainError):
+    code, status = "CA0113", 403
+    says = "Sign in again to delete your account."
 
 
 class AccountOut(Schema):
@@ -55,20 +58,14 @@ def _signed_in_recently(request: HttpRequest) -> bool:
     )
 
 
-def _user(request: HttpRequest) -> User:
-    user = request.user
-    assert isinstance(user, User)
-    return user
-
-
 @router.get("", response=AccountOut)
 def read(request: HttpRequest) -> AccountOut:
-    return AccountOut.of(_user(request))
+    return AccountOut.of(member(request))
 
 
 @router.patch("", response=AccountOut)
 def rename(request: HttpRequest, body: RenameIn) -> AccountOut:
-    user = _user(request)
+    user = member(request)
     user.name = body.name.strip()
     user.save(update_fields=["name"])
     return AccountOut.of(user)
@@ -76,24 +73,21 @@ def rename(request: HttpRequest, body: RenameIn) -> AccountOut:
 
 @router.get("/export")
 def export(request: HttpRequest) -> Any:
-    answer = JsonResponse(account.export(_user(request)), json_dumps_params={"indent": 2})
+    answer = JsonResponse(account.export(member(request)), json_dumps_params={"indent": 2})
     name = f"comeni-code-{timezone.localdate():%Y-%m-%d}.json"
     answer["Content-Disposition"] = f'attachment; filename="{name}"'
     return answer
 
 
 @router.post("/delete", response={204: None, 403: Message, 409: Message})
-def delete(request: HttpRequest) -> Status[None] | Status[Message]:
+def delete(request: HttpRequest) -> Status[None]:
     """Anonymise the account after a recent sign-in; never the last active operator."""
-    user = _user(request)
+    user = member(request)
     if not _signed_in_recently(request):
-        detail = "Sign in again to delete your account."
-        return Status(403, Message(detail=detail, code="CA0113"))
+        raise SignInAgain()
     with transaction.atomic():
-        _team_change()
-        if user.role == Role.OPERATOR and user.is_active and not _leaves_an_operator(user):
-            detail = "Make someone else an operator first; Studio needs one."
-            return Status(409, Message(detail=detail, code="CA0108"))
+        team.lock()
+        team.may_stop_operating(user)
         account.anonymise(user)
     logout(request)
     return Status(204, None)

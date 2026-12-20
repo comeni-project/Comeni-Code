@@ -322,8 +322,7 @@ def test_accepting_twice_at_once_grants_once(client: Client) -> None:
 
     token = an_invite()
     user = learner(client)
-    found = invites.find(token)
-    assert found is not None
+    found = invites.usable(token)
     invites.accept(found, user)
-    with pytest.raises(invites.NotPending):
+    with pytest.raises(invites.Used):
         invites.accept(found, user)

@@ -10,15 +10,16 @@ from django.urls import path
 from ninja import NinjaAPI
 from places import SALMON
 
-from code_api.accounts.access import install_access_handlers, studio
+from code_api.accounts.access import studio
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.index import rebuild_index
+from code_api.errors import install_refusals
 
 pytestmark = pytest.mark.django_db
 
 gated = NinjaAPI(urls_namespace="access-test")
-install_access_handlers(gated)
+install_refusals(gated)
 
 
 @gated.get("/review", auth=studio(Role.REVIEWER))

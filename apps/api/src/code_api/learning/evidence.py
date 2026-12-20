@@ -9,6 +9,7 @@ from django.db.models import Max
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from code_api.accounts.models import User
+from code_api.errors import DomainError, Message
 from code_api.learning.models import Evidence
 
 BATCH = 100  # entries a batch may hold
@@ -84,12 +85,29 @@ EntryIn = Annotated[
 _ENTRY: TypeAdapter[EntryIn] = TypeAdapter(EntryIn)
 
 
-class Refused(Exception):
-    """A batch that is not stored, the sentence that says why, and the entry it names, if one."""
+class EvidenceRefusedOut(Message):
+    """Nothing was kept; `entry` is the batch's index of the entry refused, if one was, so the
+    browser stops resending it (final review)."""
 
-    def __init__(self, sentence: str, entry: int | None = None) -> None:
-        super().__init__(sentence)
+    entry: int | None
+
+
+class Refused(DomainError):
+    """A batch that is not stored, why, and the entry it names, if one."""
+
+    code, status = "CA0115", 422
+
+    def __init__(self, why: str, entry: int | None = None) -> None:
+        super().__init__(f"Nothing was kept: {why}.")
         self.entry = entry
+
+    def body(self) -> Message:
+        return EvidenceRefusedOut(detail=self.detail, code=self.code, entry=self.entry)
+
+
+class TooManyBatches(DomainError):
+    code, status = "CA0116", 429
+    says = "Too many batches; try again in a minute."
 
 
 def read(raw: list[Any]) -> list[EntryIn]:

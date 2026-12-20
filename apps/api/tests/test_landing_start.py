@@ -68,16 +68,16 @@ def test_an_empty_batch_is_refused(otto: User) -> None:
 
 def test_an_unknown_draft_is_named(otto: User) -> None:
     missing = uuid.uuid4()
-    with pytest.raises(landing.NoSuchDraft) as raised:
+    with pytest.raises(drafts.NoSuchDraft) as raised:
         landing.start([missing], by=otto)
-    assert raised.value.public_id == missing
+    assert str(missing) in raised.value.detail
 
 
 def test_an_open_draft_is_not_landed(otto: User) -> None:
     draft = drafts.open_existing("tpm", by=otto)
     with pytest.raises(landing.NotApproved) as raised:
         landing.start([draft.public_id], by=otto)
-    assert raised.value.draft == draft
+    assert raised.value.detail.startswith("tpm's draft is open")
     assert not Landing.objects.exists()
 
 

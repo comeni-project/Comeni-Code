@@ -7,16 +7,15 @@ from uuid import UUID
 from django.db import transaction
 from django.db.models import Count, Max, Q, QuerySet
 from django.http import HttpRequest
-from ninja import Router, Schema, Status
+from ninja import Router, Schema
 from pydantic import Field
 
-from code_api.accounts.access import studio
+from code_api.accounts.access import member, studio
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role, can_act_as
-from code_api.content.schemas import Message
-from code_api.studio import implementing
+from code_api.errors import Message
+from code_api.studio import implementing, requests
 from code_api.studio.models import ContentRequest
-from code_api.studio.requests import RequestError
 from code_api.studio.skeletons import StubProposal
 from code_schema import Level
 from code_schema.node import MAX_MINUTES
@@ -153,35 +152,23 @@ def team(request: HttpRequest) -> Any:
 
 @router.post("/assign", response={200: list[WorkItemOut], 409: Message})
 def assign(request: HttpRequest, body: AssignWorkIn) -> Any:
-    assert isinstance(request.user, User)
-    try:
-        with transaction.atomic():
-            ids = [item.identity for item in body.items]
-            if len(ids) != len(set(ids)):
-                raise RequestError("Choose each request once.")
-            list(
-                ContentRequest.objects.select_for_update().filter(public_id__in=ids).order_by("pk")
-            )
-            return [
-                one(
-                    implementing.assign(
-                        item.identity,
-                        item.version,
-                        body.assignee,
-                        by=request.user,
-                        reviewing=body.role == "reviewer",
-                    )
+    by = member(request)
+    with transaction.atomic():
+        requests.lock_once([item.identity for item in body.items])
+        return [
+            one(
+                implementing.assign(
+                    item.identity,
+                    item.version,
+                    body.assignee,
+                    by=by,
+                    reviewing=body.role == "reviewer",
                 )
-                for item in body.items
-            ]
-    except RequestError as error:
-        return Status(409, Message(code="CA0600", detail=str(error)))
+            )
+            for item in body.items
+        ]
 
 
 @router.post("/{identity}/start", response={200: WorkItemOut, 409: Message})
 def start(request: HttpRequest, identity: UUID, body: StartWorkIn) -> Any:
-    assert isinstance(request.user, User)
-    try:
-        return one(implementing.start(identity, by=request.user, **body.model_dump()))
-    except (RequestError, ValueError) as error:
-        return Status(409, Message(code="CA0600", detail=str(error)))
+    return one(implementing.start(identity, by=member(request), **body.model_dump()))

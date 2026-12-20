@@ -150,7 +150,7 @@ def test_a_malformed_answer_is_an_error_not_a_crash(stub: tuple[Stub, GitHubApp]
     state.routes[("POST", f"{REPO}/git/refs")] = (500, ["boom"])
     with pytest.raises(GitHubError, match="answered 500") as raised:
         Client(app).branch("b", "c")
-    assert raised.value.status == 500
+    assert raised.value.answered == 500
 
 
 def test_a_pull_request_is_found_by_its_branch(stub: tuple[Stub, GitHubApp]) -> None:

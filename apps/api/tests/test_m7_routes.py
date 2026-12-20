@@ -108,16 +108,17 @@ def test_what_implementing_refuses(ada: User, accepted: ContentRequest) -> None:
     refused(ask(ada, "POST", "/implementing/assign", {"items": [stale]}), "CA0600", "changed")
     refused(
         ask(ada, "POST", path, {**START, "version": 2, "node_id": "tpm"}),
-        "CA0600",
-        "already exists",
+        "CA0207",
+        "already a node",
     )
     refused(
         ask(ada, "POST", path, {**START, "version": 2, "region": "nowhere"}),
-        "CA0600",
-        "does not validate",
+        "CA0208",
+        "would not validate",
+        status=422,
     )
     gone = f"/implementing/{NO_ONE}/start"
-    refused(ask(ada, "POST", gone, {**START, "version": 2}), "CA0600", "No request")
+    refused(ask(ada, "POST", gone, {**START, "version": 2}), "CA0600", "No request", status=404)
 
 
 # ── Tracks (S9) ───────────────────────────────────────────────────────────────────────────────────
@@ -170,12 +171,12 @@ def test_a_refresh_asks_again_and_a_lost_goal_says_so(grace: User, bundle: Route
     RouteBundle.objects.filter(pk=bundle.pk).update(
         snapshot={**bundle.snapshot, "goals": ["no-such-node"]}
     )
-    refused(ask(grace, "POST", at), "CA0600", "no longer in the index")
+    refused(ask(grace, "POST", at), "CA0602", "no longer in the index", status=404)
 
 
 def test_tracks_are_for_reviewers_and_a_missing_one_is_refused(ada: User, grace: User) -> None:
     refused(ask(ada, "GET", "/tracks"), "CA0102", "", status=403)
-    assert ask(grace, "GET", f"/tracks/{NO_ONE}").status_code == 409
+    refused(ask(grace, "GET", f"/tracks/{NO_ONE}"), "CA0602", "", status=404)
 
 
 # ── Skeletons (S18) ───────────────────────────────────────────────────────────────────────────────

@@ -9,6 +9,7 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
+from code_api.accounts.access import active
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role, can_act_as
 from code_api.ai import gateway
@@ -18,12 +19,7 @@ from code_api.studio import connecting
 from code_api.studio.models import ConnectingText, NamedTrack, RouteBundle, TextReviewEvent
 from code_api.studio.requests import RequestError
 
-
-def reviewer(by: User) -> User:
-    user = User.objects.filter(pk=by.pk, is_active=True).first()
-    if user is None or not can_act_as(user.role, Role.REVIEWER):
-        raise RequestError("An active reviewer must decide connecting text.")
-    return user
+DECIDE = "decide connecting text"
 
 
 def writer(item: ConnectingText) -> int | None:
@@ -50,7 +46,7 @@ def flags(text: str, context: dict[str, Any]) -> list[str]:
 def review(
     identity: UUID, key: str, version: int, action: str, *, by: User, text: str = "", note: str = ""
 ) -> ConnectingText:
-    user = reviewer(by)
+    user = active(by, Role.REVIEWER, DECIDE)
     bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
     if bundle is None or not connecting.current(bundle):
         raise RequestError("This route changed; generate a fresh bundle before reviewing.")
@@ -101,12 +97,14 @@ def review(
 
 
 def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> ConnectingText:
-    user = reviewer(by)
+    user = active(by, Role.REVIEWER, DECIDE)
     with transaction.atomic():
-        bundle = RouteBundle.objects.select_for_update().get(public_id=identity)
-        item = bundle.texts.select_for_update().get(key=key)
+        bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
+        item = None if bundle is None else bundle.texts.select_for_update().filter(key=key).first()
         if (
-            not connecting.current(bundle)
+            bundle is None
+            or item is None
+            or not connecting.current(bundle)
             or item.version != version
             or connecting.state(bundle) in {"queued", "running"}
         ):
@@ -182,7 +180,7 @@ def eligible(bundle: RouteBundle, route: RouteOut | None) -> bool:
 
 @transaction.atomic
 def publish(identity: UUID, name: str, *, by: User) -> NamedTrack:
-    user = reviewer(by)
+    user = active(by, Role.REVIEWER, DECIDE)
     bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
     if bundle is None or not eligible(bundle, *connecting.woven([bundle])):
         raise RequestError("Review every text on a current full route before publishing.")

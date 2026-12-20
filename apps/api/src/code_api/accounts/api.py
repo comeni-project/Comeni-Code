@@ -9,7 +9,7 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import connection, transaction
+from django.db import transaction
 from django.http import HttpRequest
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -17,21 +17,33 @@ from ninja import Router, Schema, Status
 from ninja.utils import check_csrf
 from pydantic import field_validator
 
-from code_api.accounts import invites
-from code_api.accounts.access import studio
+from code_api.accounts import invites, team
+from code_api.accounts.access import member, studio
 from code_api.accounts.adapter import AGE_KEY
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
-from code_api.content.schemas import Message
+from code_api.errors import DomainError, Message
 from code_api.learning import evidence
 
 router = Router(tags=["accounts"])
 
-_SPENT = {
-    invites.State.EXPIRED: ("This invite has expired; ask for a new one.", "CA0104"),
-    invites.State.REVOKED: ("This invite was withdrawn; ask for a new one.", "CA0105"),
-    invites.State.USED: ("This invite has been used already.", "CA0106"),
-}
+
+class NoCsrfToken(DomainError):
+    """Accepting is a write with no account needed first, so a third-party page could otherwise
+    make a visitor accept (#163)."""
+
+    code, status = "CA0110", 403
+    says = "Accepting an invite needs the page's CSRF token."
+
+
+class AgeNeedsCsrf(DomainError):
+    code, status = "CA0114", 403
+    says = "Confirming your age needs the page's CSRF token."
+
+
+class SignInToAccept(DomainError):
+    code, status = "CA0111", 401
+    says = "Sign in, or create an account, with the invite's address to accept it."
 
 
 class MemberOut(Schema):
@@ -104,67 +116,35 @@ def me(request: HttpRequest) -> MeOut:
     return MeOut(user=MemberOut.of(user), evidence_seq=evidence.highest(user))
 
 
-def _usable(token: str) -> Invite | Status[Message]:
-    """The pending invite for `token`, or why there is none: 404 unknown, 410 spent."""
-    invite = invites.find(token)
-    if invite is None:
-        return Status(404, Message(detail="No invite has this link.", code="CA0103"))
-    current = invites.state(invite)
-    if current is not invites.State.PENDING:
-        detail, code = _SPENT[current]
-        return Status(410, Message(detail=detail, code=code))
-    return invite
-
-
 @router.get("/invites/{token}", response={200: InviteOut, 404: Message, 410: Message})
-def look_up(request: HttpRequest, token: str) -> Status[InviteOut] | Status[Message]:
-    found = _usable(token)
-    if isinstance(found, Status):
-        return found
-    return Status(200, InviteOut(email=found.email, role=found.role))
+def look_up(request: HttpRequest, token: str) -> InviteOut:
+    found = invites.usable(token)
+    return InviteOut(email=found.email, role=found.role)
 
 
 @router.post(
     "/invites/{token}/accept",
     response={200: MeOut, 401: Message, 403: Message, 404: Message, 409: Message, 410: Message},
 )
-def accept(request: HttpRequest, token: str) -> Status[MeOut] | Status[Message]:
+def accept(request: HttpRequest, token: str) -> MeOut:
     """The signed-in account takes the invite's role (M8.1 D3), if it verified the invite's
-    address and holds no role yet. It needs the CSRF token, so a third-party page cannot make a
-    visitor accept (#163)."""
+    address and holds no role yet. It needs the CSRF token."""
     if check_csrf(request) is not None:
-        detail = "Accepting an invite needs the page's CSRF token."
-        return Status(403, Message(detail=detail, code="CA0110"))
-    user = request.user
-    if not isinstance(user, User):
-        detail = "Sign in, or create an account, with the invite's address to accept it."
-        return Status(401, Message(detail=detail, code="CA0111"))
-    found = _usable(token)
-    if isinstance(found, Status):
-        return found
-    try:
-        with transaction.atomic():
-            _team_change()
-            member = invites.accept(found, user)
-    except invites.NotPending:
-        detail, code = _SPENT[invites.state(Invite.objects.get(pk=found.pk))]
-        return Status(410, Message(detail=detail, code=code))
-    except invites.WrongAddress:
-        detail = f"This invite is for {found.email}: sign in with that address to accept it."
-        return Status(403, Message(detail=detail, code="CA0112"))
-    except invites.AlreadyAMember:
-        detail = "You're already on the team; an operator changes your role on the Team page."
-        return Status(409, Message(detail=detail, code="CA0107"))
-    return Status(200, MeOut(user=MemberOut.of(member)))
+        raise NoCsrfToken()
+    if not isinstance(request.user, User):
+        raise SignInToAccept()
+    found = invites.usable(token)
+    with transaction.atomic():
+        team.lock()
+        return MeOut(user=MemberOut.of(invites.accept(found, request.user)))
 
 
 @router.post("/account/age", response={204: None, 403: Message})
-def confirm_age(request: HttpRequest) -> Status[None] | Status[Message]:
+def confirm_age(request: HttpRequest) -> Status[None]:
     """Record in the session that the visitor confirmed 13 or older, before GitHub's redirect;
     a new GitHub account needs it (M8.1 D2). It changes the session, so it needs the CSRF token."""
     if check_csrf(request) is not None:
-        detail = "Confirming your age needs the page's CSRF token."
-        return Status(403, Message(detail=detail, code="CA0114"))
+        raise AgeNeedsCsrf()
     request.session[AGE_KEY] = timezone.now().isoformat()
     return Status(204, None)
 
@@ -174,13 +154,8 @@ def confirm_age(request: HttpRequest) -> Status[None] | Status[Message]:
     auth=studio(Role.OPERATOR),
     response={201: PendingInviteOut, 409: Message},
 )
-def invite(request: HttpRequest, body: InviteIn) -> Status[PendingInviteOut] | Status[Message]:
-    by = request.user if isinstance(request.user, User) else None
-    try:
-        made, token = invites.mint(body.email, body.role, by=by)
-    except invites.AlreadyAMember:
-        detail = f"{body.email} is already a member; change their role instead."
-        return Status(409, Message(detail=detail, code="CA0107"))
+def invite(request: HttpRequest, body: InviteIn) -> Status[PendingInviteOut]:
+    made, token = invites.mint(body.email, body.role, by=member(request))
     invites.send(made, token)
     return Status(201, PendingInviteOut.of(made))
 
@@ -195,10 +170,10 @@ def pending_invites(request: HttpRequest) -> list[PendingInviteOut]:
     auth=studio(Role.OPERATOR),
     response={204: None, 404: Message},
 )
-def revoke(request: HttpRequest, public_id: UUID) -> Status[None] | Status[Message]:
-    found = Invite.objects.filter(public_id=public_id).first()
-    if found is None or invites.state(found) is not invites.State.PENDING:
-        return Status(404, Message(detail="No pending invite has this id.", code="CA0103"))
+def revoke(request: HttpRequest, public_id: UUID) -> Status[None]:
+    found = invites.pending_invites().filter(public_id=public_id).first()
+    if found is None:
+        raise invites.NoSuchInvite("No pending invite has this id.")
     invites.revoke(found)
     return Status(204, None)
 
@@ -221,33 +196,18 @@ class RoleIn(Schema):
     role: Role
 
 
-_LAST_OPERATOR = Message(
-    detail="Studio needs an active operator; make someone else an operator first.", code="CA0108"
-)
-_NO_MEMBER = Message(detail="No member has this id.", code="CA0109")
-
-
-_TEAM_LOCK = 0x7EA4  # one advisory lock for every change to the team
-
-
-def _team_change() -> None:
-    """Serialise team changes in this transaction. Two operators demoting each other at once would
-    otherwise each lock one row and wait on the other's: a deadlock, answered 500 (#163)."""
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_TEAM_LOCK])
-
-
-def _leaves_an_operator(member: User) -> bool:
-    """Whether another active operator remains if `member` stops being one. Read while the team
-    lock is held, so two operators stepping down at once cannot both succeed."""
-    others = User.objects.filter(role=Role.OPERATOR, is_active=True).exclude(pk=member.pk)
-    return others.exists()
+def _member_locked(public_id: UUID) -> User:
+    """The member to change, read once the team is locked."""
+    team.lock()
+    found = User.objects.filter(public_id=public_id).first()
+    if found is None:
+        raise team.NoSuchMember()
+    return found
 
 
 @router.get("/team/members", auth=studio(Role.OPERATOR), response=list[TeamMemberOut])
-def team(request: HttpRequest) -> list[TeamMemberOut]:
-    members = User.objects.exclude(role="").order_by("email")
-    return [TeamMemberOut.of(member) for member in members]
+def members(request: HttpRequest) -> list[TeamMemberOut]:
+    return [TeamMemberOut.of(user) for user in User.objects.exclude(role="").order_by("email")]
 
 
 @router.patch(
@@ -255,20 +215,14 @@ def team(request: HttpRequest) -> list[TeamMemberOut]:
     auth=studio(Role.OPERATOR),
     response={200: TeamMemberOut, 404: Message, 409: Message},
 )
-def change_role(
-    request: HttpRequest, public_id: UUID, body: RoleIn
-) -> Status[TeamMemberOut] | Status[Message]:
+def change_role(request: HttpRequest, public_id: UUID, body: RoleIn) -> TeamMemberOut:
     with transaction.atomic():
-        _team_change()
-        member = User.objects.filter(public_id=public_id).first()
-        if member is None:
-            return Status(404, _NO_MEMBER)
-        demoted = member.role == Role.OPERATOR and body.role != Role.OPERATOR
-        if demoted and member.is_active and not _leaves_an_operator(member):
-            return Status(409, _LAST_OPERATOR)
-        member.role = body.role
-        member.save(update_fields=["role"])
-    return Status(200, TeamMemberOut.of(member))
+        found = _member_locked(public_id)
+        if body.role != Role.OPERATOR:
+            team.may_stop_operating(found)
+        found.role = body.role
+        found.save(update_fields=["role"])
+    return TeamMemberOut.of(found)
 
 
 @router.post(
@@ -276,15 +230,11 @@ def change_role(
     auth=studio(Role.OPERATOR),
     response={200: TeamMemberOut, 404: Message, 409: Message},
 )
-def deactivate(request: HttpRequest, public_id: UUID) -> Status[TeamMemberOut] | Status[Message]:
+def deactivate(request: HttpRequest, public_id: UUID) -> TeamMemberOut:
     """The account and its history stay; it can no longer sign in, and its session ends."""
     with transaction.atomic():
-        _team_change()
-        member = User.objects.filter(public_id=public_id).first()
-        if member is None:
-            return Status(404, _NO_MEMBER)
-        if member.role == Role.OPERATOR and member.is_active and not _leaves_an_operator(member):
-            return Status(409, _LAST_OPERATOR)
-        member.is_active = False
-        member.save(update_fields=["is_active"])
-    return Status(200, TeamMemberOut.of(member))
+        found = _member_locked(public_id)
+        team.may_stop_operating(found)
+        found.is_active = False
+        found.save(update_fields=["is_active"])
+    return TeamMemberOut.of(found)

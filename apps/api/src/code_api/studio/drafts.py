@@ -8,8 +8,9 @@ a stale one is refused (optimistic concurrency, M4W.0).
 """
 
 import hashlib
-from collections.abc import Callable, Container, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Container, Mapping, Sequence
+from dataclasses import dataclass
+from uuid import UUID
 
 from django.db import IntegrityError, connection, transaction
 
@@ -25,13 +26,14 @@ from code_api.content.snapshot import (
     providers_from_index,
     regions_from_index,
 )
+from code_api.errors import DomainError, ItemOut, sentence
 from code_api.studio.ai_origins import require_mapping
 from code_api.studio.ai_origins import snapshot as origin_snapshot
 from code_api.studio.log import record
 from code_api.studio.models import LIVE_STATES, Asset, Draft, DraftEvent, Revision
 from code_schema import Level, Node, NodeFiles, Problem, parse_node_files
 from code_schema.advice import advice
-from code_schema.edits import without_unplaced_figures
+from code_schema.edits import EditError, Unfaithful, without_unplaced_figures
 from code_schema.exam import MIN_EXAM
 from code_schema.files import NODE_FILE
 from code_schema.graph import graph_problems
@@ -43,47 +45,123 @@ from code_schema.writer import node_texts, write_node_yaml
 Edit = Callable[[Node], Node]
 
 
-class AlreadyOpen(Exception):
-    def __init__(self, draft: Draft) -> None:
-        super().__init__(draft.node_id)
-        self.draft = draft
+class NoSuchDraft(DomainError):
+    code, status = "CA0201", 404
+
+    def __init__(self, public_id: UUID) -> None:
+        super().__init__(f"No draft has the id {public_id}.")
 
 
-class NotIndexed(Exception):
-    """The index has no node with this id."""
+class Discarded(DomainError):
+    """A discarded draft is gone for every step (M4.4)."""
+
+    code, status = "CA0201", 404
+    says = "This draft was discarded."
 
 
-class AlreadyANode(Exception):
-    """A new node's id is one the index already has."""
+class WrongState(DomainError):
+    code = "CA0211"
 
-
-class Stale(Exception):
-    def __init__(self, latest: Revision) -> None:
-        super().__init__(latest.number)
-        self.latest = latest
-
-
-@dataclass
-class Refused(Exception):
-    """The files the save would make have errors; nothing was stored."""
-
-    problems: list[Problem] = field(default_factory=list)
-
-
-class Garbled(Exception):
-    """The edit's files read back as a different node: the save would not store what was sent."""
-
-
-class NotOpen(Exception):
-    """The draft is not open — submitted, approved or discarded — so it takes no saves (#188)."""
-
-    def __init__(self, public_id: object, state: str) -> None:
-        super().__init__(public_id)
+    def __init__(self, state: str, needs: Sequence[str]) -> None:
+        super().__init__(f"This draft is {state}; this step needs it {' or '.join(needs)}.")
         self.state = state
 
 
-class NotAllowed(Exception):
-    """Only a contributor or an operator may do this."""
+class AlreadyOpen(DomainError):
+    code = "CA0202"
+
+    def __init__(self, held: Draft) -> None:
+        names = ", ".join(user.email for user in contributors(held)) or "nobody"
+        super().__init__(
+            f"{held.node_id} already has a draft ({held.state}), {held.public_id}, by {names}."
+        )
+
+
+class Stale(DomainError):
+    """Someone saved since the revision this was based on (optimistic concurrency, M4W.0)."""
+
+    code = "CA0203"
+
+    def __init__(self, latest: Revision) -> None:
+        who = "nobody" if latest.saved_by is None else latest.saved_by.email
+        super().__init__(
+            f"This draft is at revision {latest.number}, saved by {who}; reload it and try again."
+        )
+        self.latest = latest
+
+
+class NotIndexed(DomainError):
+    code, status = "CA0204", 404
+
+    def __init__(self, node_id: str) -> None:
+        super().__init__(f"The index has no node {node_id}; open it as a new node instead.")
+
+
+class CannotEdit(DomainError):
+    """The edit does not apply to this node."""
+
+    code, status = "CA0205", 422
+
+
+class NotAllowed(DomainError):
+    code, status = "CA0206", 403
+    says = "Only someone who saved this draft, or an operator, may do this."
+
+
+class AlreadyANode(DomainError):
+    code = "CA0207"
+
+    def __init__(self, node_id: str) -> None:
+        super().__init__(f"{node_id} is already a node; open a draft of it instead.")
+
+
+class Refused(DomainError):
+    """The files a save would make have errors; nothing was stored."""
+
+    code, status = "CA0208", 422
+    says = "The files would not validate."
+
+    def __init__(self, problems: Sequence[Problem], detail: str = "") -> None:
+        super().__init__(detail, problems=problems)
+
+
+class Unreadable(Refused):
+    """Files that were valid when they were stored, and are not against today's index (#173)."""
+
+    says = (
+        "These files no longer read against the index's registries; "
+        "rebuild the index (manage.py rebuild_index), then try again."
+    )
+
+
+class Garbled(DomainError):
+    """The edit's files read back as a different node: the save would not store what was sent."""
+
+    code, status = "CA0210", 422
+    says = (
+        "The save's files would read back as something else than was sent: keep a title on one "
+        "line, and keep ::: lines out of a block's text. Nothing was stored."
+    )
+
+
+def get(public_id: UUID) -> Draft:
+    found = Draft.objects.filter(public_id=public_id).first()
+    if found is None:
+        raise NoSuchDraft(public_id)
+    return found
+
+
+def need(draft: Draft, *states: str) -> None:
+    """The draft is in one of `states`, or the step is refused (#188)."""
+    if draft.state == Draft.State.DISCARDED:
+        raise Discarded()
+    if draft.state not in states:
+        raise WrongState(draft.state, states)
+
+
+def need_contributor(draft: Draft, by: User) -> None:
+    if not by.can_act_as(Role.OPERATOR) and by not in contributors(draft):
+        raise NotAllowed()
 
 
 @dataclass(frozen=True)
@@ -146,6 +224,14 @@ def node_of(draft: Draft, revision: Revision | None = None) -> tuple[Node | None
     return read(draft.node_id, draft.folder, files)
 
 
+def readable(draft: Draft, revision: Revision | None = None) -> Node:
+    """`node_of` for a step that needs the node whole."""
+    node, problems = node_of(draft, revision)
+    if node is None:
+        raise Unreadable(problems)
+    return node
+
+
 def contributors(draft: Draft) -> list[User]:
     """Everyone who saved a revision, in the order they first saved."""
     seen: dict[int, User] = {}
@@ -162,11 +248,12 @@ def _start(
     by: User,
     change: str,
     images: Mapping[str, bytes] | None = None,
+    refused: type[Refused] = Refused,
 ) -> Draft:
     files = NodeFiles(node_texts(node), images or {})
     _, problems = read(node.id, folder, files)
     if any(problem.refuses for problem in problems):
-        raise Refused(problems)
+        raise refused(problems)
     try:
         with transaction.atomic():
             draft = Draft.objects.create(
@@ -210,7 +297,7 @@ def open_existing(node_id: str, *, by: User) -> Draft:
         folder = IndexedNode.objects.get(id=node_id).folder
         build = IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED).latest("created_at")
         images = images_from_index(node_id)
-    return _start(node, folder, build.digest, by, "opened from the index", images)
+    return _start(node, folder, build.digest, by, "opened from the index", images, Unreadable)
 
 
 def open_new(
@@ -242,6 +329,20 @@ def open_new(
     return _start(node, f"{region}/{node_id}", "", by, "opened as a new node")
 
 
+def _edited(node: Node, edit: Edit) -> Node:
+    """The edit applied, what `code-schema` refuses in it said as a refusal of the save."""
+    try:
+        edited = edit(node)
+        require_mapping(node, edited)
+    except Unfaithful:
+        raise Garbled() from None
+    except EditError as wrong:
+        if wrong.problems:
+            raise Refused(wrong.problems, sentence(wrong)) from wrong
+        raise CannotEdit(sentence(wrong)) from wrong
+    return edited
+
+
 def save(
     draft: Draft,
     *,
@@ -259,16 +360,12 @@ def save(
     """
     with transaction.atomic():
         locked = Draft.objects.select_for_update().get(pk=draft.pk)
-        if locked.state != Draft.State.OPEN:
-            raise NotOpen(locked.public_id, locked.state)
+        need(locked, Draft.State.OPEN)
         current = latest(locked)
         if current.number != based_on:
             raise Stale(current)
-        node, problems = node_of(locked, current)
-        if node is None:
-            raise Refused(problems)  # it no longer reads against today's registries
-        edited = edit(node)
-        require_mapping(node, edited)
+        node = readable(locked, current)
+        edited = _edited(node, edit)
         edited = without_unplaced_figures(edited)
         held = images_of(current)
         for name, data in (images or {}).items():
@@ -300,10 +397,8 @@ def discard(draft: Draft, *, by: User) -> Draft:
     """A contributor or an operator ends a draft; it and its revisions stay as history."""
     with transaction.atomic():
         locked = Draft.objects.select_for_update().get(pk=draft.pk)
-        if locked.state != Draft.State.OPEN:
-            raise NotOpen(locked.public_id, locked.state)
-        if not by.can_act_as(Role.OPERATOR) and by not in contributors(locked):
-            raise NotAllowed()
+        need(locked, Draft.State.OPEN)
+        need_contributor(locked, by)
         locked.state = Draft.State.DISCARDED
         locked.save(update_fields=["state"])
         record(locked, DraftEvent.Kind.DISCARDED, by=by, revision=latest(locked).number)
@@ -439,6 +534,10 @@ class Item:
     rule: str
     passed: bool
     detail: str
+
+    @property
+    def out(self) -> ItemOut:
+        return ItemOut(rule=self.rule, passed=self.passed, detail=self.detail)
 
 
 def checks(draft: Draft) -> tuple[list[Item], list[Problem], dict[str, list[Item]]]:

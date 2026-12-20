@@ -74,9 +74,10 @@ npm run api-types   # regenerate src/api/schema.ts and vocabulary.ts (lists and 
 
 **A list of words has one home**, `code_schema/vocabulary.py` (or its enum); the web takes lists and
 limits from the generated `api/vocabulary.ts`. `tests/guards/one_home.py` finds a second copy.
-**Adding a pure package** means declaring its allowlist in `tests/guards/purity.py`. An
-undeclared directory under `packages/` fails the guard. The guards are two partial checks
-(static imports and a runtime audit hook), and the honest claim is their union.
+**A refusal is a class**: a `DomainError` (`code_api/errors.py`) holding its code, status and sentence,
+raised where it is found; no route builds an error answer. `tests/guards/test_refusals.py` checks it.
+**Adding a pure package** means declaring its allowlist in `tests/guards/purity.py`, two partial
+checks (static imports and a runtime audit hook) whose honest claim is their union.
 
 **Settings come only from `CODE_*` variables**, read by `code_api/config/env.py`, and nothing
 else reads the environment. mypy and pytest load the settings too, so they need `.env` (or the
@@ -274,14 +275,12 @@ Target shape (R2): `packages/` (pure), `apps/api/` (Django), `apps/web/` (React)
 .env.example              local values for every CODE_* variable
 .github/                  contributing, security, templates
 .github/workflows/ci.yml  the CI job
-apps/api/                 the Django project, code_api (config/, accounts/ — users, roles, invites, studio(min_role), allauth's adapters —, content/ — the index (snapshot.py reads it back as nodes), the views /api/nodes, /api/routes, /api/search over reads.py and schemas.py, studio/ — drafts: Draft, Revision, the validated save, the content API, verify and the checklist; review.py: submit, verdicts per block (keys.py: a node's review keys and align, two revisions matched), approve, send back, the reviewer's answers, the queue (review_api.py); log.py: the draft's events; landing.py: the drafts ready to land, a batch of approved drafts as one pull request, its checks, the worker and the poller; github.py: the GitHub App's client; follow.py: the index follows main, one reconciler over a GitHub or folder source, which the rebuild_index command wraps —, learning/ — a learner's evidence, stored and never derived —, health/, api.py, celery.py, redis.py), openapi.json, tests; its Dockerfile is the API, worker and beat image
+apps/api/                 the Django project, code_api (config/, errors.py — how it refuses —, rates.py, accounts/ — users, roles, team.py, invites, studio(min_role), allauth's adapters —, content/ — the index (snapshot.py reads it back as nodes), the views /api/nodes, /api/routes, /api/search over reads.py and schemas.py, studio/ — drafts: Draft, Revision, the validated save, the content API, verify and the checklist; review.py: submit, verdicts per block (keys.py: a node's review keys and align, two revisions matched), approve, send back, the reviewer's answers, the queue (review_api.py); log.py: the draft's events; landing.py: the drafts ready to land, a batch of approved drafts as one pull request, its checks, the worker and the poller; github.py: the GitHub App's client; follow.py: the index follows main, one reconciler over a GitHub or folder source, which the rebuild_index command wraps —, learning/ — a learner's evidence, stored and never derived —, health/, api.py, celery.py, redis.py), openapi.json, tests; its Dockerfile is the API, worker and beat image
 apps/web/                 the React app (Vite, React Router, TypeScript 7, Biome, vitest): start/ (L1, and Home: `/` leads to the route last opened), route/ (L4 and L3: tabs, up next, the map with its pure layout, the outline; states.ts, what each stop is to its learner), knowledge/ (L9), explore/ (L12: rules.ts, what narrows and a track's standing), node/ (L5, the body drawn block by block: text by react-markdown, try questions, callouts; TestQuestion, a question as a self-test asks it), learner/ (the evidence log, what it makes known, its browser store and sync), placement/ (L2: next.ts, which stop to ask; the page), selftest/ (L13: assemble.ts, results.ts, sitting.ts — a test's place —, the page), exam/ (one exam question asked and graded, for both), account/ (sign in, join, reset, the not-yet card, the provider buttons), yaml/ (a content file as a YAML document, edited in place), studio/ (the shell, its gate and rail from pages.ts, problem/ — S5: the Problem tab, its form and checks —, team/, drafts/ — the open drafts and a new node —, review/ — S6: the queue, the open block as read or changed, your verdict, bulk approval —, land/ — S10: the drafts ready to land, the landings and their steps, a failed landing's Close, main and the index —, workbench/ — one draft: its tabs, editors saved when you leave them through one edit path, edits.ts and useDraftEdit, the preview and Checks; the Exam pool's builder — the list, ExamEditor, ExamSidePanel — and AnswerEditor, shared by both pools), health/, identity/, layout/ (the top bar, its account button and menu), api/ (the fetchers, auth.ts for allauth, accounts.ts, and queries.ts: every query key and hook), url.ts; its Dockerfile builds the nginx image
 compose.yaml              the whole stack: postgres, redis, migrate, api, worker, beat, web
-.dockerignore             keeps .env and host builds out of images
-ops/                      nginx config for the web image, and stack-check.sh
+ops/, .dockerignore       nginx config for the web image, stack-check.sh; what stays out of images
 docs/index.md             documentation map
-docs/design/              how screens are made
-docs/internals/           how work is run: walking.md (issues, labels, decisions)
+docs/design/, docs/internals/  how screens are made; how work is run: walking.md (issues, labels, decisions)
 docs/notes/now.md         what is true now; read first
 docs/notes/journal/       session records, append-only; archive/ holds compacted ones
 docs/notes/research/      studies decisions were built on (the Khan Academy report)
@@ -290,11 +289,12 @@ docs/superpowers/plans/   one plan per part; archive/ holds finished ones
 packages/code-schema/     pure: the node format (fields, links, resources, questions — answers of four kinds, choice, number, sequence, order, read, written and scored by answers.py —, blocks.py, a class per kind, read by body.py, the exam pool in exam.py, each question a title, a claim and a stem of blocks; files.py, a node's folder as one value, read, kept by a draft and landed; records.py reads nested entries, each problem naming its question; question_rules.py, a question's checks), its validation messages and warnings, the canonical writer
 packages/code-figures/    pure: figure schemas as data, their validator and the four kits (M6.4)
 packages/code-problems/   pure: problem kits (generate, solve, check, mistakes), splitmix64, the 20-seed self-test (M6.7); questions/, the kits an exam question is drawn by (M8.6)
+packages/code-graph/      pure: rings, the one cycle finder; the standard library only
 packages/code-weaver/     pure: Graph, weave, find, and the route and find commands (M2, M3 part 2)
 tests/figures/            code-figures' tests; tests/fixtures/figures/cases.json is shared with the web
 tests/guards/             purity guards, their helpers and planted fixtures
 tests/repo/               repository checks: links, doc sizes, doc paths, app dependencies
 tests/fixtures/salmon/    (`SALMON` in tests/places.py; the API's `indexed` fixture) 26 real nodes and providers.yaml, no background to Salmon; the weaver and the API load them
-tests/schema/             code-schema's tests; nodes are built in tmp_path or read from fixtures, never from content
+tests/graph/, tests/schema/   code-graph's and code-schema's tests; nodes are built in tmp_path or read from fixtures, never from content
 tests/weaver/             code-weaver's tests; `fixture_graph` fills a Graph from the Salmon fixtures
 ```

@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
+from code_api.errors import DomainError
 
 LIFETIME = timedelta(days=7)
 
@@ -29,8 +30,56 @@ class State(StrEnum):
     USED = "used"
 
 
-class AlreadyAMember(Exception):
-    """The address's account already holds a Studio role: change it on the Team page."""
+class AlreadyAMember(DomainError):
+    """The address's account already holds a Studio role."""
+
+    code = "CA0107"
+
+    def __init__(self, email: str) -> None:
+        super().__init__(
+            f"{email} is already on the team; an operator changes its role on the Team page."
+        )
+
+
+class NoSuchInvite(DomainError):
+    code, status = "CA0103", 404
+    says = "No invite has this link."
+
+
+class Expired(DomainError):
+    code, status = "CA0104", 410
+    says = "This invite has expired; ask for a new one."
+
+
+class Withdrawn(DomainError):
+    code, status = "CA0105", 410
+    says = "This invite was withdrawn; ask for a new one."
+
+
+class Used(DomainError):
+    code, status = "CA0106", 410
+    says = "This invite has been used already."
+
+
+class WrongAddress(DomainError):
+    """The signed-in account has not verified the invite's address."""
+
+    code, status = "CA0112", 403
+
+    def __init__(self, email: str) -> None:
+        super().__init__(f"This invite is for {email}: sign in with that address to accept it.")
+
+
+_SPENT: dict[State, type[DomainError]] = {
+    State.EXPIRED: Expired,
+    State.REVOKED: Withdrawn,
+    State.USED: Used,
+}
+
+
+def require_pending(invite: Invite) -> None:
+    if (spent := _SPENT.get(state(invite))) is not None:
+        raise spent()
 
 
 def _hash(token: str) -> str:
@@ -47,8 +96,13 @@ def state(invite: Invite) -> State:
     return State.PENDING
 
 
-def find(token: str) -> Invite | None:
-    return Invite.objects.filter(token_hash=_hash(token)).first()
+def usable(token: str) -> Invite:
+    """The pending invite for `token`, or why there is none."""
+    invite = Invite.objects.filter(token_hash=_hash(token)).first()
+    if invite is None:
+        raise NoSuchInvite()
+    require_pending(invite)
+    return invite
 
 
 def link(token: str) -> str:
@@ -103,14 +157,6 @@ def send(invite: Invite, token: str) -> None:
     )
 
 
-class NotPending(Exception):
-    """The invite was spent, withdrawn or expired."""
-
-
-class WrongAddress(Exception):
-    """The signed-in account has not verified the invite's address."""
-
-
 @transaction.atomic
 def accept(invite: Invite, user: User) -> User:
     """The signed-in account takes the invite's role, and the invite is spent (M8.1 D3).
@@ -121,8 +167,7 @@ def accept(invite: Invite, user: User) -> User:
     """
     locked = Invite.objects.select_for_update().get(pk=invite.pk)
     member = User.objects.select_for_update().get(pk=user.pk)
-    if state(locked) is not State.PENDING:
-        raise NotPending(locked.public_id)
+    require_pending(locked)
     if member.role:
         raise AlreadyAMember(member.email)
     if not EmailAddress.objects.filter(

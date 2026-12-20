@@ -6,6 +6,7 @@ import pytest
 from django.test import Client
 from places import SALMON
 
+from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.index import rebuild_index
@@ -53,7 +54,7 @@ def test_authors_cannot_approve_and_unreviewed_cannot_publish(
 ) -> None:
     item = bundle.texts.first()
     assert item is not None
-    with pytest.raises(RequestError, match="reviewer"):
+    with pytest.raises(RoleTooLow, match="reviewer"):
         tracks.review(bundle.public_id, item.key, 1, "approve", by=ada)
     with pytest.raises(RequestError, match="every text"):
         tracks.publish(bundle.public_id, "DNA", by=grace)

@@ -11,7 +11,7 @@ from code_api.accounts.models import User
 from code_api.content.snapshot import node_from_index
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
-from code_schema.answers import FigureAnswer, NotAnAnswer
+from code_schema.answers import FigureAnswer
 from code_schema.blocks import TryBlock
 from code_schema.edits import insert_block
 from code_schema.figures import read_figure
@@ -64,10 +64,10 @@ def test_a_figure_answer_is_graded_by_its_selections(ada: User, grace: User, rea
 
 
 def test_a_figure_answer_that_is_not_a_selection(ada: User, grace: User, ready: Ready) -> None:
-    """Review Focus 4: a string or numbers are NotAnAnswer, and through the API a 422."""
+    """Review Focus 4: a string or numbers cannot answer it, and through the API a 422."""
     draft = submitted(ready, ada)
     for given in ("ACG", [1, 2]):
-        with pytest.raises(NotAnAnswer):
+        with pytest.raises(review.WrongAnswerKind):
             review.answer(draft, "trace-the-path", given, by=grace)
     client = Client()
     client.force_login(grace)

@@ -13,7 +13,8 @@ from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.content.index import rebuild_index
 from code_api.studio import ai_drafting, drafts
-from code_api.studio.ai_schemas import CreateProposalIn, DraftingError
+from code_api.studio.ai_refusals import DraftingError
+from code_api.studio.ai_schemas import CreateProposalIn
 from code_api.studio.models import Draft, DraftProposal, DraftScore
 from code_schema import TextBlock
 from code_schema.edits import update_block

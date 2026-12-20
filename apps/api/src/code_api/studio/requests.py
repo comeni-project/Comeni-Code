@@ -6,14 +6,50 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
+from code_api.accounts.access import active
 from code_api.accounts.models import User
-from code_api.accounts.roles import Role, can_act_as
+from code_api.accounts.roles import Role
 from code_api.content.models import Node, Region
+from code_api.errors import DomainError
 from code_api.studio.models import ContentRequest, RequestDecision
 
 
-class RequestError(Exception):
+class RequestError(DomainError):
     """A refused request operation; no state or decision is committed."""
+
+    code = "CA0600"
+
+
+class BadRequest(RequestError):
+    """What a learner sent is not a request."""
+
+    status = 422
+
+
+class NoSuchRequest(RequestError):
+    status = 404
+    says = "No request has that id."
+
+
+def get(identity: UUID, version: int) -> ContentRequest:
+    """The request, locked for this change, if it is still the one the caller read."""
+    item = ContentRequest.objects.select_for_update().filter(public_id=identity).first()
+    if item is None:
+        raise NoSuchRequest()
+    if item.version != version:
+        raise RequestError("This request changed; reload first.")
+    return item
+
+
+def lock_once(chosen: list[UUID], *others: UUID) -> None:
+    """Lock a batch's requests, every batch in the same order so two never wait on each other."""
+    if len(chosen) != len(set(chosen)):
+        raise RequestError("Choose each request once.")
+    list(
+        ContentRequest.objects.select_for_update()
+        .filter(public_id__in=[*chosen, *others])
+        .order_by("pk")
+    )
 
 
 def create(title: str, description: str, *, by: User | None = None) -> ContentRequest:
@@ -35,17 +71,9 @@ def decide(
     target_request: UUID | None = None,
     until: datetime | None = None,
 ) -> ContentRequest:
-    # Check the current account, not an actor object cached before a role was revoked.
-    actor = User.objects.filter(pk=by.pk, is_active=True).first()
-    if actor is None or not can_act_as(actor.role, Role.AUTHOR):
-        raise RequestError("An active author must make this decision.")
-    lock_ids = [identity] if target_request is None else [identity, target_request]
-    list(ContentRequest.objects.select_for_update().filter(public_id__in=lock_ids).order_by("pk"))
-    item = ContentRequest.objects.filter(public_id=identity).first()
-    if item is None:
-        raise RequestError("No request has that id.")
-    if item.version != expected_version:
-        raise RequestError("This request changed; reload before deciding.")
+    actor = active(by, Role.AUTHOR, "decide a request")
+    lock_once([identity], *([] if target_request is None else [target_request]))
+    item = get(identity, expected_version)
     if item.state not in {"requested", "snoozed"}:
         raise RequestError("This request's state no longer allows triage.")
     targets = {
@@ -117,12 +145,8 @@ def decide(
 
 @transaction.atomic
 def set_region(identity: UUID, version: int, region: str, *, by: User) -> ContentRequest:
-    from code_api.studio.implementing import actor
-
-    user = actor(by)
-    item = ContentRequest.objects.select_for_update().filter(public_id=identity).first()
-    if item is None or item.version != version:
-        raise RequestError("This request changed; reload first.")
+    user = active(by, Role.AUTHOR, "decide a request")
+    item = get(identity, version)
     if region and not Region.objects.filter(id=region).exists():
         raise RequestError("Choose a registered region.")
     item.region = region

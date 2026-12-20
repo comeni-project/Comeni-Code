@@ -3,6 +3,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { refusalOf } from "../../api/refusal";
 import type { DraftNodeOut, Level, ResourceIn, StudioResourceOut } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { DraftAI } from "../drafting/DraftAI";
@@ -12,7 +13,6 @@ import { resources } from "./edits";
 import { RefusalNotice } from "./RefusalNotice";
 import { RequestNote } from "./Requests";
 import { ResourceCard, titleOf } from "./ResourceCard";
-import { refusalOf } from "./refusal";
 import { reloadDraft, useAfterSaves, useDraftEdit } from "./useDraftEdit";
 
 const toIn = (r: StudioResourceOut): ResourceIn => ({ ...r, level: r.level as Level });

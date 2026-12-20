@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
+from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.ai.models import AICall
 from code_api.studio import drafts, review
@@ -21,7 +22,7 @@ Ready = Callable[[User], Draft]
 def test_submitting_freezes_the_draft(ada: User, ready: Ready) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
     assert draft.state == "submitted"
-    with pytest.raises(drafts.NotOpen):
+    with pytest.raises(drafts.WrongState):
         drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
 
 
@@ -93,7 +94,7 @@ def test_a_send_back_from_review_needs_a_request_or_a_note(
     ada: User, grace: User, ready: Ready
 ) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
-    with pytest.raises(review.RoleTooLow):
+    with pytest.raises(RoleTooLow):
         review.send_back(draft, revision=2, reason="No.", by=ada)
     with pytest.raises(review.NothingToSendBack):
         review.send_back(draft, revision=2, reason="  ", by=grace)
@@ -185,7 +186,7 @@ def test_an_approved_draft_sent_back_has_a_reason_and_no_requests(
 
 def test_only_an_open_draft_is_submitted(ada: User, ready: Ready) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
-    with pytest.raises(review.WrongState) as wrong:
+    with pytest.raises(drafts.WrongState) as wrong:
         review.submit(draft, revision=2, by=ada)
     assert wrong.value.state == "submitted"
 
@@ -195,7 +196,7 @@ def test_sending_back_is_an_operators_with_a_reason(
 ) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
     Draft.objects.filter(pk=draft.pk).update(state="approved")  # approve is Task 5's
-    with pytest.raises(review.RoleTooLow):
+    with pytest.raises(RoleTooLow):
         review.send_back(draft, reason="Wait.", by=grace)
     with pytest.raises(review.NeedsReason):
         review.send_back(draft, reason="", by=otto)

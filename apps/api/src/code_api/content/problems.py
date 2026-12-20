@@ -12,11 +12,37 @@ from code_problems.kit import Kit
 
 from code_api.content.models import NodeProblem
 from code_api.content.schemas import AnswerOut, ProblemShownOut
+from code_api.errors import DomainError
 from code_schema.problem_file import ProblemFile, stored_problem
 
 # A version per problem text and kit, within this process: a deploy restarts it (M6LP.2).
 _VERSIONS: dict[tuple[str, int], str] = {}
 _DIGITS = re.compile(r"[0-9]{1,20}")
+
+
+class NotASeed(DomainError):
+    code, status = "CA0011", 422
+    says = "A seed is a whole number below 2**64, written in digits."
+
+
+class NoProblem(DomainError):
+    code, status = "CA0009", 404
+
+    def __init__(self, node_id: str) -> None:
+        super().__init__(f"{node_id} has no problem.")
+
+
+class ProblemChanged(DomainError):
+    code = "CA0010"
+    says = (
+        "This problem was updated after you downloaded your dataset. Download it again; "
+        "your answer to the old one can't be checked."
+    )
+
+
+class AnswerTooLong(DomainError):
+    code, status = "CA0012", 422
+    says = "An answer can be at most 1 MB."
 
 
 def stored(row: NodeProblem) -> ProblemFile:
@@ -75,12 +101,11 @@ def version(problem: ProblemFile) -> str:
     return _VERSIONS[key]
 
 
-def seed_of(text: str) -> int | None:
-    """A seed as the page sends it: digits, below 2**64 (M6LP.1); None otherwise."""
-    if not _DIGITS.fullmatch(text):
-        return None
-    seed = int(text)
-    return seed if seed < 2**64 else None
+def seed_of(text: str) -> int:
+    """A seed as the page sends it: digits, below 2**64 (M6LP.1)."""
+    if not _DIGITS.fullmatch(text) or int(text) >= 2**64:
+        raise NotASeed()
+    return int(text)
 
 
 def verdict(problem: ProblemFile, seed: int, given: str) -> AnswerOut:
