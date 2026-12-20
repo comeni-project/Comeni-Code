@@ -33,9 +33,10 @@ from code_api.studio.ai_replay import Replay, replay, resolve
 from code_api.studio.ai_schemas import CreateProposalIn, DraftAnswer, DraftingError
 from code_api.studio.edit_inputs import ResourceIn
 from code_api.studio.models import Draft, DraftProposal, DraftScore, Revision
-from code_schema import Node
+from code_schema import Node, NodeFiles
 from code_schema.edits import EditError
 from code_schema.provenance import attach, digest
+from code_schema.writer import node_texts
 
 SITES = {"block": "page-drafting", "resource": "resource-suggestion", "figure": "figure-data"}
 PROMPTS = {"block": "draft-block@1", "resource": "suggest-resource@1", "figure": "draft-figure@1"}
@@ -63,18 +64,8 @@ def _findings(findings: Any) -> list[dict[str, Any]]:
 
 
 def validate(draft: Draft, base: Revision, node: Node) -> Node:
-    node_yaml, body, exam = drafts._files(node)
-    again, findings = drafts._read(
-        draft.node_id,
-        draft.folder,
-        node_yaml,
-        body,
-        exam,
-        drafts.images_of(base),
-        {f.name: f.text for f in node.figures},
-        "" if node.problem is None else node.problem.text,
-        node.provenance,
-    )
+    files = NodeFiles(node_texts(node), drafts.images_of(base))
+    again, findings = drafts.read(draft.node_id, draft.folder, files)
     if again is None or again != node:
         raise DraftingError(
             "CA0502", "The proposed content does not validate or round-trip.", _findings(findings)

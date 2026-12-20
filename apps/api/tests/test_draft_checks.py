@@ -14,7 +14,7 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_schema import read_content
+from code_schema import NodeFiles, read_content
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -202,10 +202,7 @@ def test_a_new_node_built_only_through_the_api_validates_beside_the_content(
     root = tmp_path / "content"
     shutil.copytree(SALMON, root)
     folder = root / "transcriptomics" / "effective-length"
-    folder.mkdir()
-    (folder / "node.yaml").write_text(files["node_yaml"], encoding="utf-8")
-    (folder / "body.md").write_text(files["body_md"], encoding="utf-8")
-    (folder / "exam.yaml").write_text(files["exam_yaml"], encoding="utf-8")
+    NodeFiles(files["texts"]).write(folder)
     content = read_content(root)
     assert [str(problem) for problem in content.problems] == []
     assert len(content.nodes["effective-length"].exam) == 4

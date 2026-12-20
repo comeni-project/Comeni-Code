@@ -1101,13 +1101,13 @@ export interface FileChangeOut {
   file: string;
 }
 /**
- * A revision's files, exactly as they would land; `exam_yaml` is empty without a pool.
+ * A revision's text files by their path in its folder, exactly as they would land.
  */
 export interface FilesOut {
-  body_md: string;
-  exam_yaml: string;
-  node_yaml: string;
   number: number;
+  texts: {
+    [k: string]: string;
+  };
 }
 /**
  * An option's index for a choice, a number for a number. Taken as any JSON value, so that

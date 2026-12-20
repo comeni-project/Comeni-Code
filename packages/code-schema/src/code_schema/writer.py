@@ -12,19 +12,24 @@ from typing import cast
 
 import yaml
 
-from code_schema.exam import EXAM_FIELD, EXAM_FILE, ExamQuestion
-from code_schema.figures import FIGURE_FOLDER, figure_texts
+from code_schema.exam import EXAM_FIELD, ExamQuestion
+from code_schema.files import (
+    BODY_FILE,
+    EXAM_FILE,
+    FIGURE_FOLDER,
+    NODE_FILE,
+    PROBLEM_FILE,
+    PROVENANCE_FILE,
+    NodeFiles,
+)
 from code_schema.images import IMAGE_FIELD, ImageRecord
-from code_schema.node import BODY_FILE, NODE_FILE, SCHEMA, Node
-from code_schema.problem_file import PROBLEM_FILE
-from code_schema.provenance import PROVENANCE_FILE, write_provenance
+from code_schema.node import SCHEMA, Node
+from code_schema.provenance import write_provenance
 from code_schema.questions import TRY_FIELD, TryQuestion
 from code_schema.resources import RESOURCE_FIELD, Resource
 
 # PyYAML folds long strings at 80 columns by default; a claim or a reason must stay on one line.
 _NO_FOLDING = 1_000_000
-
-# The YAML key and the Node attribute, in the order they are written.
 
 
 class _IndentedDumper(yaml.SafeDumper):
@@ -134,40 +139,23 @@ def write_exam_yaml(node: Node) -> str:
     return _dump({EXAM_FIELD: [_exam_question(question) for question in node.exam]})
 
 
-def write_node_folder(node: Node, folder: Path) -> None:
-    """Write node.yaml, body.md, exam.yaml when the node has a pool (spec M4E.8), and figures/.
-
-    The body goes back byte for byte: M1 does not look inside it. A node with no pool removes
-    exam.yaml, so write only a node read whole by `read_node`: one from `parse_node` never carries
-    its pool, and writing it would delete a reviewed one (#150).
-    """
-    folder.mkdir(parents=True, exist_ok=True)
-    receipt = folder / PROVENANCE_FILE
-    if node.provenance is None:
-        receipt.unlink(missing_ok=True)
-    else:
-        receipt.write_text(write_provenance(node.provenance), encoding="utf-8", newline="\n")
-    (folder / NODE_FILE).write_text(write_node_yaml(node), encoding="utf-8", newline="\n")
-    (folder / BODY_FILE).write_text(node.body, encoding="utf-8", newline="")
-    exam = folder / EXAM_FILE
+def node_texts(node: Node) -> dict[str, str]:
+    """The node's texts by their path in its folder: those it has, each as written or as the
+    canonical writer writes it."""
+    texts = {NODE_FILE: write_node_yaml(node), BODY_FILE: node.body}
     if node.exam:
-        exam.write_text(write_exam_yaml(node), encoding="utf-8", newline="\n")
-    else:
-        exam.unlink(missing_ok=True)  # a pool removed from the node leaves no stale file
-    # The problem as it was written (M6PR.3); none leaves no stale file.
-    problem = folder / PROBLEM_FILE
+        texts[EXAM_FILE] = write_exam_yaml(node)
     if node.problem is not None:
-        problem.write_text(node.problem.text, encoding="utf-8", newline="")
-    else:
-        problem.unlink(missing_ok=True)
-    # Figures as they were written (M6FG.1); a file the node no longer has is removed.
-    figures = folder / FIGURE_FOLDER
-    texts = figure_texts(node.figures)
-    if texts:
-        figures.mkdir(exist_ok=True)
-    for name, text in texts.items():
-        (figures / name).write_text(text, encoding="utf-8", newline="")
-    if figures.is_dir():
-        for stale in figures.iterdir():
-            if stale.name not in texts:
-                stale.unlink()
+        texts[PROBLEM_FILE] = node.problem.text
+    if node.provenance is not None:
+        texts[PROVENANCE_FILE] = write_provenance(node.provenance)
+    return texts | {f"{FIGURE_FOLDER}/{figure.name}": figure.text for figure in node.figures}
+
+
+def write_node_folder(node: Node, folder: Path) -> None:
+    """Write the node's texts, and remove those it no longer has; its images are left alone.
+
+    Write only a node read whole by `read_node`: one from `parse_node` never carries its pool, and
+    writing it would delete a reviewed one (#150).
+    """
+    NodeFiles(node_texts(node)).write(folder)

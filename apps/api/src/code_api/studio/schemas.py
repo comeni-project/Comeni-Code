@@ -273,12 +273,10 @@ class RevisionOut(Schema):
 
 
 class FilesOut(Schema):
-    """A revision's files, exactly as they would land; `exam_yaml` is empty without a pool."""
+    """A revision's text files by their path in its folder, exactly as they would land."""
 
     number: int
-    node_yaml: str
-    body_md: str
-    exam_yaml: str
+    texts: dict[str, str]
 
 
 class ProblemOut(Schema):

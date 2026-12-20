@@ -6,6 +6,7 @@ from pathlib import Path
 from schema.content_helpers import node_yaml
 
 from code_schema.answers import ChoiceAnswer, FigureAnswer
+from code_schema.files import BODY_FILE, EXAM_FILE, NODE_FILE, NodeFiles
 from code_schema.node import Node, parse_node_files
 from code_schema.problems import Problem
 from code_schema.writer import write_node_folder
@@ -83,15 +84,17 @@ def placing(node: str) -> str:
 def read(
     node: str = "", body: str | None = None, exam_yaml: str | None = None, **figures: str
 ) -> tuple[Node | None, list[Problem]]:
+    texts = {NODE_FILE: node_yaml() + node, BODY_FILE: placing(node) if body is None else body}
+    if exam_yaml is not None:
+        texts[EXAM_FILE] = exam_yaml
+    for stem, text in figures.items():
+        texts[f"figures/{stem.replace('_', '-')}.yaml"] = text
     return parse_node_files(
-        node_yaml() + node,
-        placing(node) if body is None else body,
-        exam_yaml,
+        NodeFiles(texts),
         node_id="graphs",
         regions={"sequence-analysis"},
         providers=None,
         where="graphs/",
-        figures={f"{stem.replace('_', '-')}.yaml": text for stem, text in figures.items()},
     )
 
 

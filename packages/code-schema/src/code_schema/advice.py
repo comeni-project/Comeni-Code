@@ -5,7 +5,8 @@ may land without it, and it is given only where a person reads warnings: `code-s
 and Studio's verify.
 """
 
-from code_schema.node import NODE_FILE, Node
+from code_schema.files import NODE_FILE
+from code_schema.node import Node
 from code_schema.problems import Problem
 
 

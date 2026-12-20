@@ -2859,30 +2859,23 @@
         "type": "object"
       },
       "FilesOut": {
-        "description": "A revision's files, exactly as they would land; `exam_yaml` is empty without a pool.",
+        "description": "A revision's text files by their path in its folder, exactly as they would land.",
         "properties": {
-          "body_md": {
-            "title": "Body Md",
-            "type": "string"
-          },
-          "exam_yaml": {
-            "title": "Exam Yaml",
-            "type": "string"
-          },
-          "node_yaml": {
-            "title": "Node Yaml",
-            "type": "string"
-          },
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "texts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Texts",
+            "type": "object"
           }
         },
         "required": [
           "number",
-          "node_yaml",
-          "body_md",
-          "exam_yaml"
+          "texts"
         ],
         "title": "FilesOut",
         "type": "object"

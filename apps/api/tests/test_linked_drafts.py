@@ -122,8 +122,8 @@ def test_a_draft_that_does_not_read_stays_out(ada: User) -> None:
     b = new("node-b", ada)
     link(b, "needs", "node-a", by=ada)
     latest = drafts.latest(a)
-    latest.node_yaml = "title: [\n"
-    latest.save(update_fields=["node_yaml"])
+    latest.texts["node.yaml"] = "title: [\n"
+    latest.save(update_fields=["texts"])
     found = drafts.verify(b)
     assert "CS0501" in codes(found)
 
@@ -152,6 +152,6 @@ def test_a_draft_that_does_not_read_is_no_target(ada: User) -> None:
     b = new("node-b", ada)
     link(b, "needs", "node-a", by=ada)
     latest = drafts.latest(a)
-    latest.node_yaml = "title: [\n"
-    latest.save(update_fields=["node_yaml"])
+    latest.texts["node.yaml"] = "title: [\n"
+    latest.save(update_fields=["texts"])
     assert codes(drafts.verify(b)) == ["CS0501"]

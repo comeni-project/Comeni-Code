@@ -81,9 +81,10 @@ def test_two_drafts_are_one_commit_one_branch_one_pull_request(batch: Ready) -> 
         "transcriptomics/tpm/node.yaml",
         "transcriptomics/tpm/body.md",
         "transcriptomics/tpm/exam.yaml",
+        "transcriptomics/tpm/figures/two-transcripts.yaml",
     }
     tpm = Draft.objects.get(node_id="tpm", state="approved")
-    assert files["transcriptomics/tpm/node.yaml"] == drafts.latest(tpm).node_yaml
+    assert files["transcriptomics/tpm/node.yaml"] == drafts.latest(tpm).texts["node.yaml"]
     assert fake.branches == {landed.branch: "commit-1"}
     assert landed.branch.startswith("studio/landing-")
     assert list(fake.pulls) == [landed.pull_number] and fake.auto_merged == {1}

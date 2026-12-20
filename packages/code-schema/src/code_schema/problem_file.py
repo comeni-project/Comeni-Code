@@ -9,10 +9,10 @@ from dataclasses import dataclass, replace
 
 from code_problems import KITS, Case, Dataset, SelfTest, self_test
 
+from code_schema.files import PROBLEM_FILE
 from code_schema.problems import Problem
 from code_schema.yaml_lines import load_mapping
 
-PROBLEM_FILE = "problem.yaml"
 _KEYS = (
     "title",
     "rung",

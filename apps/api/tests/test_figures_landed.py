@@ -16,6 +16,7 @@ from code_api.content.snapshot import figures_from_index, node_from_index
 from code_api.studio import drafts, landing
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent
+from code_schema import NodeFiles
 from code_schema.edits import add_figure, set_figure
 
 pytestmark = pytest.mark.django_db
@@ -91,7 +92,7 @@ def test_a_landed_node_reads_back_with_its_figures_as_written() -> None:
 
 def test_a_draft_opens_from_the_index_with_its_figures(ada: User) -> None:
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
-    assert drafts.latest(draft).figures == figures_from_index("de-bruijn-graphs")
+    assert NodeFiles(drafts.latest(draft).texts).figures == figures_from_index("de-bruijn-graphs")
     node, problems = drafts.node_of(draft)
     assert [p for p in problems if p.refuses] == [] and node is not None
 
@@ -110,7 +111,7 @@ def _approved_with(ada: User, grace: User, text: str) -> Draft:
     return draft
 
 
-def test_a_changed_figure_lands_as_its_text_and_an_unchanged_one_is_not_written(
+def test_a_changed_figure_lands_as_its_text_and_an_unchanged_one_as_it_was(
     otto: User, ada: User, grace: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
@@ -123,7 +124,8 @@ def test_a_changed_figure_lands_as_its_text_and_an_unchanged_one_is_not_written(
     landing.run(landing.start([draft.public_id], by=otto), fake)
     _, files, _ = fake.commits["commit-1"]
     assert files[FIGURE] == text
-    assert "algorithms/de-bruijn-graphs/figures/salmon-steps.yaml" not in files
+    steps = "algorithms/de-bruijn-graphs/figures/salmon-steps.yaml"
+    assert files[steps] == (SALMON / steps).read_text()
 
 
 def test_the_index_follows_a_folder_with_figures(tmp_path: Path) -> None:
@@ -164,7 +166,7 @@ def test_an_added_figure_lands_as_its_file_and_the_index_serves_it(
     landing.run(landing.start([draft.public_id], by=otto), fake)
     _, files, _ = fake.commits["commit-1"]
     written = files["algorithms/de-bruijn-graphs/figures/flow.yaml"]
-    assert written == drafts.latest(draft).figures["flow.yaml"]
+    assert written == drafts.latest(draft).texts["figures/flow.yaml"]
     body_md = files["algorithms/de-bruijn-graphs/body.md"]
     assert isinstance(body_md, str) and ":::{figure} flow\nSteps.\n:::" in body_md
 

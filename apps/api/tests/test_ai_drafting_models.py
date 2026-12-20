@@ -17,7 +17,7 @@ pytestmark = pytest.mark.django_db
 
 def revision(node: str) -> Revision:
     draft = Draft.objects.create(node_id=node, folder=node)
-    return Revision.objects.create(draft=draft, number=1, node_yaml="", change="test")
+    return Revision.objects.create(draft=draft, number=1, texts={}, change="test")
 
 
 def test_a_proposal_cannot_attach_another_drafts_revision() -> None:

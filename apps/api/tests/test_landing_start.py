@@ -183,8 +183,8 @@ def test_a_needed_draft_that_does_not_read_is_left_to_the_in_place_check(otto: U
     base = approve(new_draft("base", otto), otto)
     tied = approve(new_draft("tied", otto, needs=("base",)), otto)
     latest = drafts.latest(base)
-    latest.node_yaml = "title: [\n"
-    latest.save(update_fields=["node_yaml"])
+    latest.texts["node.yaml"] = "title: [\n"
+    latest.save(update_fields=["texts"])
     with pytest.raises(landing.BatchFails) as refused:
         landing.start([tied.public_id], by=otto)
     assert "CS0501" in {p.code for p in refused.value.problems}

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from places import SALMON
 
+from code_schema import NodeFiles, parse_node_files, read_content
 from code_schema.blocks import TextBlock, TryBlock
 from code_schema.links import Link
 from code_schema.node import Level, Node, parse_node, read_node
@@ -422,53 +423,37 @@ def test_a_hand_built_node_reads_its_blocks_from_its_body() -> None:
     assert node.blocks == (TextBlock("Prose.\n\n"), TryBlock("kmer-count"))
 
 
-# M4.4 (spec M4W.3): a node is parsed from its three texts, so a folder and a draft share one path.
+# M4.4 (spec M4W.3): a node is parsed from its files, so a folder and a draft share one path.
 
 
-def _texts(folder: Path) -> tuple[str, str, str | None]:
-    exam = folder / "exam.yaml"
-    return (
-        (folder / "node.yaml").read_text(encoding="utf-8"),
-        (folder / "body.md").read_text(encoding="utf-8"),
-        exam.read_text(encoding="utf-8") if exam.is_file() else None,
-    )
-
-
-def test_parse_node_files_reads_a_node_as_its_folder_does() -> None:
-    from code_schema import parse_node_files, read_content
-
+def _tpm(**changed: tuple[str, str]) -> tuple[Node | None, list[Problem]]:
+    """TPM from its files, each `changed` one with a text replaced by another."""
     content = read_content(SALMON)
-    folder = SALMON / content.folders["tpm"]
-    node_yaml, body, exam_yaml = _texts(folder)
-    node, problems = parse_node_files(
-        node_yaml,
-        body,
-        exam_yaml,
-        node_id="tpm",
-        regions=set(content.regions),
-        providers=content.providers,
-        where=f"{content.folders['tpm']}/",
-        figures={path.name: path.read_text() for path in (folder / "figures").iterdir()},
-    )
-    assert problems == []
-    assert node == content.nodes["tpm"]
-    assert len(node.exam) == 6  # TPM's pool holds every kind since M4.8c
-
-
-def test_parse_node_files_names_each_file_in_its_problems() -> None:
-    from code_schema import parse_node_files, read_content
-
-    content = read_content(SALMON)
-    node_yaml, body, exam_yaml = _texts(SALMON / content.folders["tpm"])
-    assert exam_yaml is not None
-    node, problems = parse_node_files(
-        node_yaml.replace("level: introductory", "level: expert"),
-        body,
-        exam_yaml.replace("answer: 1000000", "answer: lots"),
+    files, unread = NodeFiles.read(SALMON / content.folders["tpm"], where="tpm/")
+    assert unread == []
+    texts = dict(files.texts)
+    for name, (old, new) in changed.items():
+        assert old in texts[f"{name}.yaml"]
+        texts[f"{name}.yaml"] = texts[f"{name}.yaml"].replace(old, new)
+    return parse_node_files(
+        NodeFiles(texts),
         node_id="tpm",
         regions=set(content.regions),
         providers=content.providers,
         where="transcriptomics/tpm/",
+    )
+
+
+def test_parse_node_files_reads_a_node_as_its_folder_does() -> None:
+    node, problems = _tpm()
+    assert problems == []
+    assert node == read_content(SALMON).nodes["tpm"]
+    assert len(node.exam) == 6  # TPM's pool holds every kind since M4.8c
+
+
+def test_parse_node_files_names_each_file_in_its_problems() -> None:
+    node, problems = _tpm(
+        node=("level: introductory", "level: expert"), exam=("answer: 1000000", "answer: lots")
     )
     assert node is None
     assert {problem.file for problem in problems} == {
@@ -477,18 +462,23 @@ def test_parse_node_files_names_each_file_in_its_problems() -> None:
     }
 
 
-def test_parse_node_files_without_an_exam_has_no_pool() -> None:
-    from code_schema import parse_node_files, read_content
+def test_a_figure_that_is_not_utf8_is_a_problem_not_a_crash(tmp_path: Path) -> None:
+    folder = make_folder(tmp_path, "salmon")
+    (folder / "figures").mkdir()
+    (folder / "figures" / "flow.yaml").write_bytes(b"\xff\xfe")
+    node, problems = read_node(folder, regions=REGIONS, root=tmp_path)
+    assert node is None
+    assert [(p.code, p.file) for p in problems] == [("CS0022", "salmon/figures/flow.yaml")]
 
+
+def test_a_folder_is_written_as_the_files_it_was_read_as(tmp_path: Path) -> None:
     content = read_content(SALMON)
-    node_yaml, body, _ = _texts(SALMON / content.folders["tpm"])
-    node, _ = parse_node_files(
-        node_yaml,
-        body,
-        None,
-        node_id="tpm",
-        regions=set(content.regions),
-        providers=content.providers,
-        where="transcriptomics/tpm/",
-    )
-    assert node is not None and node.exam == ()
+    (tmp_path / "figures").mkdir()
+    (tmp_path / "figures" / "gone.yaml").write_text("x")
+    (tmp_path / "problem.yaml").write_text("x")
+    (tmp_path / "notes.txt").write_text("not the node's")
+    files, _ = NodeFiles.read(SALMON / content.folders["tpm"], where="")
+    files.write(tmp_path)
+    again, _ = NodeFiles.read(tmp_path, where="")
+    assert again.texts == files.texts
+    assert (tmp_path / "notes.txt").is_file()

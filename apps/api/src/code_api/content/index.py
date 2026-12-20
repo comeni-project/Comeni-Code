@@ -41,7 +41,8 @@ from code_schema import (
     read_content,
 )
 from code_schema import ExamQuestion as SchemaExamQuestion
-from code_schema.images import IMAGE_FOLDER, sniff
+from code_schema.files import IMAGE_FOLDER
+from code_schema.images import sniff
 from code_schema.providers import REGISTRY as PROVIDER_REGISTRY
 from code_schema.regions import REGISTRY
 

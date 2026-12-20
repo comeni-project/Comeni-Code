@@ -16,9 +16,9 @@ from dataclasses import dataclass
 import yaml
 
 from code_figures import CHARACTERS, figure_findings, odd_character_line, two_readings
+from code_schema.files import FIGURE_FOLDER
 from code_schema.problems import Problem
 
-FIGURE_FOLDER = "figures"
 MAX_FIGURE_BYTES = 64 * 1024
 STEM = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _KEYS = ("component", "alt", "data", "source", "interact")

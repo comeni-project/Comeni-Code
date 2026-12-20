@@ -24,6 +24,7 @@ from code_schema.answers import (
 from code_schema.blocks import Block
 from code_schema.body import parse_blocks
 from code_schema.fields import one_line, one_of, shown
+from code_schema.files import EXAM_FILE
 from code_schema.levels import Level
 from code_schema.problems import Problem
 from code_schema.questions import read_head, read_rationale, repeated
@@ -34,7 +35,6 @@ from code_schema.yaml_lines import load_mapping
 if TYPE_CHECKING:
     from code_schema.node import Node
 
-EXAM_FILE = "exam.yaml"
 EXAM_FIELD = "exam"
 MAX_EXAM = 40
 MIN_EXAM = 4  # fewer is left out of self-tests (T7.1): a warning, CS0813

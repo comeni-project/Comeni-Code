@@ -5,6 +5,7 @@ Tests never read the real content repository (R1).
 
 from pathlib import Path
 
+from code_schema import Content, Node, NodeFiles, node_texts, parse_node_files
 from code_schema.content import read_content
 
 REGIONS = "regions:\n  - id: sequence-analysis\n    name: Sequence analysis\n"
@@ -100,3 +101,17 @@ def exam_question(question_id: str) -> str:
 
 # Three questions: a pool that warns (CS0813) and never refuses (spec M4E.4).
 SMALL_POOL = "exam:\n" + "".join(exam_question(f"q{n}") for n in range(3))
+
+
+def reread(node: Node, content: Content) -> Node:
+    """Write the node's files and read them back as a draft's save does; no problems allowed."""
+    again, problems = parse_node_files(
+        NodeFiles(node_texts(node)),
+        node_id=node.id,
+        regions=set(content.regions),
+        providers=content.providers,
+        where=f"{content.folders[node.id]}/",
+    )
+    assert problems == [], [str(problem) for problem in problems]
+    assert again is not None
+    return again

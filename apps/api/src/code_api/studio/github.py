@@ -70,7 +70,6 @@ class PullState:
 class GitHub(Protocol):
     def head(self) -> str: ...
     def folder(self, path: str, ref: str) -> str | None: ...
-    def exists(self, path: str, ref: str) -> bool: ...
     def commit(self, *, parent: str, files: dict[str, str | bytes | None], message: str) -> str: ...
     def branch(self, name: str, sha: str) -> None: ...
     def delete_branch(self, name: str) -> None: ...
@@ -189,15 +188,6 @@ class Client:
             if entry["name"] == name and entry["type"] == "dir":
                 return str(entry["sha"])
         return None
-
-    def exists(self, path: str, ref: str) -> bool:
-        try:
-            self._call("GET", f"/contents/{path}?ref={ref}")
-        except GitHubError as error:
-            if error.status == 404:
-                return False
-            raise
-        return True
 
     @_expected
     def commit(self, *, parent: str, files: dict[str, str | bytes | None], message: str) -> str:

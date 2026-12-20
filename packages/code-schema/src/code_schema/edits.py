@@ -27,13 +27,14 @@ from code_schema.blocks import (
 from code_schema.body import parse_blocks, write_blocks
 from code_schema.exam import ExamQuestion
 from code_schema.figure_answers import placements
-from code_schema.figures import FIGURE_FOLDER, file_name, read_figure, starter_text
+from code_schema.figures import file_name, read_figure, starter_text
+from code_schema.files import FIGURE_FOLDER, PROBLEM_FILE
 from code_schema.images import ImageRecord, free_name
 from code_schema.levels import Level
 from code_schema.links import Link
 from code_schema.math import FORMULA_CODES
 from code_schema.node import Node
-from code_schema.problem_file import PROBLEM_FILE, read_problem
+from code_schema.problem_file import read_problem
 from code_schema.problems import Problem
 from code_schema.provenance import tracked
 from code_schema.questions import TryQuestion

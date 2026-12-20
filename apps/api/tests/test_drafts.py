@@ -43,9 +43,9 @@ def test_a_draft_of_an_indexed_node_starts_as_its_files(client: Client) -> None:
     assert (body["node_id"], body["folder"], body["revision"]) == ("tpm", "transcriptomics/tpm", 1)
     assert body["base_digest"] == IndexBuild.objects.latest("created_at").digest
     files = client.get(f"/api/studio/drafts/{body['public_id']}/revisions/1").json()
-    assert files["node_yaml"] == (TPM / "node.yaml").read_text(encoding="utf-8")
-    assert files["body_md"] == (TPM / "body.md").read_text(encoding="utf-8")
-    assert files["exam_yaml"] == (TPM / "exam.yaml").read_text(encoding="utf-8")
+    assert files["texts"]["node.yaml"] == (TPM / "node.yaml").read_text(encoding="utf-8")
+    assert files["texts"]["body.md"] == (TPM / "body.md").read_text(encoding="utf-8")
+    assert files["texts"]["exam.yaml"] == (TPM / "exam.yaml").read_text(encoding="utf-8")
 
 
 def test_a_draft_reads_as_the_node(client: Client) -> None:
@@ -158,7 +158,7 @@ def test_a_save_makes_the_next_revision() -> None:
         "set the title",
         [],
     )
-    assert "title: TPM, briefly" in result.revision.node_yaml
+    assert "title: TPM, briefly" in result.revision.texts["node.yaml"]
     assert result.revision.saved_by == ada
 
 

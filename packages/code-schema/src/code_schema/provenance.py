@@ -10,12 +10,12 @@ from dataclasses import fields, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from code_schema.blocks import FigureBlock, ImageBlock, ProblemBlock, TextBlock, TryBlock
+from code_schema.files import PROVENANCE_FILE
 from code_schema.problems import Problem
 
 if TYPE_CHECKING:
     from code_schema.node import Node
 
-PROVENANCE_FILE = "provenance.json"
 _UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 
