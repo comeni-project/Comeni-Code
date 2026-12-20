@@ -6,6 +6,7 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from code_problems.kit import Params
 from code_problems.rng import Rng
@@ -34,7 +35,7 @@ class Draw:
 @dataclass(frozen=True)
 class QuestionKit:
     name: str
-    kind: str  # the kind of question it answers: number, sequence or choice
+    kind: Literal["number", "sequence", "choice"]  # the kind of question it answers
     about: str  # one line, for the builder
     slots: tuple[str, ...]
     needs: tuple[str, ...]  # the slots a stem must say, or every seed would ask the same

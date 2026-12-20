@@ -1,4 +1,5 @@
 // New node (S19): its id and fields; the API opens a draft of it and the workbench opens.
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -6,9 +7,9 @@ import { Field } from "../../account/Field";
 import { openDraft } from "../../api/drafts";
 import { draftMoved, useRegions } from "../../api/queries";
 import type { Level } from "../../api/schema";
+import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { LEVELS } from "../../levels";
 import { shownLevel } from "../../start/format";
 import { refusalOf } from "../workbench/refusal";
 
@@ -87,7 +88,7 @@ export function NewNodeForm() {
         <input
           type="number"
           min={1}
-          max={600}
+          max={LIMITS.minutes}
           value={minutes}
           onChange={(e) => setMinutes(e.target.value)}
           className={`${SELECT} w-28 px-3`}

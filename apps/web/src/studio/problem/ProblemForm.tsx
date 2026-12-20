@@ -1,7 +1,9 @@
 // problem.yaml as a form (M6.8b spec, M6PB.3; the WorkbenchProblem board). Every field is one key of
 // the file and every change one op on its YAML document, so the lines nobody touched stay as written.
+
 import { useId, useState } from "react";
 import type { ProblemKitOut } from "../../api/schema";
+import { LIMITS } from "../../api/vocabulary";
 import type { Finding } from "../../figures/validate";
 import { RUNGS } from "../../node/rungs";
 import { apply, insertAt, type Op, removeAt, setAt, type YamlDocument } from "../../yaml/document";
@@ -231,7 +233,7 @@ export function ProblemForm({
             )}
           </div>
         ))}
-        {!disabled && hints.length < 3 && (
+        {!disabled && hints.length < LIMITS.hints && (
           <button
             type="button"
             onClick={() =>

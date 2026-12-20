@@ -1,9 +1,11 @@
 // Invite someone (S14): an address and a role; the API mails a one-use link for 7 days.
+
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Field } from "../../account/Field";
-import { type Role, sendInvite } from "../../api/accounts";
+import { sendInvite } from "../../api/accounts";
 import { useTeamChange } from "../../api/queries";
+import type { Role } from "../../api/schema";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { RoleSwitch } from "./RoleSwitch";

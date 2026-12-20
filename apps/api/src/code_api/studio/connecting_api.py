@@ -7,6 +7,7 @@ from django.http import HttpRequest
 from ninja import Router, Schema, Status
 from pydantic import ConfigDict, Field
 
+from code_api.config.limits import MAX_GOALS
 from code_api.content.schemas import Message, RouteOut
 from code_api.studio import connecting
 from code_api.studio.models import RouteBundle
@@ -19,7 +20,7 @@ class ConnectIn(Schema):
     """Goals only: a learner's known nodes are never sent (decisions spec D1)."""
 
     model_config = ConfigDict(extra="forbid")
-    goals: list[str] = Field(min_length=1, max_length=3)
+    goals: list[str] = Field(min_length=1, max_length=MAX_GOALS)
 
 
 class RouteClaimOut(Schema):

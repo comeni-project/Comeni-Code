@@ -1,10 +1,8 @@
 // The accounts API (M4.3 spec, M4A.1–M4A.4): who is signed in, invites, and the team.
-import { getJson, sendJson } from "./client";
-import type { InviteOut, MeOut, PendingInviteOut, TeamMemberOut } from "./schema";
 
-/** The roles in rank order: each includes the ones before it (roles.py). */
-export const ROLES = ["author", "reviewer", "operator"] as const;
-export type Role = (typeof ROLES)[number];
+import { getJson, sendJson } from "./client";
+import type { InviteOut, MeOut, PendingInviteOut, Role, TeamMemberOut } from "./schema";
+import { ROLES } from "./vocabulary";
 
 export const ROLE_LABEL: Record<Role, string> = {
   author: "Author",
@@ -25,7 +23,6 @@ export const fetchMe = (signal?: AbortSignal) => getJson<MeOut>("/api/me", signa
 export const fetchInvite = (value: string, signal?: AbortSignal) =>
   getJson<InviteOut>(`/api/invites/${token(value)}`, signal);
 
-/** Hold the invite in the session, so the sign-up that follows takes it (M4A.2). */
 /** The signed-in account takes the invite's role (M8.1 D3). */
 export const acceptInvite = (value: string) =>
   sendJson<MeOut>("POST", `/api/invites/${token(value)}/accept`);

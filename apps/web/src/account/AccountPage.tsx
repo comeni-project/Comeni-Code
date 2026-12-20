@@ -1,13 +1,15 @@
 // L17 · Account (M8.1, the Account board): who you are, your data, and deleting the account.
 // Deleting needs the password again (allauth's reauthentication) and anonymises the account.
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Navigate } from "react-router";
 import { deleteAccount, EXPORT_URL, renameAccount } from "../api/account";
-import { ROLE_LABEL, type Role } from "../api/accounts";
+import { ROLE_LABEL } from "../api/accounts";
 import { continueWith, reauthenticate } from "../api/auth";
 import { ApiUnreachable } from "../api/client";
 import { queryKeys, useAccount, useAuthChange, useMe } from "../api/queries";
+import type { Role } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { leave } from "../layout/leave";

@@ -6,9 +6,9 @@ import { type ReactNode, useId, useState } from "react";
 import { discardDraft } from "../../api/drafts";
 import { draftMoved, useMe, useRegions } from "../../api/queries";
 import type { DraftNodeOut, DraftOut, FieldsIn, Level } from "../../api/schema";
+import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { LEVELS } from "../../levels";
 import { shownLevel } from "../../start/format";
 import { CARD, HINT, INPUT, NOTE } from "./bench";
 import { fields } from "./edits";
@@ -125,7 +125,7 @@ export function SettingsTab({
                 className={INPUT}
               />
             ),
-            "1 to 600.",
+            `1 to ${LIMITS.minutes}.`,
           )}
         </div>
       </form>

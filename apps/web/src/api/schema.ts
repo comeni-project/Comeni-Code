@@ -1,12 +1,18 @@
 // Generated from apps/api/openapi.json by `npm run api-types`. Do not edit (M0 part 7 spec, P7.2).
+export type AnswerKind = "choice" | "number" | "sequence" | "order" | "figure";
+export type CalloutKind = "misconception" | "caveat" | "convention";
 /**
  * T10.1's five. A level describes a node, never a learner.
  */
 export type Level = "first-steps" | "foundations" | "introductory" | "intermediate" | "advanced";
+export type Display = "embed" | "link";
+export type ResourceKind = "video" | "reading" | "tutorial" | "exercise";
+export type DraftState = "open" | "submitted" | "approved" | "landed" | "discarded";
 /**
  * In rank order: each role includes the ones before it.
  */
 export type Role = "author" | "reviewer" | "operator";
+export type LandingState = "pending" | "refused" | "open" | "failed" | "merged" | "closed";
 
 export interface ApiSchemas {
   AISettingsOut: AISettingsOut;
@@ -14,6 +20,7 @@ export interface ApiSchemas {
   AccountOut: AccountOut;
   AddFigureIn: AddFigureIn;
   AnswerIn: AnswerIn;
+  AnswerKind: AnswerKind;
   AnswerOut: AnswerOut;
   AppliedProposalOut: AppliedProposalOut;
   ApproveIn: ApproveIn;
@@ -32,6 +39,7 @@ export interface ApiSchemas {
   BulkIn: BulkIn;
   CallOut: CallOut;
   CalloutBlockOut: CalloutBlockOut;
+  CalloutKind: CalloutKind;
   CheckOut: CheckOut;
   ChecklistOut: ChecklistOut;
   CommonsIn: CommonsIn;
@@ -44,8 +52,10 @@ export interface ApiSchemas {
   CreditOut: CreditOut;
   DecisionIn: DecisionIn;
   DecisionOut: DecisionOut;
+  Display: Display;
   DraftNodeOut: DraftNodeOut;
   DraftOut: DraftOut;
+  DraftState: DraftState;
   DraftSummaryOut: DraftSummaryOut;
   DraftingFailure: DraftingFailure;
   EarlierOut: EarlierOut;
@@ -87,6 +97,7 @@ export interface ApiSchemas {
   LandingEntryOut: LandingEntryOut;
   LandingIn: LandingIn;
   LandingOut: LandingOut;
+  LandingState: LandingState;
   LearnerProblemOut: LearnerProblemOut;
   Level: Level;
   LinkIn: LinkIn;
@@ -137,6 +148,7 @@ export interface ApiSchemas {
   RequestRegionIn: RequestRegionIn;
   RequestsOut: RequestsOut;
   ResourceIn: ResourceIn;
+  ResourceKind: ResourceKind;
   ResourceOut: ResourceOut;
   ResourcesIn: ResourcesIn;
   ResultOut: ResultOut;
@@ -306,7 +318,7 @@ export interface DraftOut {
   public_id: string;
   requests?: RequestsOut | null;
   revision: number;
-  state: string;
+  state: DraftState;
   submitted_revision: number | null;
 }
 /**
@@ -335,7 +347,7 @@ export interface DraftNodeOut {
   figures?: StudioFigureOut[];
   goes_deeper: LinkOut[];
   images?: ImageRecordOut[];
-  level: string;
+  level: Level;
   minutes: number;
   needs: LinkOut[];
   problem?: NodeProblemOut | null;
@@ -360,7 +372,7 @@ export interface TryBlockOut {
   question: string;
 }
 export interface CalloutBlockOut {
-  callout: "misconception" | "caveat" | "convention";
+  callout: CalloutKind;
   kind: "callout";
   markdown: string;
   title: string;
@@ -420,8 +432,8 @@ export interface StudioExamQuestionOut {
   claim: string;
   exact: boolean;
   id: string;
-  kind: string;
-  level: string | null;
+  kind: AnswerKind;
+  level: Level | null;
   options: StudioOptionOut[] | null;
   rationale: string;
   state: "approved" | "draft";
@@ -536,7 +548,7 @@ export interface StudioQuestionOut {
   figure?: string | null;
   hints: string[];
   id: string;
-  kind: string;
+  kind: AnswerKind;
   options: StudioOptionOut[] | null;
   rationale: string;
   steps: string[] | null;
@@ -545,9 +557,9 @@ export interface StudioQuestionOut {
 }
 export interface StudioResourceOut {
   covers: string;
-  display: string;
-  kind: string;
-  level: string;
+  display: Display;
+  kind: ResourceKind;
+  level: Level;
   licence: string;
   part: string;
   provider: string;
@@ -910,7 +922,7 @@ export interface DraftSummaryOut {
   node_id: string;
   public_id: string;
   revision: number;
-  state: string;
+  state: DraftState;
   submitted_revision: number | null;
 }
 export interface DraftingFailure {
@@ -953,7 +965,7 @@ export interface ExamQuestionIn {
   claim?: string;
   exact?: boolean;
   id: string;
-  kind: "choice" | "number" | "sequence" | "order" | "figure";
+  kind: AnswerKind;
   level?: Level | null;
   options?: OptionIn[] | null;
   rationale: string;
@@ -1026,8 +1038,8 @@ export interface ExamQuestionOut {
   claim: string;
   exact: boolean;
   id: string;
-  kind: string;
-  level: string;
+  kind: AnswerKind;
+  level: Level;
   options: ExamOptionOut[] | null;
   rationale: string;
   stem: (
@@ -1056,7 +1068,7 @@ export interface ExploreOut {
 export interface ExploreTopicOut {
   claim: string;
   id: string;
-  level: string;
+  level: Level;
   minutes: number;
   needs: string[];
   region: RegionOut;
@@ -1147,7 +1159,7 @@ export interface TryQuestionIn {
   figure?: string | null;
   hints: string[];
   id: string;
-  kind: "choice" | "number" | "sequence" | "order" | "figure";
+  kind: AnswerKind;
   options?: OptionIn[] | null;
   rationale: string;
   steps?: string[] | null;
@@ -1203,7 +1215,7 @@ export interface LandingOut {
   reason: string;
   started_at: string;
   started_by: MemberOut | null;
-  state: string;
+  state: LandingState;
 }
 /**
  * The problem on a learner's page, with the version its datasets are made from (M6LP.2).
@@ -1262,7 +1274,7 @@ export interface NeedProposal {
  */
 export interface NeighbourOut {
   id: string;
-  level: string;
+  level: Level;
   reason: string;
   title: string;
 }
@@ -1291,7 +1303,7 @@ export interface NodeOut {
   goes_deeper: SideCardOut[];
   id: string;
   images?: ImageRecordOut[];
-  level: string;
+  level: Level;
   minutes: number;
   needed_by: SideCardOut[];
   needs: SideCardOut[];
@@ -1310,7 +1322,7 @@ export interface NodeOut {
  */
 export interface SideCardOut {
   id: string;
-  level: string;
+  level: Level;
   minutes: number;
   reason: string;
   title: string;
@@ -1330,7 +1342,7 @@ export interface QuestionOut {
   figure?: string | null;
   hints: string[];
   id: string;
-  kind: string;
+  kind: AnswerKind;
   options: OptionOut[] | null;
   rationale: string;
   steps: string[] | null;
@@ -1347,9 +1359,9 @@ export interface OptionOut {
  */
 export interface ResourceOut {
   covers: string;
-  display: string;
-  kind: string;
-  level: string;
+  display: Display;
+  kind: ResourceKind;
+  level: Level;
   licence: string;
   part: string;
   provider: ProviderOut;
@@ -1419,7 +1431,7 @@ export interface QuestionKitOut {
   example: {
     [k: string]: unknown;
   };
-  kind: string;
+  kind: AnswerKind;
   name: string;
   params_schema: {
     [k: string]: unknown;
@@ -1515,8 +1527,8 @@ export interface RequestRegionIn {
 }
 export interface ResourceIn {
   covers: string;
-  display: string;
-  kind: string;
+  display: Display;
+  kind: ResourceKind;
   level: Level;
   licence: string;
   part?: string;
@@ -1534,7 +1546,7 @@ export interface ResourcesIn {
 export interface ResultOut {
   claim: string;
   id: string;
-  level: string;
+  level: Level;
   minutes: number;
   region: RegionOut;
   title: string;
@@ -1569,7 +1581,7 @@ export interface ReviewContentOut {
 export interface ReviewFieldsOut {
   claim: string;
   goes_deeper: LinkOut[];
-  level: string;
+  level: Level;
   minutes: number;
   needs: LinkOut[];
   region: string;
@@ -1586,7 +1598,7 @@ export interface ReviewQuestionOut {
   given: unknown;
   hints: string[];
   id: string;
-  kind: string;
+  kind: AnswerKind;
   option_figures?: (string | null)[] | null;
   options: string[] | null;
   pool: "try" | "exam";
@@ -1699,8 +1711,8 @@ export interface RouteOut {
   total?: number;
 }
 export interface SpanOut {
-  highest: string;
-  lowest: string;
+  highest: Level;
+  lowest: Level;
 }
 /**
  * A stop as the Route board draws it (L4), with why it is on this route (M2P2.2).
@@ -1709,7 +1721,7 @@ export interface StopOut {
   claim: string;
   exam?: number;
   id: string;
-  level: string;
+  level: Level;
   minutes: number;
   needed_by: NeighbourOut[];
   region: RegionOut;

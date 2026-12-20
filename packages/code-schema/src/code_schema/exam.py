@@ -29,6 +29,7 @@ from code_schema.questions import (
 )
 from code_schema.records import Entry, Field
 from code_schema.variants import VARIANTS, flag_slots, read_varied
+from code_schema.vocabulary import AnswerKind
 from code_schema.yaml_lines import load_mapping
 
 if TYPE_CHECKING:
@@ -82,7 +83,7 @@ class ExamQuestion:
     rationale: str
 
     @property
-    def kind(self) -> str:
+    def kind(self) -> AnswerKind:
         return self.answer.kind
 
     @cached_property

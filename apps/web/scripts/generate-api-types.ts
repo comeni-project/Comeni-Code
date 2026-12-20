@@ -5,6 +5,7 @@ import { compile, type JSONSchema } from "json-schema-to-typescript";
 
 export const OPENAPI_JSON = fileURLToPath(new URL("../../api/openapi.json", import.meta.url));
 export const API_TYPES = fileURLToPath(new URL("../src/api/schema.ts", import.meta.url));
+export const VOCABULARY = fileURLToPath(new URL("../src/api/vocabulary.ts", import.meta.url));
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -50,7 +51,33 @@ export async function renderApiTypes(openapi: {
 
 export const readOpenApi = () => JSON.parse(readFileSync(OPENAPI_JSON, "utf8"));
 
+interface Vocabulary {
+  lists: Record<string, { type: string; words: string[] }>;
+  limits: Record<string, unknown>;
+}
+
+/** The lists and limits Python holds, as constants (code_api/vocabulary.py). */
+export function renderVocabulary(openapi: { "x-vocabulary": Vocabulary }): string {
+  const { lists, limits } = openapi["x-vocabulary"];
+  const types = [...new Set(Object.values(lists).map((list) => list.type))].filter(
+    (type) => type !== "string",
+  );
+  const constants = Object.entries(lists).map(
+    ([name, { type, words }]) =>
+      `export const ${name} = ${JSON.stringify(words)} as const satisfies readonly ${type}[];`,
+  );
+  return [
+    "// Generated from apps/api/openapi.json by `npm run api-types`. Do not edit.",
+    `import type { ${types.sort().join(", ")} } from "./schema";`,
+    "",
+    ...constants,
+    `export const LIMITS = ${JSON.stringify(limits)} as const;`,
+    "",
+  ].join("\n");
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   writeFileSync(API_TYPES, await renderApiTypes(readOpenApi()));
-  console.log("wrote src/api/schema.ts");
+  writeFileSync(VOCABULARY, renderVocabulary(readOpenApi()));
+  console.log("wrote src/api/schema.ts and vocabulary.ts");
 }

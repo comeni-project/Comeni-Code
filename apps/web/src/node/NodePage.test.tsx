@@ -159,7 +159,7 @@ describe("the Node page", () => {
     const deeperCard = {
       id: "pufferfish-index",
       title: "The pufferfish index",
-      level: "advanced",
+      level: "advanced" as const,
       minutes: 14,
       reason: "The index Salmon builds is a compacted de Bruijn graph.",
     };

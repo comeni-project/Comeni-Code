@@ -1,9 +1,10 @@
 // One resource, open (the WorkbenchResources board, M4K.3): every field ResourceIn has, a video's
 // id only for a video. Leaving a changed card sends the whole list with it in place.
+
 import { useId, useState } from "react";
 import type { Level, ResourceIn } from "../../api/schema";
+import { DISPLAYS, LEVELS, RESOURCE_KINDS } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
-import { LEVELS } from "../../levels";
 import { shownLevel } from "../../start/format";
 import { CARD, HINT, INPUT } from "./bench";
 import { resources } from "./edits";
@@ -12,9 +13,6 @@ import { RefusalNotice } from "./RefusalNotice";
 import { refusalOf } from "./refusal";
 import { useDraftEdit } from "./useDraftEdit";
 import { useLeaveWarning } from "./useLeaveWarning";
-
-export const KINDS = ["video", "reading", "tutorial", "exercise"] as const;
-const DISPLAYS = ["link", "embed"] as const;
 
 export const BLANK: ResourceIn = {
   kind: "video",
@@ -71,7 +69,12 @@ export function ResourceCard(props: {
         </span>
       </legend>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Choice label="Kind" value={r.kind} options={KINDS} onChange={(v) => put("kind", v)} />
+        <Choice
+          label="Kind"
+          value={r.kind}
+          options={RESOURCE_KINDS}
+          onChange={(v) => put("kind", v)}
+        />
         <Text
           label="Provider"
           value={r.provider}

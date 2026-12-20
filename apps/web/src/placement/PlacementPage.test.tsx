@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ExamPoolOut, ExamQuestionOut, RouteOut, StopOut } from "../api/schema";
+import type { ExamPoolOut, ExamQuestionOut, Level, RouteOut, StopOut } from "../api/schema";
 import { OPTIONS } from "../figures/answer/answers.fixture";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
@@ -11,7 +11,7 @@ import { answering, holding, renderAt, SIGNED_OUT } from "../test-kit";
 import { PlacementPage } from "./PlacementPage";
 
 // a is needed by b, b and c by the goal. c has no exam pool.
-const stop = (id: string, level: string, by: string[], exam = 0): StopOut => ({
+const stop = (id: string, level: Level, by: string[], exam = 0): StopOut => ({
   id,
   title: `Topic ${id}`,
   claim: "",

@@ -2,16 +2,16 @@
 //
 // The stages live in the URL — ?q= for the words, ?goal= for each confirmed target — so the back
 // button steps through them, a refresh keeps them, and a half-finished search is a link.
+
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useGoalSuggestions, useRoute } from "../api/queries";
 import type { ResultOut } from "../api/schema";
+import { LIMITS } from "../api/vocabulary";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
 import { EXAMPLES } from "./examples";
 import { RoutePreview } from "./RoutePreview";
-
-export const MAX_GOALS = 3;
 
 /** The Route page part 4 builds, in the vocabulary the API already speaks (M3P3.2). */
 export const routePage = (goals: readonly string[]) =>
@@ -88,7 +88,7 @@ export function StartPage() {
   }
 
   function choose(id: string) {
-    if (goals.includes(id) || goals.length >= MAX_GOALS) return;
+    if (goals.includes(id) || goals.length >= LIMITS.goals) return;
     setAdding(false);
     const next = new URLSearchParams(params);
     next.append("goal", id);
@@ -108,7 +108,7 @@ export function StartPage() {
   const results = search.data?.results ?? [];
   const offered = [
     ...results.filter((result) => goals.includes(result.id)),
-    ...(goals.length >= MAX_GOALS || (goals.length > 0 && !adding)
+    ...(goals.length >= LIMITS.goals || (goals.length > 0 && !adding)
       ? []
       : results.filter((result) => !goals.includes(result.id))),
   ];
@@ -217,7 +217,7 @@ export function StartPage() {
                       );
                     })}
                   </ul>
-                  {goals.length >= MAX_GOALS ? (
+                  {goals.length >= LIMITS.goals ? (
                     <p className="text-[13px] text-ink-3">
                       Three targets is the most a route takes.
                     </p>
@@ -227,7 +227,7 @@ export function StartPage() {
                       onClick={() => setAdding(true)}
                       className="self-start text-[13px] font-medium text-sel hover:underline"
                     >
-                      + Add another target (up to {MAX_GOALS})
+                      + Add another target (up to {LIMITS.goals})
                     </button>
                   ) : null}
                 </>

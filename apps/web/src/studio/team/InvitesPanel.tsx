@@ -1,7 +1,9 @@
 // Pending invites (S14): who, as what, until when, and Withdraw.
+
 import { useMutation } from "@tanstack/react-query";
-import { ROLE_LABEL, type Role, withdrawInvite } from "../../api/accounts";
+import { ROLE_LABEL, withdrawInvite } from "../../api/accounts";
 import { useInvites, useTeamChange } from "../../api/queries";
+import type { Role } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 

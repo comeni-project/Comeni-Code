@@ -61,7 +61,7 @@ describe("ExamSidePanel", () => {
   it("an order's preview follows its steps as they are edited (#268)", async () => {
     const order = {
       ...examQuestion("a", "draft"),
-      kind: "order",
+      kind: "order" as const,
       answer: null,
       steps: ["Cut", "Build", "Walk"],
     };

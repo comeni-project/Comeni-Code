@@ -2,9 +2,11 @@
 //
 // It walks the route's needs only to choose a question. The route a learner sees is always the
 // weaver's, asked for again once a topic is known.
+
 import type { RouteOut, StopOut } from "../api/schema";
+import { LEVELS } from "../api/vocabulary";
 import type { Answer } from "../exam/grade";
-import { LEVELS, rankOf } from "../levels";
+import { rankOf } from "../levels";
 
 /** The fewest questions that always settle a topic, best of three. */
 export const ASKS = 3;

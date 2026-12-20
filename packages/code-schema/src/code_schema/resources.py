@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import difflib
 from dataclasses import dataclass
+from typing import cast
 
 from code_schema.fields import (
     Wrong,
@@ -26,16 +27,15 @@ from code_schema.levels import Level
 from code_schema.problems import Problem
 from code_schema.providers import PLAYERS, REGISTRY, Provider, player_problem
 from code_schema.records import Field
+from code_schema.vocabulary import DISPLAYS, RESOURCE_KINDS, Display, ResourceKind
 from code_schema.yaml_lines import Lines
 
 RESOURCE_FIELD = "resources"
-KINDS = ("video", "reading", "tutorial", "exercise")
-DISPLAYS = ("embed", "link")
 
 _KEYS = ("kind", "provider", "url", "video", "part", "covers", "licence", "display", "level")
 _REQUIRED = tuple(key for key in _KEYS if key not in ("part", "video"))
 
-_kind = one_of(KINDS, noun="kind of resource")
+_kind = one_of(RESOURCE_KINDS, noun="kind of resource")
 _url = https_url()
 _covers = one_sentence(max_len=200)
 _licence = one_line(max_len=60)
@@ -46,12 +46,12 @@ _section = one_line(max_len=60)
 
 @dataclass(frozen=True)
 class Resource:
-    kind: str
+    kind: ResourceKind
     provider: str
     url: str
     covers: str
     licence: str
-    display: str
+    display: Display
     level: Level
     part: str = ""
     video: str = ""
@@ -172,7 +172,7 @@ def parse_resources(
         if "video" in written:
             if (wrong := _video_problem(video)) is not None:
                 entry.problem(wrong.code, wrong.message, key="video")
-            elif written.get("kind") in KINDS and written.get("kind") != "video":
+            elif written.get("kind") in RESOURCE_KINDS and written.get("kind") != "video":
                 entry.problem("CS0216", "only a video names a video to play", key="video")
         elif written.get("kind") == "video" and written.get("display") == "embed":
             entry.problem(
@@ -200,12 +200,12 @@ def parse_resources(
         first_seen[url] = entry.at("url")
         resources.append(
             Resource(
-                kind=kind,
+                kind=cast(ResourceKind, kind),
                 provider=str(provider),
                 url=url,
                 covers=covers,
                 licence=licence,
-                display=display,
+                display=cast(Display, display),
                 level=level,
                 part=str(part),
                 video=str(video),

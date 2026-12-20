@@ -83,7 +83,7 @@ from code_api.studio.edit_inputs import (
     _try_question as _try_question,
 )
 from code_api.studio.log import history
-from code_api.studio.models import LIVE_STATES, Draft
+from code_api.studio.models import LIVE_STATES, Draft, DraftState
 from code_api.studio.schemas import (
     ChecklistOut,
     DraftOut,
@@ -170,7 +170,7 @@ def summary_out(draft: Draft) -> DraftSummaryOut:
         public_id=draft.public_id,
         node_id=draft.node_id,
         folder=draft.folder,
-        state=draft.state,
+        state=DraftState(draft.state),
         base_digest=draft.base_digest,
         revision=number,
         submitted_revision=number if under_review else None,
@@ -269,9 +269,7 @@ def open_draft(
 
 
 @router.get("", response=list[DraftSummaryOut], summary="The drafts in one state")
-def open_drafts(
-    request: HttpRequest, state: Literal["open", "submitted", "approved", "landed"] = "open"
-) -> list[DraftSummaryOut]:
+def open_drafts(request: HttpRequest, state: DraftState = DraftState.OPEN) -> list[DraftSummaryOut]:
     """Open drafts by default; `?state=submitted` is the review queue (M4R.6)."""
     return [
         summary_out(draft) for draft in Draft.objects.filter(state=state).order_by("created_at")

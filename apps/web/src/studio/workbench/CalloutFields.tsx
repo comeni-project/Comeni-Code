@@ -1,10 +1,10 @@
 // A callout's kind, title and Markdown (M4K.3), the three kinds the body format knows.
+
 import { useId } from "react";
 import { Field } from "../../account/Field";
 import type { CalloutBlockOut } from "../../api/schema";
+import { CALLOUT_KINDS } from "../../api/vocabulary";
 import { MarkdownField } from "./MarkdownField";
-
-const KINDS = ["misconception", "caveat", "convention"] as const;
 
 export function CalloutFields({
   block,
@@ -29,7 +29,7 @@ export function CalloutFields({
             }
             className="h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px]"
           >
-            {KINDS.map((kind) => (
+            {CALLOUT_KINDS.map((kind) => (
               <option key={kind} value={kind}>
                 {kind.charAt(0).toUpperCase() + kind.slice(1)}
               </option>

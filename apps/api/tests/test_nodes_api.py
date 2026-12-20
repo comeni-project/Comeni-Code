@@ -307,7 +307,8 @@ def test_a_stored_block_kind_the_api_does_not_know_is_an_error(client: Client) -
 
 def test_a_callouts_kind_is_one_of_three_in_the_schema(client: Client) -> None:
     schemas = client.get("/api/openapi.json").json()["components"]["schemas"]
-    assert schemas["CalloutBlockOut"]["properties"]["callout"]["enum"] == [
+    assert schemas["CalloutBlockOut"]["properties"]["callout"]["$ref"].endswith("/CalloutKind")
+    assert schemas["CalloutKind"]["enum"] == [
         "misconception",
         "caveat",
         "convention",

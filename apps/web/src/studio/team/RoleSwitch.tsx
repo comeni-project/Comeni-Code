@@ -1,7 +1,10 @@
 // The Author · Reviewer · Operator switch of the S14 board: real radio inputs, drawn as a
 // segmented control.
+
 import { useId } from "react";
-import { ROLE_LABEL, ROLES, type Role } from "../../api/accounts";
+import { ROLE_LABEL } from "../../api/accounts";
+import type { Role } from "../../api/schema";
+import { ROLES } from "../../api/vocabulary";
 
 interface Props {
   label: string;

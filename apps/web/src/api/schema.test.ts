@@ -2,7 +2,13 @@
 // The committed API types are exactly what openapi.json generates (M0 part 7 spec, P7.4).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { API_TYPES, readOpenApi, renderApiTypes } from "../../scripts/generate-api-types.ts";
+import {
+  API_TYPES,
+  readOpenApi,
+  renderApiTypes,
+  renderVocabulary,
+  VOCABULARY,
+} from "../../scripts/generate-api-types.ts";
 
 describe("src/api/schema.ts", () => {
   it("matches apps/api/openapi.json", async () => {
@@ -11,6 +17,13 @@ describe("src/api/schema.ts", () => {
       "src/api/schema.ts is stale: run npm run api-types",
     ).toBe(await renderApiTypes(readOpenApi()));
   });
+});
+
+it("src/api/vocabulary.ts matches it too", () => {
+  expect(
+    readFileSync(VOCABULARY, "utf8"),
+    "src/api/vocabulary.ts is stale: run npm run api-types",
+  ).toBe(renderVocabulary(readOpenApi()));
 });
 
 describe("the generator", () => {

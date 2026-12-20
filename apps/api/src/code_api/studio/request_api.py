@@ -17,6 +17,7 @@ from pydantic import Field
 from code_api.accounts.access import studio
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
+from code_api.config.limits import MAX_GOALS
 from code_api.content.models import Node, Region
 from code_api.content.schemas import Message
 from code_api.studio import requests, titles
@@ -31,7 +32,7 @@ class RequestIn(Schema):
     title: str = Field(min_length=1, max_length=240)
     description: str = Field(min_length=1, max_length=4000)
     missing_node_id: str | None = Field(default=None, max_length=100)
-    route_goals: list[str] = Field(default_factory=list, max_length=3)
+    route_goals: list[str] = Field(default_factory=list, max_length=MAX_GOALS)
 
 
 class ReceiptOut(Schema):

@@ -2,9 +2,9 @@
 // (M4S.5). A refusal (CA0108) shows above the table; the switch keeps showing the stored role.
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { changeRole, deactivate, type Role } from "../../api/accounts";
+import { changeRole, deactivate } from "../../api/accounts";
 import { useMembers, useTeamChange } from "../../api/queries";
-import type { TeamMemberOut } from "../../api/schema";
+import type { Role, TeamMemberOut } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { RoleSwitch } from "./RoleSwitch";

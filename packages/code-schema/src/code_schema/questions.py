@@ -20,10 +20,10 @@ from code_schema.fields import one_line, one_of, one_sentence, shown, slug
 from code_schema.figures import STEM
 from code_schema.problems import Problem
 from code_schema.records import Entry, Field
+from code_schema.vocabulary import ANSWER_KINDS, AnswerKind
 from code_schema.yaml_lines import Lines
 
 TRY_FIELD = "try"
-KINDS = ("choice", "number", "sequence", "order", "figure")
 MAX_HINTS = 3
 OPTIONS = (2, 5)
 STEPS = (3, 8)
@@ -62,7 +62,7 @@ _PINNED = {
 }
 
 _id = slug(noun="question id")
-_kind = one_of(KINDS, noun="kind of question")
+_kind = one_of(ANSWER_KINDS, noun="kind of question")
 _ask = one_sentence(max_len=200)
 _hint = one_sentence(max_len=200)
 _option = one_line(max_len=120)
@@ -111,7 +111,7 @@ class Option:
 class ChoiceAnswer:
     """Answered by picking one of its options; exactly one is right."""
 
-    kind: ClassVar[str] = "choice"
+    kind: ClassVar[AnswerKind] = "choice"
     options: tuple[Option, ...]
 
 
@@ -119,7 +119,7 @@ class ChoiceAnswer:
 class NumberAnswer:
     """Answered with a value, right within its tolerance."""
 
-    kind: ClassVar[str] = "number"
+    kind: ClassVar[AnswerKind] = "number"
     value: float | int
     unit: str = ""
     tolerance: float | int | None = None
@@ -129,7 +129,7 @@ class NumberAnswer:
 class SequenceAnswer:
     """Answered by typing: case and spaces ignored unless `exact`; any accepted form is right."""
 
-    kind: ClassVar[str] = "sequence"
+    kind: ClassVar[AnswerKind] = "sequence"
     value: str
     accept: tuple[str, ...] = ()
     exact: bool = False
@@ -139,7 +139,7 @@ class SequenceAnswer:
 class OrderAnswer:
     """Answered by putting the steps in order; written in the right one (M4.8c spec, M4Q.3)."""
 
-    kind: ClassVar[str] = "order"
+    kind: ClassVar[AnswerKind] = "order"
     steps: tuple[str, ...]
 
 
@@ -149,7 +149,7 @@ class FigureAnswer:
     order, are one of `accept`, which the figure's component computes and the folder's read fills.
     In a try `figure` is the question's own; in the exam pool, the one figure its stem places."""
 
-    kind: ClassVar[str] = "figure"
+    kind: ClassVar[AnswerKind] = "figure"
     figure: str
     # Computed, never written: two answers that name the same figure are the same answer, so a
     # save that re-reads its files compares what was sent (#174), not what the read worked out.
@@ -161,7 +161,7 @@ class Varied:
     """An exam question whose values and answer a kit draws from a seed (M8.6 spec, V1). It takes
     an answer's place until `variants.draw` gives the question its ordinary one."""
 
-    kind: str  # the kind its kit answers
+    kind: AnswerKind  # the kind its kit answers
     kit: str
     params: Mapping[str, object]
 
@@ -188,7 +188,7 @@ class TryQuestion:
     figure: str | None = None  # a figure's stem, drawn above the ask (M6.4 spec, M6FG.1)
 
     @property
-    def kind(self) -> str:
+    def kind(self) -> AnswerKind:
         return self.answer.kind
 
 
@@ -476,7 +476,9 @@ def read_head(entry: Entry, *, ask: bool = True) -> tuple[str, str] | None:
     name = str(written["id"])
     entry.name = name
     kind = written.get("kind")
-    if not entry.require("kind", "CS0305", f"the question {name} has no kind ({', '.join(KINDS)})"):
+    if not entry.require(
+        "kind", "CS0305", f"the question {name} has no kind ({', '.join(ANSWER_KINDS)})"
+    ):
         return None
     if not entry.check("kind", _kind):
         return None

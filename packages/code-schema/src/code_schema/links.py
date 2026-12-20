@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from code_schema.fields import Wrong, one_sentence, shown, slug
 from code_schema.problems import Problem
 from code_schema.records import Field
+from code_schema.vocabulary import LINK_KINDS
 from code_schema.yaml_lines import Lines, load_mapping
 
-LINK_FIELDS = ("needs", "goes-deeper", "related")
 MAX_PEERS = 4
 
 _LINK_KEYS = ("node", "reason")
@@ -112,7 +112,7 @@ def locate_links(node_yaml: str, *, file: str) -> dict[tuple[str, str], int]:
     found: dict[tuple[str, str], int] = {}
     if data is None:
         return found
-    for kind in LINK_FIELDS:
+    for kind in LINK_KINDS:
         entries = data.get(kind)
         if not isinstance(entries, list):
             continue

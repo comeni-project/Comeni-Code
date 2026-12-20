@@ -1,6 +1,8 @@
 // Studio's pages, as data (M4S.4): the rail draws the ones a role can open, and the shell's gate
 // checks the same entry, so a page is added here and nowhere else.
-import { canActAs, type Role } from "../api/accounts";
+
+import { canActAs } from "../api/accounts";
+import type { Role } from "../api/schema";
 
 export interface StudioPage {
   path: string;

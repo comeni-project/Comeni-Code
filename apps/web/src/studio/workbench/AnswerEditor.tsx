@@ -2,14 +2,14 @@
 // a choice's options, a number with its unit and tolerance, a sequence with what else is accepted,
 // an order's steps in their right order. In the exam pool a wrong option names a misconception or
 // says it is plain on purpose; a try option has neither (#257).
+
 import { useId, useRef, useState } from "react";
 import { Field } from "../../account/Field";
-import type { FigureOut, OptionIn } from "../../api/schema";
+import type { AnswerKind, FigureOut, OptionIn } from "../../api/schema";
+import { LIMITS } from "../../api/vocabulary";
 import { accepted } from "../../node/grading";
 import { BOX, LABEL } from "./bench";
 import { blankOptions } from "./question";
-
-export type AnswerKind = "choice" | "number" | "sequence" | "order" | "figure";
 
 /** The node's figures as a question may use them (M6FA.7): those with a task answer a figure
  * question, those without may be options. Each pool says how a chosen figure is written. */
@@ -44,8 +44,6 @@ const KINDS: readonly [AnswerKind, string][] = [
   ["figure", "Figure"],
 ];
 const LETTERS = "ABCDE";
-const MIN_STEPS = 3;
-const MAX_STEPS = 8;
 const SMALL = "rounded-[6px] px-1.5 py-0.5 text-[12px] text-ink-2 hover:bg-bg disabled:opacity-40";
 
 /** An exam's choice starts with three options, the first right (CS0818). */
@@ -438,7 +436,7 @@ function Steps({ steps, onChange }: { steps: string[]; onChange: (steps: string[
             <button
               type="button"
               aria-label={`Remove step ${n}`}
-              disabled={steps.length <= MIN_STEPS}
+              disabled={steps.length <= LIMITS.steps.least}
               onClick={() => {
                 add.current?.focus();
                 onChange(steps.filter((_, i) => i !== at));
@@ -453,7 +451,7 @@ function Steps({ steps, onChange }: { steps: string[]; onChange: (steps: string[
       <button
         ref={add}
         type="button"
-        disabled={steps.length >= MAX_STEPS}
+        disabled={steps.length >= LIMITS.steps.most}
         onClick={() => onChange([...steps, ""])}
         className="self-start text-[13px] font-medium text-sel disabled:opacity-40"
       >

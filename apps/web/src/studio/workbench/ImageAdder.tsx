@@ -1,11 +1,13 @@
 // Adding an image (M6.3 spec, M6IM.4): from Wikimedia Commons, whose credit is read from Commons
 // and shown as it is, or by upload, whose credit the author gives. Either way the author writes the
 // alt text and the caption, and the file, its record and its block are one save.
+
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Field } from "../../account/Field";
 import { lookUpCommons } from "../../api/drafts";
 import type { CreditOut } from "../../api/schema";
+import { LICENCES } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { addImageFromCommons, addImageUpload } from "./edits";
@@ -13,9 +15,6 @@ import { MarkdownField } from "./MarkdownField";
 import { RefusalNotice } from "./RefusalNotice";
 import { refusalOf } from "./refusal";
 import { reloadDraft, useDraftEdit } from "./useDraftEdit";
-
-/** The licences an image may carry, in code-schema's written form (M6IM.2). */
-export const LICENCES = ["CC BY 4.0", "CC BY-SA 4.0", "CC0 1.0", "Public domain"] as const;
 
 /** A name the images/ folder takes, from what the file was called. */
 export function nameFor(original: string, type: string): string {

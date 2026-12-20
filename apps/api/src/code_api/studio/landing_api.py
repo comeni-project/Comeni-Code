@@ -11,7 +11,7 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.schemas import Message
 from code_api.studio import github, landing
-from code_api.studio.models import Landing
+from code_api.studio.models import Landing, LandingState
 from code_api.studio.schemas import (
     FileChangeOut,
     LandingEntryOut,
@@ -36,7 +36,7 @@ class LandingIn(Schema):
 def landing_out(made: Landing) -> LandingOut:
     return LandingOut(
         public_id=made.public_id,
-        state=made.state,
+        state=LandingState(made.state),
         started_by=None if made.started_by is None else MemberOut.of(made.started_by),
         started_at=made.started_at,
         main_head=made.main_head,
