@@ -65,11 +65,11 @@ def _checked(kit: QuestionKit, params: Mapping[str, object], name: str) -> tuple
 @dataclass(frozen=True)
 class Varied(Answer, written_as_kind=False):
     """An exam question whose values and answer a kit draws from a seed (M8.6 spec, V1). It takes
-    an answer's place until `draw` gives the question its own, of the kind it `asks`."""
+    an answer's place until `draw` gives the question its own, of the kind it `answers`."""
 
     kit: str
     params: Mapping[str, object]
-    asks: str = "choice"  # the kind its kit answers, which the file says too
+    answers: str  # the kind of question its kit makes, which the file says too
     kind: Literal["varied"] = field(default="varied", kw_only=True)
 
     @classmethod
@@ -105,6 +105,10 @@ class Varied(Answer, written_as_kind=False):
             line = at(given, "kit" if finding.path == "kit" else "params")
             entry.problem(finding.code, f"{finding.path}: {finding.message}", line=line)
         return cls(kit.name, given["params"], kit.kind) if entry.sound else None
+
+    @property
+    def asks(self) -> str:
+        return self.answers
 
     @property
     def written(self) -> dict[str, object]:

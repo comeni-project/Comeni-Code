@@ -343,7 +343,7 @@ def _with_blocks(node: Node, blocks: Sequence[Block], questions: Sequence[TryQue
 
 def _asked(question: TryQuestion) -> TryQuestion:
     """A figure question is answered by the figure it shows (M6FA.3)."""
-    if not isinstance(question.answer, FigureAnswer):
+    if not isinstance(question.answer, FigureAnswer) or question.answer.figure == question.figure:
         return question
     if question.figure is None:
         raise EditError("a figure question needs the figure it is answered by")
@@ -358,6 +358,8 @@ def _tested(question: ExamQuestion) -> ExamQuestion:
     placed = [figure for block in stem for figure in block.figures]
     if len(placed) != 1:
         raise EditError("a figure question needs the figure it is answered by")
+    if question.answer.figure == placed[0]:
+        return replace(question, stem=stem)
     return replace(question, stem=stem, answer=FigureAnswer(figure=placed[0]))
 
 

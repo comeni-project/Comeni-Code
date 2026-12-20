@@ -17,10 +17,10 @@ from ninja.files import UploadedFile
 from code_api.accounts.access import member, studio
 from code_api.accounts.api import MemberOut
 from code_api.accounts.roles import Role
+from code_api.content import live
 from code_api.content.problems import seed_of
 from code_api.content.reads import pool_out
 from code_api.content.schemas import ExamPoolOut
-from code_api.content.snapshot import node_from_index
 from code_api.errors import DomainError, Message, ProblemOut
 from code_api.studio import commons, drafts, landing, review
 from code_api.studio.ai_schemas import FigureAssociationIn
@@ -32,8 +32,6 @@ from code_api.studio.edit_inputs import (
     MoveBlockIn,
     ResourcesIn,
     UpdateBlockIn,
-    _exam_question,
-    _try_question,
 )
 from code_api.studio.log import history
 from code_api.studio.models import LIVE_STATES, Draft, DraftState
@@ -53,7 +51,7 @@ from code_api.studio.schemas import (
     review_out,
     review_question_out,
 )
-from code_schema import ImageBlock, ImageRecord, Level, Link, Resource
+from code_schema import ImageBlock, ImageRecord, Level
 from code_schema.edits import (
     add_exam_question,
     add_figure,
@@ -133,8 +131,8 @@ def summary_out(draft: Draft) -> DraftSummaryOut:
 def draft_out(draft: Draft) -> DraftOut:
     """The draft, each exam question compared with the live index's (M4Q.5)."""
     node, problems = drafts.node_of(draft)
-    live = node_from_index(draft.node_id)
-    pool = {} if live is None else {question.id: question for question in live.exam}
+    landed = live.node(draft.node_id)
+    pool = {} if landed is None else {question.id: question for question in landed.exam}
     return DraftOut(
         **summary_out(draft).dict(),
         node=None if node is None else node_out(node, pool),
@@ -291,7 +289,7 @@ def edit_fields(request: HttpRequest, public_id: UUID, body: FieldsIn) -> SavedO
 
 @router.put("/{public_id}/links/{kind}", response=_EDIT_RESPONSES, summary="Replace a link list")
 def edit_links(request: HttpRequest, public_id: UUID, kind: LinkKind, body: LinksIn) -> SavedOut:
-    links = [Link(node=link.node, reason=link.reason) for link in body.links]
+    links = body.links
     return _edit(
         request,
         public_id,
@@ -307,7 +305,7 @@ def insert(request: HttpRequest, public_id: UUID, body: InsertBlockIn) -> SavedO
         request,
         public_id,
         body.revision,
-        lambda node: insert_block(node, body.at, body.block, _try_question(body.question)),
+        lambda node: insert_block(node, body.at, body.block, body.question),
         f"inserted a {body.block.kind} block at {body.at}",
     )
 
@@ -318,7 +316,7 @@ def update(request: HttpRequest, public_id: UUID, at: int, body: UpdateBlockIn) 
         request,
         public_id,
         body.revision,
-        lambda node: update_block(node, at, body.block, _try_question(body.question)),
+        lambda node: update_block(node, at, body.block, body.question),
         f"updated block {at}",
     )
 
@@ -571,7 +569,7 @@ def image_file(request: HttpRequest, public_id: UUID, file: str) -> HttpResponse
 
 @router.put("/{public_id}/resources", response=_EDIT_RESPONSES, summary="Replace the resources")
 def edit_resources(request: HttpRequest, public_id: UUID, body: ResourcesIn) -> SavedOut:
-    resources = [Resource(**resource.dict()) for resource in body.resources]
+    resources = body.resources
     return _edit(
         request,
         public_id,
@@ -610,7 +608,7 @@ def exam_add(request: HttpRequest, public_id: UUID, body: ExamIn) -> SavedOut:
         request,
         public_id,
         body.revision,
-        lambda node: add_exam_question(node, _exam_question(body.question)),
+        lambda node: add_exam_question(node, body.question),
         f"added exam question {body.question.id}",
     )
 
@@ -623,7 +621,7 @@ def exam_update(request: HttpRequest, public_id: UUID, question_id: str, body: E
         request,
         public_id,
         body.revision,
-        lambda node: update_exam_question(node, question_id, _exam_question(body.question)),
+        lambda node: update_exam_question(node, question_id, body.question),
         f"updated exam question {question_id}",
     )
 
@@ -655,8 +653,7 @@ def exam_drawn(
     question = next((q for q in node.exam if q.id == question_id), None)
     if question is None:
         raise NoSuchExamQuestion(question_id)
-    shown = node_out(node)
-    return pool_out([draw(question, drawn)], shown.level, shown.figures, shown.images)
+    return pool_out([draw(question, drawn)], node.level, node)
 
 
 # ── Verify and the checklist (M4W.5) ─────────────────────────────────────────────────────────────

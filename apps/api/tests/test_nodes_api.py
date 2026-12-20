@@ -9,10 +9,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import reindexed
 from django.test import Client
 from places import SALMON
 from pytest_django import DjangoAssertNumQueries
 
+from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_api.content.models import Node as StoredNode
 from code_schema import Link, Node, read_content
@@ -102,6 +104,7 @@ def test_a_node_comes_with_the_three_kinds_of_link(client: Client) -> None:
         "needed_by": needed_by("salmon"),
         # Salmon cites neither; de Bruijn graphs is the node that does (M3P1.5).
         "resources": [],
+        "providers": [],
         "questions": [],
         "images": [],
         "figures": [],
@@ -170,13 +173,12 @@ def test_refused_builds_are_no_index(client: Client, tmp_path: Path) -> None:
     assert get(client, "salmon").status_code == 503
 
 
-def test_a_node_costs_seven_queries(
+def test_a_node_costs_one_query(
     client: Client, django_assert_num_queries: DjangoAssertNumQueries
 ) -> None:
-    # The sixth reads the image records, never their bytes (M6.3 spec, M6IM.3); the seventh the
-    # figures, never their files' text (M6FG.5).
     rebuild_index(SALMON)
-    with django_assert_num_queries(7):
+    live.current()  # read once per build; a request then asks only its id
+    with django_assert_num_queries(1):
         assert get(client, "salmon").status_code == 200
 
 
@@ -193,10 +195,11 @@ def test_a_node_returns_its_resources_in_the_authors_order(client: Client) -> No
     body = get(client, "de-bruijn-graphs").json()
     assert [resource["display"] for resource in body["resources"]] == ["link", "link", "link"]
     first = body["resources"][0]
-    assert first["provider"] == {"id": "khan-academy", "name": "Khan Academy"}
+    assert first["provider"] == "khan-academy"
+    assert {"id": "khan-academy", "name": "Khan Academy"} in body["providers"]
     assert first["kind"] == "video"
     assert first["part"] == ""
-    assert first["video"] is None  # Khan Academy is linked, never embedded (issue 76)
+    assert first["video"] == ""  # Khan Academy is linked, never embedded (issue 76)
     assert first["licence"] == "Khan Academy terms"
     assert first["level"] == "foundations"
     assert first["covers"] == CONTENT.nodes["de-bruijn-graphs"].resources[0].covers
@@ -208,7 +211,7 @@ def test_an_embedded_resource_names_the_video_it_plays(client: Client, tmp_path:
     with_an_embedded_video(root)
     rebuild_index(root)
     first = get(client, "de-bruijn-graphs").json()["resources"][0]
-    assert (first["provider"]["id"], first["display"]) == ("open-video", "embed")
+    assert (first["provider"], first["display"]) == ("open-video", "embed")
     assert first["video"] == "youtube:Jnk_4Maf5Fk"
 
 
@@ -216,10 +219,7 @@ def test_a_number_question_comes_with_its_hints_and_rationale(client: Client) ->
     rebuild_index(SALMON)
     question = get(client, "de-bruijn-graphs").json()["questions"][0]
     assert question["id"] == "kmers-per-read"
-    assert question["kind"] == "number"
-    assert question["answer"] == 5
-    assert question["options"] is None
-    assert question["unit"] is None and question["tolerance"] is None
+    assert question["answer"] == {"kind": "number", "value": 5, "unit": "", "tolerance": None}
     assert len(question["hints"]) == 2
     assert question["rationale"].startswith("A sequence of length L")
 
@@ -227,12 +227,11 @@ def test_a_number_question_comes_with_its_hints_and_rationale(client: Client) ->
 def test_a_choice_question_comes_with_its_options(client: Client) -> None:
     rebuild_index(SALMON)
     question = get(client, "de-bruijn-graphs").json()["questions"][1]
-    assert question["kind"] == "choice"
-    assert question["answer"] is None
-    assert question["options"] == [
-        {"text": "ACGTTG", "right": True, "figure": None},
-        {"text": "TTGCA", "right": False, "figure": None},
-        {"text": "ACGTTGCA", "right": False, "figure": None},
+    assert question["answer"]["kind"] == "choice"
+    assert [(o["text"], o["right"]) for o in question["answer"]["options"]] == [
+        ("ACGTTG", True),
+        ("TTGCA", False),
+        ("ACGTTGCA", False),
     ]
 
 
@@ -241,15 +240,14 @@ def test_a_sequence_and_an_order_question_come_with_their_answers(client: Client
     rebuild_index(SALMON)
     questions = {q["id"]: q for q in get(client, "de-bruijn-graphs").json()["questions"]}
     spelled, ordered = questions["spell-the-path"], questions["assembly-order"]
-    assert (spelled["kind"], spelled["answer"], spelled["accept"], spelled["exact"]) == (
-        "sequence",
-        "ACGTTG",
-        [],
-        False,
-    )
-    assert spelled["steps"] is None and spelled["options"] is None
-    assert ordered["kind"] == "order" and ordered["answer"] is None
-    assert ordered["steps"][0] == "Cut the reads into k-mers"
+    assert spelled["answer"] == {
+        "kind": "sequence",
+        "value": "ACGTTG",
+        "accept": [],
+        "exact": False,
+    }
+    assert ordered["answer"]["kind"] == "order"
+    assert ordered["answer"]["steps"][0] == "Cut the reads into k-mers"
 
 
 def test_a_node_sends_a_sequence_block(client: Client) -> None:
@@ -300,7 +298,8 @@ def test_a_placed_question_is_a_try_block(client: Client) -> None:
 
 def test_a_stored_block_kind_the_api_does_not_know_is_an_error(client: Client) -> None:
     rebuild_index(SALMON)
-    StoredNode.objects.filter(id="tpm").update(blocks=[{"kind": "claim", "markdown": "x"}])
+    document = StoredNode.objects.get(id="tpm").document
+    reindexed.stored("tpm", document.replace('"kind":"callout"', '"kind":"claim"', 1))
     with pytest.raises(ValueError, match="claim"):
         get(client, "tpm")
 

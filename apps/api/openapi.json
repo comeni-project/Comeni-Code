@@ -812,6 +812,29 @@
         "title": "ChecklistOut",
         "type": "object"
       },
+      "ChoiceAnswer": {
+        "description": "Answered by picking one of its options; exactly one is right.",
+        "properties": {
+          "kind": {
+            "const": "choice",
+            "default": "choice",
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "ChoiceAnswer",
+        "type": "object"
+      },
       "CommonsIn": {
         "properties": {
           "alt": {
@@ -1417,23 +1440,17 @@
       },
       "DraftNodeOut": {
         "properties": {
+          "approved": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Approved",
+            "type": "array"
+          },
           "blocks": {
             "items": {
-              "discriminator": {
-                "mapping": {
-                  "callout": "#/components/schemas/CalloutBlock",
-                  "example": "#/components/schemas/ExampleBlock",
-                  "figure": "#/components/schemas/FigureBlock",
-                  "image": "#/components/schemas/ImageBlock",
-                  "math": "#/components/schemas/MathBlock",
-                  "problem": "#/components/schemas/ProblemBlock",
-                  "sequence": "#/components/schemas/SequenceBlock",
-                  "text": "#/components/schemas/TextBlock",
-                  "try": "#/components/schemas/TryBlock"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
+              "anyOf": [
                 {
                   "$ref": "#/components/schemas/TextBlock"
                 },
@@ -1472,7 +1489,7 @@
           },
           "exam": {
             "items": {
-              "$ref": "#/components/schemas/StudioExamQuestionOut"
+              "$ref": "#/components/schemas/ExamQuestion"
             },
             "title": "Exam",
             "type": "array"
@@ -1487,7 +1504,7 @@
           },
           "goes_deeper": {
             "items": {
-              "$ref": "#/components/schemas/LinkOut"
+              "$ref": "#/components/schemas/Link"
             },
             "title": "Goes Deeper",
             "type": "array"
@@ -1495,7 +1512,7 @@
           "images": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/ImageRecordOut"
+              "$ref": "#/components/schemas/ImageRecord"
             },
             "title": "Images",
             "type": "array"
@@ -1509,7 +1526,7 @@
           },
           "needs": {
             "items": {
-              "$ref": "#/components/schemas/LinkOut"
+              "$ref": "#/components/schemas/Link"
             },
             "title": "Needs",
             "type": "array"
@@ -1538,7 +1555,7 @@
           },
           "questions": {
             "items": {
-              "$ref": "#/components/schemas/StudioQuestionOut"
+              "$ref": "#/components/schemas/TryQuestion"
             },
             "title": "Questions",
             "type": "array"
@@ -1549,14 +1566,14 @@
           },
           "related": {
             "items": {
-              "$ref": "#/components/schemas/LinkOut"
+              "$ref": "#/components/schemas/Link"
             },
             "title": "Related",
             "type": "array"
           },
           "resources": {
             "items": {
-              "$ref": "#/components/schemas/StudioResourceOut"
+              "$ref": "#/components/schemas/Resource"
             },
             "title": "Resources",
             "type": "array"
@@ -2052,7 +2069,7 @@
       "ExamIn": {
         "properties": {
           "question": {
-            "$ref": "#/components/schemas/ExamQuestionIn"
+            "$ref": "#/components/schemas/ExamQuestion"
           },
           "revision": {
             "title": "Revision",
@@ -2066,49 +2083,8 @@
         "title": "ExamIn",
         "type": "object"
       },
-      "ExamOptionOut": {
-        "properties": {
-          "figure": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Figure"
-          },
-          "misconception": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Misconception"
-          },
-          "right": {
-            "title": "Right",
-            "type": "boolean"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "right",
-          "misconception"
-        ],
-        "title": "ExamOptionOut",
-        "type": "object"
-      },
       "ExamPoolOut": {
-        "description": "A node's exam pool, with the figures and images its stems and options place.",
+        "description": "A node's exam pool, its answers included: exam answers are not a secret in v1, so the\nbrowser grades (M4E.6, M8.3 P5). With the figures and images its stems and options place.",
         "properties": {
           "figures": {
             "items": {
@@ -2119,14 +2095,17 @@
           },
           "images": {
             "items": {
-              "$ref": "#/components/schemas/ImageRecordOut"
+              "$ref": "#/components/schemas/ImageRecord"
             },
             "title": "Images",
             "type": "array"
           },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
           "questions": {
             "items": {
-              "$ref": "#/components/schemas/ExamQuestionOut"
+              "$ref": "#/components/schemas/ExamQuestion"
             },
             "title": "Questions",
             "type": "array"
@@ -2134,35 +2113,35 @@
         },
         "required": [
           "questions",
+          "level",
           "figures",
           "images"
         ],
         "title": "ExamPoolOut",
         "type": "object"
       },
-      "ExamQuestionIn": {
+      "ExamQuestion": {
+        "description": "A question asked in a self-test (T7.1). `level` is None when it is the node's own.",
         "properties": {
-          "accept": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Accept",
-            "type": "array"
-          },
           "answer": {
             "anyOf": [
               {
-                "type": "number"
+                "$ref": "#/components/schemas/ChoiceAnswer"
               },
               {
-                "type": "integer"
+                "$ref": "#/components/schemas/NumberAnswer"
               },
               {
-                "type": "string"
+                "$ref": "#/components/schemas/SequenceAnswer"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/OrderAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/FigureAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/Varied"
               }
             ],
             "title": "Answer"
@@ -2172,17 +2151,9 @@
             "title": "Claim",
             "type": "string"
           },
-          "exact": {
-            "default": false,
-            "title": "Exact",
-            "type": "boolean"
-          },
           "id": {
             "title": "Id",
             "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AnswerKind"
           },
           "level": {
             "anyOf": [
@@ -2194,41 +2165,13 @@
               }
             ]
           },
-          "options": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/OptionIn"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Options"
-          },
           "rationale": {
             "title": "Rationale",
             "type": "string"
           },
           "stem": {
             "items": {
-              "discriminator": {
-                "mapping": {
-                  "callout": "#/components/schemas/CalloutBlock",
-                  "example": "#/components/schemas/ExampleBlock",
-                  "figure": "#/components/schemas/FigureBlock",
-                  "image": "#/components/schemas/ImageBlock",
-                  "math": "#/components/schemas/MathBlock",
-                  "problem": "#/components/schemas/ProblemBlock",
-                  "sequence": "#/components/schemas/SequenceBlock",
-                  "text": "#/components/schemas/TextBlock",
-                  "try": "#/components/schemas/TryBlock"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
+              "anyOf": [
                 {
                   "$ref": "#/components/schemas/TextBlock"
                 },
@@ -2261,231 +2204,19 @@
             "title": "Stem",
             "type": "array"
           },
-          "steps": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps"
-          },
           "title": {
             "title": "Title",
             "type": "string"
-          },
-          "tolerance": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tolerance"
-          },
-          "unit": {
-            "default": "",
-            "title": "Unit",
-            "type": "string"
-          },
-          "variants": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VariantsIn"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "title",
-          "stem",
-          "rationale"
-        ],
-        "title": "ExamQuestionIn",
-        "type": "object"
-      },
-      "ExamQuestionOut": {
-        "description": "A question of a node's exam pool, its answer included: exam answers are not a secret in v1,\nso the browser grades (M4E.6, M8.3 P5). Its answer fields are a try question's.",
-        "properties": {
-          "accept": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Accept",
-            "type": "array"
-          },
-          "answer": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer"
-          },
-          "claim": {
-            "title": "Claim",
-            "type": "string"
-          },
-          "exact": {
-            "title": "Exact",
-            "type": "boolean"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AnswerKind"
-          },
-          "level": {
-            "$ref": "#/components/schemas/Level"
-          },
-          "options": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/ExamOptionOut"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Options"
-          },
-          "rationale": {
-            "title": "Rationale",
-            "type": "string"
-          },
-          "stem": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "callout": "#/components/schemas/CalloutBlock",
-                  "example": "#/components/schemas/ExampleBlock",
-                  "figure": "#/components/schemas/FigureBlock",
-                  "image": "#/components/schemas/ImageBlock",
-                  "math": "#/components/schemas/MathBlock",
-                  "problem": "#/components/schemas/ProblemBlock",
-                  "sequence": "#/components/schemas/SequenceBlock",
-                  "text": "#/components/schemas/TextBlock",
-                  "try": "#/components/schemas/TryBlock"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/TextBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/TryBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/CalloutBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/SequenceBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/MathBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ExampleBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ImageBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/FigureBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ProblemBlock"
-                }
-              ]
-            },
-            "title": "Stem",
-            "type": "array"
-          },
-          "steps": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "tolerance": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tolerance"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
           }
         },
         "required": [
           "id",
-          "kind",
           "title",
-          "claim",
           "stem",
-          "options",
           "answer",
-          "unit",
-          "tolerance",
-          "accept",
-          "exact",
-          "steps",
-          "level",
           "rationale"
         ],
-        "title": "ExamQuestionOut",
+        "title": "ExamQuestion",
         "type": "object"
       },
       "ExampleBlock": {
@@ -2563,7 +2294,7 @@
             "type": "array"
           },
           "region": {
-            "$ref": "#/components/schemas/RegionOut"
+            "$ref": "#/components/schemas/Region"
           },
           "title": {
             "title": "Title",
@@ -2647,6 +2378,37 @@
           "revision"
         ],
         "title": "FieldsIn",
+        "type": "object"
+      },
+      "FigureAnswer": {
+        "description": "Answered by working its figure (M6.6b spec, M6FA.3): right when the k-mers picked, in\norder, are one of `accept`, which the figure's component computes and the folder's read fills.\nIn a try `figure` is the question's own; in the exam pool, the one figure its stem places.",
+        "properties": {
+          "accept": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Accept",
+            "type": "array"
+          },
+          "figure": {
+            "title": "Figure",
+            "type": "string"
+          },
+          "kind": {
+            "const": "figure",
+            "default": "figure",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "figure"
+        ],
+        "title": "FigureAnswer",
         "type": "object"
       },
       "FigureAssociationIn": {
@@ -2736,7 +2498,7 @@
           "source": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FigureSourceOut"
+                "$ref": "#/components/schemas/FigureSource"
               },
               {
                 "type": "null"
@@ -2759,8 +2521,8 @@
         "title": "FigureOut",
         "type": "object"
       },
-      "FigureSourceOut": {
-        "description": "Where a figure's data came from, when it came from elsewhere (M6FG.1).",
+      "FigureSource": {
+        "description": "Where a figure's data came from, when it came from elsewhere; drawn as *Data: <title>*.",
         "properties": {
           "title": {
             "title": "Title",
@@ -2779,10 +2541,9 @@
           }
         },
         "required": [
-          "title",
-          "url"
+          "title"
         ],
-        "title": "FigureSourceOut",
+        "title": "FigureSource",
         "type": "object"
       },
       "FigureTextIn": {
@@ -2938,6 +2699,46 @@
         "title": "ImageBlock",
         "type": "object"
       },
+      "ImageRecord": {
+        "properties": {
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "file",
+          "alt",
+          "author",
+          "source",
+          "licence"
+        ],
+        "title": "ImageRecord",
+        "type": "object"
+      },
       "ImageRecordIn": {
         "properties": {
           "alt": {
@@ -2975,47 +2776,6 @@
           "licence"
         ],
         "title": "ImageRecordIn",
-        "type": "object"
-      },
-      "ImageRecordOut": {
-        "description": "An image's credit, as node.yaml records it (M6IM.1).",
-        "properties": {
-          "alt": {
-            "title": "Alt",
-            "type": "string"
-          },
-          "author": {
-            "title": "Author",
-            "type": "string"
-          },
-          "file": {
-            "title": "File",
-            "type": "string"
-          },
-          "licence": {
-            "title": "Licence",
-            "type": "string"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source"
-          }
-        },
-        "required": [
-          "file",
-          "alt",
-          "author",
-          "source",
-          "licence"
-        ],
-        "title": "ImageRecordOut",
         "type": "object"
       },
       "IndexOut": {
@@ -3098,21 +2858,7 @@
             "type": "integer"
           },
           "block": {
-            "discriminator": {
-              "mapping": {
-                "callout": "#/components/schemas/CalloutBlock",
-                "example": "#/components/schemas/ExampleBlock",
-                "figure": "#/components/schemas/FigureBlock",
-                "image": "#/components/schemas/ImageBlock",
-                "math": "#/components/schemas/MathBlock",
-                "problem": "#/components/schemas/ProblemBlock",
-                "sequence": "#/components/schemas/SequenceBlock",
-                "text": "#/components/schemas/TextBlock",
-                "try": "#/components/schemas/TryBlock"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/TextBlock"
               },
@@ -3146,7 +2892,7 @@
           "question": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TryQuestionIn"
+                "$ref": "#/components/schemas/TryQuestion"
               },
               {
                 "type": "null"
@@ -3528,7 +3274,7 @@
         "title": "Level",
         "type": "string"
       },
-      "LinkIn": {
+      "Link": {
         "properties": {
           "node": {
             "title": "Node",
@@ -3543,7 +3289,7 @@
           "node",
           "reason"
         ],
-        "title": "LinkIn",
+        "title": "Link",
         "type": "object"
       },
       "LinkKind": {
@@ -3553,24 +3299,6 @@
           "related"
         ],
         "type": "string"
-      },
-      "LinkOut": {
-        "properties": {
-          "node": {
-            "title": "Node",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "node",
-          "reason"
-        ],
-        "title": "LinkOut",
-        "type": "object"
       },
       "LinkTargetOut": {
         "description": "A node a link may name: a landed node, or a live draft of a new one (M6.1 spec, M6LD.4).",
@@ -3600,7 +3328,7 @@
         "properties": {
           "links": {
             "items": {
-              "$ref": "#/components/schemas/LinkIn"
+              "$ref": "#/components/schemas/Link"
             },
             "title": "Links",
             "type": "array"
@@ -3888,21 +3616,7 @@
         "properties": {
           "blocks": {
             "items": {
-              "discriminator": {
-                "mapping": {
-                  "callout": "#/components/schemas/CalloutBlock",
-                  "example": "#/components/schemas/ExampleBlock",
-                  "figure": "#/components/schemas/FigureBlock",
-                  "image": "#/components/schemas/ImageBlock",
-                  "math": "#/components/schemas/MathBlock",
-                  "problem": "#/components/schemas/ProblemBlock",
-                  "sequence": "#/components/schemas/SequenceBlock",
-                  "text": "#/components/schemas/TextBlock",
-                  "try": "#/components/schemas/TryBlock"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
+              "anyOf": [
                 {
                   "$ref": "#/components/schemas/TextBlock"
                 },
@@ -3965,7 +3679,7 @@
           "images": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/ImageRecordOut"
+              "$ref": "#/components/schemas/ImageRecord"
             },
             "title": "Images",
             "type": "array"
@@ -4013,15 +3727,22 @@
             ],
             "title": "Provenance"
           },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderOut"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
           "questions": {
             "items": {
-              "$ref": "#/components/schemas/QuestionOut"
+              "$ref": "#/components/schemas/TryQuestion"
             },
             "title": "Questions",
             "type": "array"
           },
           "region": {
-            "$ref": "#/components/schemas/RegionOut"
+            "$ref": "#/components/schemas/Region"
           },
           "related": {
             "items": {
@@ -4032,7 +3753,7 @@
           },
           "resources": {
             "items": {
-              "$ref": "#/components/schemas/ResourceOut"
+              "$ref": "#/components/schemas/Resource"
             },
             "title": "Resources",
             "type": "array"
@@ -4056,6 +3777,7 @@
           "related",
           "needed_by",
           "resources",
+          "providers",
           "questions"
         ],
         "title": "NodeOut",
@@ -4149,6 +3871,52 @@
         "title": "NodeProblemOut",
         "type": "object"
       },
+      "NumberAnswer": {
+        "description": "Answered with a value, right within its tolerance; none means exactly.",
+        "properties": {
+          "kind": {
+            "const": "number",
+            "default": "number",
+            "title": "Kind",
+            "type": "string"
+          },
+          "tolerance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerance"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "NumberAnswer",
+        "type": "object"
+      },
       "OpenIn": {
         "description": "An indexed node's id; or a new node's id with its first fields.",
         "properties": {
@@ -4173,8 +3941,7 @@
         "title": "OpenIn",
         "type": "object"
       },
-      "OptionIn": {
-        "description": "An option's text, or a figure's stem (M6FA.3): one or the other.",
+      "Option": {
         "properties": {
           "figure": {
             "anyOf": [
@@ -4203,41 +3970,37 @@
             "type": "boolean"
           },
           "text": {
-            "default": "",
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "title": "OptionIn",
-        "type": "object"
-      },
-      "OptionOut": {
-        "properties": {
-          "figure": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Figure"
-          },
-          "right": {
-            "title": "Right",
-            "type": "boolean"
-          },
-          "text": {
             "title": "Text",
             "type": "string"
           }
         },
         "required": [
-          "text",
-          "right"
+          "text"
         ],
-        "title": "OptionOut",
+        "title": "Option",
+        "type": "object"
+      },
+      "OrderAnswer": {
+        "description": "Answered by putting the steps in order; written in the right one (M4.8c spec, M4Q.3).",
+        "properties": {
+          "kind": {
+            "const": "order",
+            "default": "order",
+            "title": "Kind",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "OrderAnswer",
         "type": "object"
       },
       "PageOut": {
@@ -4665,6 +4428,7 @@
         "type": "object"
       },
       "ProviderOut": {
+        "description": "The name a page shows for a resource's provider.",
         "properties": {
           "id": {
             "title": "Id",
@@ -4760,135 +4524,6 @@
           "example"
         ],
         "title": "QuestionKitOut",
-        "type": "object"
-      },
-      "QuestionOut": {
-        "description": "A try question, its answer included: it is formative, and the page checks it (M3P1.4).\n\n`options` for a choice; `answer`, a number with its unit and tolerance or a sequence's text\nwith what else it accepts; `steps` for an order, in the right order — the page shuffles them\n(M4.8c spec, M4Q.5). An exam question is an `ExamQuestionOut`.",
-        "properties": {
-          "accept": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Accept",
-            "type": "array"
-          },
-          "answer": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer"
-          },
-          "ask": {
-            "title": "Ask",
-            "type": "string"
-          },
-          "exact": {
-            "title": "Exact",
-            "type": "boolean"
-          },
-          "figure": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Figure"
-          },
-          "hints": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Hints",
-            "type": "array"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AnswerKind"
-          },
-          "options": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/OptionOut"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Options"
-          },
-          "rationale": {
-            "title": "Rationale",
-            "type": "string"
-          },
-          "steps": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps"
-          },
-          "tolerance": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tolerance"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "ask",
-          "options",
-          "answer",
-          "unit",
-          "tolerance",
-          "accept",
-          "exact",
-          "steps",
-          "hints",
-          "rationale"
-        ],
-        "title": "QuestionOut",
         "type": "object"
       },
       "QueueKeyOut": {
@@ -5118,6 +4753,24 @@
         "title": "ReceiptOut",
         "type": "object"
       },
+      "Region": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Region",
+        "type": "object"
+      },
       "RegionChoiceOut": {
         "properties": {
           "id": {
@@ -5134,24 +4787,6 @@
           "name"
         ],
         "title": "RegionChoiceOut",
-        "type": "object"
-      },
-      "RegionOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "RegionOut",
         "type": "object"
       },
       "RegionTargetIn": {
@@ -5366,7 +5001,7 @@
         "title": "RequestsOut",
         "type": "object"
       },
-      "ResourceIn": {
+      "Resource": {
         "properties": {
           "covers": {
             "title": "Covers",
@@ -5413,7 +5048,7 @@
           "display",
           "level"
         ],
-        "title": "ResourceIn",
+        "title": "Resource",
         "type": "object"
       },
       "ResourceKind": {
@@ -5425,68 +5060,11 @@
         ],
         "type": "string"
       },
-      "ResourceOut": {
-        "description": "One entry of the Learn it section (M3P1.2). Our sentence and a link, never their text.",
-        "properties": {
-          "covers": {
-            "title": "Covers",
-            "type": "string"
-          },
-          "display": {
-            "$ref": "#/components/schemas/Display"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ResourceKind"
-          },
-          "level": {
-            "$ref": "#/components/schemas/Level"
-          },
-          "licence": {
-            "title": "Licence",
-            "type": "string"
-          },
-          "part": {
-            "title": "Part",
-            "type": "string"
-          },
-          "provider": {
-            "$ref": "#/components/schemas/ProviderOut"
-          },
-          "url": {
-            "title": "Url",
-            "type": "string"
-          },
-          "video": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Video"
-          }
-        },
-        "required": [
-          "kind",
-          "provider",
-          "url",
-          "video",
-          "part",
-          "covers",
-          "licence",
-          "display",
-          "level"
-        ],
-        "title": "ResourceOut",
-        "type": "object"
-      },
       "ResourcesIn": {
         "properties": {
           "resources": {
             "items": {
-              "$ref": "#/components/schemas/ResourceIn"
+              "$ref": "#/components/schemas/Resource"
             },
             "title": "Resources",
             "type": "array"
@@ -5522,7 +5100,7 @@
             "type": "integer"
           },
           "region": {
-            "$ref": "#/components/schemas/RegionOut"
+            "$ref": "#/components/schemas/Region"
           },
           "title": {
             "title": "Title",
@@ -5546,49 +5124,31 @@
           "block": {
             "anyOf": [
               {
-                "discriminator": {
-                  "mapping": {
-                    "callout": "#/components/schemas/CalloutBlock",
-                    "example": "#/components/schemas/ExampleBlock",
-                    "figure": "#/components/schemas/FigureBlock",
-                    "image": "#/components/schemas/ImageBlock",
-                    "math": "#/components/schemas/MathBlock",
-                    "problem": "#/components/schemas/ProblemBlock",
-                    "sequence": "#/components/schemas/SequenceBlock",
-                    "text": "#/components/schemas/TextBlock",
-                    "try": "#/components/schemas/TryBlock"
-                  },
-                  "propertyName": "kind"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/TextBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TryBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/CalloutBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/SequenceBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/MathBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ExampleBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImageBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/FigureBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ProblemBlock"
-                  }
-                ]
+                "$ref": "#/components/schemas/TextBlock"
+              },
+              {
+                "$ref": "#/components/schemas/TryBlock"
+              },
+              {
+                "$ref": "#/components/schemas/CalloutBlock"
+              },
+              {
+                "$ref": "#/components/schemas/SequenceBlock"
+              },
+              {
+                "$ref": "#/components/schemas/MathBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ExampleBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ImageBlock"
+              },
+              {
+                "$ref": "#/components/schemas/FigureBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemBlock"
               },
               {
                 "type": "null"
@@ -5617,7 +5177,7 @@
           "image": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ImageRecordOut"
+                "$ref": "#/components/schemas/ImageRecord"
               },
               {
                 "type": "null"
@@ -5647,7 +5207,7 @@
           "resource": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StudioResourceOut"
+                "$ref": "#/components/schemas/Resource"
               },
               {
                 "type": "null"
@@ -5673,7 +5233,7 @@
           },
           "goes_deeper": {
             "items": {
-              "$ref": "#/components/schemas/LinkOut"
+              "$ref": "#/components/schemas/Link"
             },
             "title": "Goes Deeper",
             "type": "array"
@@ -5687,7 +5247,7 @@
           },
           "needs": {
             "items": {
-              "$ref": "#/components/schemas/LinkOut"
+              "$ref": "#/components/schemas/Link"
             },
             "title": "Needs",
             "type": "array"
@@ -5698,7 +5258,7 @@
           },
           "related": {
             "items": {
-              "$ref": "#/components/schemas/LinkOut"
+              "$ref": "#/components/schemas/Link"
             },
             "title": "Related",
             "type": "array"
@@ -5737,49 +5297,31 @@
           "block": {
             "anyOf": [
               {
-                "discriminator": {
-                  "mapping": {
-                    "callout": "#/components/schemas/CalloutBlock",
-                    "example": "#/components/schemas/ExampleBlock",
-                    "figure": "#/components/schemas/FigureBlock",
-                    "image": "#/components/schemas/ImageBlock",
-                    "math": "#/components/schemas/MathBlock",
-                    "problem": "#/components/schemas/ProblemBlock",
-                    "sequence": "#/components/schemas/SequenceBlock",
-                    "text": "#/components/schemas/TextBlock",
-                    "try": "#/components/schemas/TryBlock"
-                  },
-                  "propertyName": "kind"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/TextBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TryBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/CalloutBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/SequenceBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/MathBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ExampleBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ImageBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/FigureBlock"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ProblemBlock"
-                  }
-                ]
+                "$ref": "#/components/schemas/TextBlock"
+              },
+              {
+                "$ref": "#/components/schemas/TryBlock"
+              },
+              {
+                "$ref": "#/components/schemas/CalloutBlock"
+              },
+              {
+                "$ref": "#/components/schemas/SequenceBlock"
+              },
+              {
+                "$ref": "#/components/schemas/MathBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ExampleBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ImageBlock"
+              },
+              {
+                "$ref": "#/components/schemas/FigureBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemBlock"
               },
               {
                 "type": "null"
@@ -5812,7 +5354,7 @@
           "image": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ImageRecordOut"
+                "$ref": "#/components/schemas/ImageRecord"
               },
               {
                 "type": "null"
@@ -5854,7 +5396,7 @@
           "resource": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StudioResourceOut"
+                "$ref": "#/components/schemas/Resource"
               },
               {
                 "type": "null"
@@ -6086,21 +5628,7 @@
           },
           "stem": {
             "items": {
-              "discriminator": {
-                "mapping": {
-                  "callout": "#/components/schemas/CalloutBlock",
-                  "example": "#/components/schemas/ExampleBlock",
-                  "figure": "#/components/schemas/FigureBlock",
-                  "image": "#/components/schemas/ImageBlock",
-                  "math": "#/components/schemas/MathBlock",
-                  "problem": "#/components/schemas/ProblemBlock",
-                  "sequence": "#/components/schemas/SequenceBlock",
-                  "text": "#/components/schemas/TextBlock",
-                  "try": "#/components/schemas/TryBlock"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
+              "anyOf": [
                 {
                   "$ref": "#/components/schemas/TextBlock"
                 },
@@ -6185,7 +5713,7 @@
           "variants": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/VariantsOut"
+                "$ref": "#/components/schemas/Varied"
               },
               {
                 "type": "null"
@@ -6536,6 +6064,39 @@
           "note"
         ],
         "title": "SendSkeletonIn",
+        "type": "object"
+      },
+      "SequenceAnswer": {
+        "description": "Answered by typing: case and spaces ignored unless `exact`; any accepted form is right.",
+        "properties": {
+          "accept": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Accept",
+            "type": "array"
+          },
+          "exact": {
+            "default": false,
+            "title": "Exact",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "sequence",
+            "default": "sequence",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "SequenceAnswer",
         "type": "object"
       },
       "SequenceBlock": {
@@ -7222,7 +6783,7 @@
             "type": "array"
           },
           "region": {
-            "$ref": "#/components/schemas/RegionOut"
+            "$ref": "#/components/schemas/Region"
           },
           "title": {
             "title": "Title",
@@ -7334,205 +6895,6 @@
         "title": "StubProposal",
         "type": "object"
       },
-      "StudioExamQuestionOut": {
-        "description": "An exam question as the builder edits it (M4Q.5): its stem as blocks and as the text the\nfile holds, and whether the live index holds it unchanged.",
-        "properties": {
-          "accept": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Accept",
-            "type": "array"
-          },
-          "answer": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer"
-          },
-          "claim": {
-            "title": "Claim",
-            "type": "string"
-          },
-          "exact": {
-            "title": "Exact",
-            "type": "boolean"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AnswerKind"
-          },
-          "level": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Level"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "options": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/StudioOptionOut"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Options"
-          },
-          "rationale": {
-            "title": "Rationale",
-            "type": "string"
-          },
-          "state": {
-            "enum": [
-              "approved",
-              "draft"
-            ],
-            "title": "State",
-            "type": "string"
-          },
-          "stem": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "callout": "#/components/schemas/CalloutBlock",
-                  "example": "#/components/schemas/ExampleBlock",
-                  "figure": "#/components/schemas/FigureBlock",
-                  "image": "#/components/schemas/ImageBlock",
-                  "math": "#/components/schemas/MathBlock",
-                  "problem": "#/components/schemas/ProblemBlock",
-                  "sequence": "#/components/schemas/SequenceBlock",
-                  "text": "#/components/schemas/TextBlock",
-                  "try": "#/components/schemas/TryBlock"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/TextBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/TryBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/CalloutBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/SequenceBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/MathBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ExampleBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ImageBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/FigureBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ProblemBlock"
-                }
-              ]
-            },
-            "title": "Stem",
-            "type": "array"
-          },
-          "stem_text": {
-            "title": "Stem Text",
-            "type": "string"
-          },
-          "steps": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "tolerance": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tolerance"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          },
-          "variants": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VariantsOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "title",
-          "claim",
-          "stem",
-          "stem_text",
-          "state",
-          "level",
-          "options",
-          "answer",
-          "unit",
-          "tolerance",
-          "accept",
-          "exact",
-          "steps",
-          "rationale"
-        ],
-        "title": "StudioExamQuestionOut",
-        "type": "object"
-      },
       "StudioFigureOut": {
         "description": "A figure as the workbench edits it: read, and its file's text as written (M6FG.5).",
         "properties": {
@@ -7569,7 +6931,7 @@
           "source": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FigureSourceOut"
+                "$ref": "#/components/schemas/FigureSource"
               },
               {
                 "type": "null"
@@ -7595,223 +6957,6 @@
           "text"
         ],
         "title": "StudioFigureOut",
-        "type": "object"
-      },
-      "StudioOptionOut": {
-        "properties": {
-          "figure": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Figure"
-          },
-          "misconception": {
-            "title": "Misconception",
-            "type": "string"
-          },
-          "plain": {
-            "title": "Plain",
-            "type": "boolean"
-          },
-          "right": {
-            "title": "Right",
-            "type": "boolean"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "right",
-          "misconception",
-          "plain"
-        ],
-        "title": "StudioOptionOut",
-        "type": "object"
-      },
-      "StudioQuestionOut": {
-        "description": "A try question; `options` for a choice, `answer` with unit and tolerance for a number, or\nas text with `accept` and `exact` for a sequence; `steps` for an order (M4Q.5).",
-        "properties": {
-          "accept": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Accept",
-            "type": "array"
-          },
-          "answer": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer"
-          },
-          "ask": {
-            "title": "Ask",
-            "type": "string"
-          },
-          "exact": {
-            "title": "Exact",
-            "type": "boolean"
-          },
-          "figure": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Figure"
-          },
-          "hints": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Hints",
-            "type": "array"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AnswerKind"
-          },
-          "options": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/StudioOptionOut"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Options"
-          },
-          "rationale": {
-            "title": "Rationale",
-            "type": "string"
-          },
-          "steps": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps"
-          },
-          "tolerance": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tolerance"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "ask",
-          "options",
-          "answer",
-          "unit",
-          "tolerance",
-          "accept",
-          "exact",
-          "steps",
-          "hints",
-          "rationale"
-        ],
-        "title": "StudioQuestionOut",
-        "type": "object"
-      },
-      "StudioResourceOut": {
-        "properties": {
-          "covers": {
-            "title": "Covers",
-            "type": "string"
-          },
-          "display": {
-            "$ref": "#/components/schemas/Display"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ResourceKind"
-          },
-          "level": {
-            "$ref": "#/components/schemas/Level"
-          },
-          "licence": {
-            "title": "Licence",
-            "type": "string"
-          },
-          "part": {
-            "title": "Part",
-            "type": "string"
-          },
-          "provider": {
-            "title": "Provider",
-            "type": "string"
-          },
-          "url": {
-            "title": "Url",
-            "type": "string"
-          },
-          "video": {
-            "title": "Video",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "provider",
-          "url",
-          "video",
-          "part",
-          "covers",
-          "licence",
-          "display",
-          "level"
-        ],
-        "title": "StudioResourceOut",
         "type": "object"
       },
       "SubmitIn": {
@@ -7969,10 +7114,13 @@
           },
           "images": {
             "items": {
-              "$ref": "#/components/schemas/ImageRecordOut"
+              "$ref": "#/components/schemas/ImageRecord"
             },
             "title": "Images",
             "type": "array"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
           },
           "node": {
             "title": "Node",
@@ -7980,7 +7128,7 @@
           },
           "questions": {
             "items": {
-              "$ref": "#/components/schemas/ExamQuestionOut"
+              "$ref": "#/components/schemas/ExamQuestion"
             },
             "title": "Questions",
             "type": "array"
@@ -7988,6 +7136,7 @@
         },
         "required": [
           "questions",
+          "level",
           "figures",
           "images",
           "node"
@@ -8015,29 +7164,25 @@
         "title": "TryBlock",
         "type": "object"
       },
-      "TryQuestionIn": {
+      "TryQuestion": {
+        "description": "A question asked inside the prose, with hints. Exam questions are not these (M4E.2).",
         "properties": {
-          "accept": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Accept",
-            "type": "array"
-          },
           "answer": {
             "anyOf": [
               {
-                "type": "number"
+                "$ref": "#/components/schemas/ChoiceAnswer"
               },
               {
-                "type": "integer"
+                "$ref": "#/components/schemas/NumberAnswer"
               },
               {
-                "type": "string"
+                "$ref": "#/components/schemas/SequenceAnswer"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/OrderAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/FigureAnswer"
               }
             ],
             "title": "Answer"
@@ -8045,11 +7190,6 @@
           "ask": {
             "title": "Ask",
             "type": "string"
-          },
-          "exact": {
-            "default": false,
-            "title": "Exact",
-            "type": "boolean"
           },
           "figure": {
             "anyOf": [
@@ -8073,89 +7213,25 @@
             "title": "Id",
             "type": "string"
           },
-          "kind": {
-            "$ref": "#/components/schemas/AnswerKind"
-          },
-          "options": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/OptionIn"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Options"
-          },
           "rationale": {
             "title": "Rationale",
-            "type": "string"
-          },
-          "steps": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps"
-          },
-          "tolerance": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tolerance"
-          },
-          "unit": {
-            "default": "",
-            "title": "Unit",
             "type": "string"
           }
         },
         "required": [
-          "kind",
           "id",
           "ask",
+          "answer",
           "hints",
           "rationale"
         ],
-        "title": "TryQuestionIn",
+        "title": "TryQuestion",
         "type": "object"
       },
       "UpdateBlockIn": {
         "properties": {
           "block": {
-            "discriminator": {
-              "mapping": {
-                "callout": "#/components/schemas/CalloutBlock",
-                "example": "#/components/schemas/ExampleBlock",
-                "figure": "#/components/schemas/FigureBlock",
-                "image": "#/components/schemas/ImageBlock",
-                "math": "#/components/schemas/MathBlock",
-                "problem": "#/components/schemas/ProblemBlock",
-                "sequence": "#/components/schemas/SequenceBlock",
-                "text": "#/components/schemas/TextBlock",
-                "try": "#/components/schemas/TryBlock"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/TextBlock"
               },
@@ -8189,7 +7265,7 @@
           "question": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TryQuestionIn"
+                "$ref": "#/components/schemas/TryQuestion"
               },
               {
                 "type": "null"
@@ -8282,9 +7358,19 @@
         "title": "UsageOut",
         "type": "object"
       },
-      "VariantsIn": {
-        "description": "A question drawn from a seed: its kit, and the params it draws within (M8.6 spec, V1).",
+      "Varied": {
+        "description": "An exam question whose values and answer a kit draws from a seed (M8.6 spec, V1). It takes\nan answer's place until `draw` gives the question its own, of the kind it `answers`.",
         "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "string"
+          },
+          "kind": {
+            "const": "varied",
+            "default": "varied",
+            "title": "Kind",
+            "type": "string"
+          },
           "kit": {
             "title": "Kit",
             "type": "string"
@@ -8297,29 +7383,10 @@
         },
         "required": [
           "kit",
-          "params"
+          "params",
+          "answers"
         ],
-        "title": "VariantsIn",
-        "type": "object"
-      },
-      "VariantsOut": {
-        "description": "The kit a question is drawn by, and the params it draws within (M8.6 spec, V1).",
-        "properties": {
-          "kit": {
-            "title": "Kit",
-            "type": "string"
-          },
-          "params": {
-            "additionalProperties": true,
-            "title": "Params",
-            "type": "object"
-          }
-        },
-        "required": [
-          "kit",
-          "params"
-        ],
-        "title": "VariantsOut",
+        "title": "Varied",
         "type": "object"
       },
       "VerdictIn": {

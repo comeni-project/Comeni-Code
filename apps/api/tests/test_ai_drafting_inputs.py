@@ -6,9 +6,11 @@ from places import SALMON
 from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import apply_candidate, payload
 from code_api.studio.ai_refusals import DraftingError
-from code_schema import Level, Node
+from code_schema import Level, Node, blocks_of
 
-NODE = Node("test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, "Two windows.\n")
+NODE = Node(
+    "test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, blocks_of("Two windows.\n")
+)
 
 
 def test_block_adapter_refuses_an_operation_or_kind_change() -> None:

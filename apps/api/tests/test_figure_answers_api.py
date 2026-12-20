@@ -10,8 +10,8 @@ from django.test import Client
 from places import SALMON
 
 from code_api.accounts.models import User
+from code_api.content import live
 from code_api.content.index import rebuild_index
-from code_api.content.snapshot import node_from_index
 from code_api.studio import drafts
 
 pytestmark = pytest.mark.django_db
@@ -62,16 +62,13 @@ def test_the_node_api_sends_the_task_and_its_answer(tmp_path: Path) -> None:
     assert figure["interact"] == {"task": "trace", "spells": "ACGTTAG"}
     assert figure["derived"]["answer"]["accept"] == [PATH]
     question = next(q for q in page["questions"] if q["id"] == "trace-the-path")
-    assert (question["kind"], question["figure"], question["options"]) == (
-        "figure",
-        "trace-path",
-        None,
-    )
+    assert (question["answer"]["kind"], question["figure"]) == ("figure", "trace-path")
+    assert question["answer"]["accept"] == [PATH]
 
 
 def test_the_index_gives_the_node_back_with_its_answers(tmp_path: Path) -> None:
     rebuild_index(with_trace(tmp_path))
-    node = node_from_index("de-bruijn-graphs")
+    node = live.node("de-bruijn-graphs")
     assert node is not None
     answer = next(q for q in node.questions if q.id == "trace-the-path").answer
     assert getattr(answer, "accept", None) == (tuple(PATH),)
@@ -100,9 +97,9 @@ def test_figure_options_reach_the_page(tmp_path: Path) -> None:
     assert build.outcome == "applied", build.problems
     page = Client().get("/api/nodes/de-bruijn-graphs").json()
     question = next(q for q in page["questions"] if q["id"] == "which-drawing")
-    assert question["options"] == [
-        {"text": "", "right": True, "figure": "plain-a"},
-        {"text": "", "right": False, "figure": "plain-b"},
+    assert [(o["text"], o["right"], o["figure"]) for o in question["answer"]["options"]] == [
+        ("", True, "plain-a"),
+        ("", False, "plain-b"),
     ]
 
 
@@ -128,9 +125,9 @@ def test_a_draft_saves_a_figure_question(client: Client, ada: User, tmp_path: Pa
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
     question = {
         "id": "trace-the-path",
-        "kind": "figure",
         "ask": "Trace the path that spells ACGTTAG, k-mer by k-mer.",
         "figure": "trace-path",
+        "answer": {"kind": "figure", "figure": "trace-path"},
         "hints": ["Each step adds one letter."],
         "rationale": "ACG, then T, T, A and G.",
     }
@@ -138,7 +135,7 @@ def test_a_draft_saves_a_figure_question(client: Client, ada: User, tmp_path: Pa
     assert saved.status_code == 200, saved.content
     got = client.get(f"/api/studio/drafts/{draft.public_id}").json()
     asked = next(q for q in got["node"]["questions"] if q["id"] == "trace-the-path")
-    assert (asked["kind"], asked["figure"], asked["ask"]) == (
+    assert (asked["answer"]["kind"], asked["figure"], asked["ask"]) == (
         "figure",
         "trace-path",
         question["ask"],
@@ -152,9 +149,11 @@ def test_a_draft_saves_figure_options(client: Client, ada: User, tmp_path: Path)
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
     question = {
         "id": "trace-the-path",
-        "kind": "choice",
         "ask": "Which drawing is the reads' own graph?",
-        "options": [{"figure": "kmer-path", "right": True}, {"text": "Neither drawing"}],
+        "answer": {
+            "kind": "choice",
+            "options": [{"text": "", "figure": "kmer-path", "right": True}, {"text": "Neither"}],
+        },
         "hints": ["Look for two ways out."],
         "rationale": "Only one branches.",
     }
@@ -162,9 +161,9 @@ def test_a_draft_saves_figure_options(client: Client, ada: User, tmp_path: Path)
     assert saved.status_code == 200, saved.content
     got = client.get(f"/api/studio/drafts/{draft.public_id}").json()
     asked = next(q for q in got["node"]["questions"] if q["id"] == "trace-the-path")
-    assert [(o["text"], o["figure"], o["right"]) for o in asked["options"]] == [
+    assert [(o["text"], o["figure"], o["right"]) for o in asked["answer"]["options"]] == [
         ("", "kmer-path", True),
-        ("Neither drawing", None, False),
+        ("Neither", None, False),
     ]
 
 
@@ -180,7 +179,7 @@ def test_a_figure_is_made_for_a_question(client: Client, ada: User) -> None:
     assert added.status_code == 200, added.content
     node = added.json()["draft"]["node"]
     asked = next(q for q in node["questions"] if q["id"] == "spell-the-path")
-    assert (asked["kind"], asked["figure"]) == ("figure", "kmer-graph")
+    assert (asked["answer"]["kind"], asked["figure"]) == ("figure", "kmer-graph")
     assert not any(b.get("file") == "kmer-graph" for b in node["blocks"])
 
 

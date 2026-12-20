@@ -18,18 +18,13 @@ pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 TRY_QUESTION = {
     "id": "edge-count",
-    "kind": "number",
     "ask": "How many edges does a 6-base read give a de Bruijn graph of 4-mers?",
-    "answer": 3,
-    "unit": "",
-    "tolerance": None,
-    "options": None,
+    "answer": {"kind": "number", "value": 3},
     "hints": ["Count the 4-mers in the read."],
     "rationale": "A read of length L has L − k + 1 k-mers, and each is an edge.",
 }
 EXAM_QUESTION = {
     "id": "tpm-share",
-    "kind": "number",
     "title": "Half the molecules",
     "stem": [
         {
@@ -38,11 +33,7 @@ EXAM_QUESTION = {
             "what is its TPM?\n",
         }
     ],
-    "answer": 500000,
-    "unit": "",
-    "tolerance": None,
-    "options": None,
-    "level": None,
+    "answer": {"kind": "number", "value": 500000},
     "rationale": "TPM is a share of a million, so half the molecules is 500,000.",
 }
 
@@ -237,14 +228,14 @@ def test_the_exam_pool_is_built_a_question_at_a_time(client: Client) -> None:
     )
     assert added.status_code == 200, added.content
     assert added.json()["draft"]["node"]["exam"][-1]["id"] == "tpm-share"
-    changed = EXAM_QUESTION | {"answer": 500001, "tolerance": 1}
+    changed = EXAM_QUESTION | {"answer": {"kind": "number", "value": 500001, "tolerance": 1}}
     updated = call(
         client,
         "put",
         f"/api/studio/drafts/{draft}/exam/tpm-share",
         {"revision": 2, "question": changed},
     )
-    assert updated.json()["draft"]["node"]["exam"][-1]["tolerance"] == 1
+    assert updated.json()["draft"]["node"]["exam"][-1]["answer"]["tolerance"] == 1
     gone = ["tpm-share", "tpm-of-a", "twice-as-long", "tpm-steps", "tpm-unit-name"]
     for revision, question_id in enumerate(gone, start=3):
         response = call(
@@ -309,7 +300,7 @@ def test_an_unknown_block_kind_is_refused(client: Client) -> None:
 
 def test_an_unknown_answer_kind_is_refused(client: Client) -> None:
     draft = opened(client, "tpm")
-    question = EXAM_QUESTION | {"kind": "bogus"}
+    question = EXAM_QUESTION | {"answer": {"kind": "bogus", "value": 1}}
     response = call(
         client, "post", f"/api/studio/drafts/{draft}/exam", {"revision": 1, "question": question}
     )
@@ -319,12 +310,12 @@ def test_an_unknown_answer_kind_is_refused(client: Client) -> None:
 
 def test_a_number_question_without_its_answer_says_so(client: Client) -> None:
     draft = opened(client, "tpm")
-    question = EXAM_QUESTION | {"answer": None}
+    question = EXAM_QUESTION | {"answer": {"kind": "number"}}
     response = call(
         client, "post", f"/api/studio/drafts/{draft}/exam", {"revision": 1, "question": question}
     )
-    assert (response.status_code, response.json()["code"]) == (422, "CA0205")
-    assert "answer" in response.json()["detail"]
+    assert (response.status_code, response.json()["code"]) == (422, "CA0013")
+    assert response.json()["detail"].startswith("question.answer")
 
 
 def test_a_question_with_a_text_block_is_refused(client: Client) -> None:
@@ -362,27 +353,27 @@ def test_an_edit_needs_the_csrf_token(client: Client) -> None:
 ORDER = {
     "id": "assembly-steps",
     "title": "Put the assembly steps in order",
-    "kind": "order",
     "stem": [
         {"kind": "text", "markdown": "Put the steps of de Bruijn assembly in order.\n\n"},
         {"kind": "sequence", "letters": "ACGTTG\n"},
     ],
-    "steps": [
-        "Cut reads into k-mers",
-        "Build the graph",
-        "Simplify tips and bubbles",
-        "Walk paths",
-    ],
+    "answer": {
+        "kind": "order",
+        "steps": [
+            "Cut reads into k-mers",
+            "Build the graph",
+            "Simplify tips and bubbles",
+            "Walk paths",
+        ],
+    },
     "rationale": "Each step needs the one before.",
 }
 SEQUENCE = {
     "id": "spell-a-path",
     "title": "Spell the path",
     "claim": "reads a sequence off the graph",
-    "kind": "sequence",
     "stem": [{"kind": "text", "markdown": "Spell the sequence along ACG → CGT → GTT.\n"}],
-    "answer": "ACGTT",
-    "accept": [],
+    "answer": {"kind": "sequence", "value": "ACGTT"},
     "rationale": "Each edge adds the last letter of its k-mer.",
 }
 
@@ -395,15 +386,10 @@ def test_an_exam_question_of_a_new_kind_is_saved(client: Client, question: dict[
     )
     assert saved.status_code == 200, saved.content
     sent = next(q for q in saved.json()["draft"]["node"]["exam"] if q["id"] == question["id"])
-    written = {
-        "order": "Put the steps of de Bruijn assembly in order.\n\n:::{sequence}\nACGTTG\n:::\n",
-        "sequence": "Spell the sequence along ACG → CGT → GTT.\n",
-    }
-    assert (sent["state"], sent["stem_text"], sent["kind"]) == (
-        "draft",
-        written[question["kind"]],
-        question["kind"],
-    )
+    node = saved.json()["draft"]["node"]
+    assert sent["stem"] == question["stem"]
+    assert sent["answer"].items() >= question["answer"].items()
+    assert sent["id"] not in node["approved"]
 
 
 def test_an_exam_choice_of_two_options_is_refused_in_its_words(client: Client) -> None:
@@ -411,9 +397,11 @@ def test_an_exam_choice_of_two_options_is_refused_in_its_words(client: Client) -
     two = {
         "id": "two-only",
         "title": "Two only",
-        "kind": "choice",
         "stem": [{"kind": "text", "markdown": "Pick one.\n"}],
-        "options": [{"text": "A", "right": True}, {"text": "B", "plain": True}],
+        "answer": {
+            "kind": "choice",
+            "options": [{"text": "A", "right": True}, {"text": "B", "plain": True}],
+        },
         "rationale": "A.",
     }
     refused = call(
@@ -448,8 +436,9 @@ def test_a_stem_of_blocks_is_written_as_myst(client: Client) -> None:
     )
     assert saved.status_code == 200, saved.content
     sent = saved.json()["draft"]["node"]["exam"][-1]
-    assert sent["stem_text"] == "Spell this path:\n:::{sequence}\nACGTT\n:::\n"
     assert [block["kind"] for block in sent["stem"]] == ["text", "sequence"]
+    texts = client.get(f"/api/studio/drafts/{draft}/revisions/2").json()["texts"]
+    assert ":::{sequence}" in texts["exam.yaml"] and "ACGTT" in texts["exam.yaml"]
 
 
 def test_a_try_in_a_stem_is_refused_by_its_code(client: Client) -> None:
@@ -476,7 +465,8 @@ def test_two_text_blocks_in_a_stem_stay_two_paragraphs(client: Client) -> None:
         client, "post", f"/api/studio/drafts/{draft}/exam", {"revision": 1, "question": question}
     )
     assert saved.status_code == 200, saved.content
-    assert saved.json()["draft"]["node"]["exam"][-1]["stem_text"] == "One paragraph.\n\nAnother.\n"
+    stem = saved.json()["draft"]["node"]["exam"][-1]["stem"]
+    assert stem == [{"kind": "text", "markdown": "One paragraph.\n\nAnother.\n"}]
 
 
 def test_a_stem_that_would_not_read_back_is_refused(client: Client) -> None:

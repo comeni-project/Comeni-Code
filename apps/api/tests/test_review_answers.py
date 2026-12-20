@@ -6,6 +6,7 @@ import pytest
 
 from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
+from code_api.content import live
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
 from code_schema.edits import set_fields
@@ -100,6 +101,7 @@ def test_a_node_that_no_longer_reads_is_refused_not_a_500(
 
     draft = review.submit(ready(ada), revision=2, by=ada)
     Provider.objects.update(licences=[])
+    live.forget()
     with pytest.raises(drafts.Refused):
         review.review_of(draft, by=grace)
 
@@ -133,6 +135,7 @@ def test_answering_or_submitting_a_node_that_no_longer_reads_is_refused(
     review.submit(draft, revision=2, by=ada)
     review.withdraw(draft, by=ada)
     Provider.objects.update(licences=[])
+    live.forget()
     with pytest.raises(review.ChecklistFails):
         review.submit(draft, revision=2, by=ada)
     Draft.objects.filter(pk=draft.pk).update(state="submitted")

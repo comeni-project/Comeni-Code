@@ -15,22 +15,17 @@ from places import SALMON
 from pytest_django import Settings
 
 from code_api.content.index import rebuild_index
-from code_api.content.models import IndexBuild, Link, Node, Region
+from code_api.content.models import IndexBuild, Node, Region
 from code_schema import read_content
 
 pytestmark = pytest.mark.django_db
 
 
 def dump() -> tuple[list[Any], ...]:
-    """Every row of the three index tables, sorted: two equal dumps are the same index."""
+    """Every row of the index, sorted: two equal dumps are the same index."""
     return (
         sorted(Region.objects.values_list("id", "name", "position")),
-        sorted(
-            Node.objects.values_list(
-                "id", "title", "claim", "region_id", "level", "minutes", "blocks", "folder"
-            )
-        ),
-        sorted(Link.objects.values_list("source_id", "kind", "position", "target_id", "reason")),
+        sorted(Node.objects.values_list("id", "folder", "document")),
     )
 
 

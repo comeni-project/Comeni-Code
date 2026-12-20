@@ -8,7 +8,7 @@ from places import SALMON
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.studio import drafts
-from code_schema import TextBlock
+from code_schema import TextBlock, blocks_of
 from code_schema.edits import update_block
 from code_schema.provenance import attach
 
@@ -42,7 +42,7 @@ def test_a_save_retains_the_baseline_and_refuses_an_unmapped_overwrite(ada: User
         drafts.save(
             draft,
             based_on=3,
-            edit=lambda n: replace(n, body="Overwritten.\n", provenance=None),
+            edit=lambda n: replace(n, blocks=blocks_of("Overwritten.\n"), provenance=None),
             by=ada,
             change="unmapped",
         )

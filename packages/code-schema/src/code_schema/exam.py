@@ -10,7 +10,7 @@ pools. The pool's own rules are here.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from code_schema.answers import (
@@ -63,11 +63,11 @@ class ExamQuestion:
 
     id: str
     title: str
-    claim: str
     stem: tuple[AnyBlock, ...]  # read as a body is
     answer: AnyAnswer | Varied
-    level: Level | None
     rationale: str
+    claim: str = field(default="", kw_only=True)  # what it shows a learner knows, if it says
+    level: Level | None = field(default=None, kw_only=True)
 
     @property
     def kind(self) -> str:

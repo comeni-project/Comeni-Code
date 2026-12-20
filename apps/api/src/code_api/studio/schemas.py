@@ -11,26 +11,20 @@ from ninja import Schema
 
 from code_api.accounts.api import MemberOut
 from code_api.content.problems import shown
-from code_api.content.schemas import (
-    BlockOut,
-    FigureOut,
-    FigureSourceOut,
-    ImageRecordOut,
-    ProblemShownOut,
-)
+from code_api.content.schemas import FigureOut, ProblemShownOut
 from code_api.errors import ItemOut, ProblemOut
 from code_api.studio.keys import Key, Pictured
 from code_api.studio.models import DraftState, LandingState
 from code_api.studio.review import Answered, Reviewed, SentBack, Sheet, question_of
-from code_figures import derived
 from code_schema import (
-    Answer,
     Block,
     ChoiceAnswer,
     ExamQuestion,
     FigureAnswer,
     FigureFile,
+    ImageRecord,
     Level,
+    Link,
     Node,
     NumberAnswer,
     OrderAnswer,
@@ -40,54 +34,10 @@ from code_schema import (
     Varied,
 )
 from code_schema.answers import AnswerKind
+from code_schema.blocks import AnyBlock
 from code_schema.problem_file import ProblemFile
-from code_schema.vocabulary import Display, ResourceKind
 
 log = logging.getLogger(__name__)
-
-
-class LinkOut(Schema):
-    node: str
-    reason: str
-
-
-class StudioResourceOut(Schema):
-    kind: ResourceKind
-    provider: str
-    url: str
-    video: str
-    part: str
-    covers: str
-    licence: str
-    display: Display
-    level: Level
-
-
-class StudioOptionOut(Schema):
-    text: str
-    right: bool
-    misconception: str
-    plain: bool
-    figure: str | None = None  # a figure's stem, drawn as the option (M6FA.3)
-
-
-class StudioQuestionOut(Schema):
-    """A try question; `options` for a choice, `answer` with unit and tolerance for a number, or
-    as text with `accept` and `exact` for a sequence; `steps` for an order (M4Q.5)."""
-
-    id: str
-    kind: AnswerKind
-    ask: str
-    options: list[StudioOptionOut] | None
-    answer: float | int | str | None
-    unit: str
-    tolerance: float | int | None
-    accept: list[str]
-    exact: bool
-    steps: list[str] | None
-    hints: list[str]
-    rationale: str
-    figure: str | None = None  # a figure's stem, drawn above the ask (M6FG.1)
 
 
 class StudioFigureOut(FigureOut):
@@ -96,42 +46,8 @@ class StudioFigureOut(FigureOut):
     text: str
 
 
-class VariantsOut(Schema):
-    """The kit a question is drawn by, and the params it draws within (M8.6 spec, V1)."""
-
-    kit: str
-    params: dict[str, Any]
-
-
-def variants_out(answer: Answer) -> VariantsOut | None:
-    return (
-        VariantsOut(kit=answer.kit, params=dict(answer.params))
-        if isinstance(answer, Varied)
-        else None
-    )
-
-
-class StudioExamQuestionOut(Schema):
-    """An exam question as the builder edits it (M4Q.5): its stem as blocks and as the text the
-    file holds, and whether the live index holds it unchanged."""
-
-    id: str
-    kind: AnswerKind
-    title: str
-    claim: str
-    stem: list[BlockOut]
-    stem_text: str
-    state: Literal["approved", "draft"]
-    level: Level | None
-    options: list[StudioOptionOut] | None
-    answer: float | int | str | None
-    unit: str
-    tolerance: float | int | None
-    accept: list[str]
-    exact: bool
-    steps: list[str] | None
-    rationale: str
-    variants: VariantsOut | None = None
+def figure_out(figure: FigureFile, *, keyed: bool = True) -> StudioFigureOut:
+    return StudioFigureOut.of(figure, keyed=keyed, text=figure.text)
 
 
 class MappedMistakeOut(Schema):
@@ -200,14 +116,15 @@ class DraftNodeOut(Schema):
     region: str
     level: Level
     minutes: int
-    needs: list[LinkOut]
-    goes_deeper: list[LinkOut]
-    related: list[LinkOut]
-    blocks: list[BlockOut]
-    resources: list[StudioResourceOut]
-    questions: list[StudioQuestionOut]
-    exam: list[StudioExamQuestionOut]
-    images: list[ImageRecordOut] = []  # each file's credit (M6.3 spec, M6IM.1)
+    needs: list[Link]
+    goes_deeper: list[Link]
+    related: list[Link]
+    blocks: list[AnyBlock]
+    resources: list[Resource]
+    questions: list[TryQuestion]
+    exam: list[ExamQuestion]
+    approved: list[str] = []  # the exam questions the live index holds unchanged (M4Q.5)
+    images: list[ImageRecord] = []  # each file's credit (M6.3 spec, M6IM.1)
     figures: list[StudioFigureOut] = []  # each figure file, read, with its text (M6FG.5)
     problem: NodeProblemOut | None = None  # problem.yaml and its computed sample (M6PR.6)
 
@@ -279,104 +196,8 @@ class FilesOut(Schema):
     texts: dict[str, str]
 
 
-def _answer_out(answer: Answer) -> dict[str, object]:
-    """Each kind fills its own fields; the rest are empty (M4Q.5)."""
-    empty: dict[str, object] = {
-        "options": None,
-        "answer": None,
-        "unit": "",
-        "tolerance": None,
-        "accept": [],
-        "exact": False,
-        "steps": None,
-    }
-    match answer:
-        case ChoiceAnswer(options=options):
-            return empty | {
-                "options": [
-                    StudioOptionOut(
-                        text=o.text,
-                        right=o.right,
-                        misconception=o.misconception,
-                        plain=o.plain,
-                        figure=o.figure,
-                    )
-                    for o in options
-                ]
-            }
-        case NumberAnswer(value=value, unit=unit, tolerance=tolerance):
-            return empty | {"answer": value, "unit": unit, "tolerance": tolerance}
-        case SequenceAnswer(value=text, accept=accept, exact=exact):
-            return empty | {"answer": text, "accept": list(accept), "exact": exact}
-        case OrderAnswer(steps=steps):
-            return empty | {"steps": list(steps)}
-    return empty  # its figure or its kit computes it (M6FA.3, M8.6 V1)
-
-
-def _question_out(question: TryQuestion) -> StudioQuestionOut:
-    return StudioQuestionOut(
-        id=question.id,
-        kind=question.kind,
-        ask=question.ask,
-        hints=list(question.hints),
-        rationale=question.rationale,
-        figure=question.figure,
-        **_answer_out(question.answer),  # type: ignore[arg-type]
-    )
-
-
-def figure_out(figure: FigureFile, *, keyed: bool = True) -> StudioFigureOut:
-    """`keyed`: with what a task makes right (`derived.answer`); a reviewer's question figure goes
-    without it until they answer, as `right_selections` does (#414)."""
-    derived_values = derived(figure.component, figure.data, figure.interact)
-    if not keyed:
-        derived_values.pop("answer", None)
-    return StudioFigureOut(
-        stem=figure.stem,
-        component=figure.component,
-        alt=figure.alt,
-        data=dict(figure.data),
-        derived=derived_values,
-        source=None
-        if figure.source is None
-        else FigureSourceOut(title=figure.source.title, url=figure.source.url),
-        interact=None if figure.interact is None else dict(figure.interact),
-        text=figure.text,
-    )
-
-
-def _exam_out(question: ExamQuestion, live: Mapping[str, ExamQuestion]) -> StudioExamQuestionOut:
-    """Approved when the live index holds this question unchanged; else a draft (M4Q.5)."""
-    return StudioExamQuestionOut(
-        id=question.id,
-        kind=question.kind,
-        title=question.title,
-        claim=question.claim,
-        stem=list(question.blocks),
-        stem_text=question.stem,
-        state="approved" if live.get(question.id) == question else "draft",
-        level=question.level,
-        rationale=question.rationale,
-        variants=variants_out(question.answer),
-        **_answer_out(question.answer),  # type: ignore[arg-type]
-    )
-
-
-def _resource_out(r: Resource) -> StudioResourceOut:
-    return StudioResourceOut(
-        kind=r.kind,
-        provider=r.provider,
-        url=r.url,
-        video=r.video,
-        part=r.part,
-        covers=r.covers,
-        licence=r.licence,
-        display=r.display,
-        level=r.level,
-    )
-
-
 def node_out(node: Node, live: Mapping[str, ExamQuestion] | None = None) -> DraftNodeOut:
+    held = live or {}
     return DraftNodeOut(
         provenance=node.provenance,
         title=node.title,
@@ -384,19 +205,15 @@ def node_out(node: Node, live: Mapping[str, ExamQuestion] | None = None) -> Draf
         region=node.region,
         level=node.level,
         minutes=node.minutes,
-        needs=[LinkOut(node=link.node, reason=link.reason) for link in node.needs],
-        goes_deeper=[LinkOut(node=link.node, reason=link.reason) for link in node.goes_deeper],
-        related=[LinkOut(node=link.node, reason=link.reason) for link in node.related],
+        needs=list(node.needs),
+        goes_deeper=list(node.goes_deeper),
+        related=list(node.related),
         blocks=list(node.blocks),
-        resources=[_resource_out(r) for r in node.resources],
-        questions=[_question_out(question) for question in node.questions],
-        exam=[_exam_out(question, live or {}) for question in node.exam],
-        images=[
-            ImageRecordOut(
-                file=i.file, alt=i.alt, author=i.author, source=i.source, licence=i.licence
-            )
-            for i in node.images
-        ],
+        resources=list(node.resources),
+        questions=list(node.questions),
+        exam=list(node.exam),
+        approved=[q.id for q in node.exam if held.get(q.id) == q],
+        images=list(node.images),
         figures=[figure_out(figure) for figure in node.figures],
         problem=problem_out(node.problem),
     )
@@ -437,7 +254,7 @@ class ReviewQuestionOut(Schema):
     pool: Literal["try", "exam"]
     kind: AnswerKind
     ask: str  # an exam question's title
-    stem: list[BlockOut]  # an exam question's stem; a try question has none
+    stem: list[AnyBlock]  # an exam question's stem; a try question has none
     options: list[str] | None
     # Each option's figure, by stem, where it is one (M6FA.3); the text is then "".
     option_figures: list[str | None] | None = None
@@ -455,7 +272,7 @@ class ReviewQuestionOut(Schema):
     value: float | int | str | None
     tolerance: float | int | None
     rationale: str | None
-    variants: VariantsOut | None = None  # it varies: what is asked is its first drawing (M8.6)
+    variants: Varied | None = None  # it varies: what is asked is its first drawing (M8.6)
 
 
 def review_question_out(answered: Answered) -> ReviewQuestionOut:
@@ -496,7 +313,7 @@ def review_question_out(answered: Answered) -> ReviewQuestionOut:
         pool=answered.asked.pool,
         kind=question.kind,
         ask=question.title if exam else question.ask,  # type: ignore[union-attr]
-        stem=list(question.blocks) if exam else [],  # type: ignore[union-attr]
+        stem=list(question.stem) if exam else [],  # type: ignore[union-attr]
         options=texts,
         option_figures=figures,
         figure=figure,
@@ -511,7 +328,7 @@ def review_question_out(answered: Answered) -> ReviewQuestionOut:
         value=value,
         tolerance=tolerance,
         rationale=question.rationale if shown else None,
-        variants=None if answered.asked.varied is None else variants_out(answered.asked.varied),
+        variants=answered.asked.varied,
     )
 
 
@@ -523,19 +340,19 @@ class ReviewFieldsOut(Schema):
     region: str
     level: Level
     minutes: int
-    needs: list[LinkOut]
-    goes_deeper: list[LinkOut]
-    related: list[LinkOut]
+    needs: list[Link]
+    goes_deeper: list[Link]
+    related: list[Link]
 
 
 class ReviewContentOut(Schema):
     """A key's content, by kind (M4V.4); a question's key only once answered."""
 
     fields: ReviewFieldsOut | None
-    block: BlockOut | None
-    resource: StudioResourceOut | None
+    block: AnyBlock | None
+    resource: Resource | None
     question: ReviewQuestionOut | None
-    image: ImageRecordOut | None = None  # an image key's record, drawn as the page draws it
+    image: ImageRecord | None = None  # an image key's record, drawn as the page draws it
     figures: list[StudioFigureOut] = []  # the figures a key shows, with their files (M6FG.5)
     problem: NodeProblemOut | None = None  # the problem key's file and sample (M6PR.6)
 
@@ -602,9 +419,9 @@ def _fields_out(node: Node) -> ReviewFieldsOut:
         region=node.region,
         level=node.level,
         minutes=node.minutes,
-        needs=[LinkOut(node=link.node, reason=link.reason) for link in node.needs],
-        goes_deeper=[LinkOut(node=link.node, reason=link.reason) for link in node.goes_deeper],
-        related=[LinkOut(node=link.node, reason=link.reason) for link in node.related],
+        needs=list(node.needs),
+        goes_deeper=list(node.goes_deeper),
+        related=list(node.related),
     )
 
 
@@ -622,17 +439,9 @@ def _content(key: Key, given: object | None) -> ReviewContentOut:
     return ReviewContentOut(
         fields=_fields_out(content) if isinstance(content, Node) else None,
         block=block if isinstance(block, Block) else None,
-        resource=_resource_out(content) if isinstance(content, Resource) else None,
+        resource=content if isinstance(content, Resource) else None,
         question=None if asked is None else review_question_out(Answered(asked, given, None)),
-        image=None
-        if record is None
-        else ImageRecordOut(
-            file=record.file,
-            alt=record.alt,
-            author=record.author,
-            source=record.source,
-            licence=record.licence,
-        ),
+        image=record,
         figures=[
             figure_out(figure, keyed=asked is None or given is not None)
             for figure in (*key.figures, *(() if asked is None else asked.figures))

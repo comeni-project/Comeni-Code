@@ -12,9 +12,8 @@ from django.test import Client
 from places import SALMON
 from pytest_django import DjangoAssertNumQueries
 
-from code_api.content import reads
+from code_api.content import live, reads
 from code_api.content.index import rebuild_index
-from code_api.content.models import Link
 from code_schema import read_content
 from code_weaver.cli import main
 
@@ -149,20 +148,21 @@ def test_an_empty_index_is_503(client: Client) -> None:
     assert body == {"detail": "The index has not been built yet.", "code": "CA0001"}
 
 
-def test_a_route_costs_four_queries(
+def test_a_route_costs_one_query(
     client: Client, index: None, django_assert_num_queries: DjangoAssertNumQueries
 ) -> None:
-    """The nodes, the needs links, the regions and the sizes of the exam pools (M8.3 P5)."""
-    with django_assert_num_queries(4):
+    live.current()  # read once per build; a request then asks only its id
+    with django_assert_num_queries(1):
         client.get("/api/routes?goal=salmon")
-    with django_assert_num_queries(4):
+    with django_assert_num_queries(1):
         client.get("/api/routes?goal=salmon&goal=tpm")
 
 
 def test_many_routes_cost_what_one_does(
     index: None, django_assert_num_queries: DjangoAssertNumQueries
 ) -> None:
-    with django_assert_num_queries(4):
+    live.current()  # read once per build; a request then asks only its id
+    with django_assert_num_queries(1):
         assert len(reads.routes([(["salmon"], []), (["tpm"], []), (["kallisto"], [])])) == 3
 
 
@@ -183,22 +183,6 @@ def test_the_api_and_the_command_agree(
     # The command cuts a title to its column; the endpoint does not.
     cut = [t if len(t) <= 26 else f"{t[:25]}…" for t in (s["title"] for s in body["stops"])]
     assert cut == titles
-
-
-def test_the_authors_order_survives_a_different_row_order(client: Client, index: None) -> None:
-    """The needs of read-mapping decide whether k-mers or sequence-alignment comes first."""
-    links = list(Link.objects.filter(source_id="read-mapping", kind=Link.Kind.NEEDS))
-    Link.objects.filter(source_id="read-mapping", kind=Link.Kind.NEEDS).delete()
-    for link in reversed(links):  # same positions, opposite insertion order
-        Link.objects.create(
-            source_id=link.source_id,
-            target_id=link.target_id,
-            kind=link.kind,
-            reason=link.reason,
-            position=link.position,
-        )
-    _, body = route(client, "goal=salmon")
-    assert [stop["id"] for stop in body["stops"]] == SALMON_ROUTE
 
 
 def test_the_route_is_in_the_openapi_schema() -> None:

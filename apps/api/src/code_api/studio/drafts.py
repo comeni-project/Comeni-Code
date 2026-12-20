@@ -16,22 +16,14 @@ from django.db import IntegrityError, connection, transaction
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
+from code_api.content import live
 from code_api.content.index import INDEX_LOCK
-from code_api.content.models import IndexBuild
-from code_api.content.models import Node as IndexedNode
-from code_api.content.snapshot import (
-    images_from_index,
-    node_from_index,
-    nodes_from_index,
-    providers_from_index,
-    regions_from_index,
-)
 from code_api.errors import DomainError, ItemOut, sentence
 from code_api.studio.ai_origins import require_mapping
 from code_api.studio.ai_origins import snapshot as origin_snapshot
 from code_api.studio.log import record
 from code_api.studio.models import LIVE_STATES, Asset, Draft, DraftEvent, Revision
-from code_schema import Level, Node, NodeFiles, Problem, parse_node_files
+from code_schema import Level, Node, NodeFiles, Problem, TextBlock, parse_node_files
 from code_schema.advice import advice
 from code_schema.edits import EditError, Unfaithful, without_unplaced_figures
 from code_schema.exam import MIN_EXAM
@@ -175,8 +167,8 @@ def read(node_id: str, folder: str, files: NodeFiles) -> tuple[Node | None, list
     return parse_node_files(
         files,
         node_id=node_id,
-        regions=set(regions_from_index()),
-        providers=providers_from_index(),
+        regions=set(live.current().regions),
+        providers=dict(live.current().providers),
         where=f"{folder}/",
     )
 
@@ -291,13 +283,13 @@ def open_existing(node_id: str, *, by: User) -> Draft:
         # are read, so the base version is the build the node came from (#173).
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [INDEX_LOCK])
-        node = node_from_index(node_id)
+        index = live.current()
+        node = index.nodes.get(node_id)
         if node is None:
             raise NotIndexed(node_id)
-        folder = IndexedNode.objects.get(id=node_id).folder
-        build = IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED).latest("created_at")
-        images = images_from_index(node_id)
-    return _start(node, folder, build.digest, by, "opened from the index", images, Unreadable)
+        images = live.image_files(node_id)
+    folder = index.folders[node_id]
+    return _start(node, folder, index.digest, by, "opened from the index", images, Unreadable)
 
 
 def open_new(
@@ -311,7 +303,7 @@ def open_new(
     by: User,
 ) -> Draft:
     """A draft of a node the index does not have; its folder is its region's (M4W.2)."""
-    if node_from_index(node_id) is not None:
+    if live.node(node_id) is not None:
         raise AlreadyANode(node_id)
     if (held := _open_draft(node_id)) is not None:
         raise AlreadyOpen(held)
@@ -324,7 +316,7 @@ def open_new(
         region=region,
         level=level,
         minutes=minutes,
-        body=f"{claim}\n",
+        blocks=(TextBlock(f"{claim}\n"),),
     )
     return _start(node, f"{region}/{node_id}", "", by, "opened as a new node")
 
@@ -410,12 +402,9 @@ def verify(draft: Draft) -> list[Problem]:
 
 
 def _index_nodes() -> tuple[dict[str, Node], dict[str, str]]:
-    """Every indexed node and its folder, read under the rebuild's lock, shared, so no rebuild
-    commits between listing the nodes and reading each (#174)."""
-    with transaction.atomic():
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [INDEX_LOCK])
-        return nodes_from_index()
+    """Every indexed node and its folder, of one build (#174)."""
+    index = live.current()
+    return dict(index.nodes), dict(index.folders)
 
 
 def link_lines(node: Node, folder: str) -> dict[tuple[str, str], int]:
@@ -460,7 +449,7 @@ def live_nodes() -> dict[str, tuple[Draft, Node]]:
 
 
 def indexed_ids() -> set[str]:
-    return set(IndexedNode.objects.values_list("id", flat=True))
+    return set(live.current().nodes)
 
 
 def unlanded_links(node: Node, indexed: set[str], live: Container[str]) -> list[tuple[str, str]]:

@@ -5,6 +5,7 @@ from django.test import Client
 from places import SALMON
 from pytest_django import DjangoAssertNumQueries
 
+from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_api.content.models import Node
 from code_schema import read_content
@@ -45,7 +46,8 @@ def test_the_questions_it_asks_do_not_grow_with_the_topics(
     client: Client, django_assert_num_queries: DjangoAssertNumQueries
 ) -> None:
     rebuild_index(SALMON)
-    with django_assert_num_queries(3):
+    live.current()  # read once per build; a request then asks only its id
+    with django_assert_num_queries(2):
         client.get("/api/explore")
 
 

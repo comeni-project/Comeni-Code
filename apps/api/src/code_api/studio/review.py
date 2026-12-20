@@ -17,7 +17,7 @@ from django.utils import timezone
 from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.snapshot import image_shas_from_index, node_from_index
+from code_api.content import live
 from code_api.errors import DomainError, sentence
 from code_api.studio import drafts
 from code_api.studio.keys import Key, align, review_keys, same
@@ -368,8 +368,8 @@ def _sheet(reading: Reading, by: User) -> Sheet:
     found = _review(draft, by)
     given = {} if found is None else dict(found.answers)
     verdicts = _verdicts(found)
-    live = node_from_index(draft.node_id)
-    earlier = [] if live is None else review_keys(live, image_shas_from_index(draft.node_id))
+    landed = live.node(draft.node_id)
+    earlier = [] if landed is None else review_keys(landed, live.image_shas(draft.node_id))
     by_key = {key.key: key for key in earlier}
     matched = align(earlier, keys)
     items = []

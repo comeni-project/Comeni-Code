@@ -8,7 +8,7 @@ import pytest
 from django.test import Client
 
 from code_api.accounts.models import User
-from code_api.content.snapshot import node_from_index
+from code_api.content import live
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
 from code_schema.answers import FigureAnswer
@@ -108,7 +108,7 @@ def test_a_question_key_carries_its_option_figures() -> None:
     from code_api.studio.keys import review_keys
     from code_schema.answers import ChoiceAnswer, Option
 
-    node = node_from_index("de-bruijn-graphs")
+    node = live.node("de-bruijn-graphs")
     assert node is not None
     asked = next(q for q in node.questions if q.id == "green-path")
     options = (

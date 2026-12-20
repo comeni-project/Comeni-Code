@@ -11,8 +11,8 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
+from code_api.content import live
 from code_api.content.models import IndexBuild
-from code_api.content.snapshot import node_from_index
 from code_api.studio import drafts
 from code_api.studio.models import Draft, Revision
 from code_schema import read_content
@@ -304,6 +304,7 @@ def test_a_draft_reads_when_the_registries_change_under_it(client: Client) -> No
     ada = signed_in(client)
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
     Provider.objects.update(licences=[])  # a rebuild that dropped every licence
+    live.forget()
     response = client.get(f"/api/studio/drafts/{draft.public_id}")
     assert response.status_code == 200
     body = response.json()
@@ -330,6 +331,7 @@ def test_an_existing_node_that_will_not_open_says_so(client: Client) -> None:
 
     signed_in(client)
     Provider.objects.update(licences=[])
+    live.forget()
     response = client.post(
         "/api/studio/drafts", {"node_id": "de-bruijn-graphs"}, content_type="application/json"
     )
@@ -352,9 +354,9 @@ def test_a_draft_says_which_exam_questions_are_approved(client: Client) -> None:
     """Identical to the live question is approved; changed or new is a draft (M4Q.5)."""
     author = signed_in(client)
     draft = opened(client)
-    live = node_from_index("tpm")
-    assert live is not None
-    changed = replace(live.exam[0], title="TPM adds up to what?")
+    landed = live.node("tpm")
+    assert landed is not None
+    changed = replace(landed.exam[0], title="TPM adds up to what?")
     drafts.save(
         draft,
         based_on=1,
@@ -362,22 +364,20 @@ def test_a_draft_says_which_exam_questions_are_approved(client: Client) -> None:
         by=author,
         change="test",
     )
-    exam = client.get(f"/api/studio/drafts/{draft.public_id}").json()["node"]["exam"]
-    states = {question["id"]: question["state"] for question in exam}
-    assert states.pop(changed.id) == "draft"
-    assert set(states.values()) == {"approved"}
+    approved = client.get(f"/api/studio/drafts/{draft.public_id}").json()["node"]["approved"]
+    assert set(approved) == {question.id for question in landed.exam} - {changed.id}
 
 
 def test_an_exam_question_sends_its_stem_as_blocks(client: Client) -> None:
     signed_in(client)
     draft = opened(client)
     exam = client.get(f"/api/studio/drafts/{draft.public_id}").json()["node"]["exam"]
-    order = next(question for question in exam if question["kind"] == "order")
+    order = next(question for question in exam if question["answer"]["kind"] == "order")
     assert order["title"] == "Put TPM's steps in order"
-    assert order["stem"] == [{"kind": "text", "markdown": order["stem_text"]}]
-    assert order["steps"][0] == "Count the reads on each transcript"
-    sequence = next(question for question in exam if question["kind"] == "sequence")
-    assert (sequence["answer"], sequence["accept"]) == (
+    assert [block["kind"] for block in order["stem"]] == ["text"]
+    assert order["answer"]["steps"][0] == "Count the reads on each transcript"
+    sequence = next(question for question in exam if question["answer"]["kind"] == "sequence")
+    assert (sequence["answer"]["value"], sequence["answer"]["accept"]) == (
         "transcripts per million",
         ["transcripts per million mapped"],
     )

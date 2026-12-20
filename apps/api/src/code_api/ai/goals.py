@@ -3,15 +3,11 @@
 import json
 from importlib.resources import files
 
-from django.db.models import Q
-
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
 from code_api.ai.schemas import GoalSelection
-from code_api.content import reads
-from code_api.content.models import Link, Node
+from code_api.content import live, reads
 from code_api.content.schemas import ResultOut, SearchOut
-from code_schema import Level
 
 PROMPT_ID = "goal-suggestions@1"
 SEARCH_LIMIT = 10
@@ -22,43 +18,14 @@ MAX_QUERY_LENGTH = 240
 
 def _candidate_cards(search: SearchOut) -> tuple[list[ResultOut], list[str]]:
     """Add reviewed related peers to ranked lexical results in a stable order."""
-    initial_ids = [item.id for item in search.results]
-    peers: dict[str, list[str]] = {node_id: [] for node_id in initial_ids}
-    for source, target in (
-        Link.objects.filter(kind=Link.Kind.RELATED)
-        .filter(Q(source_id__in=initial_ids) | Q(target_id__in=initial_ids))
-        .order_by("position", "source_id", "target_id")
-        .values_list("source_id", "target_id")
-    ):
-        if source in peers and target not in peers[source]:
-            peers[source].append(target)
-        if target in peers and source not in peers[target]:
-            peers[target].append(source)
-
-    candidate_ids = list(initial_ids)
-    for node_id in initial_ids:
-        for peer in peers[node_id]:
-            if peer not in candidate_ids and len(candidate_ids) < CANDIDATE_LIMIT:
-                candidate_ids.append(peer)
-
-    rows = {
-        row.id: row
-        for row in Node.objects.filter(id__in=candidate_ids)
-        .select_related("region")
-        .only("id", "title", "claim", "level", "minutes", "region__id", "region__name")
-    }
-    cards = [
-        ResultOut(
-            id=row.id,
-            title=row.title,
-            claim=row.claim,
-            level=Level(row.level),
-            minutes=row.minutes,
-            region=reads._region(row.region),
-        )
-        for identifier in candidate_ids
-        if (row := rows.get(identifier)) is not None
-    ]
+    index = live.current()
+    candidate_ids = [item.id for item in search.results]
+    for node_id in list(candidate_ids):
+        node = index.nodes[node_id]
+        for peer in node.related:
+            if peer.node not in candidate_ids and len(candidate_ids) < CANDIDATE_LIMIT:
+                candidate_ids.append(peer.node)
+    cards = [reads.result(index, index.nodes[node_id]) for node_id in candidate_ids]
     return cards, candidate_ids
 
 

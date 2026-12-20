@@ -10,8 +10,7 @@ from typing import Annotated
 from django.http import HttpRequest, HttpResponse
 from ninja import Query, Router
 
-from code_api.content import problems, reads
-from code_api.content.models import Node, NodeProblem
+from code_api.content import live, problems, reads
 from code_api.content.schemas import (
     AnswerIn,
     AnswerOut,
@@ -67,9 +66,9 @@ def exam(request: HttpRequest, node_id: str, seed: str = "0") -> TopicPoolOut:
 )
 def image(request: HttpRequest, node_id: str, file: str) -> HttpResponse:
     """The file as it landed, cached a day: a new file lands under its node's new build (M6IM.3)."""
-    found = reads.image(node_id, file)
+    found = live.image(node_id, file)
     if found is None:
-        if not Node.objects.filter(id=node_id).exists():
+        if live.node(node_id) is None:
             raise reads.missing([node_id])
         raise NoSuchImage(node_id, file)
     data, media_type = found
@@ -85,15 +84,15 @@ def _problem(
     node_id: str, seed: str, version: str, answer: str | None = None
 ) -> tuple[ProblemFile, int]:
     """The node's problem and the learner's seed, or why not, in the order M6LP.3 gives."""
-    if not Node.objects.filter(id=node_id).exists():
+    node = live.node(node_id)
+    if node is None:
         raise reads.missing([node_id])
-    row = NodeProblem.objects.filter(node_id=node_id).first()
-    if row is None:
+    if node.problem is None:
         raise problems.NoProblem(node_id)
     found = problems.seed_of(seed)
     if answer is not None and len(answer.encode("utf-8", "surrogatepass")) > ANSWER_BYTES:
         raise problems.AnswerTooLong()
-    problem = problems.stored(row)
+    problem = node.problem
     if problems.version(problem) != version:
         raise problems.ProblemChanged()
     return problem, found

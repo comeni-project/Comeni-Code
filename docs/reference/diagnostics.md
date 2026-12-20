@@ -2048,6 +2048,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** The largest problem's answer is about 660 KB, so 1 MB holds any right answer (M6LP.4).
 
+#### CA0013 — a request's body is not what the route takes
+
+*Refuses.*
+
+**Fix.** Send the fields the route's schema names, each of its type; the sentence names the first that is not.
+
+**Why.** The content format's classes are the API's schema (one-representation spec, N4), so a body is read as one of them or refused whole, before any step runs.
+
 ### CA0100–CA0199 · accounts
 
 #### CA0101 — a Studio route was asked by nobody signed in
