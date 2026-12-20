@@ -215,7 +215,7 @@ function Page({
           <p className="mt-1.5 text-[17px] leading-[1.45] font-medium">{node.claim}</p>
         </section>
         <Needs node={node} goals={goals} known={known} held={held} />
-        <LearnIt resources={node.resources} />
+        <LearnIt resources={node.resources} providers={node.providers} />
         <Body
           blocks={node.blocks}
           questions={node.questions}

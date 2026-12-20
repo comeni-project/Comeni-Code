@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 import type { Components } from "react-markdown";
-import type { FigureOut, QuestionOut } from "../api/schema";
+import type { TryQuestion as Asked, FigureOut } from "../api/schema";
 import type { BlockKind } from "../api/vocabulary";
 import { Figure } from "../figures/Figure";
 import type { Event } from "../learner/log";
@@ -23,7 +23,7 @@ type Of<K extends BlockKind> = Extract<Block, { kind: K }>;
 interface Page {
   big: boolean;
   components: Components;
-  questions: Map<string, QuestionOut>;
+  questions: Map<string, Asked>;
   figures: FigureOut[];
   drawn: Map<string, FigureOut>;
   pictures: Pictures | undefined;
@@ -140,7 +140,7 @@ export function Body({
   onEvent,
 }: {
   blocks: Block[];
-  questions: QuestionOut[];
+  questions: Asked[];
   big?: boolean;
   /** The node's image records and where each file is served; numbered when on a page. */
   pictures?: Pictures | undefined;

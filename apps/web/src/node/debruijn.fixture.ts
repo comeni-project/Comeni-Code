@@ -65,15 +65,17 @@ export const DE_BRUIJN: NodeOut = {
       minutes: 15,
     },
   ],
+  providers: [
+    { id: "khan-academy", name: "Khan Academy" },
+    { id: "openstax", name: "OpenStax" },
+    { id: "galaxy-training", name: "Galaxy Training" },
+  ],
   resources: [
     {
       kind: "video",
-      provider: {
-        id: "khan-academy",
-        name: "Khan Academy",
-      },
+      provider: "khan-academy",
       url: "https://www.khanacademy.org/science/ap-biology/gene-expression-and-regulation/biotechnology/v/dna-sequencing",
-      video: null,
+      video: "",
       part: "",
       covers:
         "How a sequencer returns short overlapping pieces, which is what these graphs put back together.",
@@ -83,12 +85,9 @@ export const DE_BRUIJN: NodeOut = {
     },
     {
       kind: "reading",
-      provider: {
-        id: "openstax",
-        name: "OpenStax",
-      },
+      provider: "openstax",
       url: "https://openstax.org/books/biology-2e/pages/17-3-whole-genome-sequencing",
-      video: null,
+      video: "",
       part: "§17.3",
       covers: "Why a genome is sequenced in fragments and has to be assembled afterwards.",
       licence: "CC BY 4.0",
@@ -97,12 +96,9 @@ export const DE_BRUIJN: NodeOut = {
     },
     {
       kind: "tutorial",
-      provider: {
-        id: "galaxy-training",
-        name: "Galaxy Training",
-      },
+      provider: "galaxy-training",
       url: "https://training.galaxyproject.org/training-material/topics/assembly/tutorials/debruijn-graph-assembly/tutorial.html",
-      video: null,
+      video: "",
       part: "",
       covers: "Building a de Bruijn graph from a handful of reads by hand, one k at a time.",
       licence: "CC BY 4.0",
@@ -113,15 +109,8 @@ export const DE_BRUIJN: NodeOut = {
   questions: [
     {
       id: "kmers-per-read",
-      kind: "number",
+      answer: { kind: "number", value: 5.0 },
       ask: "How many 4-mers does an 8-letter transcript contain?",
-      options: null,
-      answer: 5.0,
-      unit: null,
-      tolerance: null,
-      accept: [],
-      exact: false,
-      steps: null,
       hints: [
         "Slide a window of width k along the sequence and count the places where it still fits.",
         "The first row above lists them for transcript A.",
@@ -130,28 +119,24 @@ export const DE_BRUIJN: NodeOut = {
     },
     {
       id: "shared-unitig",
-      kind: "choice",
+      answer: {
+        kind: "choice",
+        options: [
+          {
+            text: "ACGTTG",
+            right: true,
+          },
+          {
+            text: "TTGCA",
+            right: false,
+          },
+          {
+            text: "ACGTTGCA",
+            right: false,
+          },
+        ],
+      },
       ask: "Which stretch can be merged into one unitig for both transcripts?",
-      options: [
-        {
-          text: "ACGTTG",
-          right: true,
-        },
-        {
-          text: "TTGCA",
-          right: false,
-        },
-        {
-          text: "ACGTTGCA",
-          right: false,
-        },
-      ],
-      answer: null,
-      unit: null,
-      tolerance: null,
-      accept: [],
-      exact: false,
-      steps: null,
       hints: [
         "A unitig is a stretch with no branch in it.",
         "The two transcripts part company at the letter after the shared path.",

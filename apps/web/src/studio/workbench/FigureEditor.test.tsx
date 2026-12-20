@@ -89,19 +89,13 @@ describe("the workbench's figures open the composer (M6CO.1)", () => {
 
   const question = {
     id: "k-mers-q1",
-    kind: "number" as const,
     ask: "How many k-mers?",
-    options: null,
-    answer: 2,
-    unit: "",
-    tolerance: null,
-    accept: [],
-    exact: false,
-    steps: null,
+    answer: { kind: "number" as const, value: 3 },
     hints: [],
     rationale: "",
     figure: null as string | null,
   };
+
   const asking = (figure: string | null): DraftNodeOut => ({
     ...WITH_FLOW,
     blocks: [...WITH_FLOW.blocks, { kind: "try", question: "k-mers-q1" }],

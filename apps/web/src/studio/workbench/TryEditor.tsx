@@ -3,8 +3,8 @@
 // question BlockEditor holds, which sends it with the block. It may show one of the node's figures
 // above its ask (M6FG.1).
 import { useId } from "react";
-import type { FigureOut, TryQuestionIn } from "../../api/schema";
-import { AnswerEditor, type AnswerFields } from "./AnswerEditor";
+import type { FigureOut, TryQuestion } from "../../api/schema";
+import { AnswerEditor } from "./AnswerEditor";
 import { BOX, LABEL } from "./bench";
 
 export function TryEditor({
@@ -14,8 +14,8 @@ export function TryEditor({
   onCompose,
   onNewFigure,
 }: {
-  question: TryQuestionIn;
-  onChange: (question: TryQuestionIn) => void;
+  question: TryQuestion;
+  onChange: (question: TryQuestion) => void;
   /** The node's figures, which the question may show, be answered by, or offer as options. */
   figures?: FigureOut[];
   /** Opens the chosen figure in the composer (M6CO.1). */
@@ -27,6 +27,10 @@ export function TryEditor({
   // A figure with a task answers a figure question and nothing else (CS1029, M6FA.1).
   const tasked = figures.filter((f) => f.interact);
   const plain = figures.filter((f) => !f.interact).map((f) => f.stem);
+  const kind = question.answer.kind;
+  /** A figure question is answered by the figure it shows (M6FA.3). */
+  const answeredBy = (stem: string | null) =>
+    onChange({ ...question, figure: stem, answer: { kind: "figure", figure: stem ?? "" } });
   return (
     <>
       <label className={LABEL}>
@@ -38,7 +42,7 @@ export function TryEditor({
           className={BOX}
         />
       </label>
-      {question.kind !== "figure" && (
+      {kind !== "figure" && (
         <label className={LABEL}>
           Figure
           <select
@@ -55,7 +59,7 @@ export function TryEditor({
           </select>
         </label>
       )}
-      {question.figure && question.kind !== "figure" && onCompose && (
+      {question.figure && kind !== "figure" && onCompose && (
         <button
           type="button"
           className="self-start text-[12.5px] font-medium text-sel hover:text-ink"
@@ -65,26 +69,24 @@ export function TryEditor({
         </button>
       )}
       <AnswerEditor
-        value={question as TryQuestionIn & AnswerFields}
-        onChange={(next) =>
+        value={question.answer}
+        onChange={(answer) =>
           // A figure question keeps no figure that lacks a task; another kind none that has one.
-          onChange(
-            next.kind !== question.kind
-              ? {
-                  ...next,
-                  figure:
-                    next.kind !== "figure" && plain.includes(question.figure ?? "")
-                      ? (question.figure ?? null)
-                      : null,
-                }
-              : next,
-          )
+          onChange({
+            ...question,
+            answer,
+            figure:
+              answer.kind === kind ||
+              (answer.kind !== "figure" && plain.includes(question.figure ?? ""))
+                ? (question.figure ?? null)
+                : null,
+          })
         }
         figures={{
           tasked,
           plain,
-          chosen: question.kind === "figure" ? (question.figure ?? null) : null,
-          onChoose: (stem) => onChange({ ...question, figure: stem || null }),
+          chosen: kind === "figure" ? (question.figure ?? null) : null,
+          onChoose: (stem) => answeredBy(stem || null),
           ...(onNewFigure ? { onNew: onNewFigure } : {}),
           ...(onCompose ? { onOpen: onCompose } : {}),
         }}

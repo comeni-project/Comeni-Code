@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { refusalOf } from "../../api/refusal";
-import type { DraftNodeOut, TryQuestionIn } from "../../api/schema";
+import type { DraftNodeOut, TryQuestion } from "../../api/schema";
 import { type BlockKind, DRAFTED_BLOCKS } from "../../api/vocabulary";
 import type { Block } from "../../node/body";
 import { composerPath, useOpenComposer } from "../composer/open";
@@ -17,7 +17,7 @@ import { ADDS, blankOf, firstWords, kindOf } from "./blockKinds";
 import { type Edit, moveBlock } from "./edits";
 import { ImageAdder } from "./ImageAdder";
 import { blank } from "./Outline";
-import { newQuestion, questionIn } from "./question";
+import { newQuestion } from "./question";
 import { RefusalNotice } from "./RefusalNotice";
 import { RequestNote } from "./Requests";
 import { follow, reloadDraft, useAfterSaves, useDraftEdit } from "./useDraftEdit";
@@ -26,7 +26,7 @@ import { follow, reloadDraft, useAfterSaves, useDraftEdit } from "./useDraftEdit
 export interface Opened {
   at: number;
   fresh: Block | null;
-  question?: TryQuestionIn | undefined;
+  question?: TryQuestion | undefined;
 }
 
 /** The editor for a block already there: a try brings its question. */
@@ -34,7 +34,7 @@ export function existing(node: DraftNodeOut, at: number): Opened {
   const block = node.blocks[at];
   const found =
     block?.kind === "try" ? node.questions.find((q) => q.id === block.question) : undefined;
-  return { at, fresh: null, question: found && questionIn(found) };
+  return { at, fresh: null, question: found };
 }
 
 const DRAFTED: readonly BlockKind[] = DRAFTED_BLOCKS;

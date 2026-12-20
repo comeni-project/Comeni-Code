@@ -84,7 +84,12 @@ describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
     stem: [{ kind: "text", markdown: "How many 3-mers in 8 bases?\n" }],
     figure: null,
     hints: [],
-    variants: { kit: "kmer-count", params: { length: [8, 20], k: 3 } },
+    variants: {
+      kind: "varied",
+      kit: "kmer-count",
+      params: { length: [8, 20], k: 3 },
+      answers: "number",
+    },
   };
 
   it("is answered at its first drawing, and shows no other until then", () => {
@@ -95,7 +100,7 @@ describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
   });
 
   it("once answered, says what it is drawn by and draws others", async () => {
-    const asked = { ...COUNT, title: "", claim: "", options: null, accept: [], exact: false };
+    const asked = { id: "count", title: "", claim: "" };
     const fake = answering({
       "GET /api/studio/drafts/d-1/exam/count/drawn?seed=1": {
         body: {
@@ -103,11 +108,12 @@ describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
             {
               ...asked,
               stem: [{ kind: "text", markdown: "How many 3-mers in 12 bases?\n" }],
-              answer: 10,
+              answer: { kind: "number", value: 10 },
               level: "foundations",
               rationale: "",
             },
           ],
+          level: "foundations",
           figures: [],
           images: [],
         },
@@ -125,18 +131,16 @@ describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
       body: {
         questions: [
           {
-            ...COUNT,
+            id: "count",
             title: "",
             claim: "",
-            options: null,
-            accept: [],
-            exact: false,
             stem: [{ kind: "text", markdown: `${said}\n` }],
-            answer: 1,
+            answer: { kind: "number", value: 1 },
             level: "foundations",
             rationale: "",
           },
         ],
+        level: "foundations",
         figures: [],
         images: [],
       },

@@ -2,13 +2,13 @@
 // body without the revision. `sendEdit` adds the revision and sends it; nothing else writes.
 import { sendForm, sendJson } from "../../api/client";
 import type {
-  ExamQuestionIn,
+  ExamQuestion,
   FieldsIn,
-  LinkIn,
+  Link,
   LinkKind,
-  ResourceIn,
+  Resource,
   SavedOut,
-  TryQuestionIn,
+  TryQuestion,
 } from "../../api/schema";
 import type { Block } from "../../node/body";
 
@@ -26,19 +26,19 @@ export const fields = (change: Omit<FieldsIn, "revision">): Edit => ({
   body: change,
 });
 
-export const links = (kind: LinkKind, list: LinkIn[]): Edit => ({
+export const links = (kind: LinkKind, list: Link[]): Edit => ({
   method: "PUT",
   path: `links/${kind}`,
   body: { links: list },
 });
 
-export const insertBlock = (at: number, block: Block, question?: TryQuestionIn): Edit => ({
+export const insertBlock = (at: number, block: Block, question?: TryQuestion): Edit => ({
   method: "POST",
   path: "blocks",
   body: { at, block, question: question ?? null },
 });
 
-export const updateBlock = (at: number, block: Block, question?: TryQuestionIn): Edit => ({
+export const updateBlock = (at: number, block: Block, question?: TryQuestion): Edit => ({
   method: "PUT",
   path: `blocks/${at}`,
   body: { block, question: question ?? null },
@@ -52,19 +52,19 @@ export const moveBlock = (at: number, to: number): Edit => ({
 
 export const deleteBlock = (at: number): Edit => ({ method: "DELETE", path: `blocks/${at}` });
 
-export const resources = (list: ResourceIn[]): Edit => ({
+export const resources = (list: Resource[]): Edit => ({
   method: "PUT",
   path: "resources",
   body: { resources: list },
 });
 
-export const addExam = (question: ExamQuestionIn): Edit => ({
+export const addExam = (question: ExamQuestion): Edit => ({
   method: "POST",
   path: "exam",
   body: { question },
 });
 
-export const updateExam = (id: string, question: ExamQuestionIn): Edit => ({
+export const updateExam = (id: string, question: ExamQuestion): Edit => ({
   method: "PUT",
   path: `exam/${encodeURIComponent(id)}`,
   body: { question },

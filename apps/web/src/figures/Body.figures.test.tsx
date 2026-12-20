@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import type { FigureOut, ImageRecordOut, QuestionOut } from "../api/schema";
+import type { FigureOut, ImageRecord, TryQuestion } from "../api/schema";
 import { Body } from "../node/Body";
 
 const table = (stem: string): FigureOut => ({
@@ -12,24 +12,17 @@ const table = (stem: string): FigureOut => ({
   derived: {},
   source: null,
 });
-const IMAGE: ImageRecordOut = {
+const IMAGE: ImageRecord = {
   file: "graph.png",
   alt: "A graph.",
   author: "Comeni Code",
   source: "own work",
   licence: "CC BY 4.0",
 };
-const ASKED: QuestionOut = {
+const ASKED: TryQuestion = {
   id: "how-many",
-  kind: "number",
+  answer: { kind: "number", value: 5 },
   ask: "How many k-mers?",
-  options: null,
-  answer: 5,
-  unit: null,
-  tolerance: null,
-  accept: [],
-  exact: false,
-  steps: null,
   hints: ["Count them."],
   rationale: "Five.",
   figure: "counts",

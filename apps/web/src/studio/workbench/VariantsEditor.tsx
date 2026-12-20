@@ -1,14 +1,14 @@
 // How a question varies (M8.6 spec, V6), in the answer's place: the kit that draws it, the params
 // it draws within, and the values the stem and the rationale may name.
 import { useQuestionKits } from "../../api/queries";
-import type { QuestionKitOut, VariantsIn } from "../../api/schema";
+import type { QuestionKitOut, Varied } from "../../api/schema";
 import type { Schema } from "../../figures/validate";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import type { Path, Value } from "../../yaml/document";
 import { ParamsForm } from "../problem/ParamsForm";
 
 /** `params` with one value changed, or one end of a range. */
-function changed(params: VariantsIn["params"], [, name, at]: Path, value: Value) {
+function changed(params: Varied["params"], [, name, at]: Path, value: Value) {
   const key = String(name);
   if (at === undefined) return { ...params, [key]: value };
   const range = [...((params[key] as unknown[] | undefined) ?? [])];
@@ -21,9 +21,9 @@ export function VariantsEditor({
   onKit,
   onParams,
 }: {
-  variants: VariantsIn;
+  variants: Varied;
   onKit: (kit: QuestionKitOut) => void;
-  onParams: (params: VariantsIn["params"]) => void;
+  onParams: (params: Varied["params"]) => void;
 }) {
   const kits = useQuestionKits();
   if (kits.isError) return <ErrorNotice error={kits.error} />;

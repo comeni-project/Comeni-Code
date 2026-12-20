@@ -5,9 +5,9 @@
 
 import { useId, useRef, useState } from "react";
 import { Field } from "../../account/Field";
-import type { AnswerKind, FigureOut, OptionIn } from "../../api/schema";
+import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
-import { accepted } from "../../node/grading";
+import { type Answer, type AnswerOf, accepted, type Kind } from "../../node/grading";
 import { BOX, LABEL } from "./bench";
 import { blankOptions } from "./question";
 
@@ -24,66 +24,38 @@ export interface FigureChoices {
   onOpen?: (stem: string) => void;
 }
 
-/** The answer fields both pools' inputs share (AnswerIn in the API). */
-export interface AnswerFields {
-  kind: AnswerKind;
-  options?: OptionIn[] | null;
-  answer?: number | string | null;
-  unit?: string;
-  tolerance?: number | null;
-  accept?: string[];
-  exact?: boolean;
-  steps?: string[] | null;
-}
-
-const KINDS: readonly [AnswerKind, string][] = [
-  ["choice", "Choice"],
-  ["number", "Number"],
-  ["sequence", "Sequence"],
-  ["order", "Order"],
-  ["figure", "Figure"],
-];
 const LETTERS = "ABCDE";
 const SMALL = "rounded-[6px] px-1.5 py-0.5 text-[12px] text-ink-2 hover:bg-bg disabled:opacity-40";
 
 /** An exam's choice starts with three options, the first right (CS0818). */
-export const blankExamOptions = (): OptionIn[] =>
+export const blankExamOptions = (): Option[] =>
   [0, 1, 2].map((at) => ({ text: "", right: at === 0, misconception: "", plain: false }));
 
-/** The value as another kind: every other kind's fields cleared, so none is refused (CS0337). */
-export function switchedKind<T extends AnswerFields>(value: T, kind: AnswerKind, exam: boolean): T {
-  const none = {
-    options: null,
-    answer: null,
-    unit: "",
-    tolerance: null,
-    accept: [],
-    exact: false,
-    steps: null,
-  };
-  switch (kind) {
-    case "choice":
-      return { ...value, ...none, kind, options: exam ? blankExamOptions() : blankOptions() };
-    case "number":
-      return { ...value, ...none, kind };
-    case "sequence":
-      return { ...value, ...none, kind, answer: "" };
-    case "order":
-      return { ...value, ...none, kind, steps: ["", "", ""] };
-    case "figure":
-      return { ...value, ...none, kind };
-  }
-}
+/** Each kind: what the switch calls it, and how a question of it starts. A number starts with no
+ * value, which the API refuses until one is typed. */
+const KINDS: { [K in Kind]: { label: string; blank: (exam: boolean) => AnswerOf<K> } } = {
+  choice: {
+    label: "Choice",
+    blank: (exam) => ({ kind: "choice", options: exam ? blankExamOptions() : blankOptions() }),
+  },
+  number: { label: "Number", blank: () => ({ kind: "number", value: Number.NaN }) },
+  sequence: { label: "Sequence", blank: () => ({ kind: "sequence", value: "" }) },
+  order: { label: "Order", blank: () => ({ kind: "order", steps: ["", "", ""] }) },
+  figure: { label: "Figure", blank: () => ({ kind: "figure", figure: "" }) },
+};
 
-export function AnswerEditor<T extends AnswerFields>({
+/** A new answer of `kind`: nothing of the other kind is kept (CS0337). */
+export const blankAnswer = (kind: Kind, exam: boolean): Answer => KINDS[kind].blank(exam);
+
+export function AnswerEditor({
   value,
   onChange,
   exam = false,
   kinds = true,
   figures,
 }: {
-  value: T;
-  onChange: (value: T) => void;
+  value: Answer;
+  onChange: (value: Answer) => void;
   exam?: boolean;
   /** false: the kind switch is drawn elsewhere, as the exam pool's Answer header does. */
   kinds?: boolean;
@@ -94,7 +66,7 @@ export function AnswerEditor<T extends AnswerFields>({
       {kinds && <KindSwitch value={value} onChange={onChange} exam={exam} />}
       {value.kind === "choice" && (
         <Options
-          options={value.options ?? []}
+          options={value.options}
           exam={exam}
           figures={figures?.plain ?? []}
           onChange={(options) => onChange({ ...value, options })}
@@ -104,8 +76,8 @@ export function AnswerEditor<T extends AnswerFields>({
         <div className="grid gap-2.5 sm:grid-cols-3">
           <NumberField
             label="Answer"
-            value={typeof value.answer === "number" ? value.answer : null}
-            onChange={(answer) => onChange({ ...value, answer })}
+            value={Number.isNaN(value.value) ? null : value.value}
+            onChange={(read) => onChange({ ...value, value: read ?? Number.NaN })}
           />
           <Field
             label="Unit"
@@ -121,28 +93,28 @@ export function AnswerEditor<T extends AnswerFields>({
       )}
       {value.kind === "sequence" && <SequenceFields value={value} onChange={onChange} />}
       {value.kind === "order" && (
-        <Steps steps={value.steps ?? []} onChange={(steps) => onChange({ ...value, steps })} />
+        <Steps steps={value.steps} onChange={(steps) => onChange({ ...value, steps })} />
       )}
       {value.kind === "figure" && figures !== undefined && <FigureKind figures={figures} />}
     </>
   );
 }
 
-/** Choice, Number, Sequence or Order; changing it clears the other kinds' fields (CS0337). */
-export function KindSwitch<T extends AnswerFields>({
+/** Choice, Number, Sequence, Order or Figure; changing it starts the answer anew (CS0337). */
+export function KindSwitch({
   value,
   onChange,
   exam = false,
 }: {
-  value: T;
-  onChange: (value: T) => void;
+  value: Answer;
+  onChange: (value: Answer) => void;
   exam?: boolean;
 }) {
   const kindName = useId();
   return (
     <fieldset className="m-0 flex w-fit rounded-control border border-border bg-bg p-[3px]">
       <legend className="sr-only">Answer kind</legend>
-      {KINDS.map(([kind, label]) => (
+      {(Object.keys(KINDS) as Kind[]).map((kind) => (
         <label
           key={kind}
           className={`cursor-pointer rounded-[7px] px-3 py-1 text-[12.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sel ${
@@ -154,9 +126,9 @@ export function KindSwitch<T extends AnswerFields>({
             name={kindName}
             className="sr-only"
             checked={value.kind === kind}
-            onChange={() => onChange(switchedKind(value, kind, exam))}
+            onChange={() => onChange(blankAnswer(kind, exam))}
           />
-          {label}
+          {KINDS[kind].label}
         </label>
       ))}
     </fieldset>
@@ -222,16 +194,16 @@ function Options({
   figures,
   onChange,
 }: {
-  options: OptionIn[];
+  options: Option[];
   exam: boolean;
   /** The node's figures without a task, any of which an option may be (M6FA.3). */
   figures: string[];
-  onChange: (options: OptionIn[]) => void;
+  onChange: (options: Option[]) => void;
 }) {
   const group = useId();
   // Focus stays in the editor when an option goes, so leaving the block afterwards still saves it.
   const add = useRef<HTMLButtonElement>(null);
-  const set = (at: number, option: OptionIn) =>
+  const set = (at: number, option: Option) =>
     onChange(options.map((o, i) => (i === at ? option : o)));
   const fewest = exam ? 3 : 2;
   return (
@@ -367,12 +339,12 @@ function Options({
   );
 }
 
-function SequenceFields<T extends AnswerFields>({
+function SequenceFields({
   value,
   onChange,
 }: {
-  value: T;
-  onChange: (value: T) => void;
+  value: AnswerOf<"sequence">;
+  onChange: (value: Answer) => void;
 }) {
   const id = useId();
   return (
@@ -380,10 +352,10 @@ function SequenceFields<T extends AnswerFields>({
       <label className={LABEL}>
         Answer
         <input
-          value={typeof value.answer === "string" ? value.answer : ""}
+          value={value.value}
           spellCheck={false}
           autoComplete="off"
-          onChange={(e) => onChange({ ...value, answer: e.target.value })}
+          onChange={(e) => onChange({ ...value, value: e.target.value })}
           className={`${BOX} h-10 font-mono`}
         />
       </label>

@@ -2,17 +2,20 @@
 // another at the next seed. The exam builder's preview and Review both show it.
 import { useState } from "react";
 import { useDrawnQuestion } from "../../api/queries";
-import type { ExamQuestionOut } from "../../api/schema";
+import type { ExamQuestion } from "../../api/schema";
 import { testAsk } from "../../exam/grade";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { rightAnswer } from "../../node/grading";
 import { TestQuestion } from "../../node/TestQuestion";
 
 const LETTERS = "ABCDE";
-const answerOf = (question: ExamQuestionOut) =>
-  question.options
-    ? LETTERS[question.options.findIndex((option) => option.right)]
-    : String(question.answer);
+const answerOf = ({ answer }: ExamQuestion) =>
+  answer.kind === "choice"
+    ? LETTERS[answer.options.findIndex((option) => option.right)]
+    : answer.kind === "varied"
+      ? ""
+      : rightAnswer(answer);
 
 export function DrawnQuestion({
   draftId,

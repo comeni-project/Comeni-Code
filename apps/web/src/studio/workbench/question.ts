@@ -1,46 +1,24 @@
-// A try question as an edit sends it (M4K.3): a new one named by the first free number, and a
-// draft's own question turned back into what the API takes.
-import type { OptionIn, StudioQuestionOut, TryQuestionIn } from "../../api/schema";
+// A try question as the workbench starts one (M4K.3): named by the first free number. The question
+// is sent as the API sends it; there is nothing to turn back.
+import type { Option, TryQuestion } from "../../api/schema";
 
-export const blankOptions = (): OptionIn[] => [
+export const blankOptions = (): Option[] => [
   { text: "", right: true, misconception: "" },
   { text: "", right: false, misconception: "" },
 ];
 
-export function newQuestion(nodeId: string, questions: readonly { id: string }[]): TryQuestionIn {
+/** The first free id of the form `<node>-q<n>`. */
+export function freeId(nodeId: string, questions: readonly { id: string }[]): string {
   const taken = new Set(questions.map((q) => q.id));
   let n = 1;
   while (taken.has(`${nodeId}-q${n}`)) n += 1;
-  return {
-    id: `${nodeId}-q${n}`,
-    kind: "choice",
-    ask: "",
-    options: blankOptions(),
-    answer: null,
-    unit: "",
-    tolerance: null,
-    hints: [],
-    rationale: "",
-  };
+  return `${nodeId}-q${n}`;
 }
 
-export function questionIn(out: StudioQuestionOut): TryQuestionIn {
-  return {
-    id: out.id,
-    kind: out.kind as TryQuestionIn["kind"],
-    ask: out.ask,
-    answer: out.answer,
-    unit: out.unit,
-    tolerance: out.tolerance,
-    accept: out.accept,
-    exact: out.exact,
-    steps: out.steps,
-    hints: out.hints,
-    rationale: out.rationale,
-    // A question's figure goes back with it, or an edit would drop it (#368).
-    figure: out.figure ?? null,
-    options:
-      out.options?.map(({ text, right, misconception }) => ({ text, right, misconception })) ??
-      null,
-  };
-}
+export const newQuestion = (nodeId: string, questions: readonly { id: string }[]): TryQuestion => ({
+  id: freeId(nodeId, questions),
+  ask: "",
+  answer: { kind: "choice", options: blankOptions() },
+  hints: [],
+  rationale: "",
+});

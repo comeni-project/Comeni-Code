@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ExamPoolOut, QuestionKitOut, StudioExamQuestionOut } from "../../api/schema";
+import type { ExamPoolOut, ExamQuestion, QuestionKitOut } from "../../api/schema";
 import type { answering } from "../../test-kit";
 import { renderPool } from "./examKit";
 import { DRAFT, examQuestion, NODE } from "./fixtures";
@@ -38,33 +38,29 @@ const KITS: QuestionKitOut[] = [
     example: { asks: "bubble", k: 3 },
   },
 ];
-const varied = (id: string): StudioExamQuestionOut => ({
+const varied = (id: string): ExamQuestion => ({
   ...examQuestion(id, "draft"),
-  kind: "number",
-  options: null,
-  answer: null,
-  variants: { kit: "kmer-count", params: { length: [8, 20], k: [3, 6] } },
+  answer: {
+    kind: "varied",
+    kit: "kmer-count",
+    params: { length: [8, 20], k: [3, 6] },
+    answers: "number",
+  },
 });
 const drawn = (said: string, answer: number): { body: ExamPoolOut } => ({
   body: {
     questions: [
       {
         id: "a",
-        kind: "number",
+        answer: { kind: "number", value: answer },
         title: "",
         claim: "",
         stem: [{ kind: "text", markdown: `${said}\n` }],
-        options: null,
-        answer,
-        unit: null,
-        tolerance: null,
-        accept: [],
-        exact: false,
-        steps: null,
         level: "foundations",
         rationale: "",
       },
     ],
+    level: "foundations",
     figures: [],
     images: [],
   },
@@ -74,7 +70,7 @@ const API = {
   "GET /api/studio/drafts/d-1/exam/a/drawn?seed=0": drawn("How many 3-mers in 8 bases?", 6),
   "GET /api/studio/drafts/d-1/exam/a/drawn?seed=1": drawn("How many 5-mers in 12 bases?", 8),
 };
-const saved = (exam: StudioExamQuestionOut[]) => ({
+const saved = (exam: ExamQuestion[]) => ({
   body: { draft: { ...DRAFT, revision: 4, node: { ...NODE, exam } }, warnings: [] },
 });
 const leave = () => userEvent.click(screen.getByRole("heading", { level: 1 }));
@@ -100,11 +96,13 @@ describe("varying a question (M8.6 V6)", () => {
     fireEvent.change(screen.getByLabelText("k, longest"), { target: { value: "5" } });
     await leave();
     expect(await sentBy(fake)).toMatchObject({
-      kind: "number",
-      answer: null,
-      options: null,
       title: a.title,
-      variants: { kit: "kmer-count", params: { length: [8, 20], k: [3, 5] } },
+      answer: {
+        kind: "varied",
+        kit: "kmer-count",
+        params: { length: [8, 20], k: [3, 5] },
+        answers: "number",
+      },
     });
   });
 
@@ -121,7 +119,10 @@ describe("varying a question (M8.6 V6)", () => {
   });
 
   it("gives the written answer back when the author changes their mind", async () => {
-    const a = { ...examQuestion("a", "draft", "number"), answer: 42 };
+    const a: ExamQuestion = {
+      ...examQuestion("a", "draft", "number"),
+      answer: { kind: "number", value: 42 },
+    };
     const fake = renderPool([a], { ...API, "PUT /api/studio/drafts/d-1/exam/a": saved([a]) });
     await userEvent.click(await screen.findByRole("button", { name: "Vary this question" }));
     await userEvent.click(screen.getByRole("button", { name: "Write the answer instead" }));
@@ -129,8 +130,7 @@ describe("varying a question (M8.6 V6)", () => {
     await userEvent.type(screen.getByLabelText("Title"), "!");
     await leave();
     const sent = await sentBy(fake);
-    expect(sent).toMatchObject({ answer: 42, title: `${a.title}!` });
-    expect(sent.variants ?? null).toBeNull();
+    expect(sent).toMatchObject({ answer: { kind: "number", value: 42 }, title: `${a.title}!` });
   });
 
   it("previews the saved question as the server draws it, and shows another", async () => {

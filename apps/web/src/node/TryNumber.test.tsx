@@ -1,27 +1,27 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import type { QuestionOut } from "../api/schema";
+import type { TryQuestion as Asked } from "../api/schema";
 import { TryQuestion } from "./TryQuestion";
 
-const number: QuestionOut = {
+const number: Asked = {
   id: "q",
-  kind: "number",
+  answer: { kind: "number", value: 0.8, tolerance: 0.001 },
   ask: "How much?",
-  options: null,
-  answer: 0.8,
-  unit: null,
-  tolerance: 0.001,
-  accept: [],
-  exact: false,
-  steps: null,
   hints: [],
   rationale: "Because.",
 };
 
 const typed = async (text: string, answer = 0.8) => {
   const onEvent = vi.fn();
-  render(<TryQuestion question={{ ...number, answer }} number={1} big onEvent={onEvent} />);
+  render(
+    <TryQuestion
+      question={{ ...number, answer: { kind: "number", value: answer, tolerance: 0.001 } }}
+      number={1}
+      big
+      onEvent={onEvent}
+    />,
+  );
   if (text !== "") await userEvent.type(screen.getByLabelText("Your answer"), text);
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
   return onEvent;

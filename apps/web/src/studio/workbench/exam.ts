@@ -1,58 +1,22 @@
 // An exam question as the builder holds and sends it (M4.8d spec, M4P.5): a new one named in both
-// pools, a draft's own turned back into what the API takes, and the stem as it is sent.
-import type { DraftNodeOut, ExamQuestionIn, StudioExamQuestionOut } from "../../api/schema";
+// pools, and the stem as it is sent.
+import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
+import { testAsk } from "../../exam/grade";
 import { ended, textOf, withText } from "../../node/blockText";
-import { type Block, figuresIn } from "../../node/body";
+import type { Block } from "../../node/body";
 import type { TestAsk } from "../../node/TestQuestion";
 import { blankExamOptions } from "./AnswerEditor";
-import { newQuestion } from "./question";
+import { freeId } from "./question";
 
-export function newExamQuestion(nodeId: string, node: DraftNodeOut): ExamQuestionIn {
-  const { id } = newQuestion(nodeId, [...node.questions, ...node.exam]);
-  return {
-    id,
-    kind: "choice",
-    title: "",
-    claim: "",
-    stem: [{ kind: "text", markdown: "" }],
-    level: null,
-    options: blankExamOptions(),
-    answer: null,
-    unit: "",
-    tolerance: null,
-    accept: [],
-    exact: false,
-    steps: null,
-    rationale: "",
-  };
-}
-
-export function examIn(out: StudioExamQuestionOut): ExamQuestionIn {
-  return {
-    id: out.id,
-    kind: out.kind as ExamQuestionIn["kind"],
-    title: out.title,
-    claim: out.claim,
-    stem: out.stem,
-    level: (out.level ?? null) as NonNullable<ExamQuestionIn["level"]> | null,
-    options:
-      out.options?.map(({ text, right, misconception, plain, figure }) => ({
-        text,
-        right,
-        misconception,
-        plain,
-        ...(figure ? { figure } : {}),
-      })) ?? null,
-    answer: out.answer,
-    unit: out.unit,
-    tolerance: out.tolerance,
-    accept: out.accept,
-    exact: out.exact,
-    steps: out.steps,
-    rationale: out.rationale,
-    ...(out.variants ? { variants: out.variants } : {}),
-  };
-}
+export const newExamQuestion = (nodeId: string, node: DraftNodeOut): ExamQuestion => ({
+  id: freeId(nodeId, [...node.questions, ...node.exam]),
+  title: "",
+  claim: "",
+  stem: [{ kind: "text", markdown: "" }],
+  level: null,
+  answer: { kind: "choice", options: blankExamOptions() },
+  rationale: "",
+});
 
 /** Spaces at a line's end: Markdown's hard break, which a stem cannot hold (CS0823). */
 const trimmed = (text: string) =>
@@ -72,25 +36,21 @@ export function stemIn(stem: Block[]): Block[] {
 }
 
 /** The question as sent: its stem as `stemIn` makes it, and accepted answers without blank lines. */
-export function sent(question: ExamQuestionIn): ExamQuestionIn {
+export function sent(question: ExamQuestion): ExamQuestion {
+  const { answer } = question;
   return {
     ...question,
     stem: stemIn(question.stem),
-    accept: (question.accept ?? []).filter((answer) => answer.trim() !== ""),
+    answer:
+      answer.kind === "sequence"
+        ? { ...answer, accept: (answer.accept ?? []).filter((form) => form.trim() !== "") }
+        : answer,
   };
 }
 
-/** The question as a test asks it (M4P.7), drawn from what the editor holds: the stem as sent. */
-export function testAskOf(question: ExamQuestionIn): TestAsk {
-  return {
-    kind: question.kind,
-    stem: stemIn(question.stem),
-    options: (question.options ?? []).map((option) => option.figure || option.text || ""),
-    unit: question.unit ?? "",
-    steps: (question.steps ?? []).filter((step) => step.trim() !== ""),
-    // An option drawn as its figure, and a figure question answered by its stem's one figure
-    // (M6FA.7, #410).
-    optionFigures: (question.options ?? []).map((option) => option.figure ?? null),
-    figure: question.kind === "figure" ? (figuresIn(question.stem)[0] ?? null) : null,
-  };
+/** The question as a test asks it (M4P.7), drawn from what the editor holds: the stem as sent,
+ * and the steps written so far. */
+export function testAskOf(question: ExamQuestion): TestAsk {
+  const ask = testAsk(sent(question));
+  return { ...ask, steps: ask.steps.filter((step) => step.trim() !== "") };
 }

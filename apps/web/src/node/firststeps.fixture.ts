@@ -65,15 +65,13 @@ export const DNA: NodeOut = {
       minutes: 10,
     },
   ],
+  providers: [{ id: "khan-academy", name: "Khan Academy" }],
   resources: [
     {
       kind: "video",
-      provider: {
-        id: "khan-academy",
-        name: "Khan Academy",
-      },
+      provider: "khan-academy",
       url: "https://www.khanacademy.org/science/high-school-biology/hs-molecular-genetics/hs-discovery-and-structure-of-dna/v/dna-deoxyribonucleic-acid",
-      video: null,
+      video: "",
       part: "0:00–13:01",
       covers: "What DNA is made of, and how its four bases pair along the two strands.",
       licence: "Khan Academy terms",
@@ -84,32 +82,28 @@ export const DNA: NodeOut = {
   questions: [
     {
       id: "base-pairing",
-      kind: "choice",
+      answer: {
+        kind: "choice",
+        options: [
+          {
+            text: "T (thymine)",
+            right: true,
+          },
+          {
+            text: "C (cytosine)",
+            right: false,
+          },
+          {
+            text: "G (guanine)",
+            right: false,
+          },
+          {
+            text: "A (adenine)",
+            right: false,
+          },
+        ],
+      },
       ask: "In DNA, which base pairs with A?",
-      options: [
-        {
-          text: "T (thymine)",
-          right: true,
-        },
-        {
-          text: "C (cytosine)",
-          right: false,
-        },
-        {
-          text: "G (guanine)",
-          right: false,
-        },
-        {
-          text: "A (adenine)",
-          right: false,
-        },
-      ],
-      answer: null,
-      unit: null,
-      tolerance: null,
-      accept: [],
-      exact: false,
-      steps: null,
       hints: ["Each base has exactly one partner, and the first paragraph names both pairs."],
       rationale:
         "The strands pair A with T and C with G, so either strand says what the other must be.",

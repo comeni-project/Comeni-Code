@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newQuestion, questionIn } from "./question";
+import { newQuestion } from "./question";
 
 describe("question", () => {
   it("names a new question by the first free number", () => {
@@ -7,63 +7,12 @@ describe("question", () => {
   });
 
   it("starts a choice with two empty options, the first right", () => {
-    expect(newQuestion("k-mers", []).options).toEqual([
-      { text: "", right: true, misconception: "" },
-      { text: "", right: false, misconception: "" },
-    ]);
-  });
-
-  it("turns a draft's question into what an edit sends", () => {
-    expect(
-      questionIn({
-        id: "q",
-        kind: "number",
-        ask: "How many?",
-        options: null,
-        answer: 96,
-        unit: "k-mers",
-        tolerance: null,
-        accept: [],
-        exact: false,
-        steps: null,
-        hints: ["n − k + 1"],
-        rationale: "Each start.",
-      }),
-    ).toEqual({
-      id: "q",
-      kind: "number",
-      ask: "How many?",
-      answer: 96,
-      unit: "k-mers",
-      tolerance: null,
-      accept: [],
-      exact: false,
-      steps: null,
-      hints: ["n − k + 1"],
-      rationale: "Each start.",
-      figure: null,
-      options: null,
+    expect(newQuestion("k-mers", []).answer).toEqual({
+      kind: "choice",
+      options: [
+        { text: "", right: true, misconception: "" },
+        { text: "", right: false, misconception: "" },
+      ],
     });
-  });
-});
-
-describe("questionIn keeps a question's figure (#368)", () => {
-  it("sends the figure it was given", () => {
-    const sent = questionIn({
-      id: "kmers-per-read",
-      kind: "number",
-      ask: "How many?",
-      options: null,
-      answer: 96,
-      unit: "",
-      tolerance: null,
-      accept: [],
-      exact: false,
-      steps: null,
-      hints: [],
-      rationale: "",
-      figure: "kmer-counts",
-    });
-    expect(sent.figure).toBe("kmer-counts");
   });
 });

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Field } from "../../account/Field";
 import { useDraft } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
-import type { TryQuestionIn } from "../../api/schema";
+import type { TryQuestion } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { ended, isEmpty } from "../../node/blockText";
 import type { Block } from "../../node/body";
@@ -23,20 +23,26 @@ export interface BlockEditorProps {
   at: number;
   insert: boolean;
   initial: Block;
-  question?: TryQuestionIn | undefined;
+  question?: TryQuestion | undefined;
   onClose: () => void;
 }
 
 /** A new block with nothing in it is not worth a request; a try is its question. */
-const empty = (block: Block, question: TryQuestionIn | undefined): boolean =>
+const empty = (block: Block, question: TryQuestion | undefined): boolean =>
   block.kind === "try" ? question === undefined || question.ask.trim() === "" : isEmpty(block);
 
 /** What is sent: hints and accepted answers without the empty lines a half-typed list has. */
-const cleaned = (question: TryQuestionIn | undefined) =>
+const cleaned = (question: TryQuestion | undefined) =>
   question && {
     ...question,
     hints: question.hints.filter((hint) => hint.trim() !== ""),
-    ...(question.accept ? { accept: question.accept.filter((a) => a.trim() !== "") } : {}),
+    answer:
+      question.answer.kind === "sequence"
+        ? {
+            ...question.answer,
+            accept: (question.answer.accept ?? []).filter((form) => form.trim() !== ""),
+          }
+        : question.answer,
   };
 
 export function BlockEditor({ draftId, at, insert, initial, question, onClose }: BlockEditorProps) {
@@ -106,7 +112,7 @@ export function BlockEditor({ draftId, at, insert, initial, question, onClose }:
             : {
                 onNewFigure: () =>
                   compose(composerPath(draftId, null, { question: asked.id }), () => {
-                    if (!(asked.kind === "figure" && !asked.figure)) commit();
+                    if (!(asked.answer.kind === "figure" && !asked.figure)) commit();
                   }),
               })}
         />

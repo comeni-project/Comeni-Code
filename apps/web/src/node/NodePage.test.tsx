@@ -307,18 +307,14 @@ describe("the Node page and evidence (M8.2 D7)", () => {
     questions: [
       {
         id: "where",
-        kind: "choice",
         ask: "Where does a read go?",
-        options: [
-          { text: "On the reference", right: true },
-          { text: "Nowhere", right: false },
-        ],
-        answer: null,
-        unit: null,
-        tolerance: null,
-        accept: [],
-        exact: false,
-        steps: null,
+        answer: {
+          kind: "choice",
+          options: [
+            { text: "On the reference", right: true },
+            { text: "Nowhere", right: false },
+          ],
+        },
         hints: [],
         rationale: "It is placed where it matches.",
       },

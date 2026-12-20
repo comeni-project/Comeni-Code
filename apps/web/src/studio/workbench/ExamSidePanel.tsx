@@ -3,7 +3,7 @@
 // GET Checks already asks.
 import { useState } from "react";
 import { useDraft, useDraftChecks } from "../../api/queries";
-import type { ExamQuestionIn } from "../../api/schema";
+import type { ExamQuestion } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { TestQuestion } from "../../node/TestQuestion";
 import { CheckItems } from "./CheckItems";
@@ -23,7 +23,7 @@ export function ExamSidePanel({
   of,
 }: {
   draftId: string;
-  question: ExamQuestionIn;
+  question: ExamQuestion;
   changed: boolean;
   saved: boolean;
   number: number;
@@ -107,9 +107,9 @@ export function ExamSidePanel({
               look === "Phone" ? "max-w-[390px]" : ""
             }`}
           >
-            {question.variants ? (
+            {question.answer.kind === "varied" ? (
               // Only the server draws one, from what is saved (M8.6 spec, V4).
-              !held?.variants ? (
+              held?.answer.kind !== "varied" ? (
                 <p className="text-[13px] text-ink-2">Drawn once saved.</p>
               ) : (
                 <>
