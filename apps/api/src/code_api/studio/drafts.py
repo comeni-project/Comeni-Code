@@ -33,6 +33,7 @@ from code_api.studio.models import LIVE_STATES, Asset, Draft, DraftEvent, Revisi
 from code_schema import Level, Node, Problem, parse_node_files
 from code_schema.advice import advice
 from code_schema.edits import without_unplaced_figures
+from code_schema.exam import MIN_EXAM
 from code_schema.figures import figure_texts
 from code_schema.graph import graph_problems
 from code_schema.images import sniff
@@ -430,22 +431,14 @@ def indexed_ids() -> set[str]:
     return set(IndexedNode.objects.values_list("id", flat=True))
 
 
-def _kinds(node: Node) -> list[tuple[str, str]]:
-    return [
-        *(("needs", link.node) for link in node.needs),
-        *(("goes-deeper", link.node) for link in node.goes_deeper),
-        *(("related", link.node) for link in node.related),
-    ]
-
-
 def unlanded_links(node: Node, indexed: set[str], live: Container[str]) -> list[tuple[str, str]]:
     """The node's links to a live draft (of `live`'s ids) of a node the index does not have
     (M6LD.1), as
     `(kind, target)` in link order: needs, goes-deeper, related."""
     return [
-        (kind, target)
-        for kind, target in _kinds(node)
-        if target not in indexed and target in live and target != node.id
+        (kind, link.node)
+        for kind, link in node.links
+        if link.node not in indexed and link.node in live and link.node != node.id
     ]
 
 
@@ -509,9 +502,6 @@ class Item:
     rule: str
     passed: bool
     detail: str
-
-
-MIN_EXAM = 4  # M4's bar (architecture spec R4): an exam pool of at least four questions
 
 
 def checks(draft: Draft) -> tuple[list[Item], list[Problem], dict[str, list[Item]]]:

@@ -1,14 +1,14 @@
 // Which topics a self-test covers and which questions it asks (M8.7 spec, S1, S2). Pure: the same
 // stops, log, length and seed give the same test.
+
 import type { StopOut, TopicPoolOut } from "../api/schema";
+import { LIMITS } from "../api/vocabulary";
 import { timesAsked } from "../exam/grade";
 import { lastTested } from "../learner/known";
 import type { Entry } from "../learner/log";
 import { Rng } from "./rng";
 
 export const LENGTHS = [10, 20, 30];
-/** A smaller pool is left out of tests (CS0813). */
-export const MIN_POOL = 4;
 const LEAST = 2; // questions a topic, so that one never decides
 const MOST = 4;
 
@@ -18,7 +18,7 @@ export interface Pick {
 }
 
 export const testable = (stops: readonly StopOut[]): StopOut[] =>
-  stops.filter((stop) => (stop.exam ?? 0) >= MIN_POOL);
+  stops.filter((stop) => (stop.exam ?? 0) >= LIMITS.examQuestions);
 
 /** The lengths these stops can fill; all they have when that is fewer than the shortest. */
 export function lengths(stops: readonly StopOut[]): number[] {

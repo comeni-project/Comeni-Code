@@ -199,6 +199,16 @@
         "title": "AnswerIn",
         "type": "object"
       },
+      "AnswerKind": {
+        "enum": [
+          "choice",
+          "number",
+          "sequence",
+          "order",
+          "figure"
+        ],
+        "type": "string"
+      },
       "AnswerOut": {
         "description": "The kit's verdict: never the answer; the rationale only when right (M6LP.4).",
         "properties": {
@@ -785,13 +795,7 @@
       "CalloutBlockOut": {
         "properties": {
           "callout": {
-            "enum": [
-              "misconception",
-              "caveat",
-              "convention"
-            ],
-            "title": "Callout",
-            "type": "string"
+            "$ref": "#/components/schemas/CalloutKind"
           },
           "kind": {
             "const": "callout",
@@ -815,6 +819,14 @@
         ],
         "title": "CalloutBlockOut",
         "type": "object"
+      },
+      "CalloutKind": {
+        "enum": [
+          "misconception",
+          "caveat",
+          "convention"
+        ],
+        "type": "string"
       },
       "CheckOut": {
         "properties": {
@@ -1476,6 +1488,13 @@
         "title": "DecisionOut",
         "type": "object"
       },
+      "Display": {
+        "enum": [
+          "embed",
+          "link"
+        ],
+        "type": "string"
+      },
       "DraftNodeOut": {
         "properties": {
           "blocks": {
@@ -1562,8 +1581,7 @@
             "type": "array"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "minutes": {
             "title": "Minutes",
@@ -1716,8 +1734,7 @@
             "type": "integer"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/DraftState"
           },
           "submitted_revision": {
             "anyOf": [
@@ -1745,6 +1762,17 @@
         ],
         "title": "DraftOut",
         "type": "object"
+      },
+      "DraftState": {
+        "enum": [
+          "open",
+          "submitted",
+          "approved",
+          "landed",
+          "discarded"
+        ],
+        "title": "DraftState",
+        "type": "string"
       },
       "DraftSummaryOut": {
         "properties": {
@@ -1789,8 +1817,7 @@
             "type": "integer"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/DraftState"
           },
           "submitted_revision": {
             "anyOf": [
@@ -2245,15 +2272,7 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "choice",
-              "number",
-              "sequence",
-              "order",
-              "figure"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerKind"
           },
           "level": {
             "anyOf": [
@@ -2385,12 +2404,10 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerKind"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "options": {
             "anyOf": [
@@ -2580,8 +2597,7 @@
             "type": "string"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "minutes": {
             "title": "Minutes",
@@ -3405,8 +3421,7 @@
             ]
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/LandingState"
           }
         },
         "required": [
@@ -3424,6 +3439,18 @@
         ],
         "title": "LandingOut",
         "type": "object"
+      },
+      "LandingState": {
+        "enum": [
+          "pending",
+          "refused",
+          "open",
+          "failed",
+          "merged",
+          "closed"
+        ],
+        "title": "LandingState",
+        "type": "string"
       },
       "LearnerProblemOut": {
         "description": "The problem on a learner's page, with the version its datasets are made from (M6LP.2).",
@@ -3792,8 +3819,7 @@
             "type": "string"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "reason": {
             "title": "Reason",
@@ -3932,8 +3958,7 @@
             "type": "array"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "minutes": {
             "title": "Minutes",
@@ -4696,8 +4721,7 @@
             "type": "object"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerKind"
           },
           "name": {
             "title": "Name",
@@ -4782,8 +4806,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerKind"
           },
           "options": {
             "anyOf": [
@@ -5374,12 +5397,10 @@
             "type": "string"
           },
           "display": {
-            "title": "Display",
-            "type": "string"
+            "$ref": "#/components/schemas/Display"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/ResourceKind"
           },
           "level": {
             "$ref": "#/components/schemas/Level"
@@ -5419,6 +5440,15 @@
         "title": "ResourceIn",
         "type": "object"
       },
+      "ResourceKind": {
+        "enum": [
+          "video",
+          "reading",
+          "tutorial",
+          "exercise"
+        ],
+        "type": "string"
+      },
       "ResourceOut": {
         "description": "One entry of the Learn it section (M3P1.2). Our sentence and a link, never their text.",
         "properties": {
@@ -5427,16 +5457,13 @@
             "type": "string"
           },
           "display": {
-            "title": "Display",
-            "type": "string"
+            "$ref": "#/components/schemas/Display"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/ResourceKind"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "licence": {
             "title": "Licence",
@@ -5512,8 +5539,7 @@
             "type": "string"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "minutes": {
             "title": "Minutes",
@@ -5677,8 +5703,7 @@
             "type": "array"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "minutes": {
             "title": "Minutes",
@@ -5974,8 +5999,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerKind"
           },
           "option_figures": {
             "anyOf": [
@@ -6566,8 +6590,7 @@
             "type": "string"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "minutes": {
             "title": "Minutes",
@@ -7139,12 +7162,10 @@
       "SpanOut": {
         "properties": {
           "highest": {
-            "title": "Highest",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "lowest": {
-            "title": "Lowest",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           }
         },
         "required": [
@@ -7221,8 +7242,7 @@
             "type": "string"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "minutes": {
             "title": "Minutes",
@@ -7388,19 +7408,17 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerKind"
           },
           "level": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Level"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Level"
+            ]
           },
           "options": {
             "anyOf": [
@@ -7710,8 +7728,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerKind"
           },
           "options": {
             "anyOf": [
@@ -7788,16 +7805,13 @@
             "type": "string"
           },
           "display": {
-            "title": "Display",
-            "type": "string"
+            "$ref": "#/components/schemas/Display"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/ResourceKind"
           },
           "level": {
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/Level"
           },
           "licence": {
             "title": "Licence",
@@ -8093,15 +8107,7 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "choice",
-              "number",
-              "sequence",
-              "order",
-              "figure"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerKind"
           },
           "options": {
             "anyOf": [
@@ -10525,15 +10531,20 @@
             "name": "state",
             "required": false,
             "schema": {
-              "default": "open",
-              "enum": [
-                "open",
-                "submitted",
-                "approved",
-                "landed"
+              "allOf": [
+                {
+                  "enum": [
+                    "open",
+                    "submitted",
+                    "approved",
+                    "landed",
+                    "discarded"
+                  ],
+                  "title": "DraftState",
+                  "type": "string"
+                }
               ],
-              "title": "State",
-              "type": "string"
+              "default": "open"
             }
           }
         ],
@@ -15554,5 +15565,73 @@
       }
     }
   },
-  "servers": []
+  "servers": [],
+  "x-vocabulary": {
+    "limits": {
+      "examQuestions": 4,
+      "goals": 3,
+      "hints": 3,
+      "imageBytes": 2097152,
+      "minutes": 600,
+      "password": 10,
+      "peers": 4,
+      "steps": {
+        "least": 3,
+        "most": 8
+      }
+    },
+    "lists": {
+      "CALLOUT_KINDS": {
+        "type": "CalloutKind",
+        "words": [
+          "misconception",
+          "caveat",
+          "convention"
+        ]
+      },
+      "DISPLAYS": {
+        "type": "Display",
+        "words": [
+          "embed",
+          "link"
+        ]
+      },
+      "LEVELS": {
+        "type": "Level",
+        "words": [
+          "first-steps",
+          "foundations",
+          "introductory",
+          "intermediate",
+          "advanced"
+        ]
+      },
+      "LICENCES": {
+        "type": "string",
+        "words": [
+          "CC BY 4.0",
+          "CC BY-SA 4.0",
+          "CC0 1.0",
+          "Public domain"
+        ]
+      },
+      "RESOURCE_KINDS": {
+        "type": "ResourceKind",
+        "words": [
+          "video",
+          "reading",
+          "tutorial",
+          "exercise"
+        ]
+      },
+      "ROLES": {
+        "type": "Role",
+        "words": [
+          "author",
+          "reviewer",
+          "operator"
+        ]
+      }
+    }
+  }
 }

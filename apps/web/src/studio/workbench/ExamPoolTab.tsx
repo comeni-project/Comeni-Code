@@ -3,6 +3,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { DraftNodeOut, ExamQuestionIn } from "../../api/schema";
+import { LIMITS } from "../../api/vocabulary";
 import { ExamEditor } from "./ExamEditor";
 import { ExamSidePanel } from "./ExamSidePanel";
 import { examIn, newExamQuestion } from "./exam";
@@ -13,8 +14,7 @@ import { useAfterSaves } from "./useDraftEdit";
  * id the pool no longer holds) opens the first. */
 export type Selected = { id: string } | { fresh: ExamQuestionIn } | null;
 
-const NOTE =
-  "A node needs at least 4 approved questions to be included in tests. No hints in exam questions.";
+const NOTE = `A node needs at least ${LIMITS.examQuestions} approved questions to be included in tests. No hints in exam questions.`;
 
 export function ExamPoolTab({
   draftId,
@@ -70,7 +70,7 @@ export function ExamPoolTab({
           )}
         </div>
         <p className="text-[12px] text-ink-3 tabular-nums">
-          {node.exam.length} of 4 · {approved} approved
+          {node.exam.length} of {LIMITS.examQuestions} · {approved} approved
         </p>
         {node.exam.length === 0 && fresh === null && (
           <p className="text-[12.5px] text-ink-2">No exam questions yet.</p>

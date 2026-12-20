@@ -66,12 +66,14 @@ npm test            # vitest
 npm run build       # vite build
 npm run dev         # http://127.0.0.1:5173
 npm run tokens      # regenerate src/styles/tokens.css after changing .design/tokens.json
-npm run api-types   # regenerate src/api/schema.ts from apps/api/openapi.json
+npm run api-types   # regenerate src/api/schema.ts and vocabulary.ts (lists and limits) from openapi.json
 ```
 
 **`npm run dev` proxies `/api` to `CODE_WEB_API_ORIGIN`** (default `http://127.0.0.1:8000`, where
 `runserver` listens). Run the API, worker and beat too, or the health page says what is down.
 
+**A list of words has one home**, `code_schema/vocabulary.py` (or its enum); the web takes lists and
+limits from the generated `api/vocabulary.ts`. `tests/guards/one_home.py` finds a second copy.
 **Adding a pure package** means declaring its allowlist in `tests/guards/purity.py`. An
 undeclared directory under `packages/` fails the guard. The guards are two partial checks
 (static imports and a runtime audit hook), and the honest claim is their union.
@@ -292,8 +294,7 @@ packages/code-weaver/     pure: Graph, weave, find, and the route and find comma
 tests/figures/            code-figures' tests; tests/fixtures/figures/cases.json is shared with the web
 tests/guards/             purity guards, their helpers and planted fixtures
 tests/repo/               repository checks: links, doc sizes, doc paths, app dependencies
-tests/places.py           where the fixtures are, for every test tree; the API's `indexed` fixture builds the index from them
-tests/fixtures/salmon/    26 real nodes and providers.yaml, no background to Salmon; the weaver and the API load them
+tests/fixtures/salmon/    (`SALMON` in tests/places.py; the API's `indexed` fixture) 26 real nodes and providers.yaml, no background to Salmon; the weaver and the API load them
 tests/schema/             code-schema's tests; nodes are built in tmp_path or read from fixtures, never from content
 tests/weaver/             code-weaver's tests; `fixture_graph` fills a Graph from the Salmon fixtures
 ```

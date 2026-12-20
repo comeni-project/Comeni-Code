@@ -4,10 +4,10 @@ import { Link, useSearchParams } from "react-router";
 import { sendJson } from "../../api/client";
 import { useMe, useRegions, useWork, useWorkers, workChanged } from "../../api/queries";
 import type { WorkItemOut } from "../../api/schema";
+import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 
-import { LEVELS } from "../../levels";
 import { SavedViews } from "../SavedViews";
 
 const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
@@ -358,7 +358,7 @@ export function ImplementingPage() {
               className={`${FIELD} block w-full`}
               type="number"
               min={1}
-              max={600}
+              max={LIMITS.minutes}
               value={minutes}
               onChange={(e) => setMinutes(Number(e.target.value))}
             />

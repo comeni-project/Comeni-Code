@@ -38,13 +38,14 @@ from code_schema.images import IMAGE_FIELD, IMAGE_FOLDER, ImageRecord, image_pro
 
 # Re-exported: every earlier part imports Level from here (M1P1.3).
 from code_schema.levels import Level as Level
-from code_schema.links import LINK_FIELDS, Link, parse_links
+from code_schema.links import Link, parse_links
 from code_schema.problem_file import PROBLEM_FILE, ProblemFile, read_problem
 from code_schema.problems import Problem
 from code_schema.provenance import PROVENANCE_FILE, read_provenance
 from code_schema.providers import Provider
 from code_schema.questions import TRY_FIELD, TryQuestion, parse_questions
 from code_schema.resources import RESOURCE_FIELD, Resource, parse_resources
+from code_schema.vocabulary import LINK_KINDS, LinkKind
 from code_schema.yaml_lines import Lines, load_mapping
 
 SCHEMA = 1
@@ -75,6 +76,15 @@ class Node:
 
     provenance: dict[str, Any] | None = None
     origin_mapped: bool = field(default=False, compare=False, repr=False)
+
+    @property
+    def links(self) -> list[tuple[LinkKind, Link]]:
+        """Every link with its kind, in the order node.yaml writes them."""
+        return [
+            *(("needs", link) for link in self.needs),
+            *(("goes-deeper", link) for link in self.goes_deeper),
+            *(("related", link) for link in self.related),
+        ]
 
     @cached_property
     def blocks(self) -> tuple[Block, ...]:
@@ -130,7 +140,7 @@ def parse_node(
         return None, sorted(problems, key=Problem.sort_key)
 
     specs = fields(regions)
-    names = [*(spec.name for spec in specs), *LINK_FIELDS, RESOURCE_FIELD, IMAGE_FIELD, TRY_FIELD]
+    names = [*(spec.name for spec in specs), *LINK_KINDS, RESOURCE_FIELD, IMAGE_FIELD, TRY_FIELD]
     required = {spec.name for spec in specs if spec.required}
     absent = [name for name in names if name not in data]
     missing = [name for name in absent if name in required]
@@ -292,7 +302,7 @@ def _parse_all_links(
     """
     parsed: dict[str, tuple[Link, ...]] = {}
     seen: dict[str, tuple[str, int | None]] = {}
-    for kind in LINK_FIELDS:
+    for kind in LINK_KINDS:
         if kind not in data:
             parsed[kind] = ()
             continue

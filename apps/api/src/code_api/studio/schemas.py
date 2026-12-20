@@ -29,6 +29,7 @@ from code_api.content.schemas import (
     TryBlockOut,
 )
 from code_api.studio.keys import Key, Pictured
+from code_api.studio.models import DraftState, LandingState
 from code_api.studio.review import Answered, Reviewed, SentBack, Sheet, question_of
 from code_figures import derived
 from code_schema import (
@@ -42,6 +43,7 @@ from code_schema import (
     FigureAnswer,
     FigureFile,
     Image,
+    Level,
     Math,
     Node,
     NumberAnswer,
@@ -57,6 +59,7 @@ from code_schema import (
 )
 from code_schema.blocks import ProblemBlock
 from code_schema.problem_file import ProblemFile
+from code_schema.vocabulary import AnswerKind, Display, ResourceKind
 
 log = logging.getLogger(__name__)
 
@@ -67,15 +70,15 @@ class LinkOut(Schema):
 
 
 class StudioResourceOut(Schema):
-    kind: str
+    kind: ResourceKind
     provider: str
     url: str
     video: str
     part: str
     covers: str
     licence: str
-    display: str
-    level: str
+    display: Display
+    level: Level
 
 
 class StudioOptionOut(Schema):
@@ -91,7 +94,7 @@ class StudioQuestionOut(Schema):
     as text with `accept` and `exact` for a sequence; `steps` for an order (M4Q.5)."""
 
     id: str
-    kind: str
+    kind: AnswerKind
     ask: str
     options: list[StudioOptionOut] | None
     answer: float | int | str | None
@@ -131,13 +134,13 @@ class StudioExamQuestionOut(Schema):
     file holds, and whether the live index holds it unchanged."""
 
     id: str
-    kind: str
+    kind: AnswerKind
     title: str
     claim: str
     stem: list[BlockOut]
     stem_text: str
     state: Literal["approved", "draft"]
-    level: str | None
+    level: Level | None
     options: list[StudioOptionOut] | None
     answer: float | int | str | None
     unit: str
@@ -187,7 +190,7 @@ class QuestionKitOut(Schema):
     """A question kit, as the exam builder offers it (M8.6 spec, V6)."""
 
     name: str
-    kind: str
+    kind: AnswerKind
     about: str
     slots: list[str]
     params_schema: dict[str, Any]
@@ -213,7 +216,7 @@ class DraftNodeOut(Schema):
     title: str
     claim: str
     region: str
-    level: str
+    level: Level
     minutes: int
     needs: list[LinkOut]
     goes_deeper: list[LinkOut]
@@ -231,7 +234,7 @@ class DraftSummaryOut(Schema):
     public_id: UUID
     node_id: str
     folder: str
-    state: str
+    state: DraftState
     base_digest: str
     revision: int
     # The revision under review or approved; null while open or discarded (M4R.6).
@@ -435,7 +438,7 @@ def _exam_out(question: ExamQuestion, live: Mapping[str, ExamQuestion]) -> Studi
         stem=[_block_out(block) for block in question.blocks],
         stem_text=question.stem,
         state="approved" if live.get(question.id) == question else "draft",
-        level=None if question.level is None else question.level.value,
+        level=question.level,
         rationale=question.rationale,
         variants=variants_out(question.answer),
         **_answer_out(question.answer),  # type: ignore[arg-type]
@@ -452,7 +455,7 @@ def _resource_out(r: Resource) -> StudioResourceOut:
         covers=r.covers,
         licence=r.licence,
         display=r.display,
-        level=r.level.value,
+        level=r.level,
     )
 
 
@@ -462,7 +465,7 @@ def node_out(node: Node, live: Mapping[str, ExamQuestion] | None = None) -> Draf
         title=node.title,
         claim=node.claim,
         region=node.region,
-        level=node.level.value,
+        level=node.level,
         minutes=node.minutes,
         needs=[LinkOut(node=link.node, reason=link.reason) for link in node.needs],
         goes_deeper=[LinkOut(node=link.node, reason=link.reason) for link in node.goes_deeper],
@@ -515,7 +518,7 @@ class ReviewQuestionOut(Schema):
 
     id: str
     pool: Literal["try", "exam"]
-    kind: str
+    kind: AnswerKind
     ask: str  # an exam question's title
     stem: list[BlockOut]  # an exam question's stem; a try question has none
     options: list[str] | None
@@ -601,7 +604,7 @@ class ReviewFieldsOut(Schema):
     title: str
     claim: str
     region: str
-    level: str
+    level: Level
     minutes: int
     needs: list[LinkOut]
     goes_deeper: list[LinkOut]
@@ -680,7 +683,7 @@ def _fields_out(node: Node) -> ReviewFieldsOut:
         title=node.title,
         claim=node.claim,
         region=node.region,
-        level=node.level.value,
+        level=node.level,
         minutes=node.minutes,
         needs=[LinkOut(node=link.node, reason=link.reason) for link in node.needs],
         goes_deeper=[LinkOut(node=link.node, reason=link.reason) for link in node.goes_deeper],
@@ -784,7 +787,7 @@ class LandingEntryOut(Schema):
 
 class LandingOut(Schema):
     public_id: UUID
-    state: str
+    state: LandingState
     started_by: MemberOut | None
     started_at: datetime
     main_head: str

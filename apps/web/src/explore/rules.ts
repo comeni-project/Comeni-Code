@@ -1,6 +1,8 @@
 // What Explore shows, worked out in the browser from the one answer it asked for (M8.9 spec). Pure.
+
 import type { ExploreTopicOut, NamedTrackOut } from "../api/schema";
-import { LEVELS, rankOf } from "../levels";
+import { LEVELS } from "../api/vocabulary";
+import { rankOf } from "../levels";
 
 type Topics = readonly ExploreTopicOut[];
 type Ids = ReadonlySet<string>;

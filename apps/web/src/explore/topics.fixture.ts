@@ -1,10 +1,10 @@
-import type { ExploreTopicOut, NamedTrackOut } from "../api/schema";
+import type { ExploreTopicOut, Level, NamedTrackOut } from "../api/schema";
 
 const topic = (
   id: string,
   title: string,
   region: string,
-  level: string,
+  level: Level,
   minutes: number,
   ...needs: string[]
 ): ExploreTopicOut => ({

@@ -14,15 +14,22 @@ from django.db.models import Q
 from django.utils import timezone
 
 
+class DraftState(models.TextChoices):
+    OPEN = "open"
+    SUBMITTED = "submitted"
+    APPROVED = "approved"
+    LANDED = "landed"  # final: its landing merged and the index holds it (M4F.3)
+    DISCARDED = "discarded"
+
+
+# A draft in one of these is its node's draft (M4.5 spec, M4R.3).
+LIVE_STATES = (DraftState.OPEN, DraftState.SUBMITTED, DraftState.APPROVED)
+
+
 class Draft(models.Model):
     """One node's working copy. At most one is live per node, which Postgres holds."""
 
-    class State(models.TextChoices):
-        OPEN = "open"
-        SUBMITTED = "submitted"
-        APPROVED = "approved"
-        LANDED = "landed"  # final: its landing merged and the index holds it (M4F.3)
-        DISCARDED = "discarded"
+    State = DraftState
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     node_id = models.TextField()
@@ -39,17 +46,13 @@ class Draft(models.Model):
         constraints: ClassVar = [
             models.UniqueConstraint(
                 fields=["node_id"],
-                condition=Q(state__in=["open", "submitted", "approved"]),
+                condition=Q(state__in=[state.value for state in LIVE_STATES]),
                 name="studio_one_live_draft_per_node",
             )
         ]
 
     def __str__(self) -> str:
         return f"draft of {self.node_id} ({self.state})"
-
-
-# A draft in one of these is its node's draft (M4.5 spec, M4R.3).
-LIVE_STATES = (Draft.State.OPEN, Draft.State.SUBMITTED, Draft.State.APPROVED)
 
 
 class Asset(models.Model):
@@ -478,16 +481,19 @@ class DraftEvent(models.Model):
         return f"{self.kind} {self.draft.node_id}"
 
 
+class LandingState(models.TextChoices):
+    PENDING = "pending"
+    REFUSED = "refused"
+    OPEN = "open"
+    FAILED = "failed"
+    MERGED = "merged"
+    CLOSED = "closed"
+
+
 class Landing(models.Model):
     """One batch of approved drafts, landed as one commit and one pull request (M4.6, M4L.3)."""
 
-    class State(models.TextChoices):
-        PENDING = "pending"
-        REFUSED = "refused"
-        OPEN = "open"
-        FAILED = "failed"
-        MERGED = "merged"
-        CLOSED = "closed"
+    State = LandingState
 
     # A landing in one of these holds its drafts: a failed one can still merge on a re-run, so its
     # drafts wait until an operator closes it (plan ruling, Review Focus 1).

@@ -33,8 +33,9 @@ from code_api.studio.review_api import router as review_router
 from code_api.studio.skeleton_api import router as skeleton_router
 from code_api.studio.tracks_api import public as explore
 from code_api.studio.tracks_api import staff as tracks_staff
+from code_api.vocabulary import OPENAPI
 
-api = NinjaAPI(title="Comeni Code API", version="0.1.0")
+api = NinjaAPI(title="Comeni Code API", version="0.1.0", openapi_extra=OPENAPI)
 install_access_handlers(api)
 api.add_router("", accounts_router)
 api.add_router("/account", account_router)

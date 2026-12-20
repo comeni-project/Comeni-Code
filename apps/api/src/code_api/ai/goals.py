@@ -11,6 +11,7 @@ from code_api.ai.schemas import GoalSelection
 from code_api.content import reads
 from code_api.content.models import Link, Node
 from code_api.content.schemas import ResultOut, SearchOut
+from code_schema import Level
 
 PROMPT_ID = "goal-suggestions@1"
 SEARCH_LIMIT = 10
@@ -51,7 +52,7 @@ def _candidate_cards(search: SearchOut) -> tuple[list[ResultOut], list[str]]:
             id=row.id,
             title=row.title,
             claim=row.claim,
-            level=row.level,
+            level=Level(row.level),
             minutes=row.minutes,
             region=reads._region(row.region),
         )

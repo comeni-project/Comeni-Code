@@ -44,19 +44,19 @@ describe("grade", () => {
   });
 
   it("takes a number within its tolerance", () => {
-    const number = { ...base, kind: "number", answer: 0.25, tolerance: 0.001 };
+    const number = { ...base, kind: "number" as const, answer: 0.25, tolerance: 0.001 };
     expect(grade(number, 0.2505, []).right).toBe(true);
     expect(grade(number, 0.26, []).right).toBe(false);
   });
 
   it("takes a sequence in an accepted form", () => {
-    const sequence = { ...base, kind: "sequence", answer: "U", accept: ["uracil"] };
+    const sequence = { ...base, kind: "sequence" as const, answer: "U", accept: ["uracil"] };
     expect(grade(sequence, "Uracil", []).right).toBe(true);
     expect(grade(sequence, "T", []).right).toBe(false);
   });
 
   it("wants an order wholly right", () => {
-    const order = { ...base, kind: "order", steps: ["a", "b", "c"] };
+    const order = { ...base, kind: "order" as const, steps: ["a", "b", "c"] };
     expect(grade(order, ["a", "b", "c"], []).right).toBe(true);
     expect(grade(order, ["b", "a", "c"], []).right).toBe(false);
   });
@@ -64,7 +64,7 @@ describe("grade", () => {
   it("grades a figure question by the figure its stem places", () => {
     const traced = {
       ...base,
-      kind: "figure",
+      kind: "figure" as const,
       stem: [...base.stem, { kind: "figure" as const, file: "path", caption: "" }],
     };
     const figure = {
@@ -107,7 +107,7 @@ describe("pick", () => {
 it("testAsk gives a question as TestQuestion draws it", () => {
   expect(testAsk(choice)).toEqual({
     stem: choice.stem,
-    kind: "choice",
+    kind: "choice" as const,
     options: ["A share", "A count", "A length"],
     optionFigures: [null, null, null],
     unit: "",

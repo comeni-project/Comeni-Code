@@ -1,10 +1,12 @@
 // L16 · Sign up (M8.1, the SignUp board): anyone 13 or older, with GitHub or email; an email
 // account enters the mailed code. Everything in Code works without an account.
+
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { confirmAge, FormRefused, signUp } from "../api/auth";
 import { useAuthChange } from "../api/queries";
+import { LIMITS } from "../api/vocabulary";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
@@ -77,7 +79,7 @@ export function SignUpPage() {
             type="password"
             value={password}
             onChange={setPassword}
-            hint="At least 10 characters."
+            hint={`At least ${LIMITS.password} characters.`}
             errors={refused.password}
             autoComplete="new-password"
           />

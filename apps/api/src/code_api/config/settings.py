@@ -6,6 +6,7 @@ M0 part 2 spec, P2.3.
 from code_api.config.auth import caches, mailers, social_providers
 from code_api.config.env import Env, database_from_url, export_for_libraries
 from code_api.config.landing import github_app
+from code_api.config.limits import MIN_PASSWORD
 from code_api.health.heartbeat import HEARTBEAT_INTERVAL_SECONDS
 
 ENV = Env()
@@ -139,7 +140,7 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
-        "OPTIONS": {"min_length": 10},  # as Sign up says (#559)
+        "OPTIONS": {"min_length": MIN_PASSWORD},  # as Sign up says (#559)
     },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},

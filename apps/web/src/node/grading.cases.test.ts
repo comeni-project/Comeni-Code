@@ -2,12 +2,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { FigureOut } from "../api/schema";
+import type { AnswerKind, FigureOut } from "../api/schema";
 import { type Given, type Gradable, score } from "./grading";
 
 interface Case {
   name: string;
-  kind: string;
+  kind: AnswerKind;
   answer?: number | string;
   tolerance?: number;
   accept?: string[];

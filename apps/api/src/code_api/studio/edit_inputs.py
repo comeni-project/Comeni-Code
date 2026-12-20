@@ -27,6 +27,7 @@ from code_schema import (
     Varied,
 )
 from code_schema.edits import EditError, write_faithfully
+from code_schema.vocabulary import AnswerKind, Display, ResourceKind
 
 
 class LinkIn(Schema):
@@ -65,7 +66,7 @@ class AnswerIn(Schema):
     `unit` and `tolerance` for a number; `answer` as text, `accept` and `exact` for a sequence;
     `steps` for an order; nothing for a figure question, which its figure answers (M6FA.3)."""
 
-    kind: Literal["choice", "number", "sequence", "order", "figure"]
+    kind: AnswerKind
     options: list[OptionIn] | None = None
     answer: float | int | str | None = None
     unit: str = ""
@@ -101,14 +102,14 @@ class ExamQuestionIn(AnswerIn):
 
 
 class ResourceIn(Schema):
-    kind: str
+    kind: ResourceKind
     provider: str
     url: str
     video: str = ""
     part: str = ""
     covers: str
     licence: str
-    display: str
+    display: Display
     level: Level
 
 

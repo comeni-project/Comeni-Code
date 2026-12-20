@@ -1,3 +1,4 @@
+import { LEVELS } from "../../api/vocabulary";
 import { DraftAI } from "../drafting/DraftAI";
 // One exam question, open (M4.8d spec, M4P.5): its title, claim and level, the stem as blocks, the
 // answer and the rationale, held here and saved when you leave the editor — POST when new, PUT
@@ -7,7 +8,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useDraft, useQuestionKits } from "../../api/queries";
 import type { BlockIn, ExamQuestionIn, Level, QuestionKitOut } from "../../api/schema";
-import { LEVELS } from "../../levels";
 import { composerPath, useOpenComposer } from "../composer/open";
 import { AnswerEditor, type AnswerFields, KindSwitch, switchedKind } from "./AnswerEditor";
 import { LettersField } from "./BlockEditor";

@@ -1,14 +1,16 @@
 // Explore (L12; M8.9 spec): what there is to learn, as reviewed tracks and as topics by subject,
 // narrowed by one search and one level. All of it is in the URL, and none of it touches a route.
+
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useExplore } from "../api/queries";
 import type { ExploreOut, ExploreTopicOut } from "../api/schema";
+import { LEVELS } from "../api/vocabulary";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { Glass, TopBar, useSlashFocuses } from "../layout/TopBar";
 import { routeKey, routesOf } from "../learner/routes";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
-import { LEVELS, rankOf } from "../levels";
+import { rankOf } from "../levels";
 import { shownLevel } from "../start/format";
 import { withRoute } from "../url";
 import { columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";

@@ -77,7 +77,7 @@ describe("a First steps node", () => {
       ...(video as NonNullable<typeof video>),
       provider: { id: "open-video", name: "Open video" },
       video: "youtube:AmOO4j0E408",
-      display: "embed",
+      display: "embed" as const,
     };
     answering([{ ...DNA, resources: [offered, ...rest] }, DE_BRUIJN]);
     open("/node/dna-and-genes");

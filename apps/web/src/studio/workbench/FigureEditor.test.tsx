@@ -89,7 +89,7 @@ describe("the workbench's figures open the composer (M6CO.1)", () => {
 
   const question = {
     id: "k-mers-q1",
-    kind: "number",
+    kind: "number" as const,
     ask: "How many k-mers?",
     options: null,
     answer: 2,

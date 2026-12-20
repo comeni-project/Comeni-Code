@@ -10,19 +10,10 @@ from __future__ import annotations
 
 import difflib
 
-from code_schema.links import Link
 from code_schema.node import NODE_FILE, Level, Node
 from code_schema.problems import Problem
 
 _ORDER = {level: index for index, level in enumerate(Level)}
-
-
-def _links(node: Node) -> list[tuple[str, Link]]:
-    return [
-        *(("needs", link) for link in node.needs),
-        *(("goes-deeper", link) for link in node.goes_deeper),
-        *(("related", link) for link in node.related),
-    ]
 
 
 def graph_problems(
@@ -44,7 +35,7 @@ def graph_problems(
         )
 
     for node in (nodes[node_id] for node_id in sorted(nodes)):
-        for kind, link in _links(node):
+        for kind, link in node.links:
             target = link.node
             if target not in folders:
                 message = f"{target} is not a node"
@@ -171,9 +162,9 @@ def _cycles(
     one wrong edge; the author needs a whole ring to find it.
     """
     problems: list[Problem] = []
-    for kind, attribute in (("needs", "needs"), ("goes-deeper", "goes_deeper")):
+    for kind in ("needs", "goes-deeper"):
         graph = {
-            node_id: [link.node for link in getattr(node, attribute) if link.node in nodes]
+            node_id: [link.node for of, link in node.links if of == kind and link.node in nodes]
             for node_id, node in nodes.items()
         }
         for group in strongly_connected(graph):

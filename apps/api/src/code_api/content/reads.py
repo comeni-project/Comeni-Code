@@ -114,7 +114,7 @@ def _region(region: Region) -> RegionOut:
 
 def _card(node: Node, reason: str) -> SideCardOut:
     return SideCardOut(
-        id=node.id, title=node.title, level=node.level, minutes=node.minutes, reason=reason
+        id=node.id, title=node.title, level=Level(node.level), minutes=node.minutes, reason=reason
     )
 
 
@@ -128,7 +128,7 @@ def _resource(resource: Resource) -> ResourceOut:
         covers=resource.covers,
         licence=resource.licence,
         display=resource.display,
-        level=resource.level,
+        level=Level(resource.level),
     )
 
 
@@ -218,7 +218,7 @@ def node(node_id: str) -> NodeOut | None:
         title=found.title,
         claim=found.claim,
         region=_region(found.region),
-        level=found.level,
+        level=Level(found.level),
         minutes=found.minutes,
         blocks=[_block(block) for block in found.blocks],
         folder=found.folder,
@@ -357,7 +357,7 @@ def _exam_question(question: AskedQuestion, level: str) -> ExamQuestionOut:
         accept=list(typed.accept) if typed else [],
         exact=typed.exact if typed else False,
         steps=list(answer.steps) if isinstance(answer, OrderAnswer) else None,
-        level=question.level.value if question.level else level,
+        level=question.level or Level(level),
         rationale=question.rationale,
     )
 
@@ -399,7 +399,7 @@ def _index() -> Index:
     for link in links:
         needs[link.source_id].append(Need(node=link.target_id, reason=link.reason))
     topics = [
-        Topic(id=row.id, region=row.region_id, level=row.level, needs=tuple(needs[row.id]))
+        Topic(id=row.id, region=row.region_id, level=Level(row.level), needs=tuple(needs[row.id]))
         for row in nodes.values()
     ]
     levels = [level.value for level in Level]
@@ -439,14 +439,14 @@ def _route(
             id=nodes[stop].id,
             title=nodes[stop].title,
             claim=nodes[stop].claim,
-            level=nodes[stop].level,
+            level=Level(nodes[stop].level),
             minutes=nodes[stop].minutes,
             region=_region(regions[nodes[stop].region_id]),
             needed_by=[
                 NeighbourOut(
                     id=nodes[entry.node].id,
                     title=nodes[entry.node].title,
-                    level=nodes[entry.node].level,
+                    level=Level(nodes[entry.node].level),
                     reason=entry.reason,
                 )
                 for entry in woven.needed_by[stop]
@@ -459,7 +459,7 @@ def _route(
         goals=list(woven.goals),
         known=held,
         stops=stops,
-        span=SpanOut(lowest=woven.span[0], highest=woven.span[1]),
+        span=SpanOut(lowest=Level(woven.span[0]), highest=Level(woven.span[1])),
         minutes=sum(nodes[stop].minutes for stop in woven.stops),
         total=len(weave(graph, goals).stops),
     )
@@ -490,7 +490,7 @@ def _result(row: Node) -> ResultOut:
         id=row.id,
         title=row.title,
         claim=row.claim,
-        level=row.level,
+        level=Level(row.level),
         minutes=row.minutes,
         region=_region(row.region),
     )

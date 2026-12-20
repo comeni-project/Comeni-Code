@@ -17,15 +17,14 @@ import difflib
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, cast, get_args
+from typing import cast
 
 from code_schema.fences import code_lines as _code_lines
 from code_schema.fences import content as _content
 from code_schema.math import formula_problems, inline_formulas
 from code_schema.problems import Problem
+from code_schema.vocabulary import BLOCK_KINDS, CALLOUT_KINDS, CalloutKind
 
-CalloutKind = Literal["misconception", "caveat", "convention"]
-CALLOUTS: tuple[CalloutKind, ...] = get_args(CalloutKind)
 _LATER = {
     "claim": "a later phase",
 }
@@ -279,7 +278,7 @@ def parse_blocks(
                 blocks.append(Example(argument, markdown))
                 starts.append(number)
             continue
-        if name in CALLOUTS:
+        if name in CALLOUT_KINDS:
             if not "".join(inner).strip():
                 problem("CS0411", f"the {name} callout is empty", number)
             else:
@@ -294,7 +293,7 @@ def parse_blocks(
             )
             continue
         message = f":::{{{name}}} is not a directive this format reads"
-        known = ["try", "sequence", "math", "example", "image", "figure", "problem", *CALLOUTS]
+        known = [*(kind for kind in BLOCK_KINDS if kind not in ("text", "callout")), *CALLOUT_KINDS]
         if close := difflib.get_close_matches(name, known, n=1):
             message += f" — did you mean {close[0]}?"
         problem("CS0412", message, number)
@@ -403,7 +402,7 @@ def block_from_json(stored: dict[str, str]) -> Block:
             return Figure(stored["file"], stored["caption"])
         case "problem":
             return ProblemBlock()
-        case "callout" if (kind := stored.get("callout")) in CALLOUTS:
+        case "callout" if (kind := stored.get("callout")) in CALLOUT_KINDS:
             return Callout(kind, stored["title"], stored["markdown"])
         case other:
             said = f"callout {stored.get('callout')!r}" if other == "callout" else repr(other)

@@ -2,7 +2,9 @@
 // the field the server would name (M6PB.5): params and the sample's against the kit's schema, the
 // words, one to three hints, and each mapping to a mistake the kit declares and a callout the body
 // has. A kit's cross-param rules and the 20-seed self-test are the server's.
+
 import type { ProblemKitOut } from "../../api/schema";
+import { LIMITS } from "../../api/vocabulary";
 import { type Finding, validate } from "../../figures/validate";
 
 const TEXTS = ["title", "statement", "given", "return", "rationale"] as const;
@@ -28,7 +30,11 @@ export function problemFindings(
     }
   }
   const hints = Array.isArray(file.hints) ? file.hints : [];
-  if (hints.length < 1 || hints.length > 3 || hints.some((h) => String(h).trim() === "")) {
+  if (
+    hints.length < 1 ||
+    hints.length > LIMITS.hints ||
+    hints.some((h) => String(h).trim() === "")
+  ) {
     found.push({ code: "CS1107", path: "hints", message: "one to three hints, none empty" });
   }
   const declared = kit.mistakes.map((m) => m.name);

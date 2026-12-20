@@ -33,6 +33,8 @@ _EXTENSION_TYPES = {
 _VERSIONS = ("1.0", "2.0", "2.5", "3.0", "4.0")
 _CC = re.compile(r"^cc[ -]?(by(?:[ -]sa)?)[ -](\d\.\d)(?:[ -]([a-z]{2,3}))?$")
 OWN_WORK = "own work"
+# What an uploader picks from; the rest of what `canonical_licence` reads comes from Commons.
+OFFERED_LICENCES = ("CC BY 4.0", "CC BY-SA 4.0", "CC0 1.0", "Public domain")
 
 _alt = one_sentence(max_len=300)
 _author = one_line(max_len=120)

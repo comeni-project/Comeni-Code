@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { LEVELS } from "../levels";
+import { LEVELS } from "../api/vocabulary";
 import { LevelTag } from "./tags";
 
 it("fills one bar more at each level (#558)", () => {

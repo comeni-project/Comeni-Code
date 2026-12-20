@@ -2,7 +2,7 @@
 // blocks, and the kind's control — no hints, no feedback, no rationale. The builder previews it;
 // the self-test (M8) asks it.
 import { useEffect, useId, useMemo, useState } from "react";
-import type { FigureOut } from "../api/schema";
+import type { AnswerKind, FigureOut } from "../api/schema";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
 import { Body } from "./Body";
@@ -12,7 +12,7 @@ import type { Pictures } from "./Picture";
 
 export interface TestAsk {
   stem: Block[];
-  kind: "choice" | "number" | "sequence" | "order" | "figure";
+  kind: AnswerKind;
   options: string[];
   unit: string;
   steps: string[];

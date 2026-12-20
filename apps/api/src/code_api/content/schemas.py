@@ -9,6 +9,9 @@ from typing import Annotated, Any, Literal
 from ninja import Schema
 from pydantic import Field
 
+from code_schema import Level
+from code_schema.vocabulary import AnswerKind, CalloutKind, Display, ResourceKind
+
 
 class RegionOut(Schema):
     id: str
@@ -20,7 +23,7 @@ class NeighbourOut(Schema):
 
     id: str
     title: str
-    level: str
+    level: Level
     reason: str
 
 
@@ -38,15 +41,15 @@ class ProviderOut(Schema):
 class ResourceOut(Schema):
     """One entry of the Learn it section (M3P1.2). Our sentence and a link, never their text."""
 
-    kind: str
+    kind: ResourceKind
     provider: ProviderOut
     url: str
     video: str | None  # player:id, which the page plays in place (M3P5.3)
     part: str
     covers: str
     licence: str
-    display: str
-    level: str
+    display: Display
+    level: Level
 
 
 class OptionOut(Schema):
@@ -64,7 +67,7 @@ class QuestionOut(Schema):
     """
 
     id: str
-    kind: str
+    kind: AnswerKind
     ask: str
     options: list[OptionOut] | None
     answer: float | str | None
@@ -92,7 +95,7 @@ class TryBlockOut(Schema):
 
 class CalloutBlockOut(Schema):
     kind: Literal["callout"]
-    callout: Literal["misconception", "caveat", "convention"]
+    callout: CalloutKind
     title: str
     markdown: str
 
@@ -235,7 +238,7 @@ class NodeOut(Schema):
     title: str
     claim: str
     region: RegionOut
-    level: str
+    level: Level
     minutes: int
     blocks: list[BlockOut]
     folder: str
@@ -259,7 +262,7 @@ class ExamQuestionOut(Schema):
     so the browser grades (M4E.6, M8.3 P5). Its answer fields are a try question's."""
 
     id: str
-    kind: str
+    kind: AnswerKind
     title: str
     claim: str
     stem: list[BlockOut]
@@ -270,7 +273,7 @@ class ExamQuestionOut(Schema):
     accept: list[str]
     exact: bool
     steps: list[str] | None
-    level: str  # the node's own when the question names none
+    level: Level  # the node's own when the question names none
     rationale: str
 
 
@@ -302,7 +305,7 @@ class StopOut(Schema):
     title: str
     # The panel's first line, and the page's outcome sentence when the stop is the goal (M3P4.1).
     claim: str
-    level: str
+    level: Level
     minutes: int
     region: RegionOut
     needed_by: list[NeighbourOut]
@@ -310,8 +313,8 @@ class StopOut(Schema):
 
 
 class SpanOut(Schema):
-    lowest: str
-    highest: str
+    lowest: Level
+    highest: Level
 
 
 class RouteOut(Schema):
@@ -330,7 +333,7 @@ class ResultOut(Schema):
     id: str
     title: str
     claim: str
-    level: str
+    level: Level
     minutes: int
     region: RegionOut
 

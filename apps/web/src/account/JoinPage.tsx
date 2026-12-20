@@ -1,10 +1,12 @@
 // L15 · Join (M8.1, the Join board): an invite grants its role to the account signed in with its
 // address. Signed in with it: Accept. With another: sign out. Signed out: sign in or sign up,
 // and back here. Without an invite, /join is sign-up.
+
 import { useMutation } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { acceptInvite, ROLE_LABEL, type Role } from "../api/accounts";
+import { acceptInvite, ROLE_LABEL } from "../api/accounts";
 import { useAuthChange, useInvite, useMe } from "../api/queries";
+import type { Role } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { signOutAfterSending } from "../learner/useEvidence";

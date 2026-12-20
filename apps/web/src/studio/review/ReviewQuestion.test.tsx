@@ -65,7 +65,7 @@ describe("ReviewQuestion — a figure question", () => {
     expect(theKey(pick)).toBe("GTC or TCA");
     const options = {
       ...TRACE,
-      kind: "choice",
+      kind: "choice" as const,
       figure: null,
       options: ["", "", "", ""],
       option_figures: OPTIONS.map((o) => o.stem),
