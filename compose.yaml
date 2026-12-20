@@ -13,6 +13,8 @@ x-api-settings: &api-settings
   environment:
     CODE_DATABASE_URL: postgresql://code:code@postgres:5432/code
     CODE_REDIS_URL: redis://redis:6379/0
+    # The image's own folder: .env names one on the host.
+    CODE_STATIC_ROOT: /app/staticfiles
     CODE_DEBUG: "false"
     CODE_ALLOWED_HOSTS: localhost,127.0.0.1
     # Invite links and sign-in redirects point at this stack's own web app (M4.3, #163).
