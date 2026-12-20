@@ -63,6 +63,7 @@ ALLOWED: Mapping[str, frozenset[str]] = {
             "dataclasses",
             "difflib",
             "enum",
+            "functools",
             "pathlib",
             "re",
             "sys",
