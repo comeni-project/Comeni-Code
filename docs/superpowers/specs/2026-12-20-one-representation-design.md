@@ -12,8 +12,9 @@ Each part still gets its own short spec. Sections are numbered N.
    home. Everything else imports it or is generated from it.
 2. **A thing has one class.** A block, an answer or a resource is the same class when it is read from a
    file, edited, stored, sent and reviewed. Nothing is copied field by field.
-3. **A kind owns its behaviour.** What differs between kinds is a method of the kind, not an `if` in the
-   caller. One registry lists the kinds, and no other file names them all.
+3. **The data class is the interface.** A thing is an abstract dataclass that says which methods every
+   kind must have; each kind is a subclass that implements them. What kinds share sits in a class between.
+   No `if kind ==` in a caller, and no helper object standing beside the data.
 4. **A view hides; it never reshapes.** Where a reader must not see something, such as an answer key
    before a reviewer answers, the view leaves that field out and shares the rest.
 5. **A value is computed in one language.** N5 lists the only exceptions.
@@ -25,17 +26,55 @@ Today it is about 20 places. A missing piece is a type error or a failed test, n
 
 `Node` and everything in it stay plain frozen dataclasses in the pure packages. What changes:
 
-- Every variant carries `kind: Literal[...]`, so a block or answer is a tagged union everywhere.
+- `Block`, `Answer`, `NodePart` and `Figure` are **abstract dataclasses**. Each kind subclasses one, carries
+  its `kind: Literal[...]`, and implements reading, writing, its label, its plain text, its score and its
+  checks. Defining the class registers it; a kind that lacks a method cannot be created.
 - A node's body is parsed **once**, when it is read. `node.blocks` is a field, not a property that parses.
-- `BlockType`, `AnswerType`, `NodePart` and `FigureKit` (interfaces in the audit, Section 7) hold reading,
-  writing, the label, the plain text, the score and the checks.
 - `NodeFiles` is a node's files, in place of up to nine loose arguments.
 - `ItemRef` is one thing in a node (`block 3`, `exam question x`), parsed and printed in one place.
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Block(ABC):
+    KINDS: ClassVar[dict[str, type[Block]]] = {}  # filled as each kind is defined
+    kind: str
+
+    @classmethod
+    @abstractmethod
+    def read(cls, argument: str, inner: str, report: Report) -> Self | None: ...
+
+    @abstractmethod
+    def write(self) -> str: ...
+
+    @abstractmethod
+    def label(self) -> str: ...
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Titled(Block):
+    """Markdown under a title: what a callout and an example share."""
+
+    title: str
+    markdown: str
+
+    def label(self) -> str:
+        return self.title
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Example(Titled):
+    kind: Literal["example"] = "example"
+```
+
+The same shape holds outside the node: `Edit`, `DomainError`, `Job` and `Connection` are base classes whose
+subclasses fill in what differs. Inheritance stays two steps deep at most, and a subclass only adds or
+implements; it never undoes its parent.
 
 There are exactly two codecs: **files** (YAML and MyST, for git) and **JSON** (for the database and the
 API). Fingerprints and digests are taken from the JSON one.
 
-*Rejected:* **Pydantic models as the domain classes** — it puts a framework in the pure packages, and
+*Rejected:* **a `BlockType` strategy object beside each plain record**, as the audit first drew it — two
+classes per kind to keep in step (operator, 2026-12-20). **Pydantic models as the domain classes** — it puts a framework in the pure packages, and
 Pydantic already reads and writes dataclasses. **Generating Python from a schema language** — a second
 language to learn, and the classes are the schema.
 

@@ -286,6 +286,9 @@ use only its services.
 
 ### The interfaces that remove the glue
 
+Superseded by the [spec](../../superpowers/specs/2026-12-20-one-representation-design.md)'s N2: the data
+classes themselves are abstract and carry these methods. Kept as first drawn.
+
 ```python
 class BlockType[B](ABC):
     """One per kind. Registered once; nothing else names a kind."""
