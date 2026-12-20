@@ -1,6 +1,7 @@
 """Grading a given answer (M4.5 spec, M4R.4).
 
-The web app's rule (`apps/web/src/node/TryQuestion.tsx`) in Python, so the server can grade a
+The web app's rule (`apps/web/src/node/grading.ts`) in Python, held to it by
+`tests/fixtures/grading-cases.json`, which both suites run, so the server can grade a
 reviewer's answers, and later a self-test, by the same rule a learner meets: a choice is right
 at its right option; a number within its tolerance, none meaning exact, with a slack for floats.
 A choice is given as an option's index, which the web may move to. A sequence is right in any of
@@ -10,6 +11,8 @@ the k-mers picked, in order, are one of the selections its figure computes (M6.6
 """
 
 from __future__ import annotations
+
+import re
 
 from code_schema.questions import (
     Answer,
@@ -38,8 +41,19 @@ def _is_number(given: object) -> bool:
     return as_float == as_float and abs(as_float) != float("inf")  # NaN is unequal to itself
 
 
+# What JavaScript calls white space, so both graders trim alike: Python's own adds four control
+# characters and leaves out the byte-order mark (#563).
+_SPACES = "\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+_SPACE = re.compile(f"[{_SPACES}]+")
+_ENDS = re.compile(f"^[{_SPACES}]+|[{_SPACES}]+$")
+
+
 def _loose(text: str) -> str:
-    return "".join(text.split()).casefold()
+    return _SPACE.sub("", text).lower()
+
+
+def _trimmed(text: str) -> str:
+    return _ENDS.sub("", text)
 
 
 def score(answer: Answer, given: object) -> float:
@@ -59,7 +73,7 @@ def score(answer: Answer, given: object) -> float:
         case SequenceAnswer(value=value, accept=accept, exact=exact):
             if not isinstance(given, str):
                 raise NotAnAnswer("a sequence question is answered with text")
-            key = str.strip if exact else _loose
+            key = _trimmed if exact else _loose
             return 1.0 if key(given) in {key(form) for form in (value, *accept)} else 0.0
         case OrderAnswer(steps=steps):
             if (
