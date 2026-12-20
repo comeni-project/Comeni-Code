@@ -7,8 +7,10 @@ import pytest
 
 from code_api.content.index import rebuild_index
 from code_api.studio import implementing, requests
+from code_api.studio.implementing_api import StartWorkIn
 from code_api.studio.models import Draft
 from code_schema import Level
+from code_schema.node import MAX_MINUTES
 
 pytestmark = pytest.mark.django_db
 
@@ -50,3 +52,11 @@ def test_assignment_rejects_stale_version_and_non_author(ada: Any, grace: Any) -
     grace.save(update_fields=["role"])
     with pytest.raises(requests.RequestError, match="active author"):
         implementing.assign(item.public_id, 3, grace.public_id, by=ada)
+
+
+def test_a_request_may_start_a_node_as_long_as_any_other() -> None:
+    # #562: 480 here, 600 in node.yaml.
+    given: dict[str, Any] = {"version": 1, "node_id": "a", "claim": "A.", "region": "statistics"}
+    assert StartWorkIn(**given, minutes=MAX_MINUTES).minutes == MAX_MINUTES
+    with pytest.raises(ValueError, match="less than or equal to 600"):
+        StartWorkIn(**given, minutes=MAX_MINUTES + 1)
