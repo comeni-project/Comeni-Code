@@ -8,7 +8,7 @@ from places import SALMON
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.studio import drafts
-from code_schema import Text
+from code_schema import TextBlock
 from code_schema.edits import EditError, update_block
 from code_schema.provenance import attach
 
@@ -21,7 +21,7 @@ def test_a_save_retains_the_baseline_and_refuses_an_unmapped_overwrite(ada: User
     draft = drafts.open_existing("dna-and-genes", by=ada)
     node, _ = drafts.node_of(draft)
     assert node is not None
-    at = next(i for i, block in enumerate(node.blocks) if isinstance(block, Text))
+    at = next(i for i, block in enumerate(node.blocks) if isinstance(block, TextBlock))
     public = {"model": "openai/local", "prompt_id": "draft-block@1", "settings": {}, "sources": []}
     drafts.save(
         draft,
@@ -33,7 +33,7 @@ def test_a_save_retains_the_baseline_and_refuses_an_unmapped_overwrite(ada: User
     saved = drafts.save(
         draft,
         based_on=2,
-        edit=lambda n: update_block(n, at, Text("A human correction.\n")),
+        edit=lambda n: update_block(n, at, TextBlock("A human correction.\n")),
         by=ada,
         change="human",
     )

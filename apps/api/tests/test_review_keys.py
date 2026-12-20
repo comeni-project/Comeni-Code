@@ -8,7 +8,7 @@ from code_api.accounts.models import User
 from code_api.studio import drafts
 from code_api.studio.keys import review_keys
 from code_api.studio.models import Draft
-from code_schema import Node, NumberAnswer, Try, TryQuestion
+from code_schema import Node, NumberAnswer, TryBlock, TryQuestion
 from code_schema.edits import insert_block
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -56,7 +56,7 @@ def test_a_try_block_is_keyed_by_its_question_and_holds_it(
         hints=("Slide the window one base at a time.",),
         rationale="12 − 5 + 1 = 8.",
     )
-    node = insert_block(tpm(ada, ready), 1, Try(question="count-kmers"), question)
+    node = insert_block(tpm(ada, ready), 1, TryBlock(question="count-kmers"), question)
     keys = review_keys(node)
     assert [(k.key, k.kind) for k in keys[:5]] == [
         ("node", "node"),
@@ -69,12 +69,12 @@ def test_a_try_block_is_keyed_by_its_question_and_holds_it(
 
 
 def test_math_and_example_blocks_are_keyed_as_blocks(ada: User) -> None:
-    from code_schema import Example, Math
+    from code_schema import ExampleBlock, MathBlock
 
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
     node, _ = drafts.node_of(draft)
     assert node is not None
     kinds = {key.kind: key for key in review_keys(node)}
-    assert isinstance(kinds["math"].content, Math)
-    assert isinstance(kinds["example"].content, Example)
+    assert isinstance(kinds["math"].content, MathBlock)
+    assert isinstance(kinds["example"].content, ExampleBlock)
     assert kinds["math"].key.startswith("block/")

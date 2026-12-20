@@ -1,409 +1,379 @@
-"""A node's body as typed blocks (spec M4.1.2, M4B).
+"""What a page is made of (spec M4.1.2, M4B): one class per kind of block.
 
-body.md is Markdown with MyST colon-fence directives at the top level: `:::{try} <id>` then `:::`
-places a question; `:::{misconception|caveat|convention} <title>`, Markdown, then `:::` is a
-callout; `:::{sequence}`, letters, then `:::` is a sequence (M4.8c spec, M4Q.2); `:::{math}`, TeX,
-then `:::` is a formula, and `:::{example} <title>`, Markdown, then `:::` a worked example (M6.2
-spec, M6MX.1–M6MX.2); `:::{image} <file>` and `:::{figure} <stem>`, each with a caption, place an
-image (M6IM.1) and a figure (M6FG.1). Everything between
-directives is one text block, so blocks read and written back give the same text, byte for byte.
-Inside a code fence a directive is prose. W5.1's other blocks are refused by name until the phase
-that builds them.
+`Block` says what every kind must do and implements what they share; a kind is a frozen dataclass
+that fills in the rest. Defining one registers it, under its kind and under the directives that
+write it, so nothing else lists the kinds. The same classes are read from body.md (`body.py`),
+stored, sent by the API and edited: a block's fields are its JSON.
 """
 
-from __future__ import annotations
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields
+from re import compile as pattern
+from typing import Any, ClassVar, Literal, Self
 
-import difflib
-import re
-from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import cast
+from code_schema.fields import Wrong
+from code_schema.math import inline_formulas
+from code_schema.vocabulary import CALLOUT_KINDS, BlockKind, CalloutKind
 
-from code_schema.fences import code_lines as _code_lines
-from code_schema.fences import content as _content
-from code_schema.math import formula_problems, inline_formulas
-from code_schema.problems import Problem
-from code_schema.vocabulary import BLOCK_KINDS, CALLOUT_KINDS, CalloutKind
-
-_LATER = {
-    "claim": "a later phase",
-}
-_OPEN = re.compile(r"^:::\{([^}]*)\}(?: (.*))?$")
-_CLOSE = re.compile(r"^:::\s*$")
-_OPTION = re.compile(r"^:[A-Za-z][\w-]*:")
-_MARKDOC = re.compile(r"^\s*\{%.*%\}\s*$")
-_OLD_TRY = re.compile(r"^\s*\{%\s*try\s+([a-z0-9-]+)\s*%\}\s*$")
-_LETTERS = re.compile(r"^[A-Za-z\s]*$")
+_LETTERS = pattern(r"^[A-Za-z\s]*$")
 
 
 @dataclass(frozen=True)
-class Text:
-    markdown: str
+class Block(ABC):
+    """A block of a body, or of an exam question's stem."""
+
+    KINDS: ClassVar[dict[str, type[Block]]] = {}  # every kind, as each is defined
+    DIRECTIVES: ClassVar[dict[str, type[Block]]] = {}  # and by the `:::{name}` that writes it
+
+    in_stem: ClassVar[bool] = False  # an exam question's stem may hold it
+    drafted: ClassVar[bool] = False  # a model may propose it whole (M5.2)
+    said: ClassVar[str]  # in a sentence: "a callout"
+
+    kind: BlockKind = field(kw_only=True)
+
+    def __init_subclass__(cls, directives: tuple[str, ...] | None = None, **rest: Any) -> None:
+        super().__init_subclass__(**rest)
+        if (kind := cls.__dict__.get("kind")) is None:
+            return  # a class kinds share, not one of them
+        name = kind if isinstance(kind, str) else kind.default  # a field, until dataclass reads it
+        Block.KINDS[name] = cls
+        for directive in (name,) if directives is None else directives:
+            Block.DIRECTIVES[directive] = cls
+
+    @classmethod
+    @abstractmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        """The block `:::{name} argument`, its inside and `:::` writes, or what is wrong with it."""
+
+    @property
+    @abstractmethod
+    def label(self) -> str:
+        """What names it in a list: its first line, its title, its file."""
+
+    @property
+    def directive(self) -> str:
+        return self.kind
+
+    @property
+    def argument(self) -> str:
+        """What follows the directive's name on its line."""
+        return ""
+
+    @property
+    def text(self) -> str:
+        """What it carries between its fences, whatever its kind."""
+        return ""
+
+    @property
+    def formulas(self) -> list[tuple[int, str]]:
+        """Each formula in it, with the line of `text` it starts on (M6MX.3)."""
+        return []
+
+    @property
+    def signature(self) -> str:
+        """What makes it this block, to match two versions of a page (M4RS.2)."""
+        return "\n".join(value for name, value in self.json.items() if name != "kind")
+
+    @property
+    def json(self) -> dict[str, str]:
+        """As the index stores it and the API sends it (spec M4B.5)."""
+        return {"kind": self.kind} | {
+            each.name: getattr(self, each.name) for each in fields(self) if each.name != "kind"
+        }
+
+    @staticmethod
+    def of(stored: Mapping[str, Any]) -> Block:
+        """The inverse of `json`. A kind or a field this format does not write is an error, never a
+        guess."""
+        kind = Block.KINDS.get(str(stored.get("kind")))
+        if kind is None:
+            raise ValueError(
+                f"a stored block of kind {stored.get('kind')!r} is not one this format writes"
+            )
+        given = {name: value for name, value in stored.items() if name != "kind"}
+        wanted = {each.name for each in fields(kind)} - {"kind"}
+        if given.keys() != wanted or not all(isinstance(value, str) for value in given.values()):
+            raise ValueError(f"a {kind.__name__} is stored as {', '.join(sorted(wanted))}, as text")
+        return kind(**given)._checked()
+
+    def _checked(self) -> Self:
+        """Itself, or a ValueError when a stored field holds what its kind never writes."""
+        return self
+
+    def write(self, newline: str) -> str:
+        argument = f" {self.argument}" if self.argument else ""
+        return f":::{{{self.directive}}}{argument}{newline}{self.text}:::{newline}"
 
 
 @dataclass(frozen=True)
-class Try:
-    question: str
+class Titled(Block):
+    """Markdown under a title."""
 
-
-@dataclass(frozen=True)
-class Callout:
-    kind: CalloutKind
     title: str
     markdown: str
 
+    @property
+    def argument(self) -> str:
+        return self.title
 
-@dataclass(frozen=True)
-class SequenceBlock:
-    """DNA, RNA or protein letters, drawn monospaced in groups of ten (M4.8c spec, M4Q.2)."""
+    @property
+    def text(self) -> str:
+        return self.markdown
 
-    letters: str
+    @property
+    def label(self) -> str:
+        return self.title
 
-
-@dataclass(frozen=True)
-class Math:
-    """A display formula in TeX, drawn by KaTeX (M6.2 spec, M6MX.1)."""
-
-    tex: str
-
-
-@dataclass(frozen=True)
-class Example:
-    """A worked example: a title and Markdown, read step by step, never run (M6MX.2)."""
-
-    title: str
-    markdown: str
+    @property
+    def formulas(self) -> list[tuple[int, str]]:
+        return inline_formulas(self.markdown)
 
 
 @dataclass(frozen=True)
-class Image:
-    """An image from the node's images/ folder, and its caption (M6.3 spec, M6IM.1)."""
+class Captioned(Block):
+    """A file of the node's, placed with a caption."""
+
+    in_stem: ClassVar[bool] = True
+    no_file: ClassVar[Wrong]
+    no_caption: ClassVar[str]  # its code
 
     file: str
     caption: str
 
+    @classmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        if not argument:
+            return cls.no_file
+        if not inner.strip():
+            return Wrong(cls.no_caption, f"the {name} {argument} has no caption")
+        return cls(argument, inner)  # type: ignore[call-arg]  # each kind names itself
+
+    @property
+    def argument(self) -> str:
+        return self.file
+
+    @property
+    def text(self) -> str:
+        return self.caption
+
+    @property
+    def label(self) -> str:
+        return self.file
+
+    @property
+    def formulas(self) -> list[tuple[int, str]]:
+        return inline_formulas(self.caption)
+
 
 @dataclass(frozen=True)
-class Figure:
-    """A figure from the node's figures/ folder, by stem, and its caption (M6.4 spec, M6FG.1)."""
+class TextBlock(Block, directives=()):
+    """Markdown: everything between the directives."""
 
-    file: str  # the stem: figures/<file>.yaml
-    caption: str
+    in_stem: ClassVar[bool] = True
+    drafted: ClassVar[bool] = True
+    said: ClassVar[str] = "text"
+
+    markdown: str
+    kind: Literal["text"] = field(default="text", kw_only=True)
+
+    @classmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        return cls(inner)
+
+    @property
+    def text(self) -> str:
+        return self.markdown
+
+    @property
+    def label(self) -> str:
+        line = next((line for line in self.markdown.splitlines() if line.strip()), "")
+        return line.lstrip("#>*-+ ").strip()
+
+    @property
+    def formulas(self) -> list[tuple[int, str]]:
+        return inline_formulas(self.markdown)
+
+    def write(self, newline: str) -> str:
+        return self.markdown
 
 
 @dataclass(frozen=True)
-class ProblemBlock:
+class TryBlock(Block):
+    """Where a try question sits; the question itself is in node.yaml."""
+
+    said: ClassVar[str] = "a try question"
+
+    question: str
+    kind: Literal["try"] = field(default="try", kw_only=True)
+
+    @classmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        if not argument:
+            return Wrong("CS0410", ":::{try} names no question")
+        if inner.strip():
+            return Wrong("CS0409", f":::{{try}} {argument} places a question; it holds nothing")
+        return cls(argument)
+
+    @property
+    def argument(self) -> str:
+        return self.question
+
+    @property
+    def label(self) -> str:
+        return self.question
+
+
+@dataclass(frozen=True)
+class CalloutBlock(Titled, directives=CALLOUT_KINDS):
+    """A boxed note, written by its own kind: `:::{misconception} TPM is not a count`."""
+
+    drafted: ClassVar[bool] = True
+    said: ClassVar[str] = "a callout"
+
+    callout: CalloutKind
+    kind: Literal["callout"] = field(default="callout", kw_only=True)
+
+    @classmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        if not inner.strip():
+            return Wrong("CS0411", f"the {name} callout is empty")
+        return cls(title=argument, markdown=inner, callout=_callout(name))
+
+    def _checked(self) -> Self:
+        _callout(self.callout)
+        return self
+
+    @property
+    def directive(self) -> str:
+        return self.callout
+
+
+def _callout(name: str) -> CalloutKind:
+    for kind in CALLOUT_KINDS:
+        if kind == name:
+            return kind
+    raise ValueError(f"a stored block of kind callout {name!r} is not one this format writes")
+
+
+@dataclass(frozen=True)
+class SequenceBlock(Block):
+    """DNA, RNA or protein letters, drawn in groups of ten (M4.8c spec, M4Q.2)."""
+
+    in_stem: ClassVar[bool] = True
+    drafted: ClassVar[bool] = True
+    said: ClassVar[str] = "a sequence"
+
+    letters: str
+    kind: Literal["sequence"] = field(default="sequence", kw_only=True)
+
+    @classmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        if argument:
+            return Wrong("CS0418", ":::{sequence} takes no title")
+        if not inner.strip():
+            return Wrong("CS0417", "the sequence block is empty")
+        if not _LETTERS.match(inner):
+            return Wrong("CS0416", "a sequence block holds only letters, spaces and line breaks")
+        return cls(inner)
+
+    @property
+    def text(self) -> str:
+        return self.letters
+
+    @property
+    def label(self) -> str:
+        return self.letters
+
+
+@dataclass(frozen=True)
+class MathBlock(Block):
+    """A display formula in TeX, drawn by KaTeX (M6.2 spec, M6MX.1)."""
+
+    in_stem: ClassVar[bool] = True
+    drafted: ClassVar[bool] = True
+    said: ClassVar[str] = "a formula"
+
+    tex: str
+    kind: Literal["math"] = field(default="math", kw_only=True)
+
+    @classmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        if argument:
+            return Wrong("CS0425", ":::{math} takes no title")
+        if not inner.strip():
+            return Wrong("CS0419", "the math block is empty")
+        return cls(inner)
+
+    @property
+    def text(self) -> str:
+        return self.tex
+
+    @property
+    def label(self) -> str:
+        return self.tex
+
+    @property
+    def formulas(self) -> list[tuple[int, str]]:
+        return [(0, self.tex)]
+
+
+@dataclass(frozen=True)
+class ExampleBlock(Titled):
+    """A worked example, read step by step, never run (M6MX.2)."""
+
+    drafted: ClassVar[bool] = True
+    said: ClassVar[str] = "an example"
+
+    kind: Literal["example"] = field(default="example", kw_only=True)
+
+    @classmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        if not argument:
+            return Wrong("CS0420", ":::{example} needs a title: what the example shows")
+        if not inner.strip():
+            return Wrong("CS0421", "the example is empty")
+        return cls(argument, inner)
+
+
+@dataclass(frozen=True)
+class ImageBlock(Captioned):
+    """An image from the node's images/ folder (M6.3 spec, M6IM.1)."""
+
+    said: ClassVar[str] = "an image"
+    no_file: ClassVar[Wrong] = Wrong("CS0426", ":::{image} names no file: `:::{image} graph.png`")
+    no_caption: ClassVar[str] = "CS0427"
+
+    kind: Literal["image"] = field(default="image", kw_only=True)
+
+
+@dataclass(frozen=True)
+class FigureBlock(Captioned):
+    """A figure from the node's figures/ folder, by its stem (M6.4 spec, M6FG.1)."""
+
+    said: ClassVar[str] = "a figure"
+    no_file: ClassVar[Wrong] = Wrong(
+        "CS0428", ":::{figure} names no figure: `:::{figure} kmer-counts`"
+    )
+    no_caption: ClassVar[str] = "CS0429"
+
+    kind: Literal["figure"] = field(default="figure", kw_only=True)
+
+
+@dataclass(frozen=True)
+class ProblemBlock(Block):
     """Where the node's problem sits (M6.7 spec, M6PR.3); the problem is problem.yaml."""
 
+    said: ClassVar[str] = "a problem"
 
-Block = Text | Try | Callout | SequenceBlock | Math | Example | Image | Figure | ProblemBlock
+    kind: Literal["problem"] = field(default="problem", kw_only=True)
 
+    @classmethod
+    def read(cls, name: str, argument: str, inner: str) -> Self | Wrong:
+        if argument or inner.strip():
+            return Wrong("CS1108", ":::{problem} holds nothing: the problem is problem.yaml")
+        return cls()
 
-def block_text(block: Block) -> str:
-    """What a block carries as text, whatever its kind: nothing for a try."""
-    match block:
-        case Text(markdown=markdown) | Callout(markdown=markdown) | Example(markdown=markdown):
-            return markdown
-        case Image(caption=caption) | Figure(caption=caption):
-            return caption
-        case SequenceBlock(letters=letters):
-            return letters
-        case Math(tex=tex):
-            return tex
-        case Try() | ProblemBlock():
-            return ""
-
-
-def _first_difference(body: str, written: str) -> tuple[int, str]:
-    """The first line where the body and its write-back differ, and why, for CS0415."""
-    ours, theirs = body.splitlines(keepends=True), written.splitlines(keepends=True)
-    for number, (line, back) in enumerate(zip(ours, theirs, strict=False), start=1):
-        if line != back:
-            if _content(line) == _content(back):
-                if not line.endswith(("\n", "\r")):
-                    return number, f"line {number} needs a line ending after it"
-                return number, f"line {number} ends differently from the rest of body.md"
-            return number, f"line {number} is written back as `{_content(back)}`; write it so"
-    number = min(len(ours), len(theirs)) + 1
-    return number, f"line {number} is not written back"
-
-
-def parse_blocks(
-    body: str, *, file: str
-) -> tuple[tuple[Block, ...], tuple[int, ...], list[Problem]]:
-    """The body's blocks, the line each starts on, and every problem. Never raises."""
-    lines = body.splitlines(keepends=True)
-    blocks: list[Block] = []
-    starts: list[int] = []
-    problems: list[Problem] = []
-    text: list[str] = []
-    text_start = 1
-    code = _code_lines(lines)
-    index = 0
-
-    def problem(code: str, message: str, line: int) -> None:
-        problems.append(Problem(file=file, line=line, code=code, message=message))
-
-    def keep(raw: str, number: int) -> None:
-        nonlocal text_start
-        if not text:
-            text_start = number
-        text.append(raw)
-
-    def flush() -> None:
-        if text:
-            blocks.append(Text("".join(text)))
-            starts.append(text_start)
-        text.clear()
-
-    while index < len(lines):
-        raw = lines[index]
-        line = _content(raw)
-        number = index + 1
-        index += 1
-        if code[number - 1]:
-            keep(raw, number)
-            continue
-        if _MARKDOC.match(line):
-            found = _OLD_TRY.match(line)
-            said = (
-                f"{line.strip()} is written :::{{try}} {found.group(1)} then ::: on the next line"
-                if found
-                else f"{line.strip()} is a Markdoc-style tag; directives are :::{{name}} fences"
-            )
-            problem("CS0414", said, number)
-            continue
-        opened = _OPEN.match(line)
-        if opened is None:
-            keep(raw, number)
-            continue
-        name, argument = opened.group(1), (opened.group(2) or "").strip()
-        flush()
-        closing = next(
-            (
-                at
-                for at in range(index, len(lines))
-                if not code[at] and _CLOSE.match(_content(lines[at]))
-            ),
-            None,
-        )
-        if closing is None:
-            problem("CS0408", f":::{{{name}}} is never closed with :::", number)
-            return tuple(blocks), tuple(starts), problems
-        inner = lines[index:closing]
-        index = closing + 1
-        nested = next(
-            (
-                at
-                for at, each in enumerate(inner, start=closing - len(inner))
-                if not code[at] and _OPEN.match(_content(each))
-            ),
-            None,
-        )
-        if nested is not None:
-            problem("CS0406", "a directive cannot hold another directive", nested + 1)
-            continue
-        if inner and _OPTION.match(_content(inner[0])):
-            problem("CS0407", f":::{{{name}}} takes no options", number + 1)
-            continue
-        if name == "try":
-            if not argument:
-                problem("CS0410", ":::{try} names no question", number)
-            elif "".join(inner).strip():
-                problem(
-                    "CS0409", f":::{{try}} {argument} places a question; it holds nothing", number
-                )
-            else:
-                blocks.append(Try(argument))
-                starts.append(number)
-            continue
-        if name == "problem":
-            if argument or "".join(inner).strip():
-                problem("CS1108", ":::{problem} holds nothing: the problem is problem.yaml", number)
-            else:
-                blocks.append(ProblemBlock())
-                starts.append(number)
-            continue
-        if name == "sequence":
-            letters = "".join(inner)
-            if argument:
-                problem("CS0418", ":::{sequence} takes no title", number)
-            elif not letters.strip():
-                problem("CS0417", "the sequence block is empty", number)
-            elif not _LETTERS.match(letters):
-                problem(
-                    "CS0416", "a sequence block holds only letters, spaces and line breaks", number
-                )
-            else:
-                blocks.append(SequenceBlock(letters))
-                starts.append(number)
-            continue
-        if name == "math":
-            tex = "".join(inner)
-            if argument:
-                problem("CS0425", ":::{math} takes no title", number)
-            elif not tex.strip():
-                problem("CS0419", "the math block is empty", number)
-            else:
-                blocks.append(Math(tex))
-                starts.append(number)
-            continue
-        if name == "image":
-            caption = "".join(inner)
-            if not argument:
-                problem("CS0426", ":::{image} names no file: `:::{image} graph.png`", number)
-            elif not caption.strip():
-                problem("CS0427", f"the image {argument} has no caption", number)
-            else:
-                blocks.append(Image(argument, caption))
-                starts.append(number)
-            continue
-        if name == "figure":
-            caption = "".join(inner)
-            if not argument:
-                problem("CS0428", ":::{figure} names no figure: `:::{figure} kmer-counts`", number)
-            elif not caption.strip():
-                problem("CS0429", f"the figure {argument} has no caption", number)
-            else:
-                blocks.append(Figure(argument, caption))
-                starts.append(number)
-            continue
-        if name == "example":
-            markdown = "".join(inner)
-            if not argument:
-                problem("CS0420", ":::{example} needs a title: what the example shows", number)
-            elif not markdown.strip():
-                problem("CS0421", "the example is empty", number)
-            else:
-                blocks.append(Example(argument, markdown))
-                starts.append(number)
-            continue
-        if name in CALLOUT_KINDS:
-            if not "".join(inner).strip():
-                problem("CS0411", f"the {name} callout is empty", number)
-            else:
-                blocks.append(Callout(cast(CalloutKind, name), argument, "".join(inner)))
-                starts.append(number)
-            continue
-        if name in _LATER:
-            problem(
-                "CS0413",
-                f":::{{{name}}} arrives in {_LATER[name]}; until then it is not read",
-                number,
-            )
-            continue
-        message = f":::{{{name}}} is not a directive this format reads"
-        known = [*(kind for kind in BLOCK_KINDS if kind not in ("text", "callout")), *CALLOUT_KINDS]
-        if close := difflib.get_close_matches(name, known, n=1):
-            message += f" — did you mean {close[0]}?"
-        problem("CS0412", message, number)
-    flush()
-    if not problems and (written := write_blocks(blocks)) != body:
-        at, said = _first_difference(body, written)
-        problem("CS0415", said, at)
-    for block, start in zip(blocks, starts, strict=True):
-        for said_code, message, said_line in _formulas(block, start):
-            problem(said_code, message, said_line)
-    return tuple(blocks), tuple(starts), problems
-
-
-def _formulas(block: Block, start: int) -> list[tuple[str, str, int]]:
-    """Every formula's problems, at its line (M6MX.3): a math block's TeX, and the `$…$` inside
-    text, callouts and examples, whose Markdown starts on the line after their directive."""
-    match block:
-        case Math(tex=tex):
-            return [(code, message, start + 1) for code, message in formula_problems(tex)]
-        case Text(markdown=markdown):
-            first = start
-        case Callout(markdown=markdown) | Example(markdown=markdown):
-            first = start + 1
-        case Image(caption=markdown) | Figure(caption=markdown):
-            first = start + 1
-        case _:
-            return []
-    return [
-        (code, message, first + offset)
-        for offset, tex in inline_formulas(markdown)
-        for code, message in formula_problems(tex)
-    ]
-
-
-def write_blocks(blocks: Sequence[Block]) -> str:
-    """The body the blocks came from: the inverse of parse_blocks on a body it accepts.
-
-    Blocks carry no line ending of their own, so the one their text already uses is taken — `\\r\\n`
-    if any text or callout holds one — which keeps a Windows body byte for byte.
-    """
-    carried = [block_text(block) for block in blocks]
-    newline = "\r\n" if any("\r\n" in text for text in carried) else "\n"
-    out: list[str] = []
-    for block in blocks:
-        if isinstance(block, Text):
-            out.append(block.markdown)
-        elif isinstance(block, Try):
-            out.append(f":::{{try}} {block.question}{newline}:::{newline}")
-        elif isinstance(block, SequenceBlock):
-            out.append(f":::{{sequence}}{newline}{block.letters}:::{newline}")
-        elif isinstance(block, Math):
-            out.append(f":::{{math}}{newline}{block.tex}:::{newline}")
-        elif isinstance(block, Example):
-            out.append(f":::{{example}} {block.title}{newline}{block.markdown}:::{newline}")
-        elif isinstance(block, Image):
-            out.append(f":::{{image}} {block.file}{newline}{block.caption}:::{newline}")
-        elif isinstance(block, Figure):
-            out.append(f":::{{figure}} {block.file}{newline}{block.caption}:::{newline}")
-        elif isinstance(block, ProblemBlock):
-            out.append(f":::{{problem}}{newline}:::{newline}")
-        else:
-            title = f" {block.title}" if block.title else ""
-            out.append(f":::{{{block.kind}}}{title}{newline}{block.markdown}:::{newline}")
-    return "".join(out)
-
-
-def block_json(block: Block) -> dict[str, str]:
-    """A block as the index stores it (spec M4B.5). A callout's own kind goes under `callout`."""
-    match block:
-        case Text(markdown=markdown):
-            return {"kind": "text", "markdown": markdown}
-        case Try(question=question):
-            return {"kind": "try", "question": question}
-        case Callout(kind=kind, title=title, markdown=markdown):
-            return {"kind": "callout", "callout": kind, "title": title, "markdown": markdown}
-        case SequenceBlock(letters=letters):
-            return {"kind": "sequence", "letters": letters}
-        case Math(tex=tex):
-            return {"kind": "math", "tex": tex}
-        case Example(title=title, markdown=markdown):
-            return {"kind": "example", "title": title, "markdown": markdown}
-        case Image(file=file, caption=caption):
-            return {"kind": "image", "file": file, "caption": caption}
-        case Figure(file=file, caption=caption):
-            return {"kind": "figure", "file": file, "caption": caption}
-        case ProblemBlock():
-            return {"kind": "problem"}
-
-
-def block_from_json(stored: dict[str, str]) -> Block:
-    """The inverse of `block_json`. A kind it does not write is an error, never a guess."""
-    match stored.get("kind"):
-        case "text":
-            return Text(stored["markdown"])
-        case "try":
-            return Try(stored["question"])
-        case "sequence":
-            return SequenceBlock(stored["letters"])
-        case "math":
-            return Math(stored["tex"])
-        case "example":
-            return Example(stored["title"], stored["markdown"])
-        case "image":
-            return Image(stored["file"], stored["caption"])
-        case "figure":
-            return Figure(stored["file"], stored["caption"])
-        case "problem":
-            return ProblemBlock()
-        case "callout" if (kind := stored.get("callout")) in CALLOUT_KINDS:
-            return Callout(kind, stored["title"], stored["markdown"])
-        case other:
-            said = f"callout {stored.get('callout')!r}" if other == "callout" else repr(other)
-            raise ValueError(f"a stored block of kind {said} is not one this format writes")
+    @property
+    def label(self) -> str:
+        return "Problem"

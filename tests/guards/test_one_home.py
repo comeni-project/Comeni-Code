@@ -31,11 +31,6 @@ HOMES = {
 }
 # Copies a later part removes, with the part. Only ever shorter.
 UNTIL = {
-    "apps/api/src/code_api/studio/edit_inputs.py": "5: one block class",
-    "apps/api/src/code_api/studio/keys.py": "5: a block says whether it is body text",
-    "apps/api/src/code_api/studio/ai_edits.py": "5: a block says whether it can be drafted",
-    "apps/web/src/studio/workbench/BlockList.tsx": "5: the same, in the web",
-    "apps/web/src/studio/workbench/ExamEditor.tsx": "5: a block says whether a stem may hold it",
     "packages/code-problems/src/code_problems/questions/kit.py": "4: the kits sit below the lists",
 }
 

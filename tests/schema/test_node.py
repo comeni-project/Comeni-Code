@@ -4,7 +4,7 @@ from pathlib import Path
 
 from places import SALMON
 
-from code_schema.blocks import Text, Try
+from code_schema.blocks import TextBlock, TryBlock
 from code_schema.links import Link
 from code_schema.node import Level, Node, parse_node, read_node
 from code_schema.problems import Problem
@@ -378,7 +378,7 @@ def test_a_node_carries_its_blocks() -> None:
     node, problems = parse_with_providers(GOOD + TRY, ASKED)
     assert problems == []
     assert node is not None
-    assert node.blocks == (Text("Prose.\n\n"), Try("kmer-count"))
+    assert node.blocks == (TextBlock("Prose.\n\n"), TryBlock("kmer-count"))
 
 
 def test_a_broken_question_does_not_also_report_its_marker() -> None:
@@ -419,7 +419,7 @@ def test_a_hand_built_node_reads_its_blocks_from_its_body() -> None:
         minutes=5,
         body="Prose.\n\n:::{try} kmer-count\n:::\n",
     )
-    assert node.blocks == (Text("Prose.\n\n"), Try("kmer-count"))
+    assert node.blocks == (TextBlock("Prose.\n\n"), TryBlock("kmer-count"))
 
 
 # M4.4 (spec M4W.3): a node is parsed from its three texts, so a folder and a draft share one path.

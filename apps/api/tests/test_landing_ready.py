@@ -14,7 +14,7 @@ from code_api.content.models import Region
 from code_api.studio import drafts, github, landing
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent, Landing
-from code_schema import Level, Text
+from code_schema import Level, TextBlock
 from code_schema.edits import delete_exam_question, set_fields, update_block
 
 pytestmark = pytest.mark.django_db
@@ -70,7 +70,7 @@ def test_approved_drafts_no_landing_holds_in_node_order(ada: User, grace: User, 
 
 def test_files_say_what_changes_and_leave_out_the_rest(ada: User, grace: User, otto: User) -> None:
     approve(edited("tpm", lambda n: set_fields(n, minutes=n.minutes + 1), ada), grace)
-    body = Text(markdown="Shorter.\n")
+    body = TextBlock(markdown="Shorter.\n")
     approve(edited("salmon", lambda n: update_block(n, 0, body), ada), grace)
     rows = listed(otto)
     assert rows["tpm"]["files"] == [{"file": "node", "change": "changed"}]

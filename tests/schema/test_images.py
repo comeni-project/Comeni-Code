@@ -4,7 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from code_schema.blocks import Image, block_from_json, block_json, parse_blocks, write_blocks
+from code_schema import Block
+from code_schema.blocks import ImageBlock
+from code_schema.body import parse_blocks, write_blocks
 from code_schema.images import (
     MAX_IMAGE_BYTES,
     ImageRecord,
@@ -60,10 +62,10 @@ def codes(tmp_path: Path, **kwargs: object) -> list[str]:
 def test_an_image_block_round_trips() -> None:
     body = ":::{image} graph.png\nWhat it looks like.\n:::\n"
     blocks, _, problems = parse_blocks(body, file="n/body.md")
-    assert (blocks, problems) == ((Image("graph.png", "What it looks like.\n"),), [])
+    assert (blocks, problems) == ((ImageBlock("graph.png", "What it looks like.\n"),), [])
     assert write_blocks(blocks) == body
-    assert block_from_json(block_json(blocks[0])) == blocks[0]
-    assert block_json(blocks[0]) == {
+    assert Block.of(blocks[0].json) == blocks[0]
+    assert blocks[0].json == {
         "kind": "image",
         "file": "graph.png",
         "caption": "What it looks like.\n",
@@ -216,7 +218,7 @@ def test_removing_an_image_takes_it_from_the_body_and_every_stem(tmp_path: Path)
     )
     gone = remove_image(replace(node, exam=(asked,)), "graph.png")
     assert gone.images == ()
-    assert not any(isinstance(b, Image) for b in gone.blocks)
+    assert not any(isinstance(b, ImageBlock) for b in gone.blocks)
     assert gone.exam[0].stem == "How many paths?\n\n"
 
 

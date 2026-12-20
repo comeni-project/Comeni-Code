@@ -2,7 +2,6 @@
 // body without the revision. `sendEdit` adds the revision and sends it; nothing else writes.
 import { sendForm, sendJson } from "../../api/client";
 import type {
-  BlockIn,
   ExamQuestionIn,
   FieldsIn,
   LinkIn,
@@ -10,6 +9,7 @@ import type {
   SavedOut,
   TryQuestionIn,
 } from "../../api/schema";
+import type { Block } from "../../node/body";
 
 export interface Edit {
   method: "PATCH" | "PUT" | "POST" | "DELETE";
@@ -33,13 +33,13 @@ export const links = (kind: LinkKind, list: LinkIn[]): Edit => ({
   body: { links: list },
 });
 
-export const insertBlock = (at: number, block: BlockIn, question?: TryQuestionIn): Edit => ({
+export const insertBlock = (at: number, block: Block, question?: TryQuestionIn): Edit => ({
   method: "POST",
   path: "blocks",
   body: { at, block, question: question ?? null },
 });
 
-export const updateBlock = (at: number, block: BlockIn, question?: TryQuestionIn): Edit => ({
+export const updateBlock = (at: number, block: Block, question?: TryQuestionIn): Edit => ({
   method: "PUT",
   path: `blocks/${at}`,
   body: { block, question: question ?? null },

@@ -1,11 +1,12 @@
 // An exam question as the builder holds and sends it (M4.8d spec, M4P.5): a new one named in both
 // pools, a draft's own turned back into what the API takes, and the stem as it is sent.
 import type {
-  BlockIn,
   DraftNodeOut,
   ExamQuestionIn,
+  FigureBlock,
   StudioExamQuestionOut,
 } from "../../api/schema";
+import { ended, textOf, withText } from "../../node/blockText";
 import type { Block } from "../../node/body";
 import type { TestAsk } from "../../node/TestQuestion";
 import { blankExamOptions } from "./AnswerEditor";
@@ -37,7 +38,7 @@ export function examIn(out: StudioExamQuestionOut): ExamQuestionIn {
     kind: out.kind as ExamQuestionIn["kind"],
     title: out.title,
     claim: out.claim,
-    stem: out.stem.map((block) => ({ ...block }) as BlockIn),
+    stem: out.stem,
     level: (out.level ?? null) as NonNullable<ExamQuestionIn["level"]> | null,
     options:
       out.options?.map(({ text, right, misconception, plain, figure }) => ({
@@ -64,26 +65,14 @@ const trimmed = (text: string) =>
     .split("\n")
     .map((line) => line.replace(/ +$/, ""))
     .join("\n");
-const ended = (text: string) => (text.endsWith("\n") ? text : `${text}\n`);
 
 /** The stem as sent: each block's last line ended (#256), spaces at line ends gone, empty blocks
  * dropped. */
-export function stemIn(stem: BlockIn[]): BlockIn[] {
-  return stem.flatMap((block): BlockIn[] => {
-    if (block.kind === "sequence") {
-      const letters = trimmed(block.letters ?? "");
-      return letters.trim() === "" ? [] : [{ ...block, letters: ended(letters) }];
-    }
-    if (block.kind === "math") {
-      const tex = trimmed(block.tex ?? "");
-      return tex.trim() === "" ? [] : [{ ...block, tex: ended(tex) }];
-    }
-    // An image or figure is kept whole, whatever its caption: it holds no Markdown (#369).
-    if (block.kind === "image" || block.kind === "figure") {
-      return [{ ...block, caption: ended(trimmed(block.caption ?? "")) }];
-    }
-    const markdown = trimmed(block.markdown ?? "");
-    return markdown.trim() === "" ? [] : [{ ...block, markdown: ended(markdown) }];
+export function stemIn(stem: Block[]): Block[] {
+  return stem.flatMap((block): Block[] => {
+    const text = trimmed(textOf(block) ?? "");
+    // An image or figure is kept whole, whatever its caption: it places a file (#369).
+    return text.trim() === "" && !("file" in block) ? [] : [ended(withText(block, text))];
   });
 }
 
@@ -100,16 +89,7 @@ export function sent(question: ExamQuestionIn): ExamQuestionIn {
 export function testAskOf(question: ExamQuestionIn): TestAsk {
   return {
     kind: question.kind,
-    stem: stemIn(question.stem).map(
-      (block): Block =>
-        block.kind === "sequence"
-          ? { kind: "sequence", letters: block.letters ?? "" }
-          : block.kind === "math"
-            ? { kind: "math", tex: block.tex ?? "" }
-            : block.kind === "image" || block.kind === "figure"
-              ? { kind: block.kind, file: block.file ?? "", caption: block.caption ?? "" }
-              : { kind: "text", markdown: block.markdown ?? "" },
-    ),
+    stem: stemIn(question.stem),
     options: (question.options ?? []).map((option) => option.figure || option.text || ""),
     unit: question.unit ?? "",
     steps: (question.steps ?? []).filter((step) => step.trim() !== ""),
@@ -118,7 +98,8 @@ export function testAskOf(question: ExamQuestionIn): TestAsk {
     optionFigures: (question.options ?? []).map((option) => option.figure ?? null),
     figure:
       question.kind === "figure"
-        ? (question.stem.find((block) => block.kind === "figure")?.file ?? null)
+        ? (question.stem.find((block): block is FigureBlock => block.kind === "figure")?.file ??
+          null)
         : null,
   };
 }

@@ -1,30 +1,11 @@
 // A node's blocks, read for what the page draws around them (M3P5.5, M4.1.2).
 //
-// The API serves the body as blocks (text, try, callout, sequence, math, example, image, figure) that the validator has already read, so
-// the page never looks for directives in Markdown. It still scans text blocks for two things: the
+// The API serves the body as blocks that the validator has already read, so the page never looks for directives in Markdown. It still scans text blocks for two things: the
 // second-level headings *On this page* lists, and First steps' reading list.
-import type {
-  CalloutBlockOut,
-  ExampleBlockOut,
-  FigureBlockOut,
-  ImageBlockOut,
-  MathBlockOut,
-  ProblemBlockOut,
-  SequenceBlockOut,
-  TextBlockOut,
-  TryBlockOut,
-} from "../api/schema";
+import type { NodeOut } from "../api/schema";
 
-export type Block =
-  | TextBlockOut
-  | TryBlockOut
-  | CalloutBlockOut
-  | SequenceBlockOut
-  | MathBlockOut
-  | ExampleBlockOut
-  | ImageBlockOut
-  | FigureBlockOut
-  | ProblemBlockOut;
+/** Any kind of block there is, as the API sends and takes it. */
+export type Block = NodeOut["blocks"][number];
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const SECOND = /^##\s+(.+?)\s*#*\s*$/;

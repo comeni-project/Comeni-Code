@@ -1,28 +1,23 @@
 """Validated edit inputs shared by Studio's routes and drafting adapters."""
 
-from typing import Any, Literal
+from collections.abc import Sequence
+from typing import Any
 
 from ninja import Schema
 
+from code_api.content.schemas import BlockOut
 from code_schema import (
     Answer,
     Block,
-    Callout,
     ChoiceAnswer,
-    Example,
     ExamQuestion,
-    Figure,
     FigureAnswer,
-    Image,
+    FigureBlock,
     Level,
-    Math,
     NumberAnswer,
     Option,
     OrderAnswer,
     SequenceAnswer,
-    SequenceBlock,
-    Text,
-    Try,
     TryQuestion,
     Varied,
 )
@@ -43,22 +38,6 @@ class OptionIn(Schema):
     right: bool = False
     misconception: str = ""
     plain: bool = False
-
-
-class BlockIn(Schema):
-    """A block as the node's JSON shows it: `text` (markdown), `try` (question), `callout`
-    (callout, title, markdown), `sequence` (letters), `math` (tex) or `example` (title,
-    markdown)."""
-
-    kind: Literal["text", "try", "callout", "sequence", "math", "example", "image", "figure"]
-    markdown: str = ""
-    letters: str = ""
-    tex: str = ""
-    file: str = ""
-    caption: str = ""
-    question: str = ""
-    callout: str = ""
-    title: str = ""
 
 
 class AnswerIn(Schema):
@@ -95,7 +74,7 @@ class ExamQuestionIn(AnswerIn):
     id: str
     title: str
     claim: str = ""
-    stem: list[BlockIn]  # blocks, as on a page; code-schema writes the MyST (M4P.3)
+    stem: list[BlockOut]  # blocks, as on a page; code-schema writes the MyST (M4P.3)
     level: Level | None = None
     rationale: str
     variants: VariantsIn | None = None  # in place of the answer's fields
@@ -130,13 +109,13 @@ class LinksIn(Schema):
 class InsertBlockIn(Schema):
     revision: int
     at: int
-    block: BlockIn
+    block: BlockOut
     question: TryQuestionIn | None = None
 
 
 class UpdateBlockIn(Schema):
     revision: int
-    block: BlockIn
+    block: BlockOut
     question: TryQuestionIn | None = None
 
 
@@ -205,7 +184,7 @@ def _exam_question(given: ExamQuestionIn) -> ExamQuestion:
         id=given.id,
         title=given.title,
         claim=given.claim,
-        stem=write_faithfully([_block(block) for block in given.stem], file="exam.yaml"),
+        stem=write_faithfully(given.stem, file="exam.yaml"),
         answer=_answer(given, _stem_figure(given.stem))
         if given.variants is None
         else _varied(given, given.variants),
@@ -220,26 +199,7 @@ def _varied(given: ExamQuestionIn, variants: VariantsIn) -> Varied:
     return Varied(kind=given.kind, kit=variants.kit, params=variants.params)
 
 
-def _stem_figure(stem: list[BlockIn]) -> str | None:
+def _stem_figure(stem: Sequence[Block]) -> str | None:
     """The figure an exam figure question is answered by: its stem's one figure (M6FA.3)."""
-    placed = [block.file for block in stem if block.kind == "figure"]
+    placed = [block.file for block in stem if isinstance(block, FigureBlock)]
     return placed[0] if len(placed) == 1 else None
-
-
-def _block(given: BlockIn) -> Block:
-    match given.kind:
-        case "try":
-            return Try(question=given.question)
-        case "callout":
-            return Callout(kind=given.callout, title=given.title, markdown=given.markdown)  # type: ignore[arg-type]
-        case "sequence":
-            return SequenceBlock(letters=given.letters)
-        case "math":
-            return Math(tex=given.tex)
-        case "example":
-            return Example(title=given.title, markdown=given.markdown)
-        case "image":
-            return Image(file=given.file, caption=given.caption)
-        case "figure":
-            return Figure(file=given.file, caption=given.caption)
-    return Text(markdown=given.markdown)

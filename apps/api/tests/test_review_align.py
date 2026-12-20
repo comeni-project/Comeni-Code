@@ -4,13 +4,13 @@ from places import SALMON
 
 from code_api.studio.keys import Key, align, label, review_keys, same
 from code_schema import (
-    Callout,
+    CalloutBlock,
     ExamQuestion,
     Node,
     NumberAnswer,
     Resource,
-    Text,
-    Try,
+    TextBlock,
+    TryBlock,
     TryQuestion,
     read_node,
     read_regions,
@@ -36,7 +36,7 @@ def test_the_same_node_matches_itself() -> None:
     assert matched(node, node) == {k.key: k.key for k in review_keys(node)}
 
 
-CAVEAT = Callout(kind="caveat", title="Mind the length", markdown="Short ones vary more.\n")
+CAVEAT = CalloutBlock(callout="caveat", title="Mind the length", markdown="Short ones vary more.\n")
 
 
 def with_caveat() -> Node:
@@ -64,7 +64,7 @@ def test_a_deleted_block_leaves_the_rest_matched() -> None:
 
 def test_an_edited_block_is_paired_and_differs() -> None:
     node = tpm()
-    later = update_block(node, 0, Text(markdown="Shorter now.\n"))
+    later = update_block(node, 0, TextBlock(markdown="Shorter now.\n"))
     found = matched(node, later)
     assert found["block/0"] == "block/0"
     old = {k.key: k for k in review_keys(node)}["block/0"]
@@ -93,7 +93,7 @@ def test_questions_by_id_and_resources_by_url() -> None:
     question = TryQuestion(
         id="count-kmers", ask="How many?", answer=NumberAnswer(value=8), hints=(), rationale="8."
     )
-    later = insert_block(node, 0, Try(question="count-kmers"), question)
+    later = insert_block(node, 0, TryBlock(question="count-kmers"), question)
     found = matched(node, later)
     assert found["resource/0"] == "resource/0"
     assert found["exam/tpm-of-a"] == "exam/tpm-of-a"
@@ -108,7 +108,7 @@ def test_a_new_node_matches_nothing() -> None:
 def test_node_compares_its_fields_only() -> None:
     node = tpm()
     keyed = {k.key: k for k in review_keys(node)}
-    edited = {k.key: k for k in review_keys(update_block(node, 0, Text(markdown="Other.\n")))}
+    edited = {k.key: k for k in review_keys(update_block(node, 0, TextBlock(markdown="Other.\n")))}
     assert same(keyed["node"], edited["node"])
 
 
@@ -121,11 +121,11 @@ def test_labels() -> None:
     exam = keys["exam/tpm-or-count"].content
     assert isinstance(exam, ExamQuestion)
     assert label(keys["exam/tpm-or-count"]) == exam.title
-    assert isinstance(keys["block/1"].content, Callout)
+    assert isinstance(keys["block/1"].content, CalloutBlock)
 
 
 def body(*texts: str) -> list[Key]:
-    return [Key(f"block/{at}", "text", Text(markdown=f"{t}\n")) for at, t in enumerate(texts)]
+    return [Key(f"block/{at}", "text", TextBlock(markdown=f"{t}\n")) for at, t in enumerate(texts)]
 
 
 def test_a_move_beside_an_edit_keeps_both_right() -> None:

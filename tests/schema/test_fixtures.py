@@ -6,7 +6,8 @@ Parts 5 and 6 load the same folder as their graph.
 import pytest
 from places import SALMON
 
-from code_schema.blocks import Callout, Figure, Try, write_blocks
+from code_schema.blocks import CalloutBlock, FigureBlock, TryBlock
+from code_schema.body import write_blocks
 from code_schema.cli import main
 from code_schema.content import Content, read_content
 from code_schema.node import Level
@@ -180,7 +181,7 @@ def test_de_bruijn_graphs_holds_the_five_domain_figures(content: Content) -> Non
     node = content.nodes["de-bruijn-graphs"]
     components = {figure.stem: figure.component for figure in node.figures}
     assert {stem: components.get(stem) for stem in DOMAIN} == DOMAIN
-    placed = [block.file for block in node.blocks if isinstance(block, Figure)]
+    placed = [block.file for block in node.blocks if isinstance(block, FigureBlock)]
     for stem in ("read-tiling", "kmer-window", "compare-graphs", "graph-artifacts"):
         assert placed.count(stem) == 1, stem
     assert "kmer-path" not in placed  # it is the try's figure, not a block
@@ -221,7 +222,7 @@ def test_de_bruijn_graphs_asks_one_question_of_each_kind(content: Content) -> No
 def test_every_question_is_asked_where_its_marker_is(content: Content) -> None:
     node = content.nodes["de-bruijn-graphs"]
     for question in node.questions:
-        assert Try(question.id) in node.blocks
+        assert TryBlock(question.id) in node.blocks
 
 
 def test_every_body_round_trips_through_blocks(content: Content) -> None:
@@ -230,7 +231,7 @@ def test_every_body_round_trips_through_blocks(content: Content) -> None:
 
 
 def test_the_tpm_node_carries_a_misconception(content: Content) -> None:
-    kinds = [block.kind for block in content.nodes["tpm"].blocks if isinstance(block, Callout)]
+    kinds = [b.callout for b in content.nodes["tpm"].blocks if isinstance(b, CalloutBlock)]
     assert kinds == ["misconception"]
 
 

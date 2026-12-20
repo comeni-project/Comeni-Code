@@ -18,7 +18,7 @@ function prepare(value: Json, naming = false): Json {
   if (Array.isArray(value)) return value.map((entry) => prepare(entry));
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(
-    Object.entries(value)
+    Object.entries(naming ? value : tagged(value))
       .filter(([key]) => naming || key !== "title")
       .map(([key, v]) => [
         key,
@@ -27,6 +27,20 @@ function prepare(value: Json, naming = false): Json {
           : prepare(v, key === "properties"),
       ]),
   );
+}
+
+/** A tag (`kind: "text"`) is always sent and always asked for, though Pydantic, which has a default
+ * for it, calls it optional. */
+function tagged(schema: { [key: string]: Json }): { [key: string]: Json } {
+  const { properties, required } = schema;
+  if (properties === null || typeof properties !== "object" || Array.isArray(properties))
+    return schema;
+  const tags = Object.entries(properties)
+    .filter(([, of]) => of !== null && typeof of === "object" && "const" in of)
+    .map(([name]) => name);
+  if (tags.length === 0) return schema;
+  const asked = Array.isArray(required) ? required : [];
+  return { ...schema, required: [...new Set([...asked, ...tags])] };
 }
 
 export async function renderApiTypes(openapi: {
@@ -68,7 +82,10 @@ export function renderVocabulary(openapi: { "x-vocabulary": Vocabulary }): strin
   );
   return [
     "// Generated from apps/api/openapi.json by `npm run api-types`. Do not edit.",
-    `import type { ${types.sort().join(", ")} } from "./schema";`,
+    // A block's kinds are its classes' tags: no schema lists them apart.
+    `import type { ${[...types.filter((type) => type !== "BlockKind"), "NodeOut"].sort().join(", ")} } from "./schema";`,
+    "",
+    'export type BlockKind = NodeOut["blocks"][number]["kind"];',
     "",
     ...constants,
     `export const LIMITS = ${JSON.stringify(limits)} as const;`,

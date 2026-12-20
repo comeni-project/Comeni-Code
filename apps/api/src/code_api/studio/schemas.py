@@ -12,21 +12,11 @@ from ninja import Schema
 from code_api.accounts.api import MemberOut
 from code_api.content.problems import shown
 from code_api.content.schemas import (
-    AnyBlockOut,
     BlockOut,
-    CalloutBlockOut,
-    ExampleBlockOut,
-    FigureBlockOut,
     FigureOut,
     FigureSourceOut,
-    ImageBlockOut,
     ImageRecordOut,
-    MathBlockOut,
-    ProblemBlockOut,
     ProblemShownOut,
-    SequenceBlockOut,
-    TextBlockOut,
-    TryBlockOut,
 )
 from code_api.studio.keys import Key, Pictured
 from code_api.studio.models import DraftState, LandingState
@@ -35,29 +25,20 @@ from code_figures import derived
 from code_schema import (
     Answer,
     Block,
-    Callout,
     ChoiceAnswer,
-    Example,
     ExamQuestion,
-    Figure,
     FigureAnswer,
     FigureFile,
-    Image,
     Level,
-    Math,
     Node,
     NumberAnswer,
     OrderAnswer,
     Problem,
     Resource,
     SequenceAnswer,
-    SequenceBlock,
-    Text,
-    Try,
     TryQuestion,
     Varied,
 )
-from code_schema.blocks import ProblemBlock
 from code_schema.problem_file import ProblemFile
 from code_schema.vocabulary import AnswerKind, Display, ResourceKind
 
@@ -374,28 +355,6 @@ def _answer_out(answer: Answer) -> dict[str, object]:
             return empty  # its figure or its kit computes it (M6FA.3, M8.6 V1)
 
 
-def _block_out(block: Block) -> AnyBlockOut:
-    match block:
-        case Text(markdown=markdown):
-            return TextBlockOut(kind="text", markdown=markdown)
-        case Callout(kind=kind, title=title, markdown=markdown):
-            return CalloutBlockOut(kind="callout", callout=kind, title=title, markdown=markdown)
-        case Try(question=question):
-            return TryBlockOut(kind="try", question=question)
-        case SequenceBlock(letters=letters):
-            return SequenceBlockOut(kind="sequence", letters=letters)
-        case Math(tex=tex):
-            return MathBlockOut(kind="math", tex=tex)
-        case Example(title=title, markdown=markdown):
-            return ExampleBlockOut(kind="example", title=title, markdown=markdown)
-        case Image(file=file, caption=caption):
-            return ImageBlockOut(kind="image", file=file, caption=caption)
-        case Figure(file=file, caption=caption):
-            return FigureBlockOut(kind="figure", file=file, caption=caption)
-        case ProblemBlock():
-            return ProblemBlockOut(kind="problem")
-
-
 def _question_out(question: TryQuestion) -> StudioQuestionOut:
     return StudioQuestionOut(
         id=question.id,
@@ -435,7 +394,7 @@ def _exam_out(question: ExamQuestion, live: Mapping[str, ExamQuestion]) -> Studi
         kind=question.kind,
         title=question.title,
         claim=question.claim,
-        stem=[_block_out(block) for block in question.blocks],
+        stem=list(question.blocks),
         stem_text=question.stem,
         state="approved" if live.get(question.id) == question else "draft",
         level=question.level,
@@ -470,7 +429,7 @@ def node_out(node: Node, live: Mapping[str, ExamQuestion] | None = None) -> Draf
         needs=[LinkOut(node=link.node, reason=link.reason) for link in node.needs],
         goes_deeper=[LinkOut(node=link.node, reason=link.reason) for link in node.goes_deeper],
         related=[LinkOut(node=link.node, reason=link.reason) for link in node.related],
-        blocks=[_block_out(block) for block in node.blocks],
+        blocks=list(node.blocks),
         resources=[_resource_out(r) for r in node.resources],
         questions=[_question_out(question) for question in node.questions],
         exam=[_exam_out(question, live or {}) for question in node.exam],
@@ -579,7 +538,7 @@ def review_question_out(answered: Answered) -> ReviewQuestionOut:
         pool=answered.asked.pool,
         kind=question.kind,
         ask=question.title if exam else question.ask,  # type: ignore[union-attr]
-        stem=[_block_out(block) for block in question.blocks] if exam else [],  # type: ignore[union-attr]
+        stem=list(question.blocks) if exam else [],  # type: ignore[union-attr]
         options=texts,
         option_figures=figures,
         figure=figure,
@@ -700,15 +659,11 @@ def _content(key: Key, given: object | None) -> ReviewContentOut:
     except Exception:  # noqa: BLE001 — a landed question whose kit is gone; the review still reads
         log.exception("the question %s cannot be drawn", key.key)
         asked = None
-    block = None
-    if isinstance(content, Text | Callout | SequenceBlock | Math | Example | Figure):
-        block = _block_out(content)
-    elif isinstance(content, Pictured):
-        block = _block_out(content.block)
+    block = content.block if isinstance(content, Pictured) else content
     record = content.record if isinstance(content, Pictured) else None
     return ReviewContentOut(
         fields=_fields_out(content) if isinstance(content, Node) else None,
-        block=block,
+        block=block if isinstance(block, Block) else None,
         resource=_resource_out(content) if isinstance(content, Resource) else None,
         question=None if asked is None else review_question_out(Answered(asked, given, None)),
         image=None
