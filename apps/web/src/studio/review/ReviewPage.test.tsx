@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { QueuedDraftOut, QueueKeyOut } from "../../api/schema";
 import { QUEUE, renderReview } from "./reviewKit";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -33,6 +34,22 @@ describe("ReviewPage — the queue", () => {
     await userEvent.selectOptions(screen.getByLabelText("Block type"), "callout");
     expect(row(/^TPM is not a count of reads/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Title, claim, level, links/ })).toBeNull();
+  });
+
+  it("offers every kind the queue holds, and says nothing of M5 (#560, #561)", async () => {
+    const key = (QUEUE[0] as QueuedDraftOut).keys[0] as QueueKeyOut;
+    const kinds = ["problem", "figure", "image"];
+    const keys = kinds.map((kind) => ({ ...key, key: `k/${kind}`, kind, label: kind }));
+    renderReview({ "GET /api/studio/review": { body: [{ ...QUEUE[0], keys }] } });
+    const filter = await screen.findByLabelText("Block type");
+    await screen.findByText("What TPM measures", { selector: "b" });
+    expect([...filter.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "+ Block type",
+      "figure",
+      "image",
+      "problem",
+    ]);
+    expect(screen.queryByText(/M5/)).toBeNull();
   });
 
   it("opens a block and asks for its draft's review once", async () => {

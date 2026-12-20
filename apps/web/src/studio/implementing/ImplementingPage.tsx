@@ -7,6 +7,7 @@ import type { WorkItemOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 
+import { LEVELS } from "../../levels";
 import { SavedViews } from "../SavedViews";
 
 const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
@@ -346,11 +347,9 @@ export function ImplementingPage() {
               value={level}
               onChange={(e) => setLevel(e.target.value)}
             >
-              {["first-steps", "foundations", "introductory", "intermediate", "advanced"].map(
-                (value) => (
-                  <option key={value}>{value}</option>
-                ),
-              )}
+              {LEVELS.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
             </select>
           </label>
           <label>
@@ -359,7 +358,7 @@ export function ImplementingPage() {
               className={`${FIELD} block w-full`}
               type="number"
               min={1}
-              max={480}
+              max={600}
               value={minutes}
               onChange={(e) => setMinutes(Number(e.target.value))}
             />

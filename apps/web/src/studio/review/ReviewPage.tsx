@@ -10,7 +10,6 @@ import { BulkBar } from "./BulkBar";
 import { inView, type Opened, QueueList, VIEWS, type View } from "./QueueList";
 import { VerdictPanel } from "./VerdictPanel";
 
-const KINDS = ["node", "text", "callout", "sequence", "math", "example", "try", "resource", "exam"];
 const FILTER = "rounded-[7px] border border-border-2 bg-surface px-2 py-1 text-sel";
 
 export function ReviewPage() {
@@ -28,6 +27,8 @@ export function ReviewPage() {
       return next;
     });
   const drafts = queue.data ?? [];
+  // The kinds there are to filter by, from the queue itself (#560).
+  const kinds = [...new Set(drafts.flatMap((d) => d.keys.map((k) => k.kind)))].sort();
   // A and R act on the open block, J and K move through the view; never while typing (M4RS.4).
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
@@ -98,7 +99,7 @@ export function ReviewPage() {
           className={FILTER}
         >
           <option value="">+ Block type</option>
-          {KINDS.map((k) => (
+          {kinds.map((k) => (
             <option key={k} value={k}>
               {k}
             </option>

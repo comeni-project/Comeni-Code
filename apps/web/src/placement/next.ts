@@ -4,8 +4,7 @@
 // weaver's, asked for again once a topic is known.
 import type { RouteOut, StopOut } from "../api/schema";
 import type { Answer } from "../exam/grade";
-
-export const LEVELS = ["first-steps", "foundations", "introductory", "intermediate", "advanced"];
+import { LEVELS, rankOf } from "../levels";
 
 /** The fewest questions that always settle a topic, best of three. */
 export const ASKS = 3;
@@ -67,7 +66,7 @@ function left(route: RouteOut, gone: string): Set<string> {
   return on;
 }
 
-const rank = (stop: StopOut) => LEVELS.indexOf(stop.level);
+const rank = (stop: StopOut) => rankOf(stop.level);
 
 /** The stop to ask about: the topic already begun; else, among the stops at or below the level
  * the learner chose (or the lowest there is, when that is higher), the one whose going would drop
@@ -76,7 +75,7 @@ export function next(route: RouteOut, said: Said, level: string): StopOut | null
   const stops = askable(route, said);
   const begun = stops.find((stop) => said.has(stop.id));
   if (begun || stops.length === 0) return begun ?? null;
-  const upTo = Math.max(LEVELS.indexOf(level), Math.min(...stops.map(rank)));
+  const upTo = Math.max(rankOf(level), Math.min(...stops.map(rank)));
   let best: StopOut | null = null;
   let most = -1;
   for (const stop of stops.filter((one) => rank(one) <= upTo)) {

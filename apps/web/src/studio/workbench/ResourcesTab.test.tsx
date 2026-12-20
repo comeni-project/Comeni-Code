@@ -88,6 +88,27 @@ describe("ResourcesTab", () => {
     expect(screen.queryByLabelText("Video id")).toBeNull();
   });
 
+  it("keeps a reading's section when another field is edited (#557)", async () => {
+    const section = { ...OPENSTAX, video: "", part: "§17.3" };
+    const fake = answering({
+      "GET /api/me": signedInAs("author"),
+      "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: { ...NODE, resources: [section] } } },
+      "PUT /api/studio/drafts/d-1/resources": savedAs,
+    });
+    renderAt(
+      "/studio/drafts/d-1?tab=resources",
+      <Route path="/studio/drafts/:id" element={<WorkbenchPage />} />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Reading · openstax" }));
+    expect(screen.getByLabelText("Section")).toHaveValue("§17.3");
+    await userEvent.type(screen.getByLabelText("Covers"), " More.");
+    await leave();
+    await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
+    expect(JSON.parse(String(writes(fake)[0]?.[1]?.body)).resources).toEqual([
+      { ...section, covers: `${section.covers} More.` },
+    ]);
+  });
+
   it("removes a resource with one request", async () => {
     const fake = bench();
     await userEvent.click(

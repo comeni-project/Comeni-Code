@@ -1,10 +1,10 @@
 // One resource, open (the WorkbenchResources board, M4K.3): every field ResourceIn has, a video's
-// id and part only for a video. Leaving a changed card sends the whole list with it in place.
+// id only for a video. Leaving a changed card sends the whole list with it in place.
 import { useId, useState } from "react";
 import type { Level, ResourceIn } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
+import { LEVELS } from "../../levels";
 import { shownLevel } from "../../start/format";
-import { LEVELS } from "../drafts/NewNodeForm";
 import { CARD, HINT, INPUT } from "./bench";
 import { resources } from "./edits";
 import { LeaveToSave } from "./LeaveToSave";
@@ -56,12 +56,12 @@ export function ResourceCard(props: {
       return onClose();
     const sent = {
       ...r,
-      video: r.kind === "video" ? (r.video ?? "") : "",
-      part: r.kind === "video" ? (r.part ?? "") : "",
+      video: video ? (r.video ?? "") : "",
     };
     const next = at === null ? [...list, sent] : list.map((x, i) => (i === at ? sent : x));
     edit.mutate(resources(next), { onSuccess: onClose });
   };
+  const video = r.kind === "video";
   const refusal = refusalOf(edit.error);
   return (
     <LeaveToSave onLeave={leave} className={CARD}>
@@ -88,8 +88,8 @@ export function ResourceCard(props: {
         />
       </div>
       <Text label="URL" value={r.url} onChange={(v) => put("url", v)} mono />
-      {r.kind === "video" && (
-        <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {video && (
           <Text
             label="Video id"
             value={r.video ?? ""}
@@ -97,14 +97,14 @@ export function ResourceCard(props: {
             hint="youtube:<id>"
             mono
           />
-          <Text
-            label="Part"
-            value={r.part ?? ""}
-            onChange={(v) => put("part", v)}
-            hint="The part that covers this node."
-          />
-        </div>
-      )}
+        )}
+        <Text
+          label={video ? "Part" : "Section"}
+          value={r.part ?? ""}
+          onChange={(v) => put("part", v)}
+          hint={video ? "The minutes that cover this node." : "Such as §17.1, when not all of it."}
+        />
+      </div>
       <Text label="Covers" value={r.covers} onChange={(v) => put("covers", v)} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Text label="Licence" value={r.licence} onChange={(v) => put("licence", v)} />
