@@ -10,6 +10,7 @@ pools. The pool's own rules are here.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from code_schema.blocks import Block, Callout, Example, Figure, Try, parse_blocks
@@ -84,7 +85,7 @@ class ExamQuestion:
     def kind(self) -> str:
         return self.answer.kind
 
-    @property
+    @cached_property
     def blocks(self) -> tuple[Block, ...]:
         """The stem read as blocks; `parse_exam` refuses a stem with any problem."""
         return parse_blocks(self.stem, file=EXAM_FILE)[0]

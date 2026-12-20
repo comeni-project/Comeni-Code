@@ -18,22 +18,20 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.snapshot import image_shas_from_index, node_from_index
 from code_api.studio import drafts
-from code_api.studio.ai_schemas import DraftingError
 from code_api.studio.keys import Key, align, review_keys, same
 from code_api.studio.landing import AlreadyLanding
 from code_api.studio.log import record
 from code_api.studio.models import (
     Draft,
     DraftEvent,
-    DraftScore,
     LandingDraft,
     Review,
     Revision,
     Verdict,
 )
-from code_schema import ExamQuestion, Figure, FigureFile, TryQuestion, Varied
+from code_api.studio.reading import Reading
+from code_schema import ExamQuestion, FigureFile, TryQuestion, Varied
 from code_schema.grading import is_right
-from code_schema.provenance import digest
 from code_schema.variants import draw
 
 State = Draft.State
@@ -234,12 +232,12 @@ class Answered:
     right: bool | None
 
 
-def keys_of(draft: Draft) -> list[Key]:
-    """The latest revision's review keys, in reading order (M4.9a spec, M4V.1)."""
-    node, problems = drafts.node_of(draft)
-    if node is None:
-        raise drafts.Refused(problems)
-    return review_keys(node, drafts.latest(draft).images)
+def _reading(draft: Draft) -> Reading:
+    """The draft read once, refused when its files no longer read."""
+    found = Reading(draft)
+    if found.node is None:
+        raise drafts.Refused(found.problems)
+    return found
 
 
 def question_of(key: Key) -> Asked | None:
@@ -252,37 +250,9 @@ def question_of(key: Key) -> Asked | None:
     return None
 
 
-def _current_score(draft: Draft, key: Key) -> dict[str, Any] | None:
-    from code_api.studio.ai_edits import payload
-
-    revision = drafts.latest(draft)
-    node, _ = drafts.node_of(draft, revision)
-    if node is None:
-        return None
-    target = f"figure/{key.content.file}" if isinstance(key.content, Figure) else key.key
-    try:
-        current = payload(node, target)
-    except DraftingError, ValueError, TypeError, KeyError, IndexError:
-        return None
-    score = (
-        DraftScore.objects.filter(draft=draft, target=target, revision__number__lte=revision.number)
-        .select_related("call")
-        .order_by("-revision__number", "-pk")
-        .first()
-    )
-    if score is None or score.content_digest != digest(current):
-        return None
-    return {
-        "overall": score.overall,
-        "version": score.rubric_version,
-        "parts": score.parts,
-        "model": score.judge_model,
-    }
-
-
 def asked(draft: Draft) -> list[Asked]:
     """Every question the latest revision asks, in reading order: its try blocks, then its pool."""
-    return [question for key in keys_of(draft) if (question := question_of(key)) is not None]
+    return [question for key in _reading(draft).keys if (question := question_of(key)) is not None]
 
 
 def _reviewer(by: User) -> None:
@@ -347,13 +317,12 @@ class Sheet:
     items: list[Reviewed]
 
 
-def _sheet(draft: Draft, by: User) -> Sheet:
+def _sheet(reading: Reading, by: User) -> Sheet:
     """Read under the caller's row lock, so a resubmission cannot land between the parts (#189)."""
+    draft, keys = reading.draft, reading.keys
     found = _review(draft, by)
     given = {} if found is None else dict(found.answers)
     verdicts = _verdicts(found)
-    keys = keys_of(draft)
-    scores = {key.key: _current_score(draft, key) for key in keys}
     live = node_from_index(draft.node_id)
     earlier = [] if live is None else review_keys(live, image_shas_from_index(draft.node_id))
     by_key = {key.key: key for key in earlier}
@@ -373,11 +342,11 @@ def _sheet(draft: Draft, by: User) -> Sheet:
                 answered=None if question is None else _graded(question, given.get(question.id)),
                 change=change,
                 before=old if change == "changed" else None,
-                score=scores[key.key],
+                score=reading.scores.get(key.key),
                 score_agreement=None if verdict is None else verdict.score_agreement,
             )
         )
-    return Sheet(drafts.latest(draft).number, items)
+    return Sheet(reading.revision.number, items)
 
 
 def review_of(draft: Draft, *, by: User) -> Sheet:
@@ -386,7 +355,7 @@ def review_of(draft: Draft, *, by: User) -> Sheet:
     with transaction.atomic():
         now = _locked(draft)  # its state now, not the caller's copy (#188)
         _need(now, State.SUBMITTED)
-        return _sheet(now, by)
+        return _sheet(_reading(now), by)
 
 
 def answer(draft: Draft, question_id: str, given: object, *, by: User) -> Answered:
@@ -441,14 +410,13 @@ def queue(by: User) -> list[Queued]:
         mine = Review.objects.filter(submission=submission, reviewer=by).first()
         verdicts = _verdicts(mine)
         given = {} if mine is None else dict(mine.answers)
-        node, _ = drafts.node_of(draft)
-        keys = [] if node is None else review_keys(node, drafts.latest(draft).images)
-        scored_keys = {key.key: _current_score(draft, key) for key in keys}
+        reading = Reading(draft)
+        node = reading.node
         found.append(
             Queued(
                 draft=draft,
                 title=draft.node_id if node is None else node.title,
-                revision=drafts.latest(draft).number,
+                revision=reading.revision.number,
                 submitted_at=submission.at,
                 reads=node is not None,
                 keys=[
@@ -456,15 +424,15 @@ def queue(by: User) -> list[Queued]:
                         key=key,
                         verdict=None if (v := verdicts.get(key.key)) is None else v.verdict,
                         answered=None if (q := question_of(key)) is None else q.id in given,
-                        score=scored_keys[key.key],
+                        score=reading.scores.get(key.key),
                         score_agreement=(
                             None if (v := verdicts.get(key.key)) is None else v.score_agreement
                         ),
                     )
-                    for key in keys
+                    for key in reading.keys
                 ],
                 lowest_score=min(
-                    (int(score["overall"]) for score in scored_keys.values() if score is not None),
+                    (int(score["overall"]) for score in reading.scores.values()),
                     default=None,
                 ),
             )
@@ -526,8 +494,9 @@ def set_verdicts(draft: Draft, *, revision: int, verdicts: Sequence[Given], by: 
         _need(locked, State.SUBMITTED)
         _judge(locked, by)
         _submitted(locked, revision)
-        keys = {key.key: key for key in keys_of(locked)}
-        scores = {key: _current_score(locked, item) for key, item in keys.items()}
+        reading = _reading(locked)
+        keys = {key.key: key for key in reading.keys}
+        scores = reading.scores
         _refuse(NoSuchKey, [g.key for g in verdicts if g.key not in keys])
         given = _given(locked, by)
         _refuse(
@@ -549,7 +518,7 @@ def set_verdicts(draft: Draft, *, revision: int, verdicts: Sequence[Given], by: 
             [
                 g.key
                 for g in verdicts
-                if g.verdict is not None and scores[g.key] is not None and g.score_agreement is None
+                if g.verdict is not None and g.key in scores and g.score_agreement is None
             ],
         )
         found = _review_for(locked, by)
@@ -564,11 +533,11 @@ def set_verdicts(draft: Draft, *, revision: int, verdicts: Sequence[Given], by: 
                     "kind": keys[g.key].kind,
                     "verdict": g.verdict,
                     "note": g.note.strip() if g.verdict == "changes" else "",
-                    "score_agreement": g.score_agreement if scores[g.key] is not None else None,
+                    "score_agreement": g.score_agreement if g.key in scores else None,
                     "at": timezone.now(),
                 },
             )
-        return _sheet(locked, by)
+        return _sheet(reading, by)
 
 
 # ── Approve (M4R.2, M4R.3) ──────────────────────────────────────────────────────────────────────
@@ -589,7 +558,7 @@ def approve(draft: Draft, *, revision: int, reason: str, by: User) -> Draft:
         current = _submitted(locked, revision)
         why = _reason(reason) if own else reason.strip()
         _passes(locked)
-        keys = keys_of(locked)
+        keys = _reading(locked).keys
         found = _review(locked, by)
         verdicts = _verdicts(found)
         _refuse(

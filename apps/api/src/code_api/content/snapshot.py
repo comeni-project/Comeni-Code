@@ -8,6 +8,8 @@ every fixture node reads back byte for byte (tests/test_snapshot.py).
 
 import json
 
+from django.db.models import Prefetch, QuerySet
+
 from code_api.content import models
 from code_api.content.numbers import number_from
 from code_schema import (
@@ -114,20 +116,44 @@ def figures_from_index(node_id: str) -> dict[str, str]:
 def _figures(row: models.Node) -> tuple[FigureFile, ...]:
     """Read again from their text, so a node from the index equals the node its folder reads."""
     found: list[FigureFile] = []
-    for stored in row.figures.order_by("position"):
+    for stored in row.figures.all():
         figure, problems = read_figure(stored.stem, stored.text, file=file_name(stored.stem))
         assert figure is not None, problems  # the index holds only figures that read
         found.append(figure)
     return tuple(found)
 
 
+def _rows() -> QuerySet[models.Node]:
+    """Nodes with everything `_node` reads, in a fixed number of queries however many there are."""
+    return (
+        models.Node.objects.select_related("problem")
+        .prefetch_related(
+            Prefetch("links_out", models.Link.objects.order_by("kind", "position")),
+            Prefetch("resources", models.Resource.objects.order_by("position")),
+            Prefetch("images", models.NodeImage.objects.defer("data").order_by("position")),
+            Prefetch("questions", models.Question.objects.order_by("position")),
+            Prefetch("figures", models.NodeFigure.objects.order_by("position")),
+            Prefetch("exam", models.ExamQuestion.objects.order_by("position")),
+        )
+        .order_by("id")
+    )
+
+
 def node_from_index(node_id: str) -> Node | None:
     """The node as its files hold it, or None when the index has no such node."""
-    row = models.Node.objects.filter(id=node_id).first()
-    if row is None:
-        return None
+    row = _rows().filter(id=node_id).first()
+    return None if row is None else _node(row)
+
+
+def nodes_from_index() -> tuple[dict[str, Node], dict[str, str]]:
+    """Every indexed node, and its folder, by id."""
+    rows = list(_rows())
+    return {row.id: _node(row) for row in rows}, {row.id: row.folder for row in rows}
+
+
+def _node(row: models.Node) -> Node:
     links: dict[str, list[Link]] = {kind: [] for kind in models.Link.Kind}
-    for link in row.links_out.order_by("kind", "position"):
+    for link in row.links_out.all():
         links[link.kind].append(Link(node=link.target_id, reason=link.reason))
     return Node(
         id=row.id,
@@ -153,7 +179,7 @@ def node_from_index(node_id: str) -> Node | None:
                 part=resource.part,
                 video=resource.video,
             )
-            for resource in row.resources.order_by("position")
+            for resource in row.resources.all()
         ),
         images=tuple(
             ImageRecord(
@@ -163,7 +189,7 @@ def node_from_index(node_id: str) -> Node | None:
                 source=image.source,
                 licence=image.licence,
             )
-            for image in row.images.order_by("position")
+            for image in row.images.all()
         ),
         questions=tuple(
             TryQuestion(
@@ -174,10 +200,10 @@ def node_from_index(node_id: str) -> Node | None:
                 rationale=question.rationale,
                 figure=question.figure,
             )
-            for question in row.questions.order_by("position")
+            for question in row.questions.all()
         ),
         figures=_figures(row),
-        exam=tuple(exam_question(question) for question in row.exam.order_by("position")),
+        exam=tuple(exam_question(question) for question in row.exam.all()),
         problem=_problem(row),
     )
 
@@ -196,7 +222,7 @@ def exam_question(row: models.ExamQuestion) -> ExamQuestion:
 
 def _problem(row: models.Node) -> ProblemFile | None:
     """The stored problem, equal to its folder's while its kit is unchanged."""
-    stored = models.NodeProblem.objects.filter(node_id=row.id).first()
+    stored: models.NodeProblem | None = getattr(row, "problem", None)
     if stored is None:
         return None
     # As stored, its sample with it: a kit tightened since never makes the index unreadable;
