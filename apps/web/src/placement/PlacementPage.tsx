@@ -14,12 +14,13 @@ import { Failed, useFocusHere } from "../layout/Failed";
 import { FocusBar } from "../layout/FocusBar";
 import type { Event } from "../learner/log";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
+import { rankOf } from "../levels";
 import { NoGoal } from "../route/NoGoal";
 import { shownStops, shownTime } from "../start/format";
 import { useRouteParams, withRoute } from "../url";
 import { AskTopic } from "./AskTopic";
 import { LevelChoice } from "./LevelChoice";
-import { askable, LEVELS, next, settled } from "./next";
+import { askable, next, settled } from "./next";
 import { StopsMenu } from "./StopsMenu";
 
 function Finished({ route, skipped }: { route: RouteOut; skipped: number }) {
@@ -69,7 +70,7 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
     if (said.size === 0) setBegan(route);
   }
 
-  const chosen = LEVELS.includes(level);
+  const chosen = rankOf(level) !== -1;
   const stop = route && chosen ? next(route, said, level) : null;
   const pool = useExam(stop?.id ?? null, seed);
   // The topic asked next if this one is kept, fetched while this one is read.

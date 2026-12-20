@@ -8,16 +8,10 @@ import { draftMoved, useRegions } from "../../api/queries";
 import type { Level } from "../../api/schema";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { LEVELS } from "../../levels";
 import { shownLevel } from "../../start/format";
 import { refusalOf } from "../workbench/refusal";
 
-export const LEVELS: readonly Level[] = [
-  "first-steps",
-  "foundations",
-  "introductory",
-  "intermediate",
-  "advanced",
-];
 const SELECT =
   "h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px] font-normal text-ink";
 const LABEL = "flex flex-col gap-1.5 text-[13px] font-medium";

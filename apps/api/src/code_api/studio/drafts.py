@@ -22,6 +22,7 @@ from code_api.content.models import Node as IndexedNode
 from code_api.content.snapshot import (
     images_from_index,
     node_from_index,
+    nodes_from_index,
     providers_from_index,
     regions_from_index,
 )
@@ -378,25 +379,22 @@ def verify(draft: Draft) -> list[Problem]:
 def _index_nodes() -> tuple[dict[str, Node], dict[str, str]]:
     """Every indexed node and its folder, read under the rebuild's lock, shared, so no rebuild
     commits between listing the nodes and reading each (#174)."""
-    nodes: dict[str, Node] = {}
-    folders: dict[str, str] = {}
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [INDEX_LOCK])
-        for row in IndexedNode.objects.order_by("id"):
-            indexed = node_from_index(row.id)
-            assert indexed is not None
-            nodes[row.id], folders[row.id] = indexed, row.folder
-    return nodes, folders
+        return nodes_from_index()
 
 
 def link_lines(node: Node, folder: str) -> dict[tuple[str, str], int]:
     return locate_links(write_node_yaml(node), file=f"{folder}/{NODE_FILE}")
 
 
-def _graph(nodes: dict[str, Node], folders: dict[str, str]) -> list[Problem]:
-    lines = {node_id: link_lines(each, folders[node_id]) for node_id, each in nodes.items()}
-    return graph_problems(nodes, folders, lines)
+Lines = dict[str, dict[tuple[str, str], int]]
+
+
+def _lines(nodes: dict[str, Node], folders: dict[str, str]) -> Lines:
+    """Where each node's links are written: found by writing and reading every node.yaml."""
+    return {node_id: link_lines(each, folders[node_id]) for node_id, each in nodes.items()}
 
 
 def in_place(standing: list[Draft]) -> list[Problem]:
@@ -411,7 +409,9 @@ def in_place(standing: list[Draft]) -> list[Problem]:
         problems.extend(own)
         if node is not None:
             nodes[draft.node_id], folders[draft.node_id] = node, draft.folder
-    return sorted([*problems, *_graph(nodes, folders)], key=Problem.sort_key)
+    return sorted(
+        [*problems, *graph_problems(nodes, folders, _lines(nodes, folders))], key=Problem.sort_key
+    )
 
 
 def live_nodes() -> dict[str, tuple[Draft, Node]]:
@@ -475,19 +475,25 @@ def _checked(draft: Draft) -> tuple[Node | None, list[Problem]]:
         without_nodes.pop(draft.node_id, None)
         without_folders.pop(draft.node_id, None)
     nodes[draft.node_id], folders[draft.node_id] = node, draft.folder
+    lines = _lines(nodes, folders)  # the runs differ in this node alone
+    without_lines = {
+        **lines,
+        **_lines({i: n for i, n in without_nodes.items() if i == draft.node_id}, without_folders),
+    }
     # Compared without their message: a missing node's "closest is" may name this draft's node, and
     # rewording another draft's problem does not make it this draft's (#340).
-    without = {_where(p) for p in _graph(without_nodes, without_folders)}
+    without = {_where(p) for p in graph_problems(without_nodes, without_folders, without_lines)}
     own = f"{draft.folder}/"
     shown = [
-        p for p in _graph(nodes, folders) if p.file.startswith(own) or _where(p) not in without
+        p
+        for p in graph_problems(nodes, folders, lines)
+        if p.file.startswith(own) or _where(p) not in without
     ]
-    lines = link_lines(node, draft.folder)
     shown += [
         Problem(
             file=f"{draft.folder}/{NODE_FILE}",
             field=kind,
-            line=lines.get((kind, target)),
+            line=lines[draft.node_id].get((kind, target)),
             code="CA0224",
             message=f"{kind.replace('-', ' ')} {target}, a draft that has not landed",
         )

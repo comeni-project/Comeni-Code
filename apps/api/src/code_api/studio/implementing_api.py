@@ -19,6 +19,7 @@ from code_api.studio.models import ContentRequest
 from code_api.studio.requests import RequestError
 from code_api.studio.skeletons import StubProposal
 from code_schema import Level
+from code_schema.node import MAX_MINUTES
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -67,7 +68,7 @@ class StartWorkIn(Schema):
     claim: str = Field(min_length=1, max_length=1000)
     region: str = Field(min_length=1, max_length=100)
     level: Level = Level.INTRODUCTORY
-    minutes: int = Field(ge=1, le=480)
+    minutes: int = Field(ge=1, le=MAX_MINUTES)
 
 
 def ranked(items: QuerySet[ContentRequest]) -> QuerySet[ContentRequest]:

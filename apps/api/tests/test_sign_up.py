@@ -36,6 +36,12 @@ def pending(response: Any) -> set[str]:
     return {flow["id"] for flow in response.json()["data"]["flows"] if flow.get("is_pending")}
 
 
+@pytest.mark.parametrize(("password", "status"), [("nine-char", 400), ("ten--chars", 401)])
+def test_a_password_has_at_least_ten_characters(client: Client, password: str, status: int) -> None:
+    # As the page says (#559); 401 is allauth's "now verify your email".
+    assert sign_up(client, password=password).status_code == status
+
+
 def test_a_visitor_signs_up_and_must_enter_the_mailed_code(client: Client) -> None:
     answer = sign_up(client)
     assert answer.status_code == 401 and pending(answer) == {"verify_email"}

@@ -1,6 +1,6 @@
 // The Start board's second half: the route this goal would build, before committing to it (L1).
 // It is the same map the Route page draws; picking a stop opens the route with that stop chosen.
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import type { RouteOut } from "../api/schema";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { askable } from "../placement/next";
@@ -44,9 +44,9 @@ export function RoutePreview({ route, href }: { route: RouteOut; href: string })
       />
 
       <div className="flex items-center justify-end gap-3.5 rounded-[10px] bg-bg px-4 py-3">
-        <a href={href} className={skips ? SECONDARY : PRIMARY}>
+        <Link to={href} className={skips ? SECONDARY : PRIMARY}>
           Start from the beginning
-        </a>
+        </Link>
         <SkipKnown route={route} className={PRIMARY} />
       </div>
     </section>

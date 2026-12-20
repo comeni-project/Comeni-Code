@@ -1,6 +1,6 @@
 // What Explore shows, worked out in the browser from the one answer it asked for (M8.9 spec). Pure.
 import type { ExploreTopicOut, NamedTrackOut } from "../api/schema";
-import { LEVELS } from "../placement/next";
+import { LEVELS, rankOf } from "../levels";
 
 type Topics = readonly ExploreTopicOut[];
 type Ids = ReadonlySet<string>;
@@ -45,7 +45,7 @@ export function standing(
   const back = [...track.goals, ...whole.filter((id) => forgotten.has(id))];
   const held = new Set([...known].filter((id) => !back.includes(id)));
   const left = walk(back, all, held).filter((id) => !known.has(id));
-  const ranks = whole.map((id) => LEVELS.indexOf(all.get(id)?.level ?? ""));
+  const ranks = whole.map((id) => rankOf(all.get(id)?.level ?? ""));
   return {
     total: whole.length,
     done: whole.length - left.length,

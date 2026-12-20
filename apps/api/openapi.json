@@ -7171,7 +7171,7 @@
             "default": "introductory"
           },
           "minutes": {
-            "maximum": 480,
+            "maximum": 600,
             "minimum": 1,
             "title": "Minutes",
             "type": "integer"

@@ -167,7 +167,7 @@ def remap(
 
 
 def _mapped(public: dict[str, Any], node: Node, mapping: dict[str, list[str]]) -> Node:
-    actual = fingerprints(node)
+    current = items(node)
     old = public["items"]
     bound: dict[str, Any] = {}
     for key, labels in mapping.items():
@@ -182,15 +182,15 @@ def _mapped(public: dict[str, Any], node: Node, mapping: dict[str, list[str]]) -
             if label in old
         }
         # A shared file's origin is shown at every placement, including a question's figure.
-        value = items(node).get(key)
+        value = current.get(key)
         if isinstance(value, dict):
             for stem in value.get("figures", {}):
                 ids += [
                     i for i in old.get(f"figure/{stem}", {}).get("receipts", []) if i not in ids
                 ]
-        if ids and key in actual:
+        if ids and key in current:
             bound[key] = {
-                "fingerprint": actual[key],
+                "fingerprint": digest(value),
                 "receipts": ids,
                 "baseline": next(iter(baselines)) if len(baselines) == 1 else None,
             }

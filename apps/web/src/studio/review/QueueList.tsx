@@ -135,7 +135,7 @@ export function QueueList({
         );
       })}
       <div className="mt-auto border-t border-border px-3 py-2.5 text-[12px] text-ink-3">
-        {`${total} blocks in ${shown.length} ${shown.length === 1 ? "draft" : "drafts"} · scores arrive with the judge in M5`}
+        {`${total} blocks in ${shown.length} ${shown.length === 1 ? "draft" : "drafts"}`}
       </div>
     </section>
   );

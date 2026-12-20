@@ -1,8 +1,9 @@
 import { describe, expect, it, test } from "vitest";
 import type { RouteOut } from "../api/schema";
 import type { Answer } from "../exam/grade";
+import { LEVELS, rankOf } from "../levels";
 import { SALMON as WOVEN } from "../route/salmon.fixture";
-import { askable, choices, LEVELS, next, settled } from "./next";
+import { askable, choices, next, settled } from "./next";
 
 const SALMON: RouteOut = { ...WOVEN, stops: WOVEN.stops.map((stop) => ({ ...stop, exam: 4 })) };
 const only = (route: RouteOut, sizes: Record<string, number>): RouteOut => ({
@@ -103,7 +104,7 @@ function play(knows: string, says: string) {
   let route = SALMON;
   let questions = 0;
   for (let stop = next(route, answers, says); stop; stop = next(route, answers, says)) {
-    const right = LEVELS.indexOf(stop.level) <= LEVELS.indexOf(knows);
+    const right = rankOf(stop.level) <= rankOf(knows);
     const so = [...(answers.get(stop.id) ?? []), right ? "right" : "unsure"] as Answer[];
     answers.set(stop.id, so);
     questions += 1;

@@ -1,0 +1,26 @@
+{
+  "about": "How right an answer is, 0 to 1, by the one rule code_schema/grading.py and apps/web/src/node/grading.ts both hold. Both suites run every case.",
+  "cases": [
+    {"name": "a number, exactly", "kind": "number", "answer": 1000000, "given": 1000000, "score": 1},
+    {"name": "a number, off by one", "kind": "number", "answer": 1000000, "given": 1000001, "score": 0},
+    {"name": "a number at its tolerance, past it only in floats", "kind": "number", "answer": 0.3, "tolerance": 0.1, "given": 0.4, "score": 1},
+    {"name": "a number past its tolerance", "kind": "number", "answer": 0.3, "tolerance": 0.1, "given": 0.41, "score": 0},
+    {"name": "a negative number", "kind": "number", "answer": -2.5, "given": -2.5, "score": 1},
+    {"name": "a choice, right", "kind": "choice", "options": ["A", "B", "C"], "right": 1, "given": 1, "score": 1},
+    {"name": "a choice, wrong", "kind": "choice", "options": ["A", "B", "C"], "right": 1, "given": 0, "score": 0},
+    {"name": "a sequence in another case, with spaces", "kind": "sequence", "answer": "ACGTTGA", "given": " acg ttga ", "score": 1},
+    {"name": "a sequence cut short", "kind": "sequence", "answer": "ACGTTGA", "given": "ACGTTG", "score": 0},
+    {"name": "another accepted form", "kind": "sequence", "answer": "ACGT", "accept": ["UGCA"], "given": "ugca", "score": 1},
+    {"name": "an exact sequence, its ends trimmed", "kind": "sequence", "answer": "FASTQ", "exact": true, "given": " FASTQ ", "score": 1},
+    {"name": "an exact sequence in another case", "kind": "sequence", "answer": "FASTQ", "exact": true, "given": "fastq", "score": 0},
+    {"name": "an exact sequence pasted with a byte-order mark", "kind": "sequence", "answer": "ACGT", "exact": true, "given": "\ufeffACGT", "score": 1},
+    {"name": "a sequence pasted with a no-break space", "kind": "sequence", "answer": "ACGT", "given": "AC\u00a0GT", "score": 1},
+    {"name": "a letter that folds to two is not those two", "kind": "sequence", "answer": "\u00df", "given": "ss", "score": 0},
+    {"name": "a separator control character is not a space", "kind": "sequence", "answer": "ACGT", "given": "AC\u001cGT", "score": 0},
+    {"name": "an order, right", "kind": "order", "steps": ["A", "B", "C", "D"], "given": ["A", "B", "C", "D"], "score": 1},
+    {"name": "an order with its last two swapped", "kind": "order", "steps": ["A", "B", "C", "D"], "given": ["A", "B", "D", "C"], "score": 0.8333333333333334},
+    {"name": "an order reversed", "kind": "order", "steps": ["A", "B", "C", "D"], "given": ["D", "C", "B", "A"], "score": 0},
+    {"name": "a figure, one of its selections", "kind": "figure", "selections": [["ACG", "CGT"], ["TTT"]], "given": ["TTT"], "score": 1},
+    {"name": "a figure, its selection out of order", "kind": "figure", "selections": [["ACG", "CGT"]], "given": ["CGT", "ACG"], "score": 0}
+  ]
+}

@@ -8,7 +8,7 @@ import { ErrorNotice } from "../layout/ErrorNotice";
 import { Glass, TopBar, useSlashFocuses } from "../layout/TopBar";
 import { routeKey, routesOf } from "../learner/routes";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
-import { LEVELS } from "../placement/next";
+import { LEVELS, rankOf } from "../levels";
 import { shownLevel } from "../start/format";
 import { withRoute } from "../url";
 import { columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
@@ -25,7 +25,7 @@ function useFilters() {
   const level = params.get("level");
   return {
     words: params.get("q") ?? "",
-    level: level !== null && LEVELS.includes(level) ? level : null,
+    level: level !== null && rankOf(level) !== -1 ? level : null,
     picked: params.get("topic"),
     put: (changes: Record<string, string | null>) =>
       setParams(

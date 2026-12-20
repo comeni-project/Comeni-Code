@@ -10,6 +10,7 @@ from __future__ import annotations
 import difflib
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -75,7 +76,7 @@ class Node:
     provenance: dict[str, Any] | None = None
     origin_mapped: bool = field(default=False, compare=False, repr=False)
 
-    @property
+    @cached_property
     def blocks(self) -> tuple[Block, ...]:
         """The body read as blocks (M4.1.2), derived so the two never disagree (spec M4R.3).
 

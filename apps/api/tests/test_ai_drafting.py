@@ -116,7 +116,7 @@ def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
 ) -> None:
     import json
 
-    from code_api.studio import review
+    from code_api.studio.reading import Reading
     from code_schema import Text
     from code_schema.edits import update_block
 
@@ -165,8 +165,7 @@ def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
     ai_drafting.accept(proposal, by=ada, based_on=1, resolutions={})
     saved = DraftScore.objects.get(proposal=proposal)
     assert (saved.overall, saved.rubric_version) == (4, "block@1")
-    key = next(key for key in review.keys_of(draft) if key.key == body.target)
-    assert review._current_score(draft, key)["overall"] == 4  # type: ignore[index]
+    assert Reading(draft).scores[body.target]["overall"] == 4
     drafts.save(
         draft,
         based_on=2,
@@ -174,7 +173,7 @@ def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
         by=ada,
         change="manual correction",
     )
-    assert review._current_score(draft, key) is None
+    assert body.target not in Reading(draft).scores
 
 
 def test_a_late_reply_cannot_overwrite_a_manual_save(
