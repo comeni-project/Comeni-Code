@@ -4,13 +4,16 @@ The views import their schemas from here, never from one another. The names are 
 what openapi.json and the web app's generated types call them.
 """
 
-from typing import Annotated, Any, Literal
+from functools import reduce
+from operator import or_
+from typing import TYPE_CHECKING, Annotated, Any
 
 from ninja import Schema
 from pydantic import Field
 
 from code_schema import Level
-from code_schema.vocabulary import AnswerKind, CalloutKind, Display, ResourceKind
+from code_schema.blocks import Block
+from code_schema.vocabulary import AnswerKind, Display, ResourceKind
 
 
 class RegionOut(Schema):
@@ -81,64 +84,6 @@ class QuestionOut(Schema):
     figure: str | None = None  # a figure's stem, drawn above the ask (M6FG.1)
 
 
-class TextBlockOut(Schema):
-    kind: Literal["text"]
-    markdown: str
-
-
-class TryBlockOut(Schema):
-    """Where a try question sits; the question itself is in `questions`."""
-
-    kind: Literal["try"]
-    question: str
-
-
-class CalloutBlockOut(Schema):
-    kind: Literal["callout"]
-    callout: CalloutKind
-    title: str
-    markdown: str
-
-
-class SequenceBlockOut(Schema):
-    """DNA, RNA or protein letters, drawn in groups of ten (M4.8c spec, M4Q.2)."""
-
-    kind: Literal["sequence"]
-    letters: str
-
-
-class MathBlockOut(Schema):
-    """A display formula in TeX (M6.2 spec, M6MX.1)."""
-
-    kind: Literal["math"]
-    tex: str
-
-
-class ExampleBlockOut(Schema):
-    """A worked example: its title and Markdown (M6MX.2)."""
-
-    kind: Literal["example"]
-    title: str
-    markdown: str
-
-
-class ImageBlockOut(Schema):
-    """An image from the node's images/ folder, and its caption (M6.3 spec, M6IM.1)."""
-
-    kind: Literal["image"]
-    file: str
-    caption: str
-
-
-class FigureBlockOut(Schema):
-    """A figure from the node's figures/ folder, by its stem, and its caption (M6.4 spec, M6FG.1);
-    the page joins it to the node's figures by stem, as images are joined to their records."""
-
-    kind: Literal["figure"]
-    file: str
-    caption: str
-
-
 class FigureSourceOut(Schema):
     """Where a figure's data came from, when it came from elsewhere (M6FG.1)."""
 
@@ -170,24 +115,12 @@ class ImageRecordOut(Schema):
     licence: str
 
 
-class ProblemBlockOut(Schema):
-    """Where the node's problem sits (M6PR.3); the problem itself is the node's `problem`."""
-
-    kind: Literal["problem"]
-
-
-AnyBlockOut = (
-    TextBlockOut
-    | TryBlockOut
-    | CalloutBlockOut
-    | SequenceBlockOut
-    | MathBlockOut
-    | ExampleBlockOut
-    | ImageBlockOut
-    | FigureBlockOut
-    | ProblemBlockOut
-)
-BlockOut = Annotated[AnyBlockOut, Field(discriminator="kind")]
+# A block is sent, and taken, as it is: the content format's classes are the schema (N4). The union
+# is every kind there is, so a new one needs nothing here.
+if TYPE_CHECKING:
+    BlockOut = Block
+else:
+    BlockOut = Annotated[reduce(or_, Block.KINDS.values()), Field(discriminator="kind")]
 
 
 class ProblemShownOut(Schema):

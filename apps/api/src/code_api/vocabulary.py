@@ -6,7 +6,7 @@ from typing import Any
 
 from code_api.accounts.roles import Role
 from code_api.config.limits import MAX_GOALS, MIN_PASSWORD
-from code_schema import Level
+from code_schema import Block, Level
 from code_schema.exam import MIN_EXAM
 from code_schema.images import MAX_IMAGE_BYTES, OFFERED_LICENCES
 from code_schema.links import MAX_PEERS
@@ -21,6 +21,7 @@ LISTS: dict[str, tuple[str, list[str]]] = {
     "CALLOUT_KINDS": ("CalloutKind", list(CALLOUT_KINDS)),
     "RESOURCE_KINDS": ("ResourceKind", list(RESOURCE_KINDS)),
     "DISPLAYS": ("Display", list(DISPLAYS)),
+    "DRAFTED_BLOCKS": ("BlockKind", [k for k, block in Block.KINDS.items() if block.drafted]),
     "LICENCES": ("string", list(OFFERED_LICENCES)),
 }
 LIMITS = {

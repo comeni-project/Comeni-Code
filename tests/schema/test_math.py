@@ -5,7 +5,7 @@ import json
 import pytest
 from places import FIXTURES
 
-from code_schema.blocks import parse_blocks
+from code_schema.body import parse_blocks
 from code_schema.math import formula_problems, inline_formulas
 
 
@@ -98,7 +98,7 @@ def test_formulas_inside_code_are_never_checked() -> None:
 
 def test_a_formulas_problem_is_not_unfaithful_writing() -> None:
     # The save refuses it by its code; the writer only guards how blocks are written.
-    from code_schema.blocks import Math
+    from code_schema.blocks import MathBlock
     from code_schema.edits import write_faithfully
 
-    assert write_faithfully([Math("\\href{x}{y}\n")]) == ":::{math}\n\\href{x}{y}\n:::\n"
+    assert write_faithfully([MathBlock("\\href{x}{y}\n")]) == ":::{math}\n\\href{x}{y}\n:::\n"

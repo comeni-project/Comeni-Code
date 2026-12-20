@@ -39,17 +39,12 @@ def test_a_target_is_a_canonical_item_key(target: str) -> None:
 
 def test_every_supported_fixture_item_can_use_its_typed_edit_adapter() -> None:
 
-    from code_api.studio.ai_edits import SUPPORTED
     from code_schema import read_content
 
     content = read_content(SALMON)
     seen = set()
     for node in content.nodes.values():
-        targets = [
-            f"block/{i}"
-            for i, b in enumerate(node.blocks)
-            if b.__class__.__name__.lower().replace("sequenceblock", "sequence") in SUPPORTED
-        ]
+        targets = [f"block/{i}" for i, b in enumerate(node.blocks) if b.drafted]
         targets += [f"try/{q.id}" for q in node.questions]
         targets += [f"exam/{q.id}" for q in node.exam]
         if node.problem is not None:

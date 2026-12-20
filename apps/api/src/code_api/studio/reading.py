@@ -10,14 +10,14 @@ from code_api.studio import drafts
 from code_api.studio.ai_schemas import DraftingError
 from code_api.studio.keys import Key, review_keys
 from code_api.studio.models import Draft, DraftScore, Revision
-from code_schema import Figure, Node
+from code_schema import FigureBlock, Node
 from code_schema.problems import Problem
 from code_schema.provenance import digest
 
 
 def _target(key: Key) -> str:
     """What a score names: a figure block is judged by its file."""
-    return f"figure/{key.content.file}" if isinstance(key.content, Figure) else key.key
+    return f"figure/{key.content.file}" if isinstance(key.content, FigureBlock) else key.key
 
 
 @dataclass(frozen=True)

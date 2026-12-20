@@ -8,16 +8,14 @@ from pydantic import BaseModel
 
 from code_api.studio.ai_schemas import DraftingError
 from code_api.studio.edit_inputs import (
-    BlockIn,
     ExamQuestionIn,
     ResourceIn,
     TryQuestionIn,
-    _block,
     _exam_question,
     _try_question,
 )
 from code_api.studio.schemas import node_out
-from code_schema import Node, Try, block_json
+from code_schema import Block, Node, TryBlock
 from code_schema.edits import (
     set_figure,
     set_problem,
@@ -26,8 +24,6 @@ from code_schema.edits import (
     update_exam_question,
 )
 from code_schema.figures import read_figure
-
-SUPPORTED = {"text", "callout", "sequence", "math", "example"}
 
 
 def checked[T: BaseModel](schema: type[T], value: dict[str, Any]) -> T:
@@ -45,10 +41,10 @@ def payload(node: Node, target: str) -> dict[str, Any]:
     shown = node_out(node).model_dump(mode="json")
     if target.startswith("block/"):
         at = int(target.split("/")[1])
-        value = block_json(node.blocks[at])
-        if value["kind"] not in SUPPORTED:
+        block = node.blocks[at]
+        if not block.drafted:
             raise DraftingError("CA0500", "Open the question or figure editor to draft this item.")
-        return value
+        return dict(block.json)
     if target.startswith("try/"):
         return next(q for q in shown["questions"] if q["id"] == target[4:])
     if target.startswith("resource/"):
@@ -94,10 +90,14 @@ def figure_text(value: dict[str, Any], component: str) -> str:
 def apply_candidate(node: Node, target: str, value: dict[str, Any]) -> Node:
     if target.startswith("block/"):
         at = int(target[6:])
-        current = block_json(node.blocks[at])
-        if value.get("kind") != current["kind"] or current["kind"] not in SUPPORTED:
+        current = node.blocks[at]
+        if value.get("kind") != current.kind or not current.drafted:
             raise DraftingError("CA0500", "The proposal must keep this block's kind.")
-        return update_block(node, at, _block(checked(BlockIn, value)))
+        try:
+            proposed = Block.of(value)
+        except ValueError as wrong:
+            raise DraftingError("CA0500", "The reply is not a block of this kind.") from wrong
+        return update_block(node, at, proposed)
     if target.startswith("try/"):
         given = checked(TryQuestionIn, value)
         if given.id != target[4:]:
@@ -105,9 +105,9 @@ def apply_candidate(node: Node, target: str, value: dict[str, Any]) -> Node:
         at = next(
             i
             for i, block in enumerate(node.blocks)
-            if isinstance(block, Try) and block.question == given.id
+            if isinstance(block, TryBlock) and block.question == given.id
         )
-        return update_block(node, at, Try(given.id), _try_question(given))
+        return update_block(node, at, TryBlock(given.id), _try_question(given))
     if target.startswith("exam/"):
         given_exam = checked(ExamQuestionIn, value)
         if given_exam.id != target[5:]:

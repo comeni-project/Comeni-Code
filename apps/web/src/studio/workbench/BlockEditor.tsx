@@ -4,16 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Field } from "../../account/Field";
 import { useDraft } from "../../api/queries";
-import type { BlockIn, TryQuestionIn } from "../../api/schema";
+import type { TryQuestionIn } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
+import { ended, isEmpty } from "../../node/blockText";
 import type { Block } from "../../node/body";
 import { composerPath, useOpenComposer } from "../composer/open";
-import { BOX, LABEL } from "./bench";
-import { CalloutFields } from "./CalloutFields";
+import { kindOf } from "./blockKinds";
 import { type Edit, editImageRecord, insertBlock, updateBlock } from "./edits";
 import { LeaveToSave } from "./LeaveToSave";
-import { MarkdownField } from "./MarkdownField";
-import { MathField } from "./MathField";
 import { RefusalNotice } from "./RefusalNotice";
 import { refusalOf } from "./refusal";
 import { TryEditor } from "./TryEditor";
@@ -29,31 +27,9 @@ export interface BlockEditorProps {
   onClose: () => void;
 }
 
-/** A new block with nothing in it is not worth a request. */
-function empty(block: Block, question: TryQuestionIn | undefined): boolean {
-  if (block.kind === "text") return block.markdown.trim() === "";
-  if (block.kind === "callout") return block.title.trim() === "" && block.markdown.trim() === "";
-  if (block.kind === "sequence") return block.letters.trim() === "";
-  if (block.kind === "math") return block.tex.trim() === "";
-  if (block.kind === "image" || block.kind === "figure") return block.caption.trim() === "";
-  if (block.kind === "example") return block.title.trim() === "" && block.markdown.trim() === "";
-  return question === undefined || question.ask.trim() === "";
-}
-
-/** What is sent: text that ends its last line, as every block in a body does (#256). */
-function ended(block: Block): Block {
-  if (block.kind === "try" || block.kind === "problem") return block;
-  if (block.kind === "sequence") {
-    return block.letters.endsWith("\n") ? block : { ...block, letters: `${block.letters}\n` };
-  }
-  if (block.kind === "math") {
-    return block.tex.endsWith("\n") ? block : { ...block, tex: `${block.tex}\n` };
-  }
-  if (block.kind === "image" || block.kind === "figure") {
-    return block.caption.endsWith("\n") ? block : { ...block, caption: `${block.caption}\n` };
-  }
-  return block.markdown.endsWith("\n") ? block : { ...block, markdown: `${block.markdown}\n` };
-}
+/** A new block with nothing in it is not worth a request; a try is its question. */
+const empty = (block: Block, question: TryQuestionIn | undefined): boolean =>
+  block.kind === "try" ? question === undefined || question.ask.trim() === "" : isEmpty(block);
 
 /** What is sent: hints and accepted answers without the empty lines a half-typed list has. */
 const cleaned = (question: TryQuestionIn | undefined) =>
@@ -86,7 +62,7 @@ export function BlockEditor({ draftId, at, insert, initial, question, onClose }:
   const commit = () => {
     if (edit.isPending) return;
     if (!changed || (insert && empty(block, asked))) return onClose();
-    const sent = ended(block) as BlockIn;
+    const sent = ended(block);
     const q = cleaned(asked);
     if (record !== undefined) {
       // Saves in order through the draft's one queue: the caption, then the image's record; the
@@ -115,45 +91,8 @@ export function BlockEditor({ draftId, at, insert, initial, question, onClose }:
       <span className="font-mono text-[11px] text-ink-3">
         {insert ? `new ${block.kind}` : `${block.kind} · block ${at + 1}`}
       </span>
-      {block.kind === "text" && (
-        <MarkdownField
-          value={block.markdown}
-          onChange={(markdown) => setBlock({ ...block, markdown })}
-        />
-      )}
-      {block.kind === "callout" && <CalloutFields block={block} onChange={setBlock} />}
-      {block.kind === "image" && (
-        <>
-          <Field label="Alt text" value={alt} onChange={setAlt} />
-          <MarkdownField
-            label="Caption"
-            value={block.caption}
-            onChange={(caption) => setBlock({ ...block, caption })}
-          />
-        </>
-      )}
-      {block.kind === "math" && (
-        <MathField value={block.tex} onChange={(tex) => setBlock({ ...block, tex })} />
-      )}
-      {block.kind === "example" && (
-        <>
-          <Field
-            label="Title"
-            value={block.title}
-            onChange={(title) => setBlock({ ...block, title })}
-          />
-          <MarkdownField
-            value={block.markdown}
-            onChange={(markdown) => setBlock({ ...block, markdown })}
-          />
-        </>
-      )}
-      {block.kind === "sequence" && (
-        <LettersField
-          value={block.letters}
-          onChange={(letters) => setBlock({ ...block, letters })}
-        />
-      )}
+      {block.kind === "image" && <Field label="Alt text" value={alt} onChange={setAlt} />}
+      {kindOf(block).fields?.(block, setBlock)}
       {block.kind === "try" && asked !== undefined && (
         <TryEditor
           question={asked}
@@ -187,29 +126,5 @@ export function BlockEditor({ draftId, at, insert, initial, question, onClose }:
         </button>
       </div>
     </LeaveToSave>
-  );
-}
-
-/** A sequence block's letters (M4Q.2), on a page or in a stem. */
-export function LettersField({
-  value,
-  onChange,
-  label = "Letters",
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  label?: string;
-}) {
-  return (
-    <label className={LABEL}>
-      {label}
-      <textarea
-        value={value}
-        rows={3}
-        spellCheck={false}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${BOX} font-mono`}
-      />
-    </label>
   );
 }

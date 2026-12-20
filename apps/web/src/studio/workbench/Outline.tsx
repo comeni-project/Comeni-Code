@@ -1,30 +1,7 @@
 // The outline (S3, M4K.1): every block by kind and first words; a click opens its editor.
 import type { DraftNodeOut } from "../../api/schema";
 import type { Block } from "../../node/body";
-
-/** What a block is called in lists: a text's first words, a callout's title, a try's ask, a
- * sequence's first ten letters, a formula's first line, an example's title. */
-export function firstWords(block: Block, node: DraftNodeOut): string {
-  if (block.kind === "math") return block.tex.trim().split("\n")[0] || "(empty)";
-  if (block.kind === "example") return block.title || "(empty)";
-  if (block.kind === "image" || block.kind === "figure") return block.file || "(empty)";
-  if (block.kind === "sequence") {
-    const letters = block.letters.replace(/\s+/g, "");
-    return letters.length > 10 ? `${letters.slice(0, 10)}…` : letters || "(empty)";
-  }
-  const words =
-    block.kind === "text"
-      ? block.markdown
-          .replace(/[#*_`>[\]]/g, "")
-          .trim()
-          .split("\n")[0]
-      : block.kind === "callout"
-        ? block.title
-        : block.kind === "problem"
-          ? (node.problem?.title ?? "the problem")
-          : (node.questions.find((q) => q.id === block.question)?.ask ?? block.question);
-  return words === undefined || words === "" ? "(empty)" : words;
-}
+import { firstWords } from "./blockKinds";
 
 /** A text block holding only blank lines: what the format keeps between two directives so the
  * file round-trips (#372). The workbench lists it nowhere; the file still holds it. */

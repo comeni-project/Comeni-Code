@@ -15,7 +15,7 @@ from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.models import Draft
-from code_schema import blocks, edits, exam, node
+from code_schema import body, edits, exam, node
 
 pytestmark = pytest.mark.django_db
 
@@ -24,14 +24,14 @@ pytestmark = pytest.mark.django_db
 def budget(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Any]:
     """`with budget(queries=…, reads=…)`: the work inside may cost no more."""
     reads = 0
-    read = blocks.parse_blocks
+    read = body.parse_blocks
 
     def counted(*args: Any, **kwargs: Any) -> Any:
         nonlocal reads
         reads += 1
         return read(*args, **kwargs)
 
-    for module in (blocks, node, exam, edits):
+    for module in (body, node, exam, edits):
         monkeypatch.setattr(module, "parse_blocks", counted)
 
     @contextmanager

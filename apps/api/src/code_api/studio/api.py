@@ -26,61 +26,15 @@ from code_api.content.snapshot import node_from_index
 from code_api.studio import commons, drafts, landing, review
 from code_api.studio.ai_schemas import FigureAssociationIn
 from code_api.studio.edit_inputs import (
-    AnswerIn as AnswerIn,
-)
-from code_api.studio.edit_inputs import (
-    BlockIn as BlockIn,
-)
-from code_api.studio.edit_inputs import (
-    ExamIn as ExamIn,
-)
-from code_api.studio.edit_inputs import (
-    ExamQuestionIn as ExamQuestionIn,
-)
-from code_api.studio.edit_inputs import (
-    FieldsIn as FieldsIn,
-)
-from code_api.studio.edit_inputs import (
-    InsertBlockIn as InsertBlockIn,
-)
-from code_api.studio.edit_inputs import (
-    LinkIn as LinkIn,
-)
-from code_api.studio.edit_inputs import (
-    LinksIn as LinksIn,
-)
-from code_api.studio.edit_inputs import (
-    MoveBlockIn as MoveBlockIn,
-)
-from code_api.studio.edit_inputs import (
-    OptionIn as OptionIn,
-)
-from code_api.studio.edit_inputs import (
-    ResourceIn as ResourceIn,
-)
-from code_api.studio.edit_inputs import (
-    ResourcesIn as ResourcesIn,
-)
-from code_api.studio.edit_inputs import (
-    TryQuestionIn as TryQuestionIn,
-)
-from code_api.studio.edit_inputs import (
-    UpdateBlockIn as UpdateBlockIn,
-)
-from code_api.studio.edit_inputs import (
-    _answer as _answer,
-)
-from code_api.studio.edit_inputs import (
-    _block as _block,
-)
-from code_api.studio.edit_inputs import (
-    _exam_question as _exam_question,
-)
-from code_api.studio.edit_inputs import (
-    _stem_figure as _stem_figure,
-)
-from code_api.studio.edit_inputs import (
-    _try_question as _try_question,
+    ExamIn,
+    FieldsIn,
+    InsertBlockIn,
+    LinksIn,
+    MoveBlockIn,
+    ResourcesIn,
+    UpdateBlockIn,
+    _exam_question,
+    _try_question,
 )
 from code_api.studio.log import history
 from code_api.studio.models import LIVE_STATES, Draft, DraftState
@@ -103,14 +57,7 @@ from code_api.studio.schemas import (
     review_out,
     review_question_out,
 )
-from code_schema import (
-    Image,
-    ImageRecord,
-    Level,
-    Link,
-    Problem,
-    Resource,
-)
+from code_schema import ImageBlock, ImageRecord, Level, Link, Problem, Resource
 from code_schema.edits import (
     EditError,
     FigureRefused,
@@ -512,24 +459,22 @@ def edit_links(request: HttpRequest, public_id: UUID, kind: str, body: LinksIn) 
 
 @router.post("/{public_id}/blocks", response=_EDIT_RESPONSES, summary="Insert a block")
 def insert(request: HttpRequest, public_id: UUID, body: InsertBlockIn) -> SaveAnswer:
-    block = _block(body.block)
     return _edit(
         request,
         public_id,
         body.revision,
-        lambda node: insert_block(node, body.at, block, _try_question(body.question)),
+        lambda node: insert_block(node, body.at, body.block, _try_question(body.question)),
         f"inserted a {body.block.kind} block at {body.at}",
     )
 
 
 @router.put("/{public_id}/blocks/{at}", response=_EDIT_RESPONSES, summary="Update a block")
 def update(request: HttpRequest, public_id: UUID, at: int, body: UpdateBlockIn) -> SaveAnswer:
-    block = _block(body.block)
     return _edit(
         request,
         public_id,
         body.revision,
-        lambda node: update_block(node, at, block, _try_question(body.question)),
+        lambda node: update_block(node, at, body.block, _try_question(body.question)),
         f"updated block {at}",
     )
 
@@ -590,7 +535,7 @@ def add_image(
     file = free_name(file, _taken(public_id))
     # A form sends a field left empty as "": no source (#360).
     record = ImageRecord(file=file, alt=alt, author=author, source=source or None, licence=licence)
-    block = Image(file=file, caption=caption if caption.endswith("\n") else f"{caption}\n")
+    block = ImageBlock(file=file, caption=caption if caption.endswith("\n") else f"{caption}\n")
     data = _uploaded(upload)
     return _edit(
         request,
@@ -635,7 +580,7 @@ def add_from_commons(
         licence=credit.licence,
     )
     caption = body.caption if body.caption.endswith("\n") else f"{body.caption}\n"
-    block = Image(file=credit.file, caption=caption)
+    block = ImageBlock(file=credit.file, caption=caption)
     return _edit(
         request,
         public_id,

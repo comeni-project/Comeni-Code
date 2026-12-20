@@ -524,3 +524,17 @@ def test_a_formula_with_a_link_is_refused(client: Client) -> None:
     assert response.status_code == 422, response.content
     assert "CS0423" in {problem["code"] for problem in response.json()["problems"]}
     assert len(revisions(draft)) == 1
+
+
+def test_a_problem_block_is_not_inserted_by_itself(client: Client) -> None:
+    # A block is taken as any kind there is; the files decide whether this one may be placed.
+    client.force_login(User.objects.create_user("bo@example.org", role=Role.AUTHOR))
+    draft = client.post(
+        "/api/studio/drafts", {"node_id": "tpm"}, content_type="application/json"
+    ).json()
+    answer = client.post(
+        f"/api/studio/drafts/{draft['public_id']}/blocks",
+        {"revision": 1, "at": 0, "block": {"kind": "problem"}},
+        content_type="application/json",
+    )
+    assert answer.status_code == 422, answer.content

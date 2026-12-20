@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from code_figures import derived
-from code_schema.blocks import Block, Figure
+from code_schema.blocks import Block, FigureBlock
 from code_schema.exam import EXAM_FILE, ExamQuestion
 from code_schema.figures import FigureFile
 from code_schema.problems import Problem
@@ -43,7 +43,7 @@ def placements(
     """The stems a node places: by its body, its try questions, its exam stems (M6FG.1) and the
     options that are figures, in either pool (M6FA.3)."""
     stems = [block for question in exam for block in question.blocks]
-    placed = {b.file for b in (*blocks, *stems) if isinstance(b, Figure)}
+    placed = {b.file for b in (*blocks, *stems) if isinstance(b, FigureBlock)}
     placed |= {q.figure for q in questions if q.figure is not None}
     answers = [q.answer for q in questions] + [q.answer for q in exam]
     return placed | {stem for answer in answers for stem in option_figures(answer)}
@@ -74,7 +74,7 @@ def figure_answers(
         )
 
     for block in blocks:
-        if isinstance(block, Figure) and block.file in tasked:
+        if isinstance(block, FigureBlock) and block.file in tasked:
             asks(block.file, BODY_FILE)
 
     tries: list[TryQuestion] = []
@@ -118,7 +118,7 @@ def figure_answers(
                 )
         else:
             for block in asked.blocks:
-                if isinstance(block, Figure) and block.file in tasked:
+                if isinstance(block, FigureBlock) and block.file in tasked:
                     asks(block.file, EXAM_FILE, asked.id)
         for stem in option_figures(answer):
             if stem in tasked:

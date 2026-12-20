@@ -43,12 +43,14 @@ def reread(node: Node) -> Node:
 
 
 def test_a_problem_is_set_with_its_block_and_reads_back() -> None:
-    from code_schema.blocks import Callout
+    from code_schema.blocks import CalloutBlock
 
     node = insert_block(
         TPM,
         len(TPM.blocks),
-        Callout("misconception", "Every edge appears once", "A pair read twice is one edge.\n"),
+        CalloutBlock(
+            "Every edge appears once", "A pair read twice is one edge.\n", "misconception"
+        ),
     )
     once = reread(set_problem(node, PROBLEM))
     assert once.problem is not None and once.problem.text == PROBLEM

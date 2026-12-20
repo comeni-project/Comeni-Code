@@ -10,19 +10,16 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 
 from code_schema import (
-    Callout,
-    Example,
+    Block,
     ExamQuestion,
-    Figure,
+    FigureBlock,
     FigureFile,
-    Image,
+    ImageBlock,
     ImageRecord,
-    Math,
     Node,
+    ProblemBlock,
     Resource,
-    SequenceBlock,
-    Text,
-    Try,
+    TryBlock,
     TryQuestion,
 )
 from code_schema.figure_answers import option_figures
@@ -36,36 +33,28 @@ class Pictured:
     """An image as review sees it: its block, its record and its file's sha256 together, so a new
     file under the same name is a change (M6.3 spec, M6IM.3)."""
 
-    block: Image
+    block: ImageBlock
     record: ImageRecord | None
     sha256: str
 
 
-Content = (
-    Node
-    | Text
-    | Callout
-    | SequenceBlock
-    | Math
-    | Example
-    | Pictured
-    | Figure
-    | Resource
-    | TryQuestion
-    | ExamQuestion
-    | ProblemFile
-)
+Content = Node | Block | Pictured | Resource | TryQuestion | ExamQuestion | ProblemFile
 
 
 @dataclass(frozen=True)
 class Key:
     key: str
-    kind: str  # node, text, callout, sequence, math, example, image, figure, try, resource, exam
+    kind: str  # node, a block's kind, try, problem, resource or exam
     content: Content
     # The figures the key shows, by their files' text: a figure block's own, a try question's, an
     # exam stem's, and an option's (M6FA.3). A changed file is a changed key, so a verdict does
     # not carry over (M6FG.5).
     figures: tuple[FigureFile, ...] = ()
+
+    @property
+    def in_body(self) -> bool:
+        """Whether it is a block of the page: matched by what it says, not by a name."""
+        return isinstance(self.content, Block | Pictured)
 
 
 def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
@@ -79,26 +68,17 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
 
     keys = [Key("node", "node", node)]
     for at, block in enumerate(node.blocks):
-        match block:
-            case Try(question=question_id):
-                question = asked[question_id]
-                stems = (question.figure, *option_figures(question.answer))
-                keys.append(Key(f"try/{question_id}", "try", question, shown(*stems)))
-            case Figure(file=stem):
-                keys.append(Key(f"block/{at}", "figure", block, shown(stem)))
-            case Text():
-                keys.append(Key(f"block/{at}", "text", block))
-            case Callout():
-                keys.append(Key(f"block/{at}", "callout", block))
-            case SequenceBlock():
-                keys.append(Key(f"block/{at}", "sequence", block))
-            case Math():
-                keys.append(Key(f"block/{at}", "math", block))
-            case Example():
-                keys.append(Key(f"block/{at}", "example", block))
-            case Image(file=file):
-                seen = Pictured(block, records.get(file), (shas or {}).get(file, ""))
-                keys.append(Key(f"block/{at}", "image", seen))
+        if isinstance(block, TryBlock):
+            question = asked[block.question]
+            stems = (question.figure, *option_figures(question.answer))
+            keys.append(Key(f"try/{question.id}", "try", question, shown(*stems)))
+        elif isinstance(block, ImageBlock):
+            sha = (shas or {}).get(block.file, "")
+            seen = Pictured(block, records.get(block.file), sha)
+            keys.append(Key(f"block/{at}", block.kind, seen))
+        elif not isinstance(block, ProblemBlock):
+            figures = shown(block.file) if isinstance(block, FigureBlock) else ()
+            keys.append(Key(f"block/{at}", block.kind, block, figures))
     # The problem is one key, its file; its block gets none of its own (M6PR.6).
     if node.problem is not None:
         keys.append(Key("problem", "problem", node.problem))
@@ -109,7 +89,7 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
             "exam",
             question,
             shown(
-                *(b.file for b in question.blocks if isinstance(b, Figure)),
+                *(b.file for b in question.blocks if isinstance(b, FigureBlock)),
                 *option_figures(question.answer),
             ),
         )
@@ -118,7 +98,6 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
     return keys
 
 
-BODY = ("text", "callout", "sequence", "math", "example", "image", "figure")
 LABEL_LENGTH = 60
 _FIELDS = ("title", "claim", "region", "level", "minutes", "needs", "goes_deeper", "related")
 
@@ -133,19 +112,10 @@ def label(key: Key) -> str:
     content = key.content
     if isinstance(content, Node):
         return "Title, claim, level, links"
-    if isinstance(content, Text):
-        line = next((line for line in content.markdown.splitlines() if line.strip()), "")
-        return _cut(line.lstrip("#>*-+ ").strip())
-    if isinstance(content, Callout):
-        return _cut(content.title)
-    if isinstance(content, SequenceBlock):
-        return _cut(content.letters)
-    if isinstance(content, Math):
-        return _cut(content.tex)
-    if isinstance(content, Example):
-        return _cut(content.title)
-    if isinstance(content, Pictured | Figure):
-        return _cut(content.block.file if isinstance(content, Pictured) else content.file)
+    if isinstance(content, Pictured):
+        return _cut(content.block.label)
+    if isinstance(content, Block):
+        return _cut(content.label)
     if isinstance(content, TryQuestion):
         return _cut(content.ask)
     if isinstance(content, ExamQuestion):
@@ -164,21 +134,10 @@ def same(before: Key, after: Key) -> bool:
 
 def _signature(key: Key) -> str:
     content = key.content
-    if isinstance(content, Text):
-        return content.markdown
-    if isinstance(content, Callout):
-        return f"{content.kind}\n{content.title}\n{content.markdown}"
-    if isinstance(content, SequenceBlock):
-        return content.letters
-    if isinstance(content, Math):
-        return content.tex
-    if isinstance(content, Example):
-        return f"{content.title}\n{content.markdown}"
     if isinstance(content, Pictured):
-        return f"{content.block.file}\n{content.sha256}\n{content.block.caption}"
-    if isinstance(content, Figure):
-        texts = "\n".join(figure.text for figure in key.figures)
-        return f"{content.file}\n{content.caption}\n{texts}"
+        return f"{content.block.signature}\n{content.sha256}"
+    if isinstance(content, Block):
+        return "\n".join([content.signature, *(figure.text for figure in key.figures)])
     return key.key
 
 
@@ -188,8 +147,8 @@ def align(before: list[Key], after: list[Key]) -> dict[str, str | None]:
     their text, so an inserted block leaves the rest matched, and a block moved unchanged keeps
     its match."""
     found: dict[str, str | None] = {}
-    old = [k for k in before if k.kind in BODY]
-    new = [k for k in after if k.kind in BODY]
+    old = [k for k in before if k.in_body]
+    new = [k for k in after if k.in_body]
     matcher = SequenceMatcher(
         a=[_signature(k) for k in old], b=[_signature(k) for k in new], autojunk=False
     )
@@ -221,10 +180,10 @@ def align(before: list[Key], after: list[Key]) -> dict[str, str | None]:
     for at, key in enumerate(new):
         found[key.key] = old[paired[at]].key if at in paired else None
     urls = {k.content.url: k.key for k in before if isinstance(k.content, Resource)}
-    named = {k.key for k in before if k.kind not in BODY and k.kind != "resource"}
+    named = {k.key for k in before if not k.in_body and k.kind != "resource"}
     for key in after:
         if isinstance(key.content, Resource):
             found[key.key] = urls.get(key.content.url)
-        elif key.kind not in BODY:
+        elif not key.in_body:
             found[key.key] = key.key if key.key in named else None
     return {key.key: found[key.key] for key in after}

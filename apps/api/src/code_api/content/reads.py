@@ -7,7 +7,6 @@ draft or from the index in one place.
 
 import logging
 from collections.abc import Sequence
-from typing import Any
 
 from django.db.models import Count, Prefetch
 from ninja import Status
@@ -27,25 +26,18 @@ from code_api.content.models import (
 )
 from code_api.content.numbers import number_from
 from code_api.content.schemas import (
-    AnyBlockOut,
-    CalloutBlockOut,
     ExamOptionOut,
-    ExampleBlockOut,
     ExamPoolOut,
     ExamQuestionOut,
     ExploreTopicOut,
-    FigureBlockOut,
     FigureOut,
     FigureSourceOut,
-    ImageBlockOut,
     ImageRecordOut,
     LearnerProblemOut,
-    MathBlockOut,
     Message,
     NeighbourOut,
     NodeOut,
     OptionOut,
-    ProblemBlockOut,
     ProviderOut,
     QuestionOut,
     RegionOut,
@@ -53,38 +45,25 @@ from code_api.content.schemas import (
     ResultOut,
     RouteOut,
     SearchOut,
-    SequenceBlockOut,
     SideCardOut,
     SpanOut,
     StopOut,
-    TextBlockOut,
     TopicPoolOut,
-    TryBlockOut,
 )
 from code_api.content.snapshot import exam_question
 from code_figures import derived
 from code_schema import (
     Block,
-    Callout,
     ChoiceAnswer,
-    Example,
-    Figure,
+    FigureBlock,
     FigureFile,
-    Image,
+    ImageBlock,
     Level,
-    Math,
     NumberAnswer,
     OrderAnswer,
     SequenceAnswer,
-    SequenceBlock,
-    Text,
-    Try,
-    block_from_json,
 )
-from code_schema import (
-    ExamQuestion as AskedQuestion,
-)
-from code_schema.blocks import ProblemBlock
+from code_schema import ExamQuestion as AskedQuestion
 from code_schema.figure_answers import option_figures
 from code_schema.variants import Drawn, draw
 from code_weaver.find import Target, find
@@ -133,32 +112,6 @@ def _resource(resource: Resource) -> ResourceOut:
 
 
 log = logging.getLogger(__name__)
-
-
-def _block(stored: dict[str, Any]) -> AnyBlockOut:
-    return block_out(block_from_json(stored))
-
-
-def block_out(block: Block) -> AnyBlockOut:
-    match block:
-        case Text(markdown=markdown):
-            return TextBlockOut(kind="text", markdown=markdown)
-        case Callout(kind=kind, title=title, markdown=markdown):
-            return CalloutBlockOut(kind="callout", callout=kind, title=title, markdown=markdown)
-        case Try(question=question):
-            return TryBlockOut(kind="try", question=question)
-        case SequenceBlock(letters=letters):
-            return SequenceBlockOut(kind="sequence", letters=letters)
-        case Math(tex=tex):
-            return MathBlockOut(kind="math", tex=tex)
-        case Example(title=title, markdown=markdown):
-            return ExampleBlockOut(kind="example", title=title, markdown=markdown)
-        case Image(file=file, caption=caption):
-            return ImageBlockOut(kind="image", file=file, caption=caption)
-        case Figure(file=file, caption=caption):
-            return FigureBlockOut(kind="figure", file=file, caption=caption)
-        case ProblemBlock():
-            return ProblemBlockOut(kind="problem")
 
 
 def _answer(question: Question) -> float | str | None:
@@ -220,7 +173,7 @@ def node(node_id: str) -> NodeOut | None:
         region=_region(found.region),
         level=Level(found.level),
         minutes=found.minutes,
-        blocks=[_block(block) for block in found.blocks],
+        blocks=[Block.of(block) for block in found.blocks],
         folder=found.folder,
         needs=out[Link.Kind.NEEDS],
         goes_deeper=out[Link.Kind.GOES_DEEPER],
@@ -305,9 +258,9 @@ def pool_out(
     figures they drew."""
     asked = [one.question for one in drawn]
     stems = [block for question in asked for block in question.blocks]
-    placed = {block.file for block in stems if isinstance(block, Figure)}
+    placed = {block.file for block in stems if isinstance(block, FigureBlock)}
     placed |= {stem for question in asked for stem in option_figures(question.answer)}
-    shown = {block.file for block in stems if isinstance(block, Image)}
+    shown = {block.file for block in stems if isinstance(block, ImageBlock)}
     return ExamPoolOut(
         questions=[_exam_question(question, level) for question in asked],
         figures=[figure for figure in figures if figure.stem in placed]
@@ -337,7 +290,7 @@ def _exam_question(question: AskedQuestion, level: str) -> ExamQuestionOut:
         kind=question.kind,
         title=question.title,
         claim=question.claim,
-        stem=[block_out(block) for block in question.blocks],
+        stem=list(question.blocks),
         options=(
             [
                 ExamOptionOut(

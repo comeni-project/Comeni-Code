@@ -15,7 +15,7 @@ from code_api.content.index import rebuild_index
 from code_api.studio import ai_drafting, drafts
 from code_api.studio.ai_schemas import CreateProposalIn, DraftingError
 from code_api.studio.models import Draft, DraftProposal, DraftScore
-from code_schema import Text
+from code_schema import TextBlock
 from code_schema.edits import update_block
 
 pytestmark = pytest.mark.django_db
@@ -70,7 +70,7 @@ def configured(settings: Any, monkeypatch: pytest.MonkeyPatch) -> list[object]:
 def request(draft: Draft, *, revision: int = 1) -> CreateProposalIn:
     node, _ = drafts.node_of(draft)
     assert node is not None
-    at = next(i for i, b in enumerate(node.blocks) if isinstance(b, Text))
+    at = next(i for i, b in enumerate(node.blocks) if isinstance(b, TextBlock))
     return CreateProposalIn(
         request_id=uuid.uuid4(),
         based_on=revision,
@@ -116,7 +116,7 @@ def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
     import json
 
     from code_api.studio.reading import Reading
-    from code_schema import Text
+    from code_schema import TextBlock
     from code_schema.edits import update_block
 
     body = request(draft)
@@ -168,7 +168,9 @@ def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
     drafts.save(
         draft,
         based_on=2,
-        edit=lambda node: update_block(node, int(body.target[6:]), Text("Human changed it.\n")),
+        edit=lambda node: update_block(
+            node, int(body.target[6:]), TextBlock("Human changed it.\n")
+        ),
         by=ada,
         change="manual correction",
     )
@@ -185,7 +187,7 @@ def test_a_late_reply_cannot_overwrite_a_manual_save(
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: update_block(n, at, Text("Human wins.\n")),
+        edit=lambda n: update_block(n, at, TextBlock("Human wins.\n")),
         by=ada,
         change="manual",
     )
@@ -533,7 +535,7 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     question = node.questions[0].id if placement == "question" else None
 
     def place(n: Any) -> Any:
-        from code_schema import Figure
+        from code_schema import FigureBlock
         from code_schema.edits import insert_block
 
         made = add_figure(
@@ -543,7 +545,7 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
             made
             if question
             else insert_block(
-                made, len(made.blocks), Figure(made.figures[0].stem, "Shared graph.\n")
+                made, len(made.blocks), FigureBlock(made.figures[0].stem, "Shared graph.\n")
             )
         )
 

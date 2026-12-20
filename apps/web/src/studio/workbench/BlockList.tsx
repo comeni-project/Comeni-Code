@@ -6,14 +6,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { DraftNodeOut, TryQuestionIn } from "../../api/schema";
+import { type BlockKind, DRAFTED_BLOCKS } from "../../api/vocabulary";
 import type { Block } from "../../node/body";
 import { composerPath, useOpenComposer } from "../composer/open";
 import { DraftAI } from "../drafting/DraftAI";
 import { Origin } from "../drafting/Origin";
 import { BlockEditor } from "./BlockEditor";
-import { deleteBlock, type Edit, moveBlock, removeFigure, removeImage } from "./edits";
+import { ADDS, blankOf, firstWords, kindOf } from "./blockKinds";
+import { type Edit, moveBlock } from "./edits";
 import { ImageAdder } from "./ImageAdder";
-import { blank, firstWords } from "./Outline";
+import { blank } from "./Outline";
 import { newQuestion, questionIn } from "./question";
 import { RefusalNotice } from "./RefusalNotice";
 import { RequestNote } from "./Requests";
@@ -35,22 +37,7 @@ export function existing(node: DraftNodeOut, at: number): Opened {
   return { at, fresh: null, question: found && questionIn(found) };
 }
 
-const BLANK = {
-  text: { kind: "text", markdown: "" },
-  callout: { kind: "callout", callout: "misconception", title: "", markdown: "" },
-  math: { kind: "math", tex: "" },
-  example: { kind: "example", title: "", markdown: "" },
-  image: { kind: "image", file: "", caption: "" },
-} as const satisfies Record<string, Block>;
-const ADDS = [
-  ["text", "Add a text block"],
-  ["try", "Add a try block"],
-  ["callout", "Add a callout"],
-  ["math", "Add a math block"],
-  ["example", "Add an example"],
-  ["image", "Add an image"],
-  ["figure", "Add a figure"],
-] as const;
+const DRAFTED: readonly BlockKind[] = DRAFTED_BLOCKS;
 const TOOL = "rounded-[6px] px-1.5 py-0.5 text-[12px] text-ink-2 hover:bg-bg disabled:opacity-40";
 
 interface Props {
@@ -98,7 +85,7 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
       <div className="group flex items-center gap-2 py-0.5">
         <span className="h-px flex-1 bg-border" />
         <span className="flex gap-1.5 opacity-40 group-hover:opacity-100 group-focus-within:opacity-100">
-          {ADDS.map(([kind, label]) => {
+          {ADDS.map(({ kind, label }) => {
             const beside = kind === "text" ? besideText(at) : undefined;
             return (
               <button
@@ -125,12 +112,9 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
   // Two texts side by side are one block (#258): + text beside a text block opens that block,
   // the one above first.
   const besideText = (at: number) => [at - 1, at].find((i) => node.blocks[i]?.kind === "text");
-  const fresh = (
-    now: DraftNodeOut,
-    at: number,
-    kind: Exclude<(typeof ADDS)[number][0], "figure">,
-  ): Opened => {
-    if (kind !== "try") return { at, fresh: BLANK[kind] };
+  const fresh = (now: DraftNodeOut, at: number, kind: BlockKind): Opened => {
+    const block = blankOf(kind);
+    if (block !== null) return { at, fresh: block };
     const question = newQuestion(nodeId, now.questions);
     return { at, fresh: { kind: "try", question: question.id }, question };
   };
@@ -152,6 +136,7 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
         // A blank text block between two directives is the file's, not the author's (#372).
         if (blank(block) && !(opened?.fresh === null && opened.at === at)) return null;
         const n = at + 1;
+        const target = block.kind === "try" ? `try/${block.question}` : `block/${at}`;
         const row =
           opened !== null && opened.fresh === null && opened.at === at ? (
             editor(opened, block)
@@ -189,30 +174,13 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
               )}
               {editable && confirming === at && (
                 <span className="flex items-center gap-2 text-[12.5px]">
-                  <span className="text-open">
-                    {block.kind === "try"
-                      ? "Delete this block and its question?"
-                      : block.kind === "image"
-                        ? "Delete this image, its record and its file?"
-                        : block.kind === "figure"
-                          ? "Delete this figure, its file and every place it is shown?"
-                          : "Delete this block?"}
-                  </span>
+                  <span className="text-open">{kindOf(block).deleting}</span>
                   <button
                     type="button"
                     className="font-semibold text-open"
                     onClick={() => {
                       setConfirming(null);
-                      // An image goes whole: its block, its record and its file (M6IM.3); a
-                      // figure too: its file and every block placing it (M6FG.5).
-                      act(
-                        [at],
-                        block.kind === "image"
-                          ? () => removeImage(block.file)
-                          : block.kind === "figure"
-                            ? () => removeFigure(block.file)
-                            : deleteBlock,
-                      );
+                      act([at], kindOf(block).remove(block));
                     }}
                   >
                     Delete
@@ -276,22 +244,11 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
             {adder(at)}
             {freshAt(at)}
             {row}
-            {editable &&
-              ["text", "callout", "sequence", "math", "example", "try"].includes(block.kind) && (
-                <DraftAI
-                  draftId={draftId}
-                  target={block.kind === "try" ? `try/${block.question}` : `block/${at}`}
-                />
-              )}
-            <Origin
-              draftId={draftId}
-              provenance={node.provenance}
-              target={block.kind === "try" ? `try/${block.question}` : `block/${at}`}
-            />
-            <RequestNote
-              draftId={draftId}
-              keyNow={block.kind === "try" ? `try/${block.question}` : `block/${at}`}
-            />
+            {editable && (block.kind === "try" || DRAFTED.includes(block.kind)) && (
+              <DraftAI draftId={draftId} target={target} />
+            )}
+            <Origin draftId={draftId} provenance={node.provenance} target={target} />
+            <RequestNote draftId={draftId} keyNow={target} />
           </div>
         );
       })}

@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { Field } from "../../account/Field";
-import type { CalloutBlockOut } from "../../api/schema";
+import type { CalloutBlock } from "../../api/schema";
 import { CALLOUT_KINDS } from "../../api/vocabulary";
 import { MarkdownField } from "./MarkdownField";
 
@@ -10,8 +10,8 @@ export function CalloutFields({
   block,
   onChange,
 }: {
-  block: CalloutBlockOut;
-  onChange: (block: CalloutBlockOut) => void;
+  block: CalloutBlock;
+  onChange: (block: CalloutBlock) => void;
 }) {
   const id = useId();
   return (
@@ -25,7 +25,7 @@ export function CalloutFields({
             id={id}
             value={block.callout}
             onChange={(e) =>
-              onChange({ ...block, callout: e.target.value as CalloutBlockOut["callout"] })
+              onChange({ ...block, callout: e.target.value as CalloutBlock["callout"] })
             }
             className="h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px]"
           >

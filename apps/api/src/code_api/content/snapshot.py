@@ -14,6 +14,7 @@ from code_api.content import models
 from code_api.content.numbers import number_from
 from code_schema import (
     Answer,
+    Block,
     ChoiceAnswer,
     ExamQuestion,
     FigureAnswer,
@@ -30,7 +31,6 @@ from code_schema import (
     SequenceAnswer,
     TryQuestion,
     Varied,
-    block_from_json,
     write_blocks,
 )
 from code_schema.figures import FigureFile, file_name, read_figure
@@ -163,7 +163,7 @@ def _node(row: models.Node) -> Node:
         region=row.region_id,
         level=Level(row.level),
         minutes=row.minutes,
-        body=write_blocks([block_from_json(block) for block in row.blocks]),
+        body=write_blocks([Block.of(block) for block in row.blocks]),
         needs=tuple(links[models.Link.Kind.NEEDS]),
         goes_deeper=tuple(links[models.Link.Kind.GOES_DEEPER]),
         related=tuple(links[models.Link.Kind.RELATED]),
@@ -213,7 +213,7 @@ def exam_question(row: models.ExamQuestion) -> ExamQuestion:
         id=row.question_id,
         title=row.title,
         claim=row.claim,
-        stem=write_blocks([block_from_json(block) for block in row.stem]),
+        stem=write_blocks([Block.of(block) for block in row.stem]),
         answer=_answer(row),
         level=None if row.level is None else Level(row.level),
         rationale=row.rationale,

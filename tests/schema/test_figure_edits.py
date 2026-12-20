@@ -10,7 +10,7 @@ import pytest
 from places import SALMON
 
 from code_schema import Node, parse_node_files, read_content
-from code_schema.blocks import Figure, Text, Try
+from code_schema.blocks import FigureBlock, TextBlock, TryBlock
 from code_schema.edits import EditError, FigureRefused, add_figure, remove_figure, set_figure
 from code_schema.figures import figure_texts
 from code_schema.writer import write_exam_yaml, write_node_yaml
@@ -54,7 +54,7 @@ def added() -> Node:
 
 def test_adding_a_figure_writes_its_starter_and_places_it() -> None:
     node = reread(added())
-    assert node.blocks[0] == Figure("flow", "Reads, then k-mers.\n")
+    assert node.blocks[0] == FigureBlock("flow", "Reads, then k-mers.\n")
     (figure,) = [f for f in node.figures if f.stem == "flow"]
     assert (figure.stem, figure.component) == ("flow", "flow")
     assert figure.alt == "Two boxes and an arrow."
@@ -72,7 +72,7 @@ def test_a_second_figure_of_a_component_gets_a_free_stem() -> None:
 def test_adding_a_figure_from_its_text_keeps_it_as_written() -> None:
     """M6CO.2: the composer sends the whole file; its stem comes from the file's component."""
     node = reread(add_figure(TPM, 0, text=TEXT, caption="Reads, then k-mers."))
-    assert node.blocks[0] == Figure("flow", "Reads, then k-mers.\n")
+    assert node.blocks[0] == FigureBlock("flow", "Reads, then k-mers.\n")
     (figure,) = [f for f in node.figures if f.stem == "flow"]
     assert figure.text == TEXT
 
@@ -130,15 +130,17 @@ def test_remove_figure_everywhere() -> None:
     dbg = reread(replace(dbg, questions=(asked, *dbg.questions[1:])))
     gone = reread(remove_figure(dbg, "flow"))
     assert all(figure.stem != "flow" for figure in gone.figures)
-    assert not any(isinstance(b, Figure) and b.file == "flow" for b in gone.blocks)
+    assert not any(isinstance(b, FigureBlock) and b.file == "flow" for b in gone.blocks)
     assert all(question.figure != "flow" for question in gone.questions)
-    assert any(isinstance(block, Text | Try) for block in gone.blocks)
+    assert any(isinstance(block, TextBlock | TryBlock) for block in gone.blocks)
 
     stem = TPM.exam[0].stem + "\n:::{figure} flow\nThe flow again.\n:::\n"
     tpm = reread(replace(added(), exam=(replace(TPM.exam[0], stem=stem), *TPM.exam[1:])))
     gone = reread(remove_figure(tpm, "flow"))
     assert all(figure.stem != "flow" for figure in gone.figures)
-    assert not any(isinstance(b, Figure) and b.file == "flow" for q in gone.exam for b in q.blocks)
+    assert not any(
+        isinstance(b, FigureBlock) and b.file == "flow" for q in gone.exam for b in q.blocks
+    )
 
 
 def test_a_figure_goes_with_its_last_placement() -> None:
@@ -188,7 +190,7 @@ def test_a_figure_made_for_a_try_question_answers_it() -> None:
     asked = next(q for q in node.questions if q.id == "spell-the-path")
     assert (asked.kind, asked.figure) == ("figure", "kmer-graph")
     assert isinstance(asked.answer, FigureAnswer) and asked.answer.accept
-    assert not any(isinstance(b, Figure) and b.file == "kmer-graph" for b in node.blocks)
+    assert not any(isinstance(b, FigureBlock) and b.file == "kmer-graph" for b in node.blocks)
 
 
 def test_a_figure_made_for_an_exam_question_is_its_stems_figure() -> None:
@@ -198,7 +200,7 @@ def test_a_figure_made_for_an_exam_question_is_its_stems_figure() -> None:
     node = reread(add_figure(TPM, None, caption="", text=TRACE, question=asked.id))
     again = next(q for q in node.exam if q.id == asked.id)
     assert isinstance(again.answer, FigureAnswer) and again.answer.figure == "kmer-graph"
-    assert [b.file for b in again.blocks if isinstance(b, Figure)] == ["kmer-graph"]
+    assert [b.file for b in again.blocks if isinstance(b, FigureBlock)] == ["kmer-graph"]
 
 
 def test_a_figure_for_no_such_question_is_refused() -> None:
@@ -233,4 +235,4 @@ def test_a_new_figure_for_an_exam_question_replaces_the_one_it_was_answered_by()
     )
     again = next(q for q in twice.exam if q.id == asked.id)
     assert isinstance(again.answer, FigureAnswer) and again.answer.figure == "kmer-graph-2"
-    assert [b.file for b in again.blocks if isinstance(b, Figure)] == ["kmer-graph-2"]
+    assert [b.file for b in again.blocks if isinstance(b, FigureBlock)] == ["kmer-graph-2"]

@@ -1,4 +1,5 @@
 import { LEVELS } from "../../api/vocabulary";
+import type { Block } from "../../node/body";
 import { DraftAI } from "../drafting/DraftAI";
 // One exam question, open (M4.8d spec, M4P.5): its title, claim and level, the stem as blocks, the
 // answer and the rationale, held here and saved when you leave the editor — POST when new, PUT
@@ -7,16 +8,14 @@ import { DraftAI } from "../drafting/DraftAI";
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useDraft, useQuestionKits } from "../../api/queries";
-import type { BlockIn, ExamQuestionIn, Level, QuestionKitOut } from "../../api/schema";
+import type { ExamQuestionIn, FigureBlock, Level, QuestionKitOut } from "../../api/schema";
 import { composerPath, useOpenComposer } from "../composer/open";
 import { AnswerEditor, type AnswerFields, KindSwitch, switchedKind } from "./AnswerEditor";
-import { LettersField } from "./BlockEditor";
 import { BOX, LABEL } from "./bench";
+import { kindOf, STEM_ADDS } from "./blockKinds";
 import { addExam, deleteExam, updateExam } from "./edits";
 import { sent } from "./exam";
 import { LeaveToSave } from "./LeaveToSave";
-import { MarkdownField } from "./MarkdownField";
-import { MathField } from "./MathField";
 import { RefusalNotice } from "./RefusalNotice";
 import { refusalOf } from "./refusal";
 import { reloadDraft, useDraftEdit } from "./useDraftEdit";
@@ -90,11 +89,12 @@ export function ExamEditor({
   const tasked = figures.filter((f) => f.interact);
   const taskedStems = new Set(tasked.map((f) => f.stem));
   const answeredBy =
-    question.stem.find((b) => b.kind === "figure" && taskedStems.has(b.file ?? ""))?.file ?? null;
+    question.stem.find((b): b is FigureBlock => b.kind === "figure" && taskedStems.has(b.file))
+      ?.file ?? null;
   // A key per stem block that moves with it, so a moved block keeps its field.
   const made = useRef(initial.stem.length);
   const [keys, setKeys] = useState(() => initial.stem.map((_, at) => at));
-  const setStem = (stem: BlockIn[], nextKeys: number[]) => {
+  const setStem = (stem: Block[], nextKeys: number[]) => {
     setKeys(nextKeys);
     set({ stem });
   };
@@ -213,7 +213,7 @@ export function ExamEditor({
             {question.stem.map((block, at) => {
               const n = at + 1;
               const label = `Stem block ${n}`;
-              const put = (next: BlockIn) =>
+              const put = (next: Block) =>
                 setStem(
                   question.stem.map((b, i) => (i === at ? next : b)),
                   keys,
@@ -270,72 +270,38 @@ export function ExamEditor({
                       </span>
                     )}
                   </div>
-                  {block.kind === "sequence" ? (
-                    <LettersField
-                      label={label}
-                      value={block.letters ?? ""}
-                      onChange={(letters) => put({ ...block, letters })}
-                    />
-                  ) : block.kind === "math" ? (
-                    <MathField
-                      label={label}
-                      value={block.tex ?? ""}
-                      onChange={(tex) => put({ ...block, tex })}
-                    />
-                  ) : block.kind === "image" || block.kind === "figure" ? (
-                    // Placed by its file, which is edited where it lives; its caption here (#369).
-                    // A figure's file opens in the composer, the question saved first (M6CO.1).
-                    <>
-                      <span className="flex items-center gap-3">
-                        <span className="font-mono text-[12px] text-ink-2">{block.file}</span>
-                        {block.kind === "figure" && (
-                          <button
-                            type="button"
-                            className="text-[12.5px] font-medium text-sel hover:text-ink"
-                            onClick={() => compose(composerPath(draftId, block.file ?? ""), commit)}
-                          >
-                            Edit in the composer
-                          </button>
-                        )}
-                      </span>
-                      <MarkdownField
-                        label={`${label} caption`}
-                        value={block.caption ?? ""}
-                        onChange={(caption) => put({ ...block, caption })}
-                      />
-                    </>
-                  ) : (
-                    <MarkdownField
-                      label={label}
-                      value={block.markdown ?? ""}
-                      onChange={(markdown) => put({ ...block, markdown })}
-                    />
+                  {/* Placed by its file, which is edited where it lives; its caption here (#369).
+                      A figure's file opens in the composer, the question saved first (M6CO.1). */}
+                  {"file" in block && (
+                    <span className="flex items-center gap-3">
+                      <span className="font-mono text-[12px] text-ink-2">{block.file}</span>
+                      {block.kind === "figure" && (
+                        <button
+                          type="button"
+                          className="text-[12.5px] font-medium text-sel hover:text-ink"
+                          onClick={() => compose(composerPath(draftId, block.file), commit)}
+                        >
+                          Edit in the composer
+                        </button>
+                      )}
+                    </span>
                   )}
+                  {kindOf(block).fields?.(block, put, label)}
                 </div>
               );
             })}
             {editable && (
               <div className="flex flex-wrap items-center gap-1.5 rounded-[9px] border border-dashed border-border-2 px-2 py-1.5">
                 <span className="pr-1 text-[12px] text-ink-3">Add to stem</span>
-                {(["text", "sequence", "math"] as const).map((kind) => (
+                {STEM_ADDS.map(({ kind, label, blank }, place) => (
                   <button
                     key={kind}
-                    ref={kind === "text" ? addStem : undefined}
+                    ref={place === 0 ? addStem : undefined}
                     type="button"
-                    aria-label={`Add a ${{ text: "text block", sequence: "sequence", math: "math block" }[kind]} to the stem`}
+                    aria-label={label}
                     onClick={() => {
                       made.current += 1;
-                      setStem(
-                        [
-                          ...question.stem,
-                          kind === "text"
-                            ? { kind, markdown: "" }
-                            : kind === "math"
-                              ? { kind, tex: "" }
-                              : { kind, letters: "" },
-                        ],
-                        [...keys, made.current],
-                      );
+                      setStem([...question.stem, blank], [...keys, made.current]);
                     }}
                     className="rounded-[6px] border border-border-2 px-2 py-0.5 font-mono text-[11px]"
                   >
@@ -395,8 +361,8 @@ export function ExamEditor({
                   onChoose: (stem) => {
                     const kept = question.stem
                       .map((block, at) => [block, keys[at] ?? at] as const)
-                      .filter(([b]) => !(b.kind === "figure" && taskedStems.has(b.file ?? "")));
-                    const added: [BlockIn, number][] = stem
+                      .filter(([b]) => !(b.kind === "figure" && taskedStems.has(b.file)));
+                    const added: [Block, number][] = stem
                       ? [[{ kind: "figure", file: stem, caption: `${ASKED}\n` }, made.current++]]
                       : [];
                     const next = [...kept, ...added];

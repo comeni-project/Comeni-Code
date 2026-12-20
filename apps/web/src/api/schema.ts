@@ -34,11 +34,10 @@ export interface ApiSchemas {
   AssistantTurnIn: AssistantTurnIn;
   AssistantTurnOut: AssistantTurnOut;
   BatchIn: BatchIn;
-  BlockIn: BlockIn;
   BuildOut: BuildOut;
   BulkIn: BulkIn;
   CallOut: CallOut;
-  CalloutBlockOut: CalloutBlockOut;
+  CalloutBlock: CalloutBlock;
   CalloutKind: CalloutKind;
   CheckOut: CheckOut;
   ChecklistOut: ChecklistOut;
@@ -69,12 +68,12 @@ export interface ApiSchemas {
   ExamPoolOut: ExamPoolOut;
   ExamQuestionIn: ExamQuestionIn;
   ExamQuestionOut: ExamQuestionOut;
-  ExampleBlockOut: ExampleBlockOut;
+  ExampleBlock: ExampleBlock;
   ExploreOut: ExploreOut;
   ExploreTopicOut: ExploreTopicOut;
   FieldsIn: FieldsIn;
   FigureAssociationIn: FigureAssociationIn;
-  FigureBlockOut: FigureBlockOut;
+  FigureBlock: FigureBlock;
   FigureOut: FigureOut;
   FigureSourceOut: FigureSourceOut;
   FigureTextIn: FigureTextIn;
@@ -83,7 +82,7 @@ export interface ApiSchemas {
   GivenIn: GivenIn;
   GoalSuggestIn: GoalSuggestIn;
   HealthOut: HealthOut;
-  ImageBlockOut: ImageBlockOut;
+  ImageBlock: ImageBlock;
   ImageRecordIn: ImageRecordIn;
   ImageRecordOut: ImageRecordOut;
   IndexOut: IndexOut;
@@ -105,7 +104,7 @@ export interface ApiSchemas {
   LinkTargetOut: LinkTargetOut;
   LinksIn: LinksIn;
   MappedMistakeOut: MappedMistakeOut;
-  MathBlockOut: MathBlockOut;
+  MathBlock: MathBlock;
   MeOut: MeOut;
   MemberOut: MemberOut;
   Message: Message;
@@ -123,7 +122,7 @@ export interface ApiSchemas {
   PartScore: PartScore;
   PendingInviteOut: PendingInviteOut;
   PersonUsageOut: PersonUsageOut;
-  ProblemBlockOut: ProblemBlockOut;
+  ProblemBlock: ProblemBlock;
   ProblemIn: ProblemIn;
   ProblemKitOut: ProblemKitOut;
   ProblemOut: ProblemOut;
@@ -168,7 +167,7 @@ export interface ApiSchemas {
   SearchOut: SearchOut;
   SendBackIn: SendBackIn;
   SendSkeletonIn: SendSkeletonIn;
-  SequenceBlockOut: SequenceBlockOut;
+  SequenceBlock: SequenceBlock;
   SideCardOut: SideCardOut;
   SignInOut: SignInOut;
   SignInStateOut: SignInStateOut;
@@ -193,11 +192,11 @@ export interface ApiSchemas {
   StudioResourceOut: StudioResourceOut;
   SubmitIn: SubmitIn;
   TeamMemberOut: TeamMemberOut;
-  TextBlockOut: TextBlockOut;
+  TextBlock: TextBlock;
   TextContextOut: TextContextOut;
   TextDecisionIn: TextDecisionIn;
   TopicPoolOut: TopicPoolOut;
-  TryBlockOut: TryBlockOut;
+  TryBlock: TryBlock;
   TryQuestionIn: TryQuestionIn;
   UpdateBlockIn: UpdateBlockIn;
   UsageOut: UsageOut;
@@ -332,15 +331,15 @@ export interface MemberOut {
 }
 export interface DraftNodeOut {
   blocks: (
-    | TextBlockOut
-    | TryBlockOut
-    | CalloutBlockOut
-    | SequenceBlockOut
-    | MathBlockOut
-    | ExampleBlockOut
-    | ImageBlockOut
-    | FigureBlockOut
-    | ProblemBlockOut
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
   )[];
   claim: string;
   exam: StudioExamQuestionOut[];
@@ -360,18 +359,24 @@ export interface DraftNodeOut {
   resources: StudioResourceOut[];
   title: string;
 }
-export interface TextBlockOut {
+/**
+ * Markdown: everything between the directives.
+ */
+export interface TextBlock {
   kind: "text";
   markdown: string;
 }
 /**
- * Where a try question sits; the question itself is in `questions`.
+ * Where a try question sits; the question itself is in node.yaml.
  */
-export interface TryBlockOut {
+export interface TryBlock {
   kind: "try";
   question: string;
 }
-export interface CalloutBlockOut {
+/**
+ * A boxed note, written by its own kind: `:::{misconception} TPM is not a count`.
+ */
+export interface CalloutBlock {
   callout: CalloutKind;
   kind: "callout";
   markdown: string;
@@ -380,46 +385,45 @@ export interface CalloutBlockOut {
 /**
  * DNA, RNA or protein letters, drawn in groups of ten (M4.8c spec, M4Q.2).
  */
-export interface SequenceBlockOut {
+export interface SequenceBlock {
   kind: "sequence";
   letters: string;
 }
 /**
- * A display formula in TeX (M6.2 spec, M6MX.1).
+ * A display formula in TeX, drawn by KaTeX (M6.2 spec, M6MX.1).
  */
-export interface MathBlockOut {
+export interface MathBlock {
   kind: "math";
   tex: string;
 }
 /**
- * A worked example: its title and Markdown (M6MX.2).
+ * A worked example, read step by step, never run (M6MX.2).
  */
-export interface ExampleBlockOut {
+export interface ExampleBlock {
   kind: "example";
   markdown: string;
   title: string;
 }
 /**
- * An image from the node's images/ folder, and its caption (M6.3 spec, M6IM.1).
+ * An image from the node's images/ folder (M6.3 spec, M6IM.1).
  */
-export interface ImageBlockOut {
+export interface ImageBlock {
   caption: string;
   file: string;
   kind: "image";
 }
 /**
- * A figure from the node's figures/ folder, by its stem, and its caption (M6.4 spec, M6FG.1);
- * the page joins it to the node's figures by stem, as images are joined to their records.
+ * A figure from the node's figures/ folder, by its stem (M6.4 spec, M6FG.1).
  */
-export interface FigureBlockOut {
+export interface FigureBlock {
   caption: string;
   file: string;
   kind: "figure";
 }
 /**
- * Where the node's problem sits (M6PR.3); the problem itself is the node's `problem`.
+ * Where the node's problem sits (M6.7 spec, M6PR.3); the problem is problem.yaml.
  */
-export interface ProblemBlockOut {
+export interface ProblemBlock {
   kind: "problem";
 }
 /**
@@ -438,15 +442,15 @@ export interface StudioExamQuestionOut {
   rationale: string;
   state: "approved" | "draft";
   stem: (
-    | TextBlockOut
-    | TryBlockOut
-    | CalloutBlockOut
-    | SequenceBlockOut
-    | MathBlockOut
-    | ExampleBlockOut
-    | ImageBlockOut
-    | FigureBlockOut
-    | ProblemBlockOut
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
   )[];
   stem_text: string;
   steps: string[] | null;
@@ -725,22 +729,6 @@ export interface AssistantTurnIn {
 export interface BatchIn {
   entries: unknown[];
 }
-/**
- * A block as the node's JSON shows it: `text` (markdown), `try` (question), `callout`
- * (callout, title, markdown), `sequence` (letters), `math` (tex) or `example` (title,
- * markdown).
- */
-export interface BlockIn {
-  callout?: string;
-  caption?: string;
-  file?: string;
-  kind: "text" | "try" | "callout" | "sequence" | "math" | "example" | "image" | "figure";
-  letters?: string;
-  markdown?: string;
-  question?: string;
-  tex?: string;
-  title?: string;
-}
 export interface BuildOut {
   commit: string;
   created_at: string;
@@ -969,7 +957,17 @@ export interface ExamQuestionIn {
   level?: Level | null;
   options?: OptionIn[] | null;
   rationale: string;
-  stem: BlockIn[];
+  stem: (
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
+  )[];
   steps?: string[] | null;
   title: string;
   tolerance?: number | null;
@@ -1043,15 +1041,15 @@ export interface ExamQuestionOut {
   options: ExamOptionOut[] | null;
   rationale: string;
   stem: (
-    | TextBlockOut
-    | TryBlockOut
-    | CalloutBlockOut
-    | SequenceBlockOut
-    | MathBlockOut
-    | ExampleBlockOut
-    | ImageBlockOut
-    | FigureBlockOut
-    | ProblemBlockOut
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
   )[];
   steps: string[] | null;
   title: string;
@@ -1147,7 +1145,16 @@ export interface RegionChoiceOut {
 }
 export interface InsertBlockIn {
   at: number;
-  block: BlockIn;
+  block:
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock;
   question?: TryQuestionIn | null;
   revision: number;
 }
@@ -1287,15 +1294,15 @@ export interface NewNodeIn {
 }
 export interface NodeOut {
   blocks: (
-    | TextBlockOut
-    | TryBlockOut
-    | CalloutBlockOut
-    | SequenceBlockOut
-    | MathBlockOut
-    | ExampleBlockOut
-    | ImageBlockOut
-    | FigureBlockOut
-    | ProblemBlockOut
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
   )[];
   claim: string;
   figures?: FigureOut[];
@@ -1557,15 +1564,15 @@ export interface ResultOut {
 export interface ReviewContentOut {
   block:
     | (
-        | TextBlockOut
-        | TryBlockOut
-        | CalloutBlockOut
-        | SequenceBlockOut
-        | MathBlockOut
-        | ExampleBlockOut
-        | ImageBlockOut
-        | FigureBlockOut
-        | ProblemBlockOut
+        | TextBlock
+        | TryBlock
+        | CalloutBlock
+        | SequenceBlock
+        | MathBlock
+        | ExampleBlock
+        | ImageBlock
+        | FigureBlock
+        | ProblemBlock
       )
     | null;
   fields: ReviewFieldsOut | null;
@@ -1608,15 +1615,15 @@ export interface ReviewQuestionOut {
   right_selections?: string[][] | null;
   right_steps: string[] | null;
   stem: (
-    | TextBlockOut
-    | TryBlockOut
-    | CalloutBlockOut
-    | SequenceBlockOut
-    | MathBlockOut
-    | ExampleBlockOut
-    | ImageBlockOut
-    | FigureBlockOut
-    | ProblemBlockOut
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
   )[];
   steps: string[] | null;
   tolerance: number | null;
@@ -1632,15 +1639,15 @@ export interface ReviewItemOut {
   before: ReviewContentOut | null;
   block:
     | (
-        | TextBlockOut
-        | TryBlockOut
-        | CalloutBlockOut
-        | SequenceBlockOut
-        | MathBlockOut
-        | ExampleBlockOut
-        | ImageBlockOut
-        | FigureBlockOut
-        | ProblemBlockOut
+        | TextBlock
+        | TryBlock
+        | CalloutBlock
+        | SequenceBlock
+        | MathBlock
+        | ExampleBlock
+        | ImageBlock
+        | FigureBlock
+        | ProblemBlock
       )
     | null;
   change: string;
@@ -2097,7 +2104,16 @@ export interface TopicPoolOut {
   questions: ExamQuestionOut[];
 }
 export interface UpdateBlockIn {
-  block: BlockIn;
+  block:
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock;
   question?: TryQuestionIn | null;
   revision: number;
 }

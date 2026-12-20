@@ -5,7 +5,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { forgetSeed, SEED_KEY } from "../api/problem";
-import type { CalloutBlockOut, LearnerProblemOut } from "../api/schema";
+import type { CalloutBlock, LearnerProblemOut } from "../api/schema";
 import { answering, holding } from "../test-kit";
 import { Body } from "./Body";
 
@@ -23,7 +23,7 @@ const PROBLEM: LearnerProblemOut = {
   size: 2482,
   version: "0123456789ab",
 };
-const CALLOUT: CalloutBlockOut = {
+const CALLOUT: CalloutBlock = {
   kind: "callout",
   callout: "misconception",
   title: "Every edge appears once",

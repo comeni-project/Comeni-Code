@@ -4,17 +4,14 @@ import pytest
 
 from code_schema.blocks import (
     Block,
-    Callout,
-    Example,
-    Math,
+    CalloutBlock,
+    ExampleBlock,
+    MathBlock,
     SequenceBlock,
-    Text,
-    Try,
-    block_from_json,
-    block_json,
-    parse_blocks,
-    write_blocks,
+    TextBlock,
+    TryBlock,
 )
+from code_schema.body import parse_blocks, write_blocks
 from code_schema.problems import Problem
 
 BODY = (
@@ -35,13 +32,13 @@ def test_a_body_reads_as_text_try_and_callout_blocks() -> None:
     blocks, lines, problems = parse(BODY)
     assert problems == []
     assert blocks == (
-        Text("DNA is two strands.\n\n"),
-        Try("base-pairing"),
-        Text("\nA gene is a region of DNA.\n\n"),
-        Callout(
-            "misconception",
+        TextBlock("DNA is two strands.\n\n"),
+        TryBlock("base-pairing"),
+        TextBlock("\nA gene is a region of DNA.\n\n"),
+        CalloutBlock(
             "A gene is not a chromosome",
             "A chromosome holds thousands of genes.\n",
+            "misconception",
         ),
     )
     assert lines == (1, 3, 5, 8)
@@ -56,24 +53,24 @@ def test_windows_line_endings_round_trip() -> None:
     body = BODY.replace("\n", "\r\n")
     blocks, _, problems = parse(body)
     assert problems == []
-    assert [type(block).__name__ for block in blocks] == ["Text", "Try", "Text", "Callout"]
+    assert [block.kind for block in blocks] == ["text", "try", "text", "callout"]
     assert write_blocks(blocks) == body
 
 
 def test_a_callout_may_have_no_title() -> None:
     blocks, _, problems = parse(":::{caveat}\nMind the units.\n:::\n")
-    assert (blocks, problems) == ((Callout("caveat", "", "Mind the units.\n"),), [])
+    assert (blocks, problems) == ((CalloutBlock("", "Mind the units.\n", "caveat"),), [])
 
 
 def test_a_directive_inside_a_code_fence_is_text() -> None:
     body = "```markdown\n:::{try} x\n:::\n```\n"
     blocks, _, problems = parse(body)
-    assert (blocks, problems) == ((Text(body),), [])
+    assert (blocks, problems) == ((TextBlock(body),), [])
 
 
 def test_a_body_that_starts_and_ends_with_a_directive_has_no_empty_text() -> None:
     blocks, _, _ = parse(":::{try} a\n:::\n")
-    assert blocks == (Try("a"),)
+    assert blocks == (TryBlock("a"),)
 
 
 @pytest.mark.parametrize(
@@ -113,13 +110,13 @@ def test_the_old_marker_points_at_the_new_one() -> None:
 def test_a_fenced_close_inside_a_callout_does_not_close_it() -> None:
     body = ":::{caveat} T\n```\n:::\n```\n:::\n"
     blocks, _, problems = parse(body)
-    assert (blocks, problems) == ((Callout("caveat", "T", "```\n:::\n```\n"),), [])
+    assert (blocks, problems) == ((CalloutBlock("T", "```\n:::\n```\n", "caveat"),), [])
 
 
 def test_a_fenced_directive_inside_a_callout_is_not_nested() -> None:
     body = ":::{caveat} T\n```\n:::{try} x\n```\n:::\n"
     blocks, _, problems = parse(body)
-    assert (blocks, problems) == ((Callout("caveat", "T", "```\n:::{try} x\n```\n"),), [])
+    assert (blocks, problems) == ((CalloutBlock("T", "```\n:::{try} x\n```\n", "caveat"),), [])
 
 
 def test_an_unclosed_fence_inside_a_callout_leaves_it_unclosed() -> None:
@@ -137,12 +134,12 @@ def test_an_unclosed_fence_inside_a_callout_leaves_it_unclosed() -> None:
 )
 def test_a_directive_stays_text_until_its_fence_really_closes(body: str) -> None:
     blocks, _, problems = parse(body)
-    assert (blocks, problems) == ((Text(body),), [])
+    assert (blocks, problems) == ((TextBlock(body),), [])
 
 
 def test_a_line_indented_four_spaces_opens_no_fence() -> None:
     blocks, _, problems = parse("    ```\n:::{try} y\n:::\n")
-    assert (blocks, problems) == ((Text("    ```\n"), Try("y")), [])
+    assert (blocks, problems) == ((TextBlock("    ```\n"), TryBlock("y")), [])
 
 
 # Checkpoint review of M4.1.2: a body is accepted only if its blocks write it back unchanged.
@@ -179,14 +176,18 @@ def test_every_accepted_body_writes_back_unchanged() -> None:
 
 @pytest.mark.parametrize(
     "block",
-    [Text("Prose.\n"), Try("kmer-count"), Callout("caveat", "A title", "Careful.\n")],
+    [
+        TextBlock("Prose.\n"),
+        TryBlock("kmer-count"),
+        CalloutBlock("A title", "Careful.\n", "caveat"),
+    ],
 )
 def test_a_block_survives_its_json(block: Block) -> None:
-    assert block_from_json(block_json(block)) == block
+    assert Block.of(block.json) == block
 
 
 def test_a_callout_is_stored_with_its_kind_as_callout() -> None:
-    assert block_json(Callout("caveat", "", "Careful.\n")) == {
+    assert CalloutBlock("", "Careful.\n", "caveat").json == {
         "kind": "callout",
         "callout": "caveat",
         "title": "",
@@ -196,12 +197,12 @@ def test_a_callout_is_stored_with_its_kind_as_callout() -> None:
 
 def test_a_stored_kind_the_format_does_not_read_is_an_error() -> None:
     with pytest.raises(ValueError, match="claim"):
-        block_from_json({"kind": "claim", "markdown": "x"})
+        Block.of({"kind": "claim", "markdown": "x"})
 
 
 def test_a_stored_callout_of_a_kind_the_format_does_not_read_is_an_error() -> None:
     with pytest.raises(ValueError, match="note"):
-        block_from_json({"kind": "callout", "callout": "note", "title": "", "markdown": "x"})
+        Block.of({"kind": "callout", "callout": "note", "title": "", "markdown": "x"})
 
 
 SEQ = "A read:\n\n:::{sequence}\nACGTTGCA GGT\n:::\n"
@@ -212,7 +213,7 @@ def test_a_sequence_block_is_read_and_written_back() -> None:
     assert problems == []
     assert blocks[1] == SequenceBlock("ACGTTGCA GGT\n")
     assert write_blocks(blocks) == SEQ
-    assert block_from_json(block_json(blocks[1])) == blocks[1]
+    assert Block.of(blocks[1].json) == blocks[1]
 
 
 def test_a_sequence_block_holds_letters_only() -> None:
@@ -243,7 +244,7 @@ EXAMPLE = (
 def test_a_math_block_round_trips() -> None:
     body = ":::{math}\nG_k(R) = (V, E)\n:::\n"
     blocks, starts, problems = parse(body)
-    assert (blocks, starts, problems) == ((Math("G_k(R) = (V, E)\n"),), (1,), [])
+    assert (blocks, starts, problems) == ((MathBlock("G_k(R) = (V, E)\n"),), (1,), [])
     assert write_blocks(blocks) == body
 
 
@@ -251,7 +252,7 @@ def test_an_example_round_trips() -> None:
     blocks, _, problems = parse(EXAMPLE)
     assert problems == []
     assert blocks == (
-        Example(
+        ExampleBlock(
             "Three reads into one sequence",
             "Cut each read into 3-mers:\n\n```\nreads  ACGTT  CGTTA\n```\n",
         ),
@@ -279,7 +280,11 @@ def test_math_and_example_are_read_now() -> None:
 
 
 def test_block_json_round_trips_math_and_example() -> None:
-    for block in (Math("x^2\n"), Example("A title", "Steps.\n")):
-        assert block_from_json(block_json(block)) == block
-    assert block_json(Math("x\n")) == {"kind": "math", "tex": "x\n"}
-    assert block_json(Example("T", "m\n")) == {"kind": "example", "title": "T", "markdown": "m\n"}
+    for block in (MathBlock("x^2\n"), ExampleBlock("A title", "Steps.\n")):
+        assert Block.of(block.json) == block
+    assert MathBlock("x\n").json == {"kind": "math", "tex": "x\n"}
+    assert ExampleBlock("T", "m\n").json == {
+        "kind": "example",
+        "title": "T",
+        "markdown": "m\n",
+    }

@@ -13,7 +13,8 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from code_schema.blocks import Block, Callout, Example, Figure, Try, parse_blocks
+from code_schema.blocks import Block, CalloutBlock, FigureBlock
+from code_schema.body import parse_blocks
 from code_schema.fields import one_line, one_of, shown
 from code_schema.levels import Level
 from code_schema.problems import Problem
@@ -119,11 +120,11 @@ def _read_stem(entry: Entry, name: str, *, file: str) -> str | None:
         entry.sound = False
         return None
     for block, start in zip(blocks, starts, strict=True):
-        if isinstance(block, Try | Callout | Example):  # an Image is a stem's, as on a page
-            said = {Try: "a try question", Callout: "a callout", Example: "an example"}[type(block)]
+        if not block.in_stem:
             entry.problem(
                 "CS0817",
-                f"the stem of {name} holds {said} — a stem holds text, sequences, math and images",
+                f"the stem of {name} holds {block.said} "
+                "— a stem holds text, sequences, math and images",
                 line=start + at,
             )
             return None
@@ -172,7 +173,7 @@ def parse_exam(
         else {
             block.title
             for block in node.blocks
-            if isinstance(block, Callout) and block.kind == "misconception"
+            if isinstance(block, CalloutBlock) and block.callout == "misconception"
         }
     )
     try_ids = None if node is None else {question.id for question in node.questions}
@@ -253,7 +254,9 @@ def parse_exam(
 
 def _stem_figure(entry: Entry, name: str, stem: str, *, file: str) -> FigureAnswer | None:
     """An exam question answered by its figure is answered by the one figure its stem places."""
-    placed = [block.file for block in parse_blocks(stem, file=file)[0] if isinstance(block, Figure)]
+    placed = [
+        block.file for block in parse_blocks(stem, file=file)[0] if isinstance(block, FigureBlock)
+    ]
     if len(placed) != 1:
         entry.problem(
             "CS0824",

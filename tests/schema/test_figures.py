@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from code_schema.blocks import Figure, block_from_json, block_json, parse_blocks, write_blocks
+from code_schema import Block
+from code_schema.blocks import FigureBlock
+from code_schema.body import parse_blocks, write_blocks
 from code_schema.figures import FigureFile, FigureSource
 from code_schema.node import read_node
 from code_schema.writer import write_node_yaml
@@ -72,14 +74,14 @@ def codes(tmp_path: Path, **kwargs: str | bytes) -> list[str]:
 def test_a_figure_block_round_trips() -> None:
     blocks, _, problems = parse_blocks(BODY, file="body.md")
     assert problems == []
-    assert blocks[1] == Figure("kmer-counts", "Distinct k-mers for one genome.\n")
+    assert blocks[1] == FigureBlock("kmer-counts", "Distinct k-mers for one genome.\n")
     assert write_blocks(blocks) == BODY
-    assert block_json(blocks[1]) == {
+    assert blocks[1].json == {
         "kind": "figure",
         "file": "kmer-counts",
         "caption": "Distinct k-mers for one genome.\n",
     }
-    assert block_from_json(block_json(blocks[1])) == blocks[1]
+    assert Block.of(blocks[1].json) == blocks[1]
 
 
 @pytest.mark.parametrize(

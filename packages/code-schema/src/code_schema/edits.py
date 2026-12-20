@@ -16,16 +16,14 @@ from dataclasses import replace
 from code_figures import COMPONENTS
 from code_schema.blocks import (
     Block,
-    Callout,
-    Figure,
-    Image,
+    CalloutBlock,
+    FigureBlock,
+    ImageBlock,
     ProblemBlock,
-    Text,
-    Try,
-    block_text,
-    parse_blocks,
-    write_blocks,
+    TextBlock,
+    TryBlock,
 )
+from code_schema.body import parse_blocks, write_blocks
 from code_schema.exam import ExamQuestion
 from code_schema.figure_answers import placements
 from code_schema.figures import FIGURE_FOLDER, file_name, read_figure, starter_text
@@ -122,7 +120,7 @@ def remove_image(node: Node, file: str) -> Node:
     exam stem (M6IM.3, #356)."""
 
     def kept(blocks: Sequence[Block]) -> list[Block]:
-        return [b for b in blocks if not (isinstance(b, Image) and b.file == file)]
+        return [b for b in blocks if not (isinstance(b, ImageBlock) and b.file == file)]
 
     exam = _stems_without(node, kept, f"the image {file}")
     images = tuple(each for each in node.images if each.file != file)
@@ -178,7 +176,7 @@ def add_figure(
     figure, problems = read_figure(stem, text, file=_figure_file(stem))
     if figure is None:
         raise FigureRefused("the new figure would not validate", problems)
-    block = Figure(stem, caption if caption.endswith("\n") else f"{caption}\n")
+    block = FigureBlock(stem, caption if caption.endswith("\n") else f"{caption}\n")
     # In file-name order, as figures/ is read, so the edit reads back as itself.
     figures = tuple(sorted((*node.figures, figure), key=lambda each: each.name))
     if question is not None:
@@ -208,14 +206,14 @@ def _answered_by(node: Node, question_id: str, stem: str, caption: str) -> Node:
             # question's stem places one figure (CS0824): they remove it, rather than lose it
             # without a word (#414).
             tasked = {f.stem for f in node.figures if f.interact is not None and f.stem != stem}
-            if any(isinstance(b, Figure) and b.file not in tasked for b in asked.blocks):
+            if any(isinstance(b, FigureBlock) and b.file not in tasked for b in asked.blocks):
                 raise EditError(
                     f"the stem of {question_id} already places a figure: remove it first, "
                     "a figure question is answered by its stem's one figure"
                 )
-            kept = [b for b in asked.blocks if not isinstance(b, Figure)]
+            kept = [b for b in asked.blocks if not isinstance(b, FigureBlock)]
             said = (caption or ASKED_CAPTION).rstrip("\n") + "\n"
-            stem_text = write_faithfully([*kept, Figure(stem, said)], file="exam.yaml")
+            stem_text = write_faithfully([*kept, FigureBlock(stem, said)], file="exam.yaml")
             changed_exam = replace(asked, stem=stem_text, answer=answer)
             return replace(node, exam=tuple(changed_exam if q is asked else q for q in node.exam))
     raise EditError(f"this node has no question {question_id}")
@@ -239,7 +237,7 @@ def remove_figure(node: Node, stem: str) -> Node:
     stem, and every try question's `figure` naming it (M6FG.5; #356's lesson)."""
 
     def kept(blocks: Sequence[Block]) -> list[Block]:
-        return [b for b in blocks if not (isinstance(b, Figure) and b.file == stem)]
+        return [b for b in blocks if not (isinstance(b, FigureBlock) and b.file == stem)]
 
     exam = _stems_without(node, kept, f"the figure {stem}")
     questions = [replace(q, figure=None) if q.figure == stem else q for q in node.questions]
@@ -274,7 +272,9 @@ class ProblemRefused(EditError):
 def set_problem(node: Node, text: str) -> Node:
     """The node's problem replaced by `text`, kept as written; its block added at the body's end
     when it has none. Refused unless the file validates against this node's callouts."""
-    titles = {b.title for b in node.blocks if isinstance(b, Callout) and b.kind == "misconception"}
+    titles = {
+        b.title for b in node.blocks if isinstance(b, CalloutBlock) and b.callout == "misconception"
+    }
     problem, problems = read_problem(text, file=PROBLEM_FILE, misconceptions=titles)
     if problem is None:
         raise ProblemRefused("the problem would not validate", problems)
@@ -298,8 +298,8 @@ def _merged(blocks: Sequence[Block]) -> list[Block]:
     out: list[Block] = []
     for block in blocks:
         last = out[-1] if out else None
-        if isinstance(block, Text) and isinstance(last, Text):
-            out[-1] = Text(markdown=last.markdown + _gap(last.markdown) + block.markdown)
+        if isinstance(block, TextBlock) and isinstance(last, TextBlock):
+            out[-1] = TextBlock(markdown=last.markdown + _gap(last.markdown) + block.markdown)
         else:
             out.append(block)
     return out
@@ -321,10 +321,10 @@ def _check_position(node: Node, at: int, *, inserting: bool = False) -> None:
 def _check_lines(node: Node, block: Block) -> None:
     """A text, callout or sequence block ends its last line, in the body's line endings (#173):
     otherwise its prose runs into the next block, or the body would not read back as its blocks."""
-    if isinstance(block, Try | ProblemBlock):
+    if isinstance(block, TryBlock | ProblemBlock):
         return
     crlf = "\r\n" in node.body
-    text = block_text(block)
+    text = block.text
     if not text.endswith("\n"):
         raise EditError("a block's text ends with a newline")
     if ("\r\n" in text) != crlf or (crlf and "\n" in text.replace("\r\n", "")):
@@ -334,7 +334,7 @@ def _check_lines(node: Node, block: Block) -> None:
 
 def _asked_before(blocks: Sequence[Block], at: int) -> int:
     """How many questions are asked before position `at`: where a new one goes in the list."""
-    return sum(isinstance(block, Try) for block in blocks[:at])
+    return sum(isinstance(block, TryBlock) for block in blocks[:at])
 
 
 def write_faithfully(blocks: Sequence[Block], *, file: str = "body.md") -> str:
@@ -363,7 +363,7 @@ def _question_for(
 ) -> None:
     """A `try` block must bring its question, under the id it names, and the id must be new; any
     other block brings none (#174)."""
-    if not isinstance(block, Try):
+    if not isinstance(block, TryBlock):
         if question is not None:
             raise EditError(
                 f"a question goes with a try block, not a {type(block).__name__.lower()}"
@@ -392,7 +392,7 @@ def insert_block(node: Node, at: int, block: Block, question: TryQuestion | None
     blocks = list(node.blocks)
     questions = list(node.questions)
     _question_for(block, question, questions)
-    if isinstance(block, Try):
+    if isinstance(block, TryBlock):
         assert question is not None
         questions.insert(min(_asked_before(blocks, at), len(questions)), question)
     blocks.insert(at, block)
@@ -409,7 +409,7 @@ def delete_block(node: Node, at: int) -> Node:
     blocks = list(node.blocks)
     removed = blocks.pop(at)
     questions = list(node.questions)
-    if isinstance(removed, Try):
+    if isinstance(removed, TryBlock):
         questions.pop(_place_of(questions, removed.question))
     return _with_blocks(node, blocks, questions)
 
@@ -426,11 +426,11 @@ def update_block(node: Node, at: int, block: Block, question: TryQuestion | None
     blocks[at] = block
     questions = list(node.questions)
     place = min(_asked_before(node.blocks, at), len(questions))
-    if isinstance(old, Try):
+    if isinstance(old, TryBlock):
         place = _place_of(questions, old.question)
         questions.pop(place)
     _question_for(block, question, questions)
-    if isinstance(block, Try):
+    if isinstance(block, TryBlock):
         assert question is not None
         questions.insert(place, question)
     return _with_blocks(node, blocks, questions)

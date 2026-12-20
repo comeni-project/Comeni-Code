@@ -11,13 +11,13 @@ from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent
-from code_schema import Callout, Level, Text
+from code_schema import CalloutBlock, Level, TextBlock
 from code_schema.edits import insert_block, update_block, update_exam_question
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
 Ready = Callable[[User], Draft]
-CAVEAT = Callout(kind="caveat", title="Mind the length", markdown="Short ones vary more.\n")
+CAVEAT = CalloutBlock(callout="caveat", title="Mind the length", markdown="Short ones vary more.\n")
 
 
 def items(draft: Draft, by: User) -> dict[str, dict[str, Any]]:
@@ -33,7 +33,9 @@ def test_against_the_live_node(ada: User, grace: User, ready: Ready) -> None:
     drafts.save(
         draft,
         based_on=2,
-        edit=lambda n: insert_block(update_block(n, 0, Text(markdown="Shorter.\n")), 1, CAVEAT),
+        edit=lambda n: insert_block(
+            update_block(n, 0, TextBlock(markdown="Shorter.\n")), 1, CAVEAT
+        ),
         by=ada,
         change="e",
     )

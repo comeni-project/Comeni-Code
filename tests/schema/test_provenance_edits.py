@@ -3,7 +3,7 @@
 from dataclasses import replace
 from typing import Any
 
-from code_schema import Callout, Level, Node, Text, write_blocks
+from code_schema import CalloutBlock, Level, Node, TextBlock, write_blocks
 from code_schema.edits import delete_block, insert_block, move_block, update_block
 from code_schema.provenance import fingerprints, read_provenance, write_provenance
 
@@ -12,7 +12,11 @@ R = "12345678-1234-4234-8234-123456789abc"
 
 def tracked() -> Node:
     body = write_blocks(
-        [Text("Same.\n"), Callout("caveat", "between", "Between.\n"), Text("Same.\n")]
+        [
+            TextBlock("Same.\n"),
+            CalloutBlock("between", "Between.\n", "caveat"),
+            TextBlock("Same.\n"),
+        ]
     )
     node = Node("test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, body)
     public: dict[str, Any] = {
@@ -45,8 +49,8 @@ def test_deleting_between_text_preserves_the_combined_origin() -> None:
 
 
 def test_a_human_update_and_insert_keep_the_original_receipt() -> None:
-    node = update_block(tracked(), 2, Text("Corrected.\n"))
-    node = insert_block(node, 0, Callout("caveat", "before", "Before.\n"))
+    node = update_block(tracked(), 2, TextBlock("Corrected.\n"))
+    node = insert_block(node, 0, CalloutBlock("before", "Before.\n", "caveat"))
     assert node.provenance is not None
     assert list(node.provenance["items"]) == ["block/3"]
     assert node.provenance["items"]["block/3"]["receipts"] == [R]

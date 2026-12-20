@@ -32,7 +32,6 @@ from code_schema import (
     NumberAnswer,
     OrderAnswer,
     SequenceAnswer,
-    block_json,
     read_content,
     read_node,
     write_node_folder,
@@ -97,7 +96,7 @@ def test_the_fixtures_rebuild_into_the_index() -> None:
         "intermediate",
         "transcriptomics/salmon",
     )
-    assert salmon.blocks == [block_json(block) for block in content.nodes["salmon"].blocks]
+    assert salmon.blocks == [block.json for block in content.nodes["salmon"].blocks]
     assert list(Region.objects.order_by("position").values_list("id", flat=True)) == list(
         content.regions
     )
@@ -398,7 +397,7 @@ def test_the_tpm_exam_pool_is_indexed_as_parsed() -> None:
             question.claim,
             question.rationale,
         )
-        assert row.stem == [block_json(block) for block in question.blocks]
+        assert row.stem == [block.json for block in question.blocks]
         assert row.level == (question.level.value if question.level else None)
         match question.answer:
             case ChoiceAnswer(options=options):

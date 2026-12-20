@@ -619,70 +619,6 @@
         "title": "BatchIn",
         "type": "object"
       },
-      "BlockIn": {
-        "description": "A block as the node's JSON shows it: `text` (markdown), `try` (question), `callout`\n(callout, title, markdown), `sequence` (letters), `math` (tex) or `example` (title,\nmarkdown).",
-        "properties": {
-          "callout": {
-            "default": "",
-            "title": "Callout",
-            "type": "string"
-          },
-          "caption": {
-            "default": "",
-            "title": "Caption",
-            "type": "string"
-          },
-          "file": {
-            "default": "",
-            "title": "File",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "text",
-              "try",
-              "callout",
-              "sequence",
-              "math",
-              "example",
-              "image",
-              "figure"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "letters": {
-            "default": "",
-            "title": "Letters",
-            "type": "string"
-          },
-          "markdown": {
-            "default": "",
-            "title": "Markdown",
-            "type": "string"
-          },
-          "question": {
-            "default": "",
-            "title": "Question",
-            "type": "string"
-          },
-          "tex": {
-            "default": "",
-            "title": "Tex",
-            "type": "string"
-          },
-          "title": {
-            "default": "",
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "BlockIn",
-        "type": "object"
-      },
       "BuildOut": {
         "properties": {
           "commit": {
@@ -792,13 +728,15 @@
         "title": "CallOut",
         "type": "object"
       },
-      "CalloutBlockOut": {
+      "CalloutBlock": {
+        "description": "A boxed note, written by its own kind: `:::{misconception} TPM is not a count`.",
         "properties": {
           "callout": {
             "$ref": "#/components/schemas/CalloutKind"
           },
           "kind": {
             "const": "callout",
+            "default": "callout",
             "title": "Kind",
             "type": "string"
           },
@@ -812,12 +750,11 @@
           }
         },
         "required": [
-          "kind",
-          "callout",
           "title",
-          "markdown"
+          "markdown",
+          "callout"
         ],
-        "title": "CalloutBlockOut",
+        "title": "CalloutBlock",
         "type": "object"
       },
       "CalloutKind": {
@@ -1501,45 +1438,45 @@
             "items": {
               "discriminator": {
                 "mapping": {
-                  "callout": "#/components/schemas/CalloutBlockOut",
-                  "example": "#/components/schemas/ExampleBlockOut",
-                  "figure": "#/components/schemas/FigureBlockOut",
-                  "image": "#/components/schemas/ImageBlockOut",
-                  "math": "#/components/schemas/MathBlockOut",
-                  "problem": "#/components/schemas/ProblemBlockOut",
-                  "sequence": "#/components/schemas/SequenceBlockOut",
-                  "text": "#/components/schemas/TextBlockOut",
-                  "try": "#/components/schemas/TryBlockOut"
+                  "callout": "#/components/schemas/CalloutBlock",
+                  "example": "#/components/schemas/ExampleBlock",
+                  "figure": "#/components/schemas/FigureBlock",
+                  "image": "#/components/schemas/ImageBlock",
+                  "math": "#/components/schemas/MathBlock",
+                  "problem": "#/components/schemas/ProblemBlock",
+                  "sequence": "#/components/schemas/SequenceBlock",
+                  "text": "#/components/schemas/TextBlock",
+                  "try": "#/components/schemas/TryBlock"
                 },
                 "propertyName": "kind"
               },
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/TextBlockOut"
+                  "$ref": "#/components/schemas/TextBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/TryBlockOut"
+                  "$ref": "#/components/schemas/TryBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/CalloutBlockOut"
+                  "$ref": "#/components/schemas/CalloutBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/SequenceBlockOut"
+                  "$ref": "#/components/schemas/SequenceBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/MathBlockOut"
+                  "$ref": "#/components/schemas/MathBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ExampleBlockOut"
+                  "$ref": "#/components/schemas/ExampleBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ImageBlockOut"
+                  "$ref": "#/components/schemas/ImageBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/FigureBlockOut"
+                  "$ref": "#/components/schemas/FigureBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ProblemBlockOut"
+                  "$ref": "#/components/schemas/ProblemBlock"
                 }
               ]
             },
@@ -2304,7 +2241,49 @@
           },
           "stem": {
             "items": {
-              "$ref": "#/components/schemas/BlockIn"
+              "discriminator": {
+                "mapping": {
+                  "callout": "#/components/schemas/CalloutBlock",
+                  "example": "#/components/schemas/ExampleBlock",
+                  "figure": "#/components/schemas/FigureBlock",
+                  "image": "#/components/schemas/ImageBlock",
+                  "math": "#/components/schemas/MathBlock",
+                  "problem": "#/components/schemas/ProblemBlock",
+                  "sequence": "#/components/schemas/SequenceBlock",
+                  "text": "#/components/schemas/TextBlock",
+                  "try": "#/components/schemas/TryBlock"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/TryBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/CalloutBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/SequenceBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/MathBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/ExampleBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/ImageBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/FigureBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/ProblemBlock"
+                }
+              ]
             },
             "title": "Stem",
             "type": "array"
@@ -2431,45 +2410,45 @@
             "items": {
               "discriminator": {
                 "mapping": {
-                  "callout": "#/components/schemas/CalloutBlockOut",
-                  "example": "#/components/schemas/ExampleBlockOut",
-                  "figure": "#/components/schemas/FigureBlockOut",
-                  "image": "#/components/schemas/ImageBlockOut",
-                  "math": "#/components/schemas/MathBlockOut",
-                  "problem": "#/components/schemas/ProblemBlockOut",
-                  "sequence": "#/components/schemas/SequenceBlockOut",
-                  "text": "#/components/schemas/TextBlockOut",
-                  "try": "#/components/schemas/TryBlockOut"
+                  "callout": "#/components/schemas/CalloutBlock",
+                  "example": "#/components/schemas/ExampleBlock",
+                  "figure": "#/components/schemas/FigureBlock",
+                  "image": "#/components/schemas/ImageBlock",
+                  "math": "#/components/schemas/MathBlock",
+                  "problem": "#/components/schemas/ProblemBlock",
+                  "sequence": "#/components/schemas/SequenceBlock",
+                  "text": "#/components/schemas/TextBlock",
+                  "try": "#/components/schemas/TryBlock"
                 },
                 "propertyName": "kind"
               },
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/TextBlockOut"
+                  "$ref": "#/components/schemas/TextBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/TryBlockOut"
+                  "$ref": "#/components/schemas/TryBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/CalloutBlockOut"
+                  "$ref": "#/components/schemas/CalloutBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/SequenceBlockOut"
+                  "$ref": "#/components/schemas/SequenceBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/MathBlockOut"
+                  "$ref": "#/components/schemas/MathBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ExampleBlockOut"
+                  "$ref": "#/components/schemas/ExampleBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ImageBlockOut"
+                  "$ref": "#/components/schemas/ImageBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/FigureBlockOut"
+                  "$ref": "#/components/schemas/FigureBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ProblemBlockOut"
+                  "$ref": "#/components/schemas/ProblemBlock"
                 }
               ]
             },
@@ -2536,11 +2515,12 @@
         "title": "ExamQuestionOut",
         "type": "object"
       },
-      "ExampleBlockOut": {
-        "description": "A worked example: its title and Markdown (M6MX.2).",
+      "ExampleBlock": {
+        "description": "A worked example, read step by step, never run (M6MX.2).",
         "properties": {
           "kind": {
             "const": "example",
+            "default": "example",
             "title": "Kind",
             "type": "string"
           },
@@ -2554,11 +2534,10 @@
           }
         },
         "required": [
-          "kind",
           "title",
           "markdown"
         ],
-        "title": "ExampleBlockOut",
+        "title": "ExampleBlock",
         "type": "object"
       },
       "ExploreOut": {
@@ -2723,8 +2702,8 @@
         "title": "FigureAssociationIn",
         "type": "object"
       },
-      "FigureBlockOut": {
-        "description": "A figure from the node's figures/ folder, by its stem, and its caption (M6.4 spec, M6FG.1);\nthe page joins it to the node's figures by stem, as images are joined to their records.",
+      "FigureBlock": {
+        "description": "A figure from the node's figures/ folder, by its stem (M6.4 spec, M6FG.1).",
         "properties": {
           "caption": {
             "title": "Caption",
@@ -2736,16 +2715,16 @@
           },
           "kind": {
             "const": "figure",
+            "default": "figure",
             "title": "Kind",
             "type": "string"
           }
         },
         "required": [
-          "kind",
           "file",
           "caption"
         ],
-        "title": "FigureBlockOut",
+        "title": "FigureBlock",
         "type": "object"
       },
       "FigureOut": {
@@ -2968,8 +2947,8 @@
         "title": "HealthOut",
         "type": "object"
       },
-      "ImageBlockOut": {
-        "description": "An image from the node's images/ folder, and its caption (M6.3 spec, M6IM.1).",
+      "ImageBlock": {
+        "description": "An image from the node's images/ folder (M6.3 spec, M6IM.1).",
         "properties": {
           "caption": {
             "title": "Caption",
@@ -2981,16 +2960,16 @@
           },
           "kind": {
             "const": "image",
+            "default": "image",
             "title": "Kind",
             "type": "string"
           }
         },
         "required": [
-          "kind",
           "file",
           "caption"
         ],
-        "title": "ImageBlockOut",
+        "title": "ImageBlock",
         "type": "object"
       },
       "ImageRecordIn": {
@@ -3153,7 +3132,50 @@
             "type": "integer"
           },
           "block": {
-            "$ref": "#/components/schemas/BlockIn"
+            "discriminator": {
+              "mapping": {
+                "callout": "#/components/schemas/CalloutBlock",
+                "example": "#/components/schemas/ExampleBlock",
+                "figure": "#/components/schemas/FigureBlock",
+                "image": "#/components/schemas/ImageBlock",
+                "math": "#/components/schemas/MathBlock",
+                "problem": "#/components/schemas/ProblemBlock",
+                "sequence": "#/components/schemas/SequenceBlock",
+                "text": "#/components/schemas/TextBlock",
+                "try": "#/components/schemas/TryBlock"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TextBlock"
+              },
+              {
+                "$ref": "#/components/schemas/TryBlock"
+              },
+              {
+                "$ref": "#/components/schemas/CalloutBlock"
+              },
+              {
+                "$ref": "#/components/schemas/SequenceBlock"
+              },
+              {
+                "$ref": "#/components/schemas/MathBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ExampleBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ImageBlock"
+              },
+              {
+                "$ref": "#/components/schemas/FigureBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemBlock"
+              }
+            ],
+            "title": "Block"
           },
           "question": {
             "anyOf": [
@@ -3638,11 +3660,12 @@
         "title": "MappedMistakeOut",
         "type": "object"
       },
-      "MathBlockOut": {
-        "description": "A display formula in TeX (M6.2 spec, M6MX.1).",
+      "MathBlock": {
+        "description": "A display formula in TeX, drawn by KaTeX (M6.2 spec, M6MX.1).",
         "properties": {
           "kind": {
             "const": "math",
+            "default": "math",
             "title": "Kind",
             "type": "string"
           },
@@ -3652,10 +3675,9 @@
           }
         },
         "required": [
-          "kind",
           "tex"
         ],
-        "title": "MathBlockOut",
+        "title": "MathBlock",
         "type": "object"
       },
       "MeOut": {
@@ -3877,45 +3899,45 @@
             "items": {
               "discriminator": {
                 "mapping": {
-                  "callout": "#/components/schemas/CalloutBlockOut",
-                  "example": "#/components/schemas/ExampleBlockOut",
-                  "figure": "#/components/schemas/FigureBlockOut",
-                  "image": "#/components/schemas/ImageBlockOut",
-                  "math": "#/components/schemas/MathBlockOut",
-                  "problem": "#/components/schemas/ProblemBlockOut",
-                  "sequence": "#/components/schemas/SequenceBlockOut",
-                  "text": "#/components/schemas/TextBlockOut",
-                  "try": "#/components/schemas/TryBlockOut"
+                  "callout": "#/components/schemas/CalloutBlock",
+                  "example": "#/components/schemas/ExampleBlock",
+                  "figure": "#/components/schemas/FigureBlock",
+                  "image": "#/components/schemas/ImageBlock",
+                  "math": "#/components/schemas/MathBlock",
+                  "problem": "#/components/schemas/ProblemBlock",
+                  "sequence": "#/components/schemas/SequenceBlock",
+                  "text": "#/components/schemas/TextBlock",
+                  "try": "#/components/schemas/TryBlock"
                 },
                 "propertyName": "kind"
               },
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/TextBlockOut"
+                  "$ref": "#/components/schemas/TextBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/TryBlockOut"
+                  "$ref": "#/components/schemas/TryBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/CalloutBlockOut"
+                  "$ref": "#/components/schemas/CalloutBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/SequenceBlockOut"
+                  "$ref": "#/components/schemas/SequenceBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/MathBlockOut"
+                  "$ref": "#/components/schemas/MathBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ExampleBlockOut"
+                  "$ref": "#/components/schemas/ExampleBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ImageBlockOut"
+                  "$ref": "#/components/schemas/ImageBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/FigureBlockOut"
+                  "$ref": "#/components/schemas/FigureBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ProblemBlockOut"
+                  "$ref": "#/components/schemas/ProblemBlock"
                 }
               ]
             },
@@ -4327,19 +4349,17 @@
         "title": "PersonUsageOut",
         "type": "object"
       },
-      "ProblemBlockOut": {
-        "description": "Where the node's problem sits (M6PR.3); the problem itself is the node's `problem`.",
+      "ProblemBlock": {
+        "description": "Where the node's problem sits (M6.7 spec, M6PR.3); the problem is problem.yaml.",
         "properties": {
           "kind": {
             "const": "problem",
+            "default": "problem",
             "title": "Kind",
             "type": "string"
           }
         },
-        "required": [
-          "kind"
-        ],
-        "title": "ProblemBlockOut",
+        "title": "ProblemBlock",
         "type": "object"
       },
       "ProblemIn": {
@@ -5572,45 +5592,45 @@
               {
                 "discriminator": {
                   "mapping": {
-                    "callout": "#/components/schemas/CalloutBlockOut",
-                    "example": "#/components/schemas/ExampleBlockOut",
-                    "figure": "#/components/schemas/FigureBlockOut",
-                    "image": "#/components/schemas/ImageBlockOut",
-                    "math": "#/components/schemas/MathBlockOut",
-                    "problem": "#/components/schemas/ProblemBlockOut",
-                    "sequence": "#/components/schemas/SequenceBlockOut",
-                    "text": "#/components/schemas/TextBlockOut",
-                    "try": "#/components/schemas/TryBlockOut"
+                    "callout": "#/components/schemas/CalloutBlock",
+                    "example": "#/components/schemas/ExampleBlock",
+                    "figure": "#/components/schemas/FigureBlock",
+                    "image": "#/components/schemas/ImageBlock",
+                    "math": "#/components/schemas/MathBlock",
+                    "problem": "#/components/schemas/ProblemBlock",
+                    "sequence": "#/components/schemas/SequenceBlock",
+                    "text": "#/components/schemas/TextBlock",
+                    "try": "#/components/schemas/TryBlock"
                   },
                   "propertyName": "kind"
                 },
                 "oneOf": [
                   {
-                    "$ref": "#/components/schemas/TextBlockOut"
+                    "$ref": "#/components/schemas/TextBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/TryBlockOut"
+                    "$ref": "#/components/schemas/TryBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/CalloutBlockOut"
+                    "$ref": "#/components/schemas/CalloutBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/SequenceBlockOut"
+                    "$ref": "#/components/schemas/SequenceBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/MathBlockOut"
+                    "$ref": "#/components/schemas/MathBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/ExampleBlockOut"
+                    "$ref": "#/components/schemas/ExampleBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/ImageBlockOut"
+                    "$ref": "#/components/schemas/ImageBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/FigureBlockOut"
+                    "$ref": "#/components/schemas/FigureBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/ProblemBlockOut"
+                    "$ref": "#/components/schemas/ProblemBlock"
                   }
                 ]
               },
@@ -5763,45 +5783,45 @@
               {
                 "discriminator": {
                   "mapping": {
-                    "callout": "#/components/schemas/CalloutBlockOut",
-                    "example": "#/components/schemas/ExampleBlockOut",
-                    "figure": "#/components/schemas/FigureBlockOut",
-                    "image": "#/components/schemas/ImageBlockOut",
-                    "math": "#/components/schemas/MathBlockOut",
-                    "problem": "#/components/schemas/ProblemBlockOut",
-                    "sequence": "#/components/schemas/SequenceBlockOut",
-                    "text": "#/components/schemas/TextBlockOut",
-                    "try": "#/components/schemas/TryBlockOut"
+                    "callout": "#/components/schemas/CalloutBlock",
+                    "example": "#/components/schemas/ExampleBlock",
+                    "figure": "#/components/schemas/FigureBlock",
+                    "image": "#/components/schemas/ImageBlock",
+                    "math": "#/components/schemas/MathBlock",
+                    "problem": "#/components/schemas/ProblemBlock",
+                    "sequence": "#/components/schemas/SequenceBlock",
+                    "text": "#/components/schemas/TextBlock",
+                    "try": "#/components/schemas/TryBlock"
                   },
                   "propertyName": "kind"
                 },
                 "oneOf": [
                   {
-                    "$ref": "#/components/schemas/TextBlockOut"
+                    "$ref": "#/components/schemas/TextBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/TryBlockOut"
+                    "$ref": "#/components/schemas/TryBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/CalloutBlockOut"
+                    "$ref": "#/components/schemas/CalloutBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/SequenceBlockOut"
+                    "$ref": "#/components/schemas/SequenceBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/MathBlockOut"
+                    "$ref": "#/components/schemas/MathBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/ExampleBlockOut"
+                    "$ref": "#/components/schemas/ExampleBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/ImageBlockOut"
+                    "$ref": "#/components/schemas/ImageBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/FigureBlockOut"
+                    "$ref": "#/components/schemas/FigureBlock"
                   },
                   {
-                    "$ref": "#/components/schemas/ProblemBlockOut"
+                    "$ref": "#/components/schemas/ProblemBlock"
                   }
                 ]
               },
@@ -6112,45 +6132,45 @@
             "items": {
               "discriminator": {
                 "mapping": {
-                  "callout": "#/components/schemas/CalloutBlockOut",
-                  "example": "#/components/schemas/ExampleBlockOut",
-                  "figure": "#/components/schemas/FigureBlockOut",
-                  "image": "#/components/schemas/ImageBlockOut",
-                  "math": "#/components/schemas/MathBlockOut",
-                  "problem": "#/components/schemas/ProblemBlockOut",
-                  "sequence": "#/components/schemas/SequenceBlockOut",
-                  "text": "#/components/schemas/TextBlockOut",
-                  "try": "#/components/schemas/TryBlockOut"
+                  "callout": "#/components/schemas/CalloutBlock",
+                  "example": "#/components/schemas/ExampleBlock",
+                  "figure": "#/components/schemas/FigureBlock",
+                  "image": "#/components/schemas/ImageBlock",
+                  "math": "#/components/schemas/MathBlock",
+                  "problem": "#/components/schemas/ProblemBlock",
+                  "sequence": "#/components/schemas/SequenceBlock",
+                  "text": "#/components/schemas/TextBlock",
+                  "try": "#/components/schemas/TryBlock"
                 },
                 "propertyName": "kind"
               },
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/TextBlockOut"
+                  "$ref": "#/components/schemas/TextBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/TryBlockOut"
+                  "$ref": "#/components/schemas/TryBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/CalloutBlockOut"
+                  "$ref": "#/components/schemas/CalloutBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/SequenceBlockOut"
+                  "$ref": "#/components/schemas/SequenceBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/MathBlockOut"
+                  "$ref": "#/components/schemas/MathBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ExampleBlockOut"
+                  "$ref": "#/components/schemas/ExampleBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ImageBlockOut"
+                  "$ref": "#/components/schemas/ImageBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/FigureBlockOut"
+                  "$ref": "#/components/schemas/FigureBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ProblemBlockOut"
+                  "$ref": "#/components/schemas/ProblemBlock"
                 }
               ]
             },
@@ -6562,11 +6582,12 @@
         "title": "SendSkeletonIn",
         "type": "object"
       },
-      "SequenceBlockOut": {
+      "SequenceBlock": {
         "description": "DNA, RNA or protein letters, drawn in groups of ten (M4.8c spec, M4Q.2).",
         "properties": {
           "kind": {
             "const": "sequence",
+            "default": "sequence",
             "title": "Kind",
             "type": "string"
           },
@@ -6576,10 +6597,9 @@
           }
         },
         "required": [
-          "kind",
           "letters"
         ],
-        "title": "SequenceBlockOut",
+        "title": "SequenceBlock",
         "type": "object"
       },
       "SideCardOut": {
@@ -7450,45 +7470,45 @@
             "items": {
               "discriminator": {
                 "mapping": {
-                  "callout": "#/components/schemas/CalloutBlockOut",
-                  "example": "#/components/schemas/ExampleBlockOut",
-                  "figure": "#/components/schemas/FigureBlockOut",
-                  "image": "#/components/schemas/ImageBlockOut",
-                  "math": "#/components/schemas/MathBlockOut",
-                  "problem": "#/components/schemas/ProblemBlockOut",
-                  "sequence": "#/components/schemas/SequenceBlockOut",
-                  "text": "#/components/schemas/TextBlockOut",
-                  "try": "#/components/schemas/TryBlockOut"
+                  "callout": "#/components/schemas/CalloutBlock",
+                  "example": "#/components/schemas/ExampleBlock",
+                  "figure": "#/components/schemas/FigureBlock",
+                  "image": "#/components/schemas/ImageBlock",
+                  "math": "#/components/schemas/MathBlock",
+                  "problem": "#/components/schemas/ProblemBlock",
+                  "sequence": "#/components/schemas/SequenceBlock",
+                  "text": "#/components/schemas/TextBlock",
+                  "try": "#/components/schemas/TryBlock"
                 },
                 "propertyName": "kind"
               },
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/TextBlockOut"
+                  "$ref": "#/components/schemas/TextBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/TryBlockOut"
+                  "$ref": "#/components/schemas/TryBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/CalloutBlockOut"
+                  "$ref": "#/components/schemas/CalloutBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/SequenceBlockOut"
+                  "$ref": "#/components/schemas/SequenceBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/MathBlockOut"
+                  "$ref": "#/components/schemas/MathBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ExampleBlockOut"
+                  "$ref": "#/components/schemas/ExampleBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ImageBlockOut"
+                  "$ref": "#/components/schemas/ImageBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/FigureBlockOut"
+                  "$ref": "#/components/schemas/FigureBlock"
                 },
                 {
-                  "$ref": "#/components/schemas/ProblemBlockOut"
+                  "$ref": "#/components/schemas/ProblemBlock"
                 }
               ]
             },
@@ -7895,10 +7915,12 @@
         "title": "TeamMemberOut",
         "type": "object"
       },
-      "TextBlockOut": {
+      "TextBlock": {
+        "description": "Markdown: everything between the directives.",
         "properties": {
           "kind": {
             "const": "text",
+            "default": "text",
             "title": "Kind",
             "type": "string"
           },
@@ -7908,10 +7930,9 @@
           }
         },
         "required": [
-          "kind",
           "markdown"
         ],
-        "title": "TextBlockOut",
+        "title": "TextBlock",
         "type": "object"
       },
       "TextContextOut": {
@@ -8028,11 +8049,12 @@
         "title": "TopicPoolOut",
         "type": "object"
       },
-      "TryBlockOut": {
-        "description": "Where a try question sits; the question itself is in `questions`.",
+      "TryBlock": {
+        "description": "Where a try question sits; the question itself is in node.yaml.",
         "properties": {
           "kind": {
             "const": "try",
+            "default": "try",
             "title": "Kind",
             "type": "string"
           },
@@ -8042,10 +8064,9 @@
           }
         },
         "required": [
-          "kind",
           "question"
         ],
-        "title": "TryBlockOut",
+        "title": "TryBlock",
         "type": "object"
       },
       "TryQuestionIn": {
@@ -8174,7 +8195,50 @@
       "UpdateBlockIn": {
         "properties": {
           "block": {
-            "$ref": "#/components/schemas/BlockIn"
+            "discriminator": {
+              "mapping": {
+                "callout": "#/components/schemas/CalloutBlock",
+                "example": "#/components/schemas/ExampleBlock",
+                "figure": "#/components/schemas/FigureBlock",
+                "image": "#/components/schemas/ImageBlock",
+                "math": "#/components/schemas/MathBlock",
+                "problem": "#/components/schemas/ProblemBlock",
+                "sequence": "#/components/schemas/SequenceBlock",
+                "text": "#/components/schemas/TextBlock",
+                "try": "#/components/schemas/TryBlock"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TextBlock"
+              },
+              {
+                "$ref": "#/components/schemas/TryBlock"
+              },
+              {
+                "$ref": "#/components/schemas/CalloutBlock"
+              },
+              {
+                "$ref": "#/components/schemas/SequenceBlock"
+              },
+              {
+                "$ref": "#/components/schemas/MathBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ExampleBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ImageBlock"
+              },
+              {
+                "$ref": "#/components/schemas/FigureBlock"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemBlock"
+              }
+            ],
+            "title": "Block"
           },
           "question": {
             "anyOf": [
@@ -15594,6 +15658,16 @@
         "words": [
           "embed",
           "link"
+        ]
+      },
+      "DRAFTED_BLOCKS": {
+        "type": "BlockKind",
+        "words": [
+          "text",
+          "callout",
+          "sequence",
+          "math",
+          "example"
         ]
       },
       "LEVELS": {

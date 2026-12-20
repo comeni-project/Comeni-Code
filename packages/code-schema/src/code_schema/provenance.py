@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import fields, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
-from code_schema.blocks import Figure, Image, ProblemBlock, Text, Try
+from code_schema.blocks import FigureBlock, ImageBlock, ProblemBlock, TextBlock, TryBlock
 from code_schema.figure_answers import option_figures
 from code_schema.problems import Problem
 
@@ -65,13 +65,13 @@ def items(node: Node) -> dict[str, Any]:
         }
     }
     for at, block in enumerate(node.blocks):
-        key = f"try/{block.question}" if isinstance(block, Try) else f"block/{at}"
-        content = questions[block.question] if isinstance(block, Try) else block
+        key = f"try/{block.question}" if isinstance(block, TryBlock) else f"block/{at}"
+        content = questions[block.question] if isinstance(block, TryBlock) else block
         stems: list[str | None] = []
-        if isinstance(block, Try):
+        if isinstance(block, TryBlock):
             question = questions[block.question]
             stems = [question.figure, *option_figures(question.answer)]
-        elif isinstance(block, Figure):
+        elif isinstance(block, FigureBlock):
             stems = [block.file]
         result[key] = {
             "content": _plain(content),
@@ -79,7 +79,7 @@ def items(node: Node) -> dict[str, Any]:
         }
     result.update({f"resource/{at}": _plain(r) for at, r in enumerate(node.resources)})
     for exam_question in node.exam:
-        stems = [b.file for b in exam_question.blocks if isinstance(b, Figure)]
+        stems = [b.file for b in exam_question.blocks if isinstance(b, FigureBlock)]
         stems += list(option_figures(exam_question.answer))
         result[f"exam/{exam_question.id}"] = {
             "content": _plain(exam_question),
@@ -105,7 +105,7 @@ def remap(
     if before.provenance is None:
         return after
     tagged = [
-        (b, [f"try/{b.question}" if isinstance(b, Try) else f"block/{i}"])
+        (b, [f"try/{b.question}" if isinstance(b, TryBlock) else f"block/{i}"])
         for i, b in enumerate(before.blocks)
     ]
 
@@ -122,9 +122,11 @@ def remap(
     elif operation == "move_block":
         tagged.insert(argument(1, "to"), tagged.pop(argument(0, "at")))
     elif operation in ("remove_image", "remove_figure", "remove_problem"):
-        cls = {"remove_image": Image, "remove_figure": Figure, "remove_problem": ProblemBlock}[
-            operation
-        ]
+        cls = {
+            "remove_image": ImageBlock,
+            "remove_figure": FigureBlock,
+            "remove_problem": ProblemBlock,
+        }[operation]
         tagged = [
             (b, ids)
             for b, ids in tagged
@@ -144,7 +146,7 @@ def remap(
         tagged.append((after.blocks[-1], []))
     groups: list[tuple[Any, list[str]]] = []
     for block, labels in tagged:
-        if groups and isinstance(block, Text) and isinstance(groups[-1][0], Text):
+        if groups and isinstance(block, TextBlock) and isinstance(groups[-1][0], TextBlock):
             groups[-1][1].extend(labels)
         else:
             groups.append((block, list(labels)))
@@ -152,7 +154,7 @@ def remap(
         raise ValueError("AI origins need an explicit mapping for this edit")
     mapping: dict[str, list[str]] = {}
     for at, (block, (_, labels)) in enumerate(zip(after.blocks, groups, strict=True)):
-        key = f"try/{block.question}" if isinstance(block, Try) else f"block/{at}"
+        key = f"try/{block.question}" if isinstance(block, TryBlock) else f"block/{at}"
         mapping[key] = labels
     for at, resource in enumerate(after.resources):
         mapping[f"resource/{at}"] = [

@@ -38,12 +38,9 @@ from code_schema import (
     SequenceAnswer,
     TryQuestion,
     Varied,
-    block_json,
     read_content,
 )
-from code_schema import (
-    ExamQuestion as SchemaExamQuestion,
-)
+from code_schema import ExamQuestion as SchemaExamQuestion
 from code_schema.images import IMAGE_FOLDER, sniff
 from code_schema.providers import REGISTRY as PROVIDER_REGISTRY
 from code_schema.regions import REGISTRY
@@ -89,7 +86,7 @@ def _node_rows(content: Content) -> list[Node]:
             region_id=node.region,
             level=node.level.value,
             minutes=node.minutes,
-            blocks=[block_json(block) for block in node.blocks],
+            blocks=[block.json for block in node.blocks],
             folder=content.folders[node.id],
             provenance=node.provenance,
         )
@@ -248,7 +245,7 @@ def _exam_row(node_id: str, position: int, question: SchemaExamQuestion) -> Exam
         kind=question.kind,
         title=question.title,
         claim=question.claim,
-        stem=[block_json(block) for block in question.blocks],
+        stem=[block.json for block in question.blocks],
         level=None if question.level is None else question.level.value,
         rationale=question.rationale,
     )

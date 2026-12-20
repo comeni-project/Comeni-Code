@@ -8,7 +8,7 @@ import { type ChangeEvent, useId, useState } from "react";
 import { ApiUnreachable, sentenceOf } from "../api/client";
 import { ANSWER_BYTES, browserSeed, fetchDataset, sendAnswer, tooLong } from "../api/problem";
 import { queryKeys } from "../api/queries";
-import type { AnswerOut, CalloutBlockOut, LearnerProblemOut } from "../api/schema";
+import type { AnswerOut, CalloutBlock, LearnerProblemOut } from "../api/schema";
 import { type Event, PROBLEM } from "../learner/log";
 import { componentsFor, Prose } from "./prose";
 import { RUNGS } from "./rungs";
@@ -21,7 +21,7 @@ export interface ProblemLive {
 }
 /** A callout of the page a wrong answer may name, and where it sits. */
 export interface NamedCallout {
-  block: CalloutBlockOut;
+  block: CalloutBlock;
   anchor: string;
 }
 

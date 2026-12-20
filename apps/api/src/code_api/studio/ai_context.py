@@ -4,8 +4,10 @@ import json
 from importlib.resources import files
 from typing import Any
 
+from pydantic import TypeAdapter
+
 from code_api.studio.ai_schemas import DraftAnswer, DraftingError
-from code_schema import Node
+from code_schema import Block, Node
 
 PROMPTS = {
     "draft-block@1": "draft-block.v1.txt",
@@ -50,10 +52,10 @@ def build_messages(
         "reply_schema": DraftAnswer.model_json_schema(),
     }
     if prompt_id == "draft-block@1":
-        from code_api.studio.edit_inputs import BlockIn, ExamQuestionIn, TryQuestionIn
+        from code_api.studio.edit_inputs import ExamQuestionIn, TryQuestionIn
 
-        schema = (
-            BlockIn
+        schema: type[Any] = (
+            Block.KINDS[current["kind"]]
             if target.startswith("block/")
             else TryQuestionIn
             if target.startswith("try/")
@@ -64,7 +66,7 @@ def build_messages(
         context["item_schema"] = (
             {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
             if target == "problem"
-            else schema.model_json_schema()
+            else TypeAdapter(schema).json_schema()
         )
     if prompt_id == "draft-figure@1":
         from code_figures import COMPONENTS

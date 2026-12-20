@@ -14,7 +14,8 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from code_schema.blocks import Block, Callout, Image, ProblemBlock, Try, parse_blocks
+from code_schema.blocks import Block, CalloutBlock, ImageBlock, ProblemBlock, TryBlock
+from code_schema.body import parse_blocks
 from code_schema.exam import EXAM_FILE, ExamQuestion, parse_exam
 from code_schema.fields import (
     Spec,
@@ -249,7 +250,7 @@ def _placement_problems(
     asked = {question.id for question in questions}
     seen: set[str] = set()
     for block, line in zip(blocks, starts, strict=True):
-        if not isinstance(block, Try):
+        if not isinstance(block, TryBlock):
             continue
         if block.question not in asked:
             problems.append(
@@ -480,7 +481,7 @@ def parse_node_files(
     if node is not None:
         # Placed by the body or by an exam stem, as a stem's image is the node's (M6IM.1).
         stems = [block for question in exam for block in question.blocks]
-        placed = {block.file for block in (*node.blocks, *stems) if isinstance(block, Image)}
+        placed = {block.file for block in (*node.blocks, *stems) if isinstance(block, ImageBlock)}
         problems += image_problems(
             node.images, images, placed, file=f"{where}{NODE_FILE}", where=where
         )
@@ -534,7 +535,7 @@ def _problem(
     titles = {
         block.title
         for block in node.blocks
-        if isinstance(block, Callout) and block.kind == "misconception"
+        if isinstance(block, CalloutBlock) and block.callout == "misconception"
     }
     return read_problem(text, file=file, misconceptions=titles)
 
