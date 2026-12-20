@@ -10,7 +10,7 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import review
+from code_api.studio import drafts, review
 from code_api.studio.keys import Key, review_keys
 from code_api.studio.models import Draft, DraftEvent
 
@@ -55,7 +55,7 @@ def test_two_approvals_racing_leave_one(
             barrier.wait()
             review.approve(draft, revision=2, reason="", by=judge)
             outcomes[judge.email] = "approved"
-        except review.WrongState:
+        except drafts.WrongState:
             outcomes[judge.email] = "found it approved"
         finally:
             connection.close()

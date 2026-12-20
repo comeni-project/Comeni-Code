@@ -1,28 +1,26 @@
 """Bounded learner intake and staff triage; only the service can move queue state."""
 
-import time
 from datetime import datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
-from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
-from django.utils.crypto import salted_hmac
-from ninja import Router, Schema, Status
+from ninja import Router, Schema
 from pydantic import Field
 
-from code_api.accounts.access import studio
-from code_api.accounts.models import User
+from code_api import rates
+from code_api.accounts.access import member, studio
 from code_api.accounts.roles import Role
 from code_api.config.limits import MAX_GOALS
 from code_api.content.models import Node, Region
-from code_api.content.schemas import Message
+from code_api.errors import Message
 from code_api.studio import requests, titles
 from code_api.studio.models import ContentRequest, RequestDecision, RequestSubmission
 
+CHANGED = "The request queue changed while sending; try again."
 public = Router(tags=["requests"])
 staff = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -208,29 +206,6 @@ def receipt_out(submission: RequestSubmission) -> ReceiptOut:
     )
 
 
-# Hourly bounds per scope: (per person, site-wide). Each scope counts only its own calls (#501).
-BOUNDS = {"requests": (20, 500), "route-text": (240, 5000)}
-
-
-def client_address(request: HttpRequest) -> str:
-    """The caller's address. nginx appends the address it saw to X-Forwarded-For, so only the
-    last entry is trusted; the API is reached only through nginx (compose.yaml publishes no API
-    port). Without the header (runserver), the socket's address."""
-    forwarded = str(request.META.get("HTTP_X_FORWARDED_FOR", ""))
-    return forwarded.rsplit(",", 1)[-1].strip() or str(request.META.get("REMOTE_ADDR", ""))
-
-
-def limited(request: HttpRequest, scope: str = "requests") -> bool:
-    person, site = BOUNDS[scope]
-    address = salted_hmac(scope, client_address(request), algorithm="sha256").hexdigest()
-    window = int(time.time()) // 3600
-    for key, limit in [(f"{scope}:{window}:{address}", person), (f"{scope}:{window}:all", site)]:
-        cache.add(key, 0, timeout=3700)
-        if cache.incr(key) > limit:
-            return True
-    return False
-
-
 def intake(title: str, description: str, kind: str) -> tuple[ContentRequest, bool]:
     """The live request for this title, or a fresh one linked to the last declined one (D3)."""
     key = titles.key(title)
@@ -260,27 +235,22 @@ def intake(title: str, description: str, kind: str) -> tuple[ContentRequest, boo
 
 @public.post("", response={200: ReceiptOut, 409: Message, 422: Message, 429: Message})
 def submit(request: HttpRequest, body: RequestIn) -> Any:
-    if limited(request):
-        return Status(429, Message(code="CA0601", detail="Too many requests; try again later."))
+    rates.limit(request, "requests")
     title, description = body.title.strip(), body.description.strip()
     if not title or not description:
-        return Status(422, Message(code="CA0600", detail="Write a title and description."))
+        raise requests.BadRequest("Write a title and description.")
     if body.missing_node_id and (
         body.missing_node_id not in body.route_goals
         or Node.objects.filter(id=body.missing_node_id).exists()
     ):
-        return Status(
-            422, Message(code="CA0600", detail="Name a missing node from the attempted route.")
-        )
+        raise requests.BadRequest("Name a missing node from the attempted route.")
     if any(len(goal) > 200 for goal in body.route_goals):
-        return Status(
-            422, Message(code="CA0600", detail="Route goal IDs must fit within 200 characters.")
-        )
+        raise requests.BadRequest("Route goal IDs must fit within 200 characters.")
     with transaction.atomic():
         prior = RequestSubmission.objects.filter(idempotency_key=body.request_id).first()
         if prior is not None:
             if prior.title != title or prior.description != description:
-                return Status(422, Message(code="CA0600", detail="Use a new id for a new request."))
+                raise requests.BadRequest("Use a new id for a new request.")
             return receipt_out(prior)
         item, created = intake(title, description, "node" if body.missing_node_id else "goal")
         if created:
@@ -301,21 +271,11 @@ def submit(request: HttpRequest, body: RequestIn) -> Any:
         item = locked[item.pk]
         while item.merged_request_id is not None:
             if item.merged_request_id not in locked:
-                return Status(
-                    409,
-                    Message(
-                        code="CA0600", detail="The request queue changed while sending; try again."
-                    ),
-                )
+                raise requests.RequestError(CHANGED)
             item = locked[item.merged_request_id]
         if item.state == "declined":
             # Declined between the lookup and the lock: the next try opens a fresh request.
-            return Status(
-                409,
-                Message(
-                    code="CA0600", detail="The request queue changed while sending; try again."
-                ),
-            )
+            raise requests.RequestError(CHANGED)
         submission, made = RequestSubmission.objects.get_or_create(
             idempotency_key=body.request_id,
             defaults={
@@ -326,7 +286,7 @@ def submit(request: HttpRequest, body: RequestIn) -> Any:
             },
         )
         if not made and (submission.title != title or submission.description != description):
-            return Status(422, Message(code="CA0600", detail="Use a new id for a new request."))
+            raise requests.BadRequest("Use a new id for a new request.")
         return receipt_out(submission)
 
 
@@ -336,7 +296,7 @@ def status(request: HttpRequest, identity: UUID) -> Any:
         RequestSubmission.objects.select_related("request").filter(public_id=identity).first()
     )
     if submission is None:
-        return Status(404, Message(code="CA0600", detail="No request receipt has that id."))
+        raise requests.NoSuchRequest("No request receipt has that id.")
     return receipt_out(submission)
 
 
@@ -397,21 +357,13 @@ def facets(request: HttpRequest) -> Any:
 
 @staff.post("/region", response={200: list[ContentRequestOut], 409: Message})
 def assign_region(request: HttpRequest, body: RequestRegionIn) -> Any:
-    assert isinstance(request.user, User)
-    try:
-        with transaction.atomic():
-            ids = [item.identity for item in body.items]
-            if len(ids) != len(set(ids)):
-                raise requests.RequestError("Choose each request once.")
-            list(
-                ContentRequest.objects.select_for_update().filter(public_id__in=ids).order_by("pk")
-            )
-            return [
-                out(requests.set_region(item.identity, item.version, body.region, by=request.user))
-                for item in body.items
-            ]
-    except requests.RequestError as error:
-        return Status(409, Message(code="CA0600", detail=str(error)))
+    by = member(request)
+    with transaction.atomic():
+        requests.lock_once([item.identity for item in body.items])
+        return [
+            out(requests.set_region(item.identity, item.version, body.region, by=by))
+            for item in body.items
+        ]
 
 
 @staff.post("/{identity}/grouping", response={200: ContentRequestOut, 409: Message})
@@ -425,9 +377,7 @@ def group(request: HttpRequest, identity: UUID) -> Any:
             .first()
         )
         if item is None:
-            return Status(
-                409, Message(code="CA0600", detail="Choose a request still awaiting triage.")
-            )
+            raise requests.RequestError("Choose a request still awaiting triage.")
         if grouping(item) != "running":
             item.grouping_state = "pending"
             item.grouping_started_at = timezone.now()
@@ -438,36 +388,23 @@ def group(request: HttpRequest, identity: UUID) -> Any:
 
 @staff.post("/decisions", response={200: list[ContentRequestOut], 409: Message})
 def decisions(request: HttpRequest, body: BulkIn) -> Any:
-    assert isinstance(request.user, User)
-    try:
-        with transaction.atomic():
-            ids = [decision.identity for decision in body.decisions]
-            if len(set(ids)) != len(ids):
-                raise requests.RequestError("Choose each request once per batch.")
-            lock_ids = ids + [
-                decision.target_request
-                for decision in body.decisions
-                if decision.target_request is not None
-            ]
-            # All bulk calls acquire locks in the same order.
-            list(
-                ContentRequest.objects.select_for_update()
-                .filter(public_id__in=lock_ids)
-                .order_by("pk")
+    by = member(request)
+    with transaction.atomic():
+        requests.lock_once(
+            [decision.identity for decision in body.decisions],
+            *[d.target_request for d in body.decisions if d.target_request is not None],
+        )
+        changed = [
+            requests.decide(
+                decision.identity,
+                decision.action,
+                expected_version=decision.version,
+                by=by,
+                reason=decision.reason,
+                node_id=decision.node_id,
+                target_request=decision.target_request,
+                until=decision.until,
             )
-            changed = [
-                requests.decide(
-                    decision.identity,
-                    decision.action,
-                    expected_version=decision.version,
-                    by=request.user,
-                    reason=decision.reason,
-                    node_id=decision.node_id,
-                    target_request=decision.target_request,
-                    until=decision.until,
-                )
-                for decision in body.decisions
-            ]
-            return [out(item) for item in changed]
-    except requests.RequestError as error:
-        return Status(409, Message(code="CA0600", detail=str(error)))
+            for decision in body.decisions
+        ]
+        return [out(item) for item in changed]

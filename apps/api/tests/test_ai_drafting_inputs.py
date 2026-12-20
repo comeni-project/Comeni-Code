@@ -5,7 +5,7 @@ from places import SALMON
 
 from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import apply_candidate, payload
-from code_api.studio.ai_schemas import DraftingError
+from code_api.studio.ai_refusals import DraftingError
 from code_schema import Level, Node
 
 NODE = Node("test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, "Two windows.\n")

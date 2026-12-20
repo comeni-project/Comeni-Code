@@ -5,11 +5,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { submitDraft } from "../../api/drafts";
 import { draftMoved, useDraftChecks } from "../../api/queries";
+import { refusalOf } from "../../api/refusal";
 import type { DraftOut } from "../../api/schema";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { CheckItems } from "./CheckItems";
-import { refusalOf } from "./refusal";
 
 export function SubmitButton({ draft }: { draft: DraftOut }) {
   const [open, setOpen] = useState(false);

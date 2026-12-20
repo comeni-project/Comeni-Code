@@ -1,13 +1,13 @@
 // One kind of link (the WorkbenchLinks board, M4K.3): rows of node and reason, saved as a whole
 // list when you leave it. A row left without a node is dropped.
 import { useRef } from "react";
+import { refusalOf } from "../../api/refusal";
 import type { LinkKind, LinkOut } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { CARD, HINT, INPUT } from "./bench";
 import { links } from "./edits";
 import { LeaveToSave } from "./LeaveToSave";
 import { RefusalNotice } from "./RefusalNotice";
-import { refusalOf } from "./refusal";
 import { useLeaveEdit } from "./useLeaveEdit";
 
 /** The one datalist the Links tab draws: every node a link may name (M6LD.4). */

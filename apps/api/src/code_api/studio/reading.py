@@ -7,7 +7,7 @@ from functools import cached_property
 from typing import Any
 
 from code_api.studio import drafts
-from code_api.studio.ai_schemas import DraftingError
+from code_api.studio.ai_refusals import DraftingError
 from code_api.studio.keys import Key, review_keys
 from code_api.studio.models import Draft, DraftScore, Revision
 from code_schema import FigureBlock, Node
@@ -74,5 +74,5 @@ class Reading:
 
         try:
             return score.content_digest == digest(payload(node, score.target))
-        except DraftingError, ValueError, TypeError, KeyError, IndexError:
+        except DraftingError:
             return False

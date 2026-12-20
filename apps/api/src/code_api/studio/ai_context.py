@@ -6,7 +6,8 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from code_api.studio.ai_schemas import DraftAnswer, DraftingError
+from code_api.studio.ai_refusals import NoSuchPrompt, WrongTarget
+from code_api.studio.ai_schemas import DraftAnswer
 from code_schema import Block, Node
 
 PROMPTS = {
@@ -39,7 +40,7 @@ def build_messages(
             files("code_api.ai.prompts").joinpath(PROMPTS[prompt_id]).read_text(encoding="utf-8")
         )
     except KeyError, OSError:
-        raise DraftingError("CA0508", "This prompt version is unavailable.") from None
+        raise NoSuchPrompt() from None
     context: dict[str, Any] = {
         "title": node.title,
         "claim": node.claim,
@@ -73,7 +74,7 @@ def build_messages(
 
         component = COMPONENTS.get(current.get("component", ""))
         if component is None:
-            raise DraftingError("CA0500", "Choose a known figure component first.")
+            raise WrongTarget("Choose a known figure component first.")
         context["component_schema"] = component.schema
         context["example"] = component.starter
     return [

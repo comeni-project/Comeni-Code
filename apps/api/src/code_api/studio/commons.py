@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlparse
 
 import requests
 
+from code_api.errors import DomainError
 from code_schema.images import MAX_IMAGE_BYTES, NAME, licence_from_commons, sniff
 
 API = "https://commons.wikimedia.org/w/api.php"
@@ -29,8 +30,10 @@ _EXTENSIONS = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 _TAG = re.compile(r"<[^>]+>")
 
 
-class CommonsError(Exception):
+class CommonsError(DomainError):
     """Why Commons gave no image to keep, in words for the author."""
+
+    code, status = "CA0226", 422
 
 
 @dataclass(frozen=True)

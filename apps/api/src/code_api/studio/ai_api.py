@@ -1,28 +1,26 @@
 """Author-visible proposal and receipt routes, scoped to one Studio draft."""
 
-from collections.abc import Callable
-from typing import Any, Literal, cast
+from typing import Literal, cast
 from uuid import UUID
 
 from django.http import HttpRequest
-from ninja import Router, Schema, Status
+from ninja import Router, Schema
 
-from code_api.accounts.access import studio
-from code_api.accounts.models import User
+from code_api.accounts.access import member, studio
 from code_api.accounts.roles import Role
+from code_api.errors import Message, ProblemOut
 from code_api.studio import ai_drafting, drafts
+from code_api.studio.ai_refusals import NoSuchProposal
 from code_api.studio.ai_schemas import (
     AcceptProposalIn,
     CreateProposalIn,
-    DraftingError,
-    DraftingFailure,
     ProposalOut,
 )
-from code_api.studio.models import Draft, DraftProposal
-from code_api.studio.schemas import DraftOut, ProblemOut
+from code_api.studio.models import DraftProposal
+from code_api.studio.schemas import DraftOut
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
-ERRORS = {404: DraftingFailure, 409: DraftingFailure, 422: DraftingFailure}
+ERRORS = {403: Message, 404: Message, 409: Message, 422: Message}
 
 
 class AppliedProposalOut(Schema):
@@ -87,60 +85,20 @@ def shown(proposal: DraftProposal) -> ProposalOut:
     )
 
 
-def handled(action: Callable[[], Any]) -> Any:
-    try:
-        return action()
-    except DraftingError as error:
-        return Status(
-            422, DraftingFailure(code=error.code, detail=error.detail, findings=error.findings)
-        )
-    except drafts.Stale as error:
-        return Status(
-            409,
-            DraftingFailure(
-                code="CA0203",
-                detail=f"This draft is at revision {error.latest.number}; reload before applying.",
-            ),
-        )
-    except drafts.NotOpen:
-        return Status(
-            409, DraftingFailure(code="CA0211", detail="This draft is no longer open for editing.")
-        )
-    except drafts.Refused as error:
-        return Status(
-            422,
-            DraftingFailure(
-                code="CA0502",
-                detail="The content does not validate.",
-                findings=[{"code": p.code, "message": p.message} for p in error.problems],
-            ),
-        )
-    except (ValueError, TypeError, KeyError, IndexError, StopIteration) as error:
-        return Status(
-            422,
-            DraftingFailure(code="CA0502", detail=f"The proposed edit is invalid: {error}"[:500]),
-        )
-
-
-def _find(draft_id: UUID, identity: UUID) -> DraftProposal | None:
-    return (
+def _find(draft_id: UUID, identity: UUID) -> DraftProposal:
+    found = (
         DraftProposal.objects.select_related("base_revision", "accepted_revision", "call")
         .filter(draft__public_id=draft_id, public_id=identity)
         .first()
     )
+    if found is None:
+        raise NoSuchProposal()
+    return found
 
 
-def missing() -> Status[DraftingFailure]:
-    return Status(
-        404, DraftingFailure(code="CA0201", detail="No proposal in this draft has that id.")
-    )
-
-
-@router.get("/{draft_id}/ai/proposals", response={200: list[ProposalOut], **ERRORS})
-def list_proposals(request: HttpRequest, draft_id: UUID, target: str = "") -> Any:
-    if not Draft.objects.filter(public_id=draft_id).exists():
-        return missing()
-    proposals = DraftProposal.objects.filter(draft__public_id=draft_id).select_related(
+@router.get("/{draft_id}/ai/proposals", response={200: list[ProposalOut], 404: Message})
+def list_proposals(request: HttpRequest, draft_id: UUID, target: str = "") -> list[ProposalOut]:
+    proposals = DraftProposal.objects.filter(draft=drafts.get(draft_id)).select_related(
         "base_revision", "accepted_revision", "call"
     )
     if target:
@@ -149,19 +107,13 @@ def list_proposals(request: HttpRequest, draft_id: UUID, target: str = "") -> An
 
 
 @router.post("/{draft_id}/ai/proposals", response={200: ProposalOut, **ERRORS})
-def create_proposal(request: HttpRequest, draft_id: UUID, body: CreateProposalIn) -> Any:
-    draft = Draft.objects.filter(public_id=draft_id).first()
-    if draft is None:
-        return missing()
-    assert isinstance(request.user, User)
-    by = request.user
-    return handled(lambda: shown(ai_drafting.create(draft, body, by=by)))
+def create_proposal(request: HttpRequest, draft_id: UUID, body: CreateProposalIn) -> ProposalOut:
+    return shown(ai_drafting.create(drafts.get(draft_id), body, by=member(request)))
 
 
-@router.get("/{draft_id}/ai/proposals/{identity}", response={200: ProposalOut, **ERRORS})
-def read_proposal(request: HttpRequest, draft_id: UUID, identity: UUID) -> Any:
-    proposal = _find(draft_id, identity)
-    return missing() if proposal is None else shown(proposal)
+@router.get("/{draft_id}/ai/proposals/{identity}", response={200: ProposalOut, 404: Message})
+def read_proposal(request: HttpRequest, draft_id: UUID, identity: UUID) -> ProposalOut:
+    return shown(_find(draft_id, identity))
 
 
 @router.post(
@@ -169,37 +121,25 @@ def read_proposal(request: HttpRequest, draft_id: UUID, identity: UUID) -> Any:
 )
 def accept_proposal(
     request: HttpRequest, draft_id: UUID, identity: UUID, body: AcceptProposalIn
-) -> Any:
+) -> AppliedProposalOut:
+    from code_api.studio.api import draft_out
+
     proposal = _find(draft_id, identity)
-    if proposal is None:
-        return missing()
-    assert isinstance(request.user, User)
-    by = request.user
-
-    def apply() -> AppliedProposalOut:
-        from code_api.studio.api import draft_out
-
-        ai_drafting.accept(proposal, by=by, based_on=body.based_on, resolutions=body.resolutions)
-        proposal.refresh_from_db()
-        _, findings = drafts.node_of(proposal.draft)
-        return AppliedProposalOut(
-            draft=draft_out(proposal.draft),
-            proposal=shown(proposal),
-            warnings=[ProblemOut.of(p) for p in findings],
-        )
-
-    return handled(apply)
+    ai_drafting.accept(
+        proposal, by=member(request), based_on=body.based_on, resolutions=body.resolutions
+    )
+    proposal.refresh_from_db()
+    _, findings = drafts.node_of(proposal.draft)
+    return AppliedProposalOut(
+        draft=draft_out(proposal.draft),
+        proposal=shown(proposal),
+        warnings=[ProblemOut.of(p) for p in findings],
+    )
 
 
 @router.post("/{draft_id}/ai/proposals/{identity}/discard", response={200: ProposalOut, **ERRORS})
-def discard_proposal(request: HttpRequest, draft_id: UUID, identity: UUID) -> Any:
+def discard_proposal(request: HttpRequest, draft_id: UUID, identity: UUID) -> ProposalOut:
     proposal = _find(draft_id, identity)
-    if proposal is None:
-        return missing()
-
-    def discard() -> ProposalOut:
-        ai_drafting.discard(proposal)
-        proposal.refresh_from_db()
-        return shown(proposal)
-
-    return handled(discard)
+    ai_drafting.discard(proposal)
+    proposal.refresh_from_db()
+    return shown(proposal)

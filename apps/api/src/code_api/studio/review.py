@@ -14,9 +14,11 @@ from typing import Any, Literal
 from django.db import transaction
 from django.utils import timezone
 
+from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.snapshot import image_shas_from_index, node_from_index
+from code_api.errors import DomainError, sentence
 from code_api.studio import drafts
 from code_api.studio.keys import Key, align, review_keys, same
 from code_api.studio.landing import AlreadyLanding
@@ -31,50 +33,103 @@ from code_api.studio.models import (
 )
 from code_api.studio.reading import Reading
 from code_schema import ExamQuestion, FigureFile, TryQuestion, Varied
+from code_schema.answers import NotAnAnswer
 from code_schema.variants import draw
 
 State = Draft.State
 Kind = DraftEvent.Kind
 
 
-class WrongState(Exception):
-    def __init__(self, state: str, needs: tuple[str, ...]) -> None:
-        super().__init__(state)
-        self.state = state
-        self.needs = needs
+class ChecklistFails(DomainError):
+    code, status = "CA0212", 422
+    says = "The checklist does not pass."
 
-
-class ChecklistFails(Exception):
     def __init__(self, items: list[drafts.Item]) -> None:
-        super().__init__(", ".join(item.rule for item in items))
-        self.items = items
+        super().__init__()
+        self.items = [item.out for item in items]
 
 
-class RoleTooLow(Exception):
-    """The step needs a higher role than the caller's (M4.3's CA0102)."""
-
-
-class Contributor(Exception):
+class Contributor(DomainError):
     """Nobody approves or rejects a draft they contributed to, unless an operator (M4R.2)."""
 
+    code, status = "CA0213", 403
+    says = "You saved this draft: a reviewer who did not, or an operator, decides it."
 
-class NeedsReason(Exception):
-    """A rejection, a send back and a self-approval each need a reason."""
+
+class NeedsReason(DomainError):
+    """A send back from approved and a self-approval each need a reason."""
+
+    code, status = "CA0214", 422
+    says = "Say why, in a sentence."
 
 
-class NotSubmittedRevision(Exception):
+class NotSubmittedRevision(DomainError):
+    code = "CA0216"
+
     def __init__(self, submitted: int) -> None:
-        super().__init__(submitted)
+        super().__init__(
+            f"Revision {submitted} is the one submitted; reload the draft and review it."
+        )
         self.submitted = submitted
+
+
+class NoSuchQuestion(DomainError):
+    code, status = "CA0217", 404
+    says = "The submitted revision asks no question with this id."
+
+
+class WrongAnswerKind(DomainError):
+    """What was given cannot answer the question."""
+
+    code, status = "CA0218", 422
+
+
+class NothingToSendBack(DomainError):
+    """A send back from review with no `changes` verdict and no note."""
+
+    code, status = "CA0223", 422
+    says = "Request a change on a block, or say why, to send it back."
+
+
+class Keyed(DomainError):
+    """A refusal naming review keys, after what it says."""
+
+    status = 422
+
+    def __init__(self, keys: list[str]) -> None:
+        super().__init__(f"{self.says}: {', '.join(keys)}.")
+        self.keys = keys
+
+
+class NoSuchKey(Keyed):
+    code, status = "CA0219", 404
+    says = "The submitted revision does not have"
+
+
+class NotAnswered(Keyed):
+    code = "CA0220"
+    says = "Answer each question before approving it"
+
+
+class NeedsNote(Keyed):
+    code = "CA0221"
+    says = "Say what to change"
+
+
+class NotApproved(Keyed):
+    """Keys this reviewer has not approved, at approval."""
+
+    code = "CA0222"
+    says = "Approve every block first; not approved"
+
+
+class NeedsScoreAgreement(Keyed):
+    code = "CA0227"
+    says = "Say whether you agree with the score"
 
 
 def _locked(draft: Draft) -> Draft:
     return Draft.objects.select_for_update().get(pk=draft.pk)
-
-
-def _need(draft: Draft, *states: str) -> None:
-    if draft.state not in states:
-        raise WrongState(draft.state, states)
 
 
 def _reason(reason: str) -> str:
@@ -116,7 +171,7 @@ def _move(draft: Draft, state: str) -> None:
 def submit(draft: Draft, *, revision: int, by: User) -> Draft:
     with transaction.atomic():
         locked = _locked(draft)
-        _need(locked, State.OPEN)
+        drafts.need(locked, State.OPEN)
         current = drafts.latest(locked)
         if current.number != revision:
             raise drafts.Stale(current)
@@ -129,16 +184,11 @@ def submit(draft: Draft, *, revision: int, by: User) -> Draft:
 def withdraw(draft: Draft, *, by: User) -> Draft:
     with transaction.atomic():
         locked = _locked(draft)
-        _need(locked, State.SUBMITTED)
-        if not by.can_act_as(Role.OPERATOR) and by not in drafts.contributors(locked):
-            raise drafts.NotAllowed()
+        drafts.need(locked, State.SUBMITTED)
+        drafts.need_contributor(locked, by)
         _move(locked, State.OPEN)
         record(locked, Kind.WITHDRAWN, by=by, revision=drafts.latest(locked).number)
     return locked
-
-
-class NothingToSendBack(Exception):
-    """A send back from review with no `changes` verdict and no note (CA0223)."""
 
 
 def send_back(draft: Draft, *, reason: str, by: User, revision: int | None = None) -> Draft:
@@ -146,7 +196,7 @@ def send_back(draft: Draft, *, reason: str, by: User, revision: int | None = Non
     reviewer's requests or a note; from approved, by an operator, with a reason (M4R.3)."""
     with transaction.atomic():
         locked = _locked(draft)
-        _need(locked, State.SUBMITTED, State.APPROVED)
+        drafts.need(locked, State.SUBMITTED, State.APPROVED)
         if locked.state == State.APPROVED:
             if not by.can_act_as(Role.OPERATOR):
                 raise RoleTooLow()
@@ -209,10 +259,6 @@ def sent_back(draft: Draft) -> SentBack | None:
 # ── The review: the reviewer's answers to the submitted revision's questions (M4R.4) ───────────
 
 
-class NoSuchQuestion(Exception):
-    """The submitted revision asks no question with this id."""
-
-
 @dataclass(frozen=True)
 class Asked:
     id: str
@@ -235,7 +281,7 @@ def _reading(draft: Draft) -> Reading:
     """The draft read once, refused when its files no longer read."""
     found = Reading(draft)
     if found.node is None:
-        raise drafts.Refused(found.problems)
+        raise drafts.Unreadable(found.problems)
     return found
 
 
@@ -353,21 +399,24 @@ def review_of(draft: Draft, *, by: User) -> Sheet:
     _reviewer(by)
     with transaction.atomic():
         now = _locked(draft)  # its state now, not the caller's copy (#188)
-        _need(now, State.SUBMITTED)
+        drafts.need(now, State.SUBMITTED)
         return _sheet(_reading(now), by)
 
 
 def answer(draft: Draft, question_id: str, given: object, *, by: User) -> Answered:
-    """Store or change one answer; what cannot answer the question raises `NotAnAnswer` and
-    stores nothing."""
+    """Store or change one answer; what cannot answer the question is refused
+    and stores nothing."""
     _reviewer(by)
     with transaction.atomic():
         locked = _locked(draft)
-        _need(locked, State.SUBMITTED)
+        drafts.need(locked, State.SUBMITTED)
         question = next((q for q in asked(locked) if q.id == question_id), None)
         if question is None:
-            raise NoSuchQuestion(question_id)
-        right = question.question.answer.is_right(given)
+            raise NoSuchQuestion()
+        try:
+            right = question.question.answer.is_right(given)
+        except NotAnAnswer as wrong:
+            raise WrongAnswerKind(sentence(wrong)) from wrong
         review = _review_for(locked, by)
         review.answers = {**review.answers, question_id: given}
         review.save(update_fields=["answers"])
@@ -449,30 +498,6 @@ def queue(by: User) -> list[Queued]:
 # ── Verdicts (M4.9a spec, M4V.2) ────────────────────────────────────────────────────────────────
 
 
-class Keyed(Exception):
-    """A refusal naming review keys."""
-
-    def __init__(self, keys: list[str]) -> None:
-        super().__init__(", ".join(keys))
-        self.keys = keys
-
-
-class NoSuchKey(Keyed):
-    """Keys the submitted revision does not have (CA0219)."""
-
-
-class NotAnswered(Keyed):
-    """Questions approved before this reviewer answered them (CA0220)."""
-
-
-class NeedsNote(Keyed):
-    """`changes` verdicts without a note (CA0221)."""
-
-
-class NeedsScoreAgreement(Keyed):
-    """A reviewed score needs this reviewer's agree/disagree answer (CA0227)."""
-
-
 def _refuse(error: type[Keyed], keys: list[str]) -> None:
     if keys:
         raise error(keys)
@@ -490,7 +515,7 @@ def set_verdicts(draft: Draft, *, revision: int, verdicts: Sequence[Given], by: 
     """Set, change or clear verdicts on the submitted revision, all or nothing, in order."""
     with transaction.atomic():
         locked = _locked(draft)
-        _need(locked, State.SUBMITTED)
+        drafts.need(locked, State.SUBMITTED)
         _judge(locked, by)
         _submitted(locked, revision)
         reading = _reading(locked)
@@ -542,17 +567,13 @@ def set_verdicts(draft: Draft, *, revision: int, verdicts: Sequence[Given], by: 
 # ── Approve (M4R.2, M4R.3) ──────────────────────────────────────────────────────────────────────
 
 
-class NotApproved(Keyed):
-    """Keys this reviewer has not approved, at approval (CA0222)."""
-
-
 def approve(draft: Draft, *, revision: int, reason: str, by: User) -> Draft:
     """Approve the submitted revision: a judge who approved every key (a question only once
     answered), the checklist still passing; an operator's own draft only with a reason, marked
     self-approved."""
     with transaction.atomic():
         locked = _locked(draft)
-        _need(locked, State.SUBMITTED)
+        drafts.need(locked, State.SUBMITTED)
         own = _judge(locked, by)
         current = _submitted(locked, revision)
         why = _reason(reason) if own else reason.strip()

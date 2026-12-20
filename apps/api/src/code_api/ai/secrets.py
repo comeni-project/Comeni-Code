@@ -4,9 +4,12 @@ never sent back: the page reads that one is set, and its last four characters.""
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 
+from code_api.errors import DomainError
 
-class NoSettingsKey(Exception):
-    """A key cannot be kept without `CODE_SETTINGS_KEY` (CA0402)."""
+
+class NoSettingsKey(DomainError):
+    code, status = "CA0402", 422
+    says = "Keeping a key needs CODE_SETTINGS_KEY in .env."
 
 
 class Hidden:

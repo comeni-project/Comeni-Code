@@ -6,12 +6,12 @@ import { useNavigate } from "react-router";
 import { Field } from "../../account/Field";
 import { openDraft } from "../../api/drafts";
 import { draftMoved, useRegions } from "../../api/queries";
+import { refusalOf } from "../../api/refusal";
 import type { Level } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { shownLevel } from "../../start/format";
-import { refusalOf } from "../workbench/refusal";
 
 const SELECT =
   "h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px] font-normal text-ink";

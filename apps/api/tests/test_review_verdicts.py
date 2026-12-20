@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
+from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft, Verdict
@@ -131,7 +132,7 @@ def test_the_same_key_twice_keeps_the_last(ada: User, grace: User, ready: Ready)
 
 def test_who_may_give_verdicts(ada: User, grace: User, ready: Ready) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
-    with pytest.raises(review.RoleTooLow):
+    with pytest.raises(RoleTooLow):
         review.set_verdicts(draft, revision=2, verdicts=[Given("node", "approved")], by=ada)
     review.withdraw(draft, by=ada)
     drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=grace, change="m")
@@ -151,7 +152,7 @@ def test_verdicts_name_the_submitted_revision(ada: User, grace: User, ready: Rea
     with pytest.raises(review.NotSubmittedRevision):
         review.set_verdicts(draft, revision=1, verdicts=[Given("node", "approved")], by=grace)
     review.withdraw(draft, by=ada)
-    with pytest.raises(review.WrongState):
+    with pytest.raises(drafts.WrongState):
         review.set_verdicts(draft, revision=2, verdicts=[Given("node", "approved")], by=grace)
 
 

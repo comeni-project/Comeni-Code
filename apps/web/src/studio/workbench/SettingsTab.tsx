@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { discardDraft } from "../../api/drafts";
 import { draftMoved, useMe, useRegions } from "../../api/queries";
+import { refusalOf } from "../../api/refusal";
 import type { DraftNodeOut, DraftOut, FieldsIn, Level } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
@@ -14,7 +15,6 @@ import { CARD, HINT, INPUT, NOTE } from "./bench";
 import { fields } from "./edits";
 import { LeaveToSave } from "./LeaveToSave";
 import { RequestNote } from "./Requests";
-import { refusalOf } from "./refusal";
 import { useLeaveEdit } from "./useLeaveEdit";
 import { mayTakeBack } from "./who";
 

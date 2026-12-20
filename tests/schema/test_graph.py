@@ -4,8 +4,6 @@ from pathlib import Path
 
 from schema.content_helpers import content_root, link, make_node, rendered
 
-from code_schema.graph import shortest_ring, strongly_connected
-
 
 def test_a_missing_target_gets_the_closest_id(tmp_path: Path) -> None:
     root = content_root(tmp_path)
@@ -79,23 +77,6 @@ def test_goes_deeper_at_the_same_level_or_higher_is_fine(tmp_path: Path) -> None
         + "  - node: bias-models\n    reason: Where Salmon's bias correction comes from.\n",
     )
     assert rendered(root) == []
-
-
-def test_strongly_connected_groups_are_found_without_recursion() -> None:
-    chain = {f"n{i}": [f"n{i + 1}"] for i in range(5000)}
-    chain["n5000"] = ["n0"]
-    groups = strongly_connected(chain)
-    assert len(groups) == 1 and len(groups[0]) == 5001
-
-
-def test_nodes_off_a_cycle_are_their_own_groups() -> None:
-    groups = strongly_connected({"a": ["b"], "b": ["a"], "c": ["a"]})
-    assert sorted(tuple(group) for group in groups) == [("a", "b"), ("c",)]
-
-
-def test_the_shortest_ring_through_a_node() -> None:
-    graph = {"a": ["b", "d"], "b": ["c"], "c": ["a"], "d": ["a"]}
-    assert shortest_ring(graph, "a", {"a", "b", "c", "d"}) == ["a", "d", "a"]
 
 
 def test_a_needs_cycle_is_one_message_with_the_whole_ring(tmp_path: Path) -> None:

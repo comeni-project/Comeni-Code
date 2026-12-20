@@ -12,7 +12,7 @@ from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import apply_candidate, payload
-from code_api.studio.ai_schemas import DraftingError
+from code_api.studio.ai_refusals import DraftingError
 
 PARAMS = {"length": [10, 40], "k": [3, 8]}
 

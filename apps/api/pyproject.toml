@@ -13,6 +13,7 @@ dependencies = [
     "celery[redis]>=5.6,<5.7",
     "gunicorn>=26.2,<27",
     "code-figures",
+    "code-graph",
     "code-problems",
     "code-schema",
     "code-weaver",
@@ -28,6 +29,7 @@ dependencies = [
 # /api/routes weaves from the index. Both must be installed in the image, not only in the dev sync.
 [tool.uv.sources]
 code-figures = { workspace = true }
+code-graph = { workspace = true }
 code-problems = { workspace = true }
 code-schema = { workspace = true }
 code-weaver = { workspace = true }

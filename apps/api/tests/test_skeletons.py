@@ -13,7 +13,7 @@ from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
 from code_api.studio import skeletons
 from code_api.studio.models import ContentRequest, SkeletonImport
-from code_api.studio.requests import RequestError
+from code_api.studio.skeletons import SkeletonError
 
 pytestmark = pytest.mark.django_db
 
@@ -51,7 +51,7 @@ def proposed(made: SkeletonImport) -> dict[str, Any]:
 
 
 def test_forbidden_source_never_creates_an_import(ada: Any) -> None:
-    with pytest.raises(RequestError, match="allowed"):
+    with pytest.raises(SkeletonError, match="allowed"):
         skeletons.create(
             by=ada,
             kind="openstax",
@@ -74,7 +74,7 @@ def test_missing_model_keeps_import_without_requests(imported: SkeletonImport) -
 def test_unknown_targets_and_cycles_are_refused(imported: SkeletonImport) -> None:
     value = proposed(imported)
     value["stubs"][0]["needs"] = [{"target": "node/invented", "reason": "Required understanding"}]
-    with pytest.raises(RequestError, match="unknown"):
+    with pytest.raises(SkeletonError, match="unknown"):
         skeletons.validate(skeletons.SkeletonReply.model_validate(value), imported.candidates)
     value["stubs"][0]["needs"] = [{"target": "stub/second", "reason": "Required understanding"}]
     value["stubs"].append(
@@ -84,7 +84,7 @@ def test_unknown_targets_and_cycles_are_refused(imported: SkeletonImport) -> Non
             "needs": [{"target": "stub/pairing", "reason": "Required understanding"}],
         }
     )
-    with pytest.raises(RequestError, match="cycle"):
+    with pytest.raises(SkeletonError, match="cycle"):
         skeletons.validate(skeletons.SkeletonReply.model_validate(value), imported.candidates)
 
 
@@ -160,7 +160,7 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
     value["stubs"].append({**value["stubs"][0], "id": "bases", "needs": []})
     imported.result, imported.state = value, "ready"
     imported.save(update_fields=["result", "state"])
-    with pytest.raises(RequestError, match="prerequisite"):
+    with pytest.raises(SkeletonError, match="prerequisite"):
         skeletons.send(
             imported.public_id,
             1,
@@ -177,7 +177,7 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
         note="Reviewed both claims and the prerequisite.",
     )
     assert len(made.sent) == 2 and ContentRequest.objects.filter(state="requested").count() == 2
-    with pytest.raises(RequestError, match="changed"):
+    with pytest.raises(SkeletonError, match="changed"):
         skeletons.send(
             imported.public_id,
             1,

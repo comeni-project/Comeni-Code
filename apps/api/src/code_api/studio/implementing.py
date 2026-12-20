@@ -6,27 +6,17 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
+from code_api.accounts.access import active
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role, can_act_as
-from code_api.studio import drafts
+from code_api.studio import drafts, requests
 from code_api.studio.models import ContentRequest, RequestDecision
 from code_api.studio.requests import RequestError
 from code_schema import Level
 
 
-def actor(by: User) -> User:
-    user = User.objects.filter(pk=by.pk, is_active=True).first()
-    if user is None or not can_act_as(user.role, Role.AUTHOR):
-        raise RequestError("An active author must make this decision.")
-    return user
-
-
 def locked(identity: UUID, version: int) -> ContentRequest:
-    item = ContentRequest.objects.select_for_update().filter(public_id=identity).first()
-    if item is None:
-        raise RequestError("No request has that id.")
-    if item.version != version:
-        raise RequestError("This request changed; reload first.")
+    item = requests.get(identity, version)
     if item.state not in {"accepted", "implementing"}:
         raise RequestError("Accept the request before starting work.")
     return item
@@ -51,7 +41,7 @@ def record(item: ContentRequest, by: User, action: str, before: str, reason: str
 def assign(
     identity: UUID, version: int, assignee: UUID | None, *, by: User, reviewing: bool = False
 ) -> ContentRequest:
-    user = actor(by)
+    user = active(by, Role.AUTHOR, "work on a request")
     item = locked(identity, version)
     owner = (
         None
@@ -89,33 +79,24 @@ def start(
     level: Level,
     minutes: int,
 ) -> ContentRequest:
-    user = actor(by)
+    user = active(by, Role.AUTHOR, "work on a request")
     item = ContentRequest.objects.select_for_update().filter(public_id=identity).first()
     if item is None:
-        raise RequestError("No request has that id.")
+        raise requests.NoSuchRequest()
     if item.draft is not None and item.draft.state != "discarded":
         if item.draft.node_id != node_id:
             raise RequestError("This request already has a different draft.")
         return item
     item = locked(identity, version)
-    try:
-        draft = drafts.open_new(
-            node_id,
-            title=item.title,
-            claim=claim,
-            region=region,
-            level=level,
-            minutes=minutes,
-            by=user,
-        )
-    except (drafts.AlreadyANode, drafts.AlreadyOpen) as error:
-        raise RequestError(
-            "That node already exists or has a live draft; choose another id."
-        ) from error
-    except drafts.Refused as error:
-        raise RequestError(
-            "The new draft does not validate: " + "; ".join(map(str, error.problems))
-        ) from error
+    draft = drafts.open_new(
+        node_id,
+        title=item.title,
+        claim=claim,
+        region=region,
+        level=level,
+        minutes=minutes,
+        by=user,
+    )
     before = item.state
     item.draft = draft
     item.state = "implementing"

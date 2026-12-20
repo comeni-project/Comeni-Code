@@ -12,7 +12,7 @@ from schema.content_helpers import reread as written_and_read
 
 from code_schema import Node, read_content
 from code_schema.blocks import FigureBlock, TextBlock, TryBlock
-from code_schema.edits import EditError, FigureRefused, add_figure, remove_figure, set_figure
+from code_schema.edits import EditError, add_figure, remove_figure, set_figure
 
 CONTENT = read_content(SALMON)
 TPM = CONTENT.nodes["tpm"]
@@ -78,7 +78,7 @@ def test_adding_takes_the_text_or_a_component_and_alt(given: dict[str, str]) -> 
 
 
 def test_adding_a_text_that_would_not_validate_says_why() -> None:
-    with pytest.raises(FigureRefused) as refused:
+    with pytest.raises(EditError) as refused:
         add_figure(TPM, 0, text=TEXT.replace("label: k-mers", "label: on"), caption="A caption.")
     assert [p.code for p in refused.value.problems] == ["CS1023"]
 
@@ -94,18 +94,18 @@ def test_setting_a_figure_keeps_its_text_as_written() -> None:
 
 def test_a_figure_that_would_not_validate_is_refused_with_its_problems() -> None:
     linked = TEXT + "  href: x\n"
-    with pytest.raises(FigureRefused) as refused:
+    with pytest.raises(EditError) as refused:
         set_figure(added(), "flow", linked)
     assert [(p.code, p.message) for p in refused.value.problems] == [
         ("CS1002", "data.href: not allowed")
     ]
-    with pytest.raises(FigureRefused) as broken:
+    with pytest.raises(EditError) as broken:
         set_figure(added(), "flow", "component: [\n")
     assert [p.code for p in broken.value.problems] == ["CS1023"]
 
 
 def test_setting_a_figure_nobody_added_is_an_edit_error() -> None:
-    with pytest.raises(FigureRefused):
+    with pytest.raises(EditError):
         set_figure(TPM, "nope", TEXT)
 
 

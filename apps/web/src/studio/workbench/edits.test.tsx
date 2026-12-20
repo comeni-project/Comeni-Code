@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
+import { refusalOf } from "../../api/refusal";
 import type { DraftOut, ExamQuestionIn } from "../../api/schema";
 import { answering } from "../../test-kit";
 import {
@@ -15,7 +16,6 @@ import {
   sendEdit,
   updateExam,
 } from "./edits";
-import { refusalOf } from "./refusal";
 import { follow, useDraftEdit } from "./useDraftEdit";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -121,8 +121,10 @@ describe("useDraftEdit", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(refusalOf(result.current.error)).toEqual({
       sentence: "This draft has moved on.",
+      code: "CA0203",
       problems: [],
       items: [],
+      entry: null,
       stale: true,
     });
   });

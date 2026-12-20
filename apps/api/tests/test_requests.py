@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
+from code_api.accounts.access import RoleTooLow
 from code_api.studio import requests
 from code_api.studio.models import RequestDecision
 
@@ -86,6 +87,6 @@ def test_non_author_cannot_decide(ada: Any) -> None:
     item = requests.create("DNA", "Explain base pairing.")
     ada.role = ""
     ada.save(update_fields=["role"])
-    with pytest.raises(requests.RequestError, match="author"):
+    with pytest.raises(RoleTooLow, match="author"):
         requests.decide(item.public_id, "accept", expected_version=1, by=ada)
     assert not item.decisions.exists()

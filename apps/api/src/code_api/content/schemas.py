@@ -225,13 +225,6 @@ class TopicPoolOut(ExamPoolOut):
     node: str
 
 
-class Message(Schema):
-    """An error answer: the sentence a person reads, and its diagnostic code (spec M4D.4)."""
-
-    detail: str
-    code: str
-
-
 class StopOut(Schema):
     """A stop as the Route board draws it (L4), with why it is on this route (M2P2.2)."""
 

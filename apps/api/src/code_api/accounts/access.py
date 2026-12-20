@@ -1,19 +1,30 @@
 """Who may use a Studio route (M4.3 spec, M4A.4).
 
 `studio(min_role)` is the one auth class on every Studio route: nobody signed in is 401 (CA0101),
-signed in below the role is 403 (CA0102). Both answer as the API's other errors do, a sentence and
-a code. CSRF is checked on writes, as Ninja's session auth does. Learner routes take no auth.
+signed in below the role is 403 (CA0102). CSRF is checked on writes, as Ninja's session auth does.
+Learner routes take no auth.
 """
 
 from typing import Any
 
-from django.http import HttpRequest, HttpResponse
-from ninja import NinjaAPI
-from ninja.errors import AuthenticationError, AuthorizationError
+from django.http import HttpRequest
 from ninja.security import SessionAuth
 
+from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.content.schemas import Message
+from code_api.errors import DomainError
+
+
+class NotSignedIn(DomainError):
+    code, status = "CA0101", 401
+    says = "Sign in first."
+
+
+class RoleTooLow(DomainError):
+    """The step needs a higher role than the caller's."""
+
+    code, status = "CA0102", 403
+    says = "Your role cannot take this step."
 
 
 def _article(role: str) -> str:
@@ -31,18 +42,15 @@ class Studio(SessionAuth):
     def __call__(self, request: HttpRequest) -> Any:
         # Signed out is 401 before any CSRF check, so a signed-out write reads "sign in" (#161).
         if not request.user.is_authenticated:
-            return None
+            raise NotSignedIn()
         return super().__call__(request)
 
     def authenticate(self, request: HttpRequest, key: str | None) -> Any:
         user = request.user
-        if not user.is_authenticated:
-            return None  # Ninja answers AuthenticationError: 401
+        assert isinstance(user, User)  # `__call__` refused anyone else
         if self.min_role is not None and not user.can_act_as(self.min_role):
             held = f"you are {_article(user.role)} {user.role}" if user.role else "you have no role"
-            raise AuthorizationError(
-                message=f"This needs the {self.min_role.value} role or above; {held}."
-            )
+            raise RoleTooLow(f"This needs the {self.min_role.value} role or above; {held}.")
         return user
 
 
@@ -55,16 +63,16 @@ def signed_in() -> Studio:
     return Studio(None)
 
 
-def install_access_handlers(api: NinjaAPI) -> None:
-    """401 and 403 as `Message`s with their codes, on `api` (and on a test's own API)."""
+def member(request: HttpRequest) -> User:
+    """Who is asking, on a route `studio` or `signed_in` guards: it let only an account through."""
+    assert isinstance(request.user, User)
+    return request.user
 
-    def unauthenticated(request: HttpRequest, exc: object) -> HttpResponse:
-        body = Message(detail="Sign in first.", code="CA0101")
-        return api.create_response(request, body, status=401)
 
-    def unauthorized(request: HttpRequest, exc: object) -> HttpResponse:
-        body = Message(detail=str(exc), code="CA0102")
-        return api.create_response(request, body, status=403)
-
-    api.add_exception_handler(AuthenticationError, unauthenticated)
-    api.add_exception_handler(AuthorizationError, unauthorized)
+def active(by: User, role: Role, to: str) -> User:
+    """`by` as their account is now, not as it was when the request or the job began: still active,
+    and still of `role` or above."""
+    now = User.objects.filter(pk=by.pk, is_active=True).first()
+    if now is None or not now.can_act_as(role):
+        raise RoleTooLow(f"Only an active {role.value} or above may {to}.")
+    return now

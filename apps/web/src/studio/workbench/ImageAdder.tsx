@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Field } from "../../account/Field";
 import { lookUpCommons } from "../../api/drafts";
+import { refusalOf } from "../../api/refusal";
 import type { CreditOut } from "../../api/schema";
 import { LICENCES } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
@@ -13,7 +14,6 @@ import { ErrorNotice } from "../../layout/ErrorNotice";
 import { addImageFromCommons, addImageUpload } from "./edits";
 import { MarkdownField } from "./MarkdownField";
 import { RefusalNotice } from "./RefusalNotice";
-import { refusalOf } from "./refusal";
 import { reloadDraft, useDraftEdit } from "./useDraftEdit";
 
 /** A name the images/ folder takes, from what the file was called. */

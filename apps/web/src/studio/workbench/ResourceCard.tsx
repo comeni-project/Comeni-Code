@@ -2,6 +2,7 @@
 // id only for a video. Leaving a changed card sends the whole list with it in place.
 
 import { useId, useState } from "react";
+import { refusalOf } from "../../api/refusal";
 import type { Level, ResourceIn } from "../../api/schema";
 import { DISPLAYS, LEVELS, RESOURCE_KINDS } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
@@ -10,7 +11,6 @@ import { CARD, HINT, INPUT } from "./bench";
 import { resources } from "./edits";
 import { LeaveToSave } from "./LeaveToSave";
 import { RefusalNotice } from "./RefusalNotice";
-import { refusalOf } from "./refusal";
 import { useDraftEdit } from "./useDraftEdit";
 import { useLeaveWarning } from "./useLeaveWarning";
 

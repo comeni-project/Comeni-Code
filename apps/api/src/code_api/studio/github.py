@@ -21,6 +21,7 @@ import requests
 from django.conf import settings
 
 from code_api.config.landing import GitHubApp
+from code_api.errors import DomainError
 
 TIMEOUT: float = 10
 MAX_TARBALL = 500 * 1024 * 1024  # bytes; text and images, each image at most 2 MB (M6IM.3)
@@ -28,12 +29,15 @@ API_VERSION = "2022-11-28"
 _EARLY = 300  # a token is renewed five minutes before it expires
 
 
-class GitHubError(Exception):
-    """A step GitHub did not complete; the message is a sentence, `status` GitHub's code if any."""
+class GitHubError(DomainError):
+    """A step GitHub did not complete; the message is a sentence, `answered` GitHub's status if
+    any."""
 
-    def __init__(self, message: str, status: int | None = None) -> None:
+    code, status = "CA0311", 502
+
+    def __init__(self, message: str, answered: int | None = None) -> None:
         super().__init__(message)
-        self.status = status
+        self.answered = answered
 
 
 def _expected[**P, R](method: Callable[P, R]) -> Callable[P, R]:
@@ -181,7 +185,7 @@ class Client:
         try:
             listing = self._call("GET", f"/contents/{parent}?ref={ref}")
         except GitHubError as error:
-            if error.status == 404:
+            if error.answered == 404:
                 return None
             raise
         for entry in listing:

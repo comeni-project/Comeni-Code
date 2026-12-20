@@ -8,14 +8,6 @@ from ninja import Schema
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class DraftingError(Exception):
-    def __init__(
-        self, code: str, detail: str, findings: list[dict[str, Any]] | None = None
-    ) -> None:
-        self.code, self.detail, self.findings = code, detail, findings or []
-        super().__init__(detail)
-
-
 class SourceIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
@@ -163,14 +155,3 @@ class AssistantSessionListOut(Schema):
     created_at: datetime
     updated_at: datetime
     turn_count: int
-
-
-class AssistantFailure(Schema):
-    code: str
-    detail: str
-
-
-class DraftingFailure(Schema):
-    detail: str
-    code: str
-    findings: list[dict[str, Any]] = Field(default_factory=list)

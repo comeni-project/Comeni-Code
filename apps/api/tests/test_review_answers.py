@@ -4,10 +4,10 @@ from collections.abc import Callable
 
 import pytest
 
+from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
-from code_schema.answers import NotAnAnswer
 from code_schema.edits import set_fields
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -58,9 +58,9 @@ def test_an_answer_that_cannot_answer_is_refused_and_not_stored(
     ada: User, grace: User, ready: Ready
 ) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
-    with pytest.raises(NotAnAnswer):
+    with pytest.raises(review.WrongAnswerKind):
         review.answer(draft, "tpm-or-count", True, by=grace)
-    with pytest.raises(NotAnAnswer):
+    with pytest.raises(review.WrongAnswerKind):
         review.answer(draft, "tpm-or-count", 7, by=grace)
     assert all(a.given is None for a in answers(draft, grace))
 
@@ -75,12 +75,12 @@ def test_only_a_reviewer_reviews_and_only_while_submitted(
     ada: User, grace: User, ready: Ready
 ) -> None:
     draft = ready(ada)
-    with pytest.raises(review.WrongState):
+    with pytest.raises(drafts.WrongState):
         review.answer(draft, "tpm-or-count", 0, by=grace)
     review.submit(draft, revision=2, by=ada)
-    with pytest.raises(review.RoleTooLow):
+    with pytest.raises(RoleTooLow):
         review.review_of(draft, by=ada)
-    with pytest.raises(review.RoleTooLow):
+    with pytest.raises(RoleTooLow):
         review.answer(draft, "tpm-or-count", 0, by=ada)
 
 
@@ -120,7 +120,7 @@ def test_the_review_reads_the_drafts_state_now(ada: User, grace: User, ready: Re
     draft = review.submit(ready(ada), revision=2, by=ada)
     stale = Draft.objects.get(pk=draft.pk)
     review.withdraw(draft, by=ada)
-    with pytest.raises(review.WrongState):
+    with pytest.raises(drafts.WrongState):
         review.review_of(stale, by=grace)
 
 

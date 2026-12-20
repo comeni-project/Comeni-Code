@@ -8,7 +8,7 @@ landing, which Postgres holds, so landings need no lock and run on any worker.
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from code_api.accounts.models import User
 from code_api.content.models import IndexBuild, Region
+from code_api.errors import DomainError
 from code_api.studio import drafts
 from code_api.studio.github import GitHub, GitHubError, Pull
 from code_api.studio.log import record
@@ -27,43 +28,63 @@ from code_schema import Problem
 from code_schema.files import IMAGE_FOLDER, NODE_FILE, PROVENANCE_FILE, TEXTS
 
 
-class NotConfigured(Exception):
+class NotConfigured(DomainError):
     """The GitHub App's settings are not set (M4L.4)."""
 
-
-class EmptyBatch(Exception):
-    pass
-
-
-class NoSuchDraft(Exception):
-    def __init__(self, public_id: UUID) -> None:
-        super().__init__(public_id)
-        self.public_id = public_id
+    code, status = "CA0301", 503
+    says = "Landing is not configured: the GitHub App's settings are not set."
 
 
-class NotApproved(Exception):
+class NotApproved(DomainError):
+    code = "CA0302"
+
     def __init__(self, draft: Draft) -> None:
-        super().__init__(draft.node_id)
-        self.draft = draft
+        super().__init__(f"{draft.node_id}'s draft is {draft.state}; only approved drafts land.")
 
 
-class AlreadyLanding(Exception):
-    def __init__(self, draft: Draft, landing: Landing) -> None:
-        super().__init__(draft.node_id)
-        self.draft = draft
-        self.landing = landing
+class AlreadyLanding(DomainError):
+    code = "CA0303"
+
+    def __init__(self, draft: Draft, held: Landing) -> None:
+        super().__init__(f"{draft.node_id} is already in landing {held.public_id} ({held.state}).")
+        self.landing = held
 
 
-@dataclass
-class BatchFails(Exception):
-    problems: list[Problem] = field(default_factory=list)
+class EmptyBatch(DomainError):
+    code, status = "CA0304", 422
+    says = "Pick at least one approved draft."
 
 
-@dataclass
-class NeedsDrafts(Exception):
+class BatchFails(DomainError):
+    code, status = "CA0305", 422
+    says = "The batch does not validate in place."
+
+
+class NotFailed(DomainError):
+    code = "CA0309"
+
+    def __init__(self, state: str) -> None:
+        super().__init__(f"This landing is {state}; only a failed landing is closed.")
+        self.state = state
+
+
+class NoSuchLanding(DomainError):
+    code, status = "CA0310", 404
+    says = "No landing has this id."
+
+
+class NeedsDrafts(DomainError):
     """The batch links to a live draft of a new node it does not carry (M6.1 spec, M6LD.3)."""
 
-    problems: list[Problem] = field(default_factory=list)
+    code, status = "CA0312", 422
+    says = "The batch needs drafts it does not carry."
+
+
+def get(public_id: UUID) -> Landing:
+    found = Landing.objects.filter(public_id=public_id).first()
+    if found is None:
+        raise NoSuchLanding()
+    return found
 
 
 _VERBS = {"needs": "needs", "goes-deeper": "goes deeper to", "related": "is related to"}
@@ -116,12 +137,9 @@ def start(public_ids: list[UUID], *, by: User) -> Landing:
         raise NotConfigured()
     if not public_ids:
         raise EmptyBatch()
-    batch: list[Draft] = []
-    for public_id in dict.fromkeys(public_ids):  # once each, in the order asked
-        found = Draft.objects.filter(public_id=public_id).first()
-        if found is None:
-            raise NoSuchDraft(public_id)
-        batch.append(found)
+    batch = [
+        drafts.get(public_id) for public_id in dict.fromkeys(public_ids)
+    ]  # once each, in order
     for draft in batch:
         if draft.state != Draft.State.APPROVED:
             raise NotApproved(draft)
@@ -129,10 +147,10 @@ def start(public_ids: list[UUID], *, by: User) -> Landing:
         if held is not None:
             raise AlreadyLanding(draft, held)
     if missing := _missing(batch):
-        raise NeedsDrafts(missing)
+        raise NeedsDrafts(problems=missing)
     errors = [problem for problem in drafts.in_place(batch) if problem.refuses]
     if errors:
-        raise BatchFails(errors)
+        raise BatchFails(problems=errors)
     try:
         with transaction.atomic():
             made = Landing.objects.create(started_by=by)
@@ -439,7 +457,7 @@ def _recover(made: Landing, client: GitHub, reason: str) -> Landing:
         try:
             client.delete_branch(made.branch)
         except GitHubError as error:
-            if error.status not in (404, 422):  # no such branch: nothing was left behind
+            if error.answered not in (404, 422):  # no such branch: nothing was left behind
                 raise
     except GitHubError:
         log.warning("landing %s could not be recovered yet", made.public_id)
@@ -537,12 +555,6 @@ def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
     return count
 
 
-class NotFailed(Exception):
-    def __init__(self, state: str) -> None:
-        super().__init__(state)
-        self.state = state
-
-
 def watch(made: Landing, client: GitHub) -> Landing:
     """The poller's step for one landing (M4L.4): merged, failed, open again, or closed."""
     with transaction.atomic():
@@ -599,7 +611,7 @@ def close(made: Landing, client: GitHub) -> Landing:
             try:
                 client.delete_branch(locked.branch)
             except GitHubError as error:
-                if error.status not in (404, 422):  # already gone
+                if error.answered not in (404, 422):  # already gone
                     raise
             _end(locked, Landing.State.CLOSED, locked.reason)
     if merged:

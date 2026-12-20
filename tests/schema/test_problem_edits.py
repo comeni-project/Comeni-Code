@@ -12,7 +12,6 @@ from code_schema import read_content
 from code_schema.blocks import ProblemBlock
 from code_schema.edits import (
     EditError,
-    ProblemRefused,
     delete_block,
     insert_block,
     remove_problem,
@@ -50,7 +49,7 @@ def test_a_problem_is_set_with_its_block_and_reads_back() -> None:
 
 
 def test_a_failing_problem_is_refused_with_its_problems() -> None:
-    with pytest.raises(ProblemRefused) as refused:
+    with pytest.raises(EditError) as refused:
         set_problem(TPM, PROBLEM.replace("kit: de-bruijn-edges", "kit: walk"))
     assert [p.code for p in refused.value.problems] == ["CS1106"]
 

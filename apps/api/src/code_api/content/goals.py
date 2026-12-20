@@ -1,12 +1,19 @@
 """Anonymous learner goal suggestions; every model choice is constrained to indexed candidates."""
 
 from django.http import HttpRequest
-from ninja import Router, Status
+from ninja import Router
 
 from code_api.ai.goals import MAX_QUERY_LENGTH, suggest
-from code_api.content.schemas import GoalSuggestIn, Message, SearchOut
+from code_api.content import reads
+from code_api.content.schemas import GoalSuggestIn, SearchOut
+from code_api.errors import DomainError, Message
 
 router = Router(tags=["content"])
+
+
+class GoalTooLong(DomainError):
+    code, status = "CA0409", 422
+    says = f"A goal query can be at most {MAX_QUERY_LENGTH} characters."
 
 
 @router.post(
@@ -14,22 +21,13 @@ router = Router(tags=["content"])
     response={200: SearchOut, 422: Message, 503: Message},
     summary="Suggest existing goals for a learner's words",
 )
-def goals_suggest(request: HttpRequest, body: GoalSuggestIn) -> Status[SearchOut] | Status[Message]:
-    query = body.query
-    if not query.strip():
-        return Status(422, Message(detail="A search needs a word.", code="CA0003"))
-    if len(query) > MAX_QUERY_LENGTH:
-        return Status(
-            422,
-            Message(
-                detail=f"A goal query can be at most {MAX_QUERY_LENGTH} characters.",
-                code="CA0409",
-            ),
-        )
-    answer = suggest(query.strip())
+def goals_suggest(request: HttpRequest, body: GoalSuggestIn) -> SearchOut:
+    query = body.query.strip()
+    if not query:
+        raise reads.BlankSearch()
+    if len(body.query) > MAX_QUERY_LENGTH:
+        raise GoalTooLong()
+    answer = suggest(query)
     if not answer.results:
-        from code_api.content import reads
-
-        if (never := reads.unbuilt()) is not None:
-            return never
-    return Status(200, answer)
+        reads.require_built()
+    return answer

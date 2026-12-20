@@ -9,7 +9,6 @@ import logging
 from collections.abc import Sequence
 
 from django.db.models import Count, Prefetch
-from ninja import Status
 
 from code_api.content import problems
 from code_api.content.models import (
@@ -34,7 +33,6 @@ from code_api.content.schemas import (
     FigureSourceOut,
     ImageRecordOut,
     LearnerProblemOut,
-    Message,
     NeighbourOut,
     NodeOut,
     OptionOut,
@@ -51,6 +49,7 @@ from code_api.content.schemas import (
     TopicPoolOut,
 )
 from code_api.content.snapshot import exam_question
+from code_api.errors import DomainError
 from code_figures import derived
 from code_schema import (
     Block,
@@ -68,20 +67,35 @@ from code_weaver.graph import Graph, Need, Topic
 from code_weaver.weave import weave
 
 
-def unbuilt() -> Status[Message] | None:
-    """The 503 when no build was ever applied, else nothing. Only a miss pays for this query."""
-    if IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED).exists():
-        return None
-    return Status(503, Message(detail="The index has not been built yet.", code="CA0001"))
+class NotBuilt(DomainError):
+    code, status = "CA0001", 503
+    says = "The index has not been built yet."
 
 
-def missing(ids: Sequence[str]) -> Status[Message]:
-    """A miss: the 503 before any build, else the 404 naming what was asked for (M1P5.3)."""
-    if (never := unbuilt()) is not None:
-        return never
-    named = ", ".join(f"'{node_id}'" for node_id in ids)
-    detail = f"No topic with id {named}. It may have been removed or renamed."
-    return Status(404, Message(detail=detail, code="CA0002"))
+class NoSuchTopic(DomainError):
+    code, status = "CA0002", 404
+
+    def __init__(self, ids: Sequence[str]) -> None:
+        named = ", ".join(f"'{node_id}'" for node_id in ids)
+        super().__init__(f"No topic with id {named}. It may have been removed or renamed.")
+
+
+class BlankSearch(DomainError):
+    code, status = "CA0003", 422
+    says = "A search needs a word."
+
+
+def require_built() -> None:
+    """Refused when no build was ever applied. Only a miss pays for this query (M1P6.4)."""
+    if not IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED).exists():
+        raise NotBuilt()
+
+
+def missing(ids: Sequence[str]) -> NoSuchTopic:
+    """What a miss raises: the 503 before any build, else the 404 naming what was asked for
+    (M1P5.3)."""
+    require_built()
+    return NoSuchTopic(ids)
 
 
 def _region(region: Region) -> RegionOut:
