@@ -12,11 +12,12 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from code_figures import derived
-from code_schema.blocks import Block, FigureBlock
+from code_schema.answers import FigureAnswer
+from code_schema.blocks import Block
 from code_schema.exam import EXAM_FILE, ExamQuestion
 from code_schema.figures import FigureFile
 from code_schema.problems import Problem
-from code_schema.questions import Answer, ChoiceAnswer, FigureAnswer, TryQuestion
+from code_schema.questions import TryQuestion
 
 BODY_FILE = "body.md"
 NODE_FILE = "node.yaml"
@@ -30,23 +31,16 @@ def _accept(figure: FigureFile) -> tuple[tuple[str, ...], ...]:
     return tuple(tuple(selection) for selection in answer["accept"])
 
 
-def option_figures(answer: Answer) -> list[str]:
-    """The stems of the options that are figures, in order (M6FA.3)."""
-    if not isinstance(answer, ChoiceAnswer):
-        return []
-    return [option.figure for option in answer.options if option.figure is not None]
-
-
 def placements(
     blocks: Sequence[Block], questions: Sequence[TryQuestion], exam: Sequence[ExamQuestion]
 ) -> set[str]:
     """The stems a node places: by its body, its try questions, its exam stems (M6FG.1) and the
     options that are figures, in either pool (M6FA.3)."""
-    stems = [block for question in exam for block in question.blocks]
-    placed = {b.file for b in (*blocks, *stems) if isinstance(b, FigureBlock)}
-    placed |= {q.figure for q in questions if q.figure is not None}
-    answers = [q.answer for q in questions] + [q.answer for q in exam]
-    return placed | {stem for answer in answers for stem in option_figures(answer)}
+    return (
+        {stem for block in blocks for stem in block.figures}
+        | {stem for question in questions for stem in question.figures}
+        | {stem for question in exam for stem in question.figures}
+    )
 
 
 def figure_answers(
@@ -73,9 +67,9 @@ def figure_answers(
             )
         )
 
-    for block in blocks:
-        if isinstance(block, FigureBlock) and block.file in tasked:
-            asks(block.file, BODY_FILE)
+    for stem in (stem for block in blocks for stem in block.figures):
+        if stem in tasked:
+            asks(stem, BODY_FILE)
 
     tries: list[TryQuestion] = []
     for question in questions:
@@ -95,7 +89,7 @@ def figure_answers(
                 )
         elif question.figure in tasked:
             asks(question.figure, NODE_FILE, question.id)
-        for stem in option_figures(answer):
+        for stem in answer.option_figures:
             if stem in tasked:
                 asks(stem, NODE_FILE, question.id)
         tries.append(replace(question, answer=answer))
@@ -117,10 +111,10 @@ def figure_answers(
                     )
                 )
         else:
-            for block in asked.blocks:
-                if isinstance(block, FigureBlock) and block.file in tasked:
-                    asks(block.file, EXAM_FILE, asked.id)
-        for stem in option_figures(answer):
+            for stem in (stem for block in asked.blocks for stem in block.figures):
+                if stem in tasked:
+                    asks(stem, EXAM_FILE, asked.id)
+        for stem in answer.option_figures:
             if stem in tasked:
                 asks(stem, EXAM_FILE, asked.id)
         pool.append(replace(asked, answer=answer))

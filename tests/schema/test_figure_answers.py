@@ -5,9 +5,9 @@ from pathlib import Path
 
 from schema.content_helpers import node_yaml
 
+from code_schema.answers import ChoiceAnswer, FigureAnswer
 from code_schema.node import Node, parse_node_files
 from code_schema.problems import Problem
-from code_schema.questions import ChoiceAnswer, FigureAnswer
 from code_schema.writer import write_node_folder
 
 READS = """  reads:

@@ -6,12 +6,12 @@ Parts 5 and 6 load the same folder as their graph.
 import pytest
 from places import SALMON
 
+from code_schema.answers import ChoiceAnswer, NumberAnswer, Option
 from code_schema.blocks import CalloutBlock, FigureBlock, TryBlock
 from code_schema.body import write_blocks
 from code_schema.cli import main
 from code_schema.content import Content, read_content
 from code_schema.node import Level
-from code_schema.questions import ChoiceAnswer, NumberAnswer, Option
 from code_schema.writer import write_exam_yaml, write_node_yaml
 
 ROUTE = {

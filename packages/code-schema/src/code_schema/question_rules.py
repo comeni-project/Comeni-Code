@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from code_schema.exam import ExamQuestion
 from code_schema.problems import Problem
-from code_schema.questions import Varied
+from code_schema.variants import Varied
 
 
 @dataclass(frozen=True)

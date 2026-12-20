@@ -5,12 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import fields, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from code_schema.blocks import FigureBlock, ImageBlock, ProblemBlock, TextBlock, TryBlock
-from code_schema.figure_answers import option_figures
 from code_schema.problems import Problem
 
 if TYPE_CHECKING:
@@ -64,27 +63,19 @@ def items(node: Node) -> dict[str, Any]:
             )
         }
     }
-    for at, block in enumerate(node.blocks):
-        key = f"try/{block.question}" if isinstance(block, TryBlock) else f"block/{at}"
-        content = questions[block.question] if isinstance(block, TryBlock) else block
-        stems: list[str | None] = []
-        if isinstance(block, TryBlock):
-            question = questions[block.question]
-            stems = [question.figure, *option_figures(question.answer)]
-        elif isinstance(block, FigureBlock):
-            stems = [block.file]
-        result[key] = {
+
+    def shown(content: object, stems: Iterable[str]) -> dict[str, Any]:
+        return {
             "content": _plain(content),
-            "figures": {s: figures[s] for s in stems if s is not None and s in figures},
+            "figures": {stem: figures[stem] for stem in stems if stem in figures},
         }
+
+    for at, block in enumerate(node.blocks):
+        held = questions[block.question] if isinstance(block, TryBlock) else block
+        result[block.key(at)] = shown(held, held.figures)
     result.update({f"resource/{at}": _plain(r) for at, r in enumerate(node.resources)})
-    for exam_question in node.exam:
-        stems = [b.file for b in exam_question.blocks if isinstance(b, FigureBlock)]
-        stems += list(option_figures(exam_question.answer))
-        result[f"exam/{exam_question.id}"] = {
-            "content": _plain(exam_question),
-            "figures": {s: figures[s] for s in stems if s is not None and s in figures},
-        }
+    for asked in node.exam:
+        result[f"exam/{asked.id}"] = shown(asked, asked.figures)
     result.update({f"figure/{stem}": text for stem, text in figures.items()})
     if node.problem is not None:
         result["problem"] = node.problem.text
@@ -104,10 +95,7 @@ def remap(
     """
     if before.provenance is None:
         return after
-    tagged = [
-        (b, [f"try/{b.question}" if isinstance(b, TryBlock) else f"block/{i}"])
-        for i, b in enumerate(before.blocks)
-    ]
+    tagged = [(b, [b.key(i)]) for i, b in enumerate(before.blocks)]
 
     def argument(index: int, name: str) -> Any:
         return args[index] if index < len(args) else kwargs.get(name)
@@ -154,8 +142,7 @@ def remap(
         raise ValueError("AI origins need an explicit mapping for this edit")
     mapping: dict[str, list[str]] = {}
     for at, (block, (_, labels)) in enumerate(zip(after.blocks, groups, strict=True)):
-        key = f"try/{block.question}" if isinstance(block, TryBlock) else f"block/{at}"
-        mapping[key] = labels
+        mapping[block.key(at)] = labels
     for at, resource in enumerate(after.resources):
         mapping[f"resource/{at}"] = [
             f"resource/{i}" for i, r in enumerate(before.resources) if r.url == resource.url

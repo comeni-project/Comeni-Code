@@ -15,7 +15,6 @@ from code_schema import (
     OrderAnswer,
     SequenceAnswer,
 )
-from code_schema.grading import score
 
 FILE = FIXTURES / "grading-cases.json"
 CASES = json.loads(FILE.read_text(encoding="utf-8"))["cases"]
@@ -46,4 +45,4 @@ def answer_of(case: dict[str, Any]) -> Answer:
 
 @pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
 def test_graded_as_the_browser_grades(case: dict[str, Any]) -> None:
-    assert score(answer_of(case), case["given"]) == pytest.approx(case["score"])
+    assert answer_of(case).score(case["given"]) == pytest.approx(case["score"])

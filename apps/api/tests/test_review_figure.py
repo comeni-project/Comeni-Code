@@ -11,12 +11,12 @@ from code_api.accounts.models import User
 from code_api.content.snapshot import node_from_index
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
+from code_schema.answers import FigureAnswer, NotAnAnswer
 from code_schema.blocks import TryBlock
 from code_schema.edits import insert_block
 from code_schema.figures import read_figure
-from code_schema.grading import NotAnAnswer
 from code_schema.node import Node
-from code_schema.questions import FigureAnswer, TryQuestion
+from code_schema.questions import TryQuestion
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -106,7 +106,7 @@ def test_the_review_sends_the_figure_and_once_answered_its_path(
 def test_a_question_key_carries_its_option_figures() -> None:
     """A reviewer sees the figures an option is (M6FA.3), as a key shows a try's figure."""
     from code_api.studio.keys import review_keys
-    from code_schema.questions import ChoiceAnswer, Option
+    from code_schema.answers import ChoiceAnswer, Option
 
     node = node_from_index("de-bruijn-graphs")
     assert node is not None

@@ -20,7 +20,7 @@ const bench = () => {
     "GET /api/me": signedInAs("author"),
     "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: { ...NODE, needs: NEEDS } } },
     "PUT /api/studio/drafts/d-1/links/needs": savedAs,
-    "PUT /api/studio/drafts/d-1/links/goes_deeper": savedAs,
+    "PUT /api/studio/drafts/d-1/links/goes-deeper": savedAs,
     "PUT /api/studio/drafts/d-1/links/related": savedAs,
     "GET /api/studio/index/nodes": { body: TARGETS },
   });
@@ -78,7 +78,7 @@ describe("LinksTab", () => {
   it("sends Goes deeper and Related to their own paths", async () => {
     const fake = bench();
     for (const [name, path] of [
-      ["Goes deeper", "goes_deeper"],
+      ["Goes deeper", "goes-deeper"],
       ["Related", "related"],
     ] as const) {
       await userEvent.click(

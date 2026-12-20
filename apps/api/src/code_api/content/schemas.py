@@ -12,8 +12,9 @@ from ninja import Schema
 from pydantic import Field
 
 from code_schema import Level
+from code_schema.answers import AnswerKind
 from code_schema.blocks import Block
-from code_schema.vocabulary import AnswerKind, Display, ResourceKind
+from code_schema.vocabulary import Display, ResourceKind
 
 
 class RegionOut(Schema):

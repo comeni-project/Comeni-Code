@@ -39,8 +39,9 @@ from code_schema import (
     TryQuestion,
     Varied,
 )
+from code_schema.answers import AnswerKind
 from code_schema.problem_file import ProblemFile
-from code_schema.vocabulary import AnswerKind, Display, ResourceKind
+from code_schema.vocabulary import Display, ResourceKind
 
 log = logging.getLogger(__name__)
 
@@ -351,8 +352,7 @@ def _answer_out(answer: Answer) -> dict[str, object]:
             return empty | {"answer": text, "accept": list(accept), "exact": exact}
         case OrderAnswer(steps=steps):
             return empty | {"steps": list(steps)}
-        case FigureAnswer() | Varied():
-            return empty  # its figure or its kit computes it (M6FA.3, M8.6 V1)
+    return empty  # its figure or its kit computes it (M6FA.3, M8.6 V1)
 
 
 def _question_out(question: TryQuestion) -> StudioQuestionOut:

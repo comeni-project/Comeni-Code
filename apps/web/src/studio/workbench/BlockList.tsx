@@ -85,7 +85,7 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
       <div className="group flex items-center gap-2 py-0.5">
         <span className="h-px flex-1 bg-border" />
         <span className="flex gap-1.5 opacity-40 group-hover:opacity-100 group-focus-within:opacity-100">
-          {ADDS.map(({ kind, label }) => {
+          {ADDS.map(({ kind, label, opens }) => {
             const beside = kind === "text" ? besideText(at) : undefined;
             return (
               <button
@@ -93,7 +93,7 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
                 type="button"
                 aria-label={beside === undefined ? label : `Add text to block ${beside + 1}`}
                 onClick={() =>
-                  kind === "figure"
+                  opens === "composer"
                     ? compose(composerPath(draftId, null, { at }))
                     : beside === undefined
                       ? open(at, (now, place) => fresh(now, place, kind))
@@ -136,6 +136,7 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
         // A blank text block between two directives is the file's, not the author's (#372).
         if (blank(block) && !(opened?.fresh === null && opened.at === at)) return null;
         const n = at + 1;
+        const { opens, deleting, remove } = kindOf(block);
         const target = block.kind === "try" ? `try/${block.question}` : `block/${at}`;
         const row =
           opened !== null && opened.fresh === null && opened.at === at ? (
@@ -167,20 +168,20 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
                 {firstWords(block, node)}
               </span>
               {/* The problem is built in its own tab; here it is only placed (M6PB.1). */}
-              {block.kind === "problem" && (
+              {opens === "tab" && (
                 <Link to="?tab=problem" className="shrink-0 text-[12.5px] font-medium text-sel">
                   Open in the Problem tab
                 </Link>
               )}
               {editable && confirming === at && (
                 <span className="flex items-center gap-2 text-[12.5px]">
-                  <span className="text-open">{kindOf(block).deleting}</span>
+                  <span className="text-open">{deleting}</span>
                   <button
                     type="button"
                     className="font-semibold text-open"
                     onClick={() => {
                       setConfirming(null);
-                      act([at], kindOf(block).remove(block));
+                      act([at], remove(block));
                     }}
                   >
                     Delete
@@ -192,13 +193,13 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
               )}
               {editable && confirming !== at && (
                 <span className="flex items-center gap-0.5">
-                  {block.kind !== "problem" && (
+                  {opens !== "tab" && (
                     <button
                       type="button"
                       aria-label={`Edit block ${n}`}
                       className={TOOL}
                       onClick={() =>
-                        block.kind === "figure"
+                        opens === "composer" && "file" in block
                           ? compose(composerPath(draftId, block.file, { block: at }))
                           : open(at, existing)
                       }
@@ -224,7 +225,7 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
                   >
                     ↓
                   </button>
-                  {block.kind !== "problem" && (
+                  {opens !== "tab" && (
                     <button
                       type="button"
                       aria-label={`Delete block ${n}`}

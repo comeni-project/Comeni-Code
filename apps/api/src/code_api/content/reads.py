@@ -55,16 +55,13 @@ from code_figures import derived
 from code_schema import (
     Block,
     ChoiceAnswer,
-    FigureBlock,
     FigureFile,
-    ImageBlock,
     Level,
     NumberAnswer,
     OrderAnswer,
     SequenceAnswer,
 )
 from code_schema import ExamQuestion as AskedQuestion
-from code_schema.figure_answers import option_figures
 from code_schema.variants import Drawn, draw
 from code_weaver.find import Target, find
 from code_weaver.graph import Graph, Need, Topic
@@ -257,10 +254,8 @@ def pool_out(
     """Questions as a page asks them, with those of `figures` and `images` they place, and the
     figures they drew."""
     asked = [one.question for one in drawn]
-    stems = [block for question in asked for block in question.blocks]
-    placed = {block.file for block in stems if isinstance(block, FigureBlock)}
-    placed |= {stem for question in asked for stem in option_figures(question.answer)}
-    shown = {block.file for block in stems if isinstance(block, ImageBlock)}
+    placed = {stem for question in asked for stem in question.figures}
+    shown = {file for question in asked for block in question.blocks for file in block.images}
     return ExamPoolOut(
         questions=[_exam_question(question, level) for question in asked],
         figures=[figure for figure in figures if figure.stem in placed]

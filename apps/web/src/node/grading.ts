@@ -1,4 +1,4 @@
-// How right an answer is, by the rule code-schema's grading uses (M4.5 spec, M4.8c spec M4Q.3):
+// How right an answer is, by the rule code-schema's answers use (M4.5 spec, M4.8c spec M4Q.3):
 // a choice at its right option, a number within its tolerance, a sequence by its forms (case and
 // spaces aside unless exact), an order by the share of step pairs in order. Only an order scores
 // between 0 and 1. A figure question is right when the k-mers picked, in order, are one of the

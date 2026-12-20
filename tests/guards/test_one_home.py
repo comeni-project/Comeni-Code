@@ -4,10 +4,8 @@ from pathlib import Path
 
 from places import REPO
 
-from code_schema import Level
+from code_schema import Answer, Block, Level
 from code_schema.vocabulary import (
-    ANSWER_KINDS,
-    BLOCK_KINDS,
     CALLOUT_KINDS,
     LINK_KINDS,
     RESOURCE_KINDS,
@@ -15,8 +13,8 @@ from code_schema.vocabulary import (
 from guards.one_home import copies
 
 LISTS = {
-    "ANSWER_KINDS": frozenset(ANSWER_KINDS),
-    "BLOCK_KINDS": frozenset(BLOCK_KINDS),
+    "Answer.KINDS": frozenset(Answer.KINDS),
+    "Block.KINDS": frozenset(Block.KINDS),
     "CALLOUT_KINDS": frozenset(CALLOUT_KINDS),
     "Level": frozenset(level.value for level in Level),
     "LINK_KINDS": frozenset(LINK_KINDS),
@@ -28,10 +26,6 @@ HOMES = {
     "packages/code-schema/src/code_schema/vocabulary.py",
     "apps/web/src/api/schema.ts",  # generated
     "apps/web/src/api/vocabulary.ts",  # generated
-}
-# Copies a later part removes, with the part. Only ever shorter.
-UNTIL = {
-    "packages/code-problems/src/code_problems/questions/kit.py": "4: the kits sit below the lists",
 }
 
 
@@ -47,14 +41,8 @@ def _files() -> list[Path]:
 
 def test_no_list_is_written_twice() -> None:
     found = [copy for path in _files() for copy in copies(path, LISTS)]
-    again = [
-        str(copy)
-        for copy in found
-        if copy.path.relative_to(REPO).as_posix() not in HOMES | UNTIL.keys()
-    ]
+    again = [str(copy) for copy in found if copy.path.relative_to(REPO).as_posix() not in HOMES]
     assert again == [], "import the list, or take it from api/vocabulary"
-    held = {copy.path.relative_to(REPO).as_posix() for copy in found}
-    assert UNTIL.keys() <= held, "a copy is gone: take its line out of UNTIL"
 
 
 def test_the_guard_finds_a_planted_copy(tmp_path: Path) -> None:

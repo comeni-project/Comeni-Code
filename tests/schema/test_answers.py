@@ -2,8 +2,9 @@
 
 from typing import Any
 
+from code_schema.answers import OrderAnswer, SequenceAnswer
 from code_schema.problems import Problem
-from code_schema.questions import OrderAnswer, SequenceAnswer, parse_questions
+from code_schema.questions import parse_questions
 from code_schema.yaml_lines import load_mapping
 
 HEAD = """try:

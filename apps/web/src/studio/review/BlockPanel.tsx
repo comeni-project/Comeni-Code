@@ -9,7 +9,7 @@ import type {
   StudioFigureOut,
 } from "../../api/schema";
 import { Body } from "../../node/Body";
-import { imageUrl } from "../../node/Picture";
+import { draftImageUrl, imageUrl } from "../../node/Picture";
 import { ProblemReview } from "../problem/ProblemReview";
 import { wordDiff } from "./diff";
 import { drawnBy, ReviewQuestion, shownGiven, theKey } from "./ReviewQuestion";
@@ -114,8 +114,7 @@ function Asked({ question }: { question: ReviewQuestionOut }) {
 }
 
 function Changes({ item, draft }: { item: ReviewItemOut; draft: QueuedDraftOut }) {
-  const now = (file: string) =>
-    `/api/studio/drafts/${draft.public_id}/images/${encodeURIComponent(file)}`;
+  const now = (file: string) => draftImageUrl(draft.public_id, file);
   if (item.change === "new") return <p className="text-[14px] text-ink-2">New in this draft.</p>;
   if (item.change === "same" || item.before === null)
     return <p className="text-[14px] text-ink-2">Unchanged since it landed.</p>;
@@ -173,8 +172,7 @@ export function BlockPanel({ draft, item }: { draft: QueuedDraftOut; item: Revie
   const [changes, setChanges] = useState(false);
   const label = draft.keys.find((k) => k.key === item.key)?.label ?? item.key;
   // Now is the draft's file; Before, the landed one (M6IM.3).
-  const now = (file: string) =>
-    `/api/studio/drafts/${draft.public_id}/images/${encodeURIComponent(file)}`;
+  const now = (file: string) => draftImageUrl(draft.public_id, file);
   const by = draft.contributors.map((c) => c.name || c.email).join(", ");
   return (
     <section

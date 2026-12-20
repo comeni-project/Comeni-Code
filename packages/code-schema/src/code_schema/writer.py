@@ -8,36 +8,23 @@ a place to leave a note.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import yaml
 
 from code_schema.exam import EXAM_FIELD, EXAM_FILE, ExamQuestion
 from code_schema.figures import FIGURE_FOLDER, figure_texts
 from code_schema.images import IMAGE_FIELD, ImageRecord
-from code_schema.links import Link
 from code_schema.node import BODY_FILE, NODE_FILE, SCHEMA, Node
 from code_schema.problem_file import PROBLEM_FILE
 from code_schema.provenance import PROVENANCE_FILE, write_provenance
-from code_schema.questions import (
-    TRY_FIELD,
-    Answer,
-    ChoiceAnswer,
-    FigureAnswer,
-    NumberAnswer,
-    Option,
-    OrderAnswer,
-    SequenceAnswer,
-    TryQuestion,
-    Varied,
-)
+from code_schema.questions import TRY_FIELD, TryQuestion
 from code_schema.resources import RESOURCE_FIELD, Resource
-from code_schema.variants import VARIANTS
 
 # PyYAML folds long strings at 80 columns by default; a claim or a reason must stay on one line.
 _NO_FOLDING = 1_000_000
 
 # The YAML key and the Node attribute, in the order they are written.
-_LINKS = (("needs", "needs"), ("goes-deeper", "goes_deeper"), ("related", "related"))
 
 
 class _IndentedDumper(yaml.SafeDumper):
@@ -82,52 +69,12 @@ def _resource(resource: Resource) -> dict[str, object]:
     return written
 
 
-def _option(option: Option) -> dict[str, object]:
-    written: dict[str, object] = (
-        {"text": option.text} if option.figure is None else {"figure": option.figure}
-    )
-    if option.right:
-        written["right"] = True
-    if option.misconception:
-        written["misconception"] = option.misconception
-    if option.plain:
-        written["plain"] = True
-    return written
-
-
-def _answer(answer: Answer) -> dict[str, object]:
-    """The answer's fields, in the spec's order (M3P1.3, M4Q.3), whichever pool asks it (M4E.2)."""
-    match answer:
-        case ChoiceAnswer(options=options):
-            return {"options": [_option(option) for option in options]}
-        case NumberAnswer(value=value, unit=unit, tolerance=tolerance):
-            written: dict[str, object] = {"answer": value}
-            if unit:
-                written["unit"] = unit
-            if tolerance is not None:
-                written["tolerance"] = tolerance
-            return written
-        case SequenceAnswer(value=text, accept=accept, exact=exact):
-            typed: dict[str, object] = {"answer": text}
-            if accept:
-                typed["accept"] = list(accept)
-            if exact:
-                typed["exact"] = True
-            return typed
-        case OrderAnswer(steps=steps):
-            return {"steps": list(steps)}
-        case FigureAnswer():
-            return {}  # a try names its figure, an exam stem places it (M6FA.3)
-        case Varied(kit=kit, params=params):
-            return {VARIANTS: {"kit": kit, "params": dict(params)}}
-
-
 def _question(question: TryQuestion) -> dict[str, object]:
     """The spec's field order (M3P1.3); nothing empty is invented."""
     written: dict[str, object] = {"id": question.id, "kind": question.kind, "ask": question.ask}
     if question.figure is not None:
         written["figure"] = question.figure
-    written |= _answer(question.answer)
+    written |= question.answer.written
     written["hints"] = list(question.hints)
     written["rationale"] = question.rationale
     return written
@@ -142,7 +89,7 @@ def _exam_question(question: ExamQuestion) -> dict[str, object]:
     if question.level is not None:
         written["level"] = question.level.value
     written["stem"] = question.stem
-    written |= _answer(question.answer)
+    written |= question.answer.written
     written["rationale"] = question.rationale
     return written
 
@@ -170,10 +117,9 @@ def write_node_yaml(node: Node) -> str:
         "level": node.level.value,
         "minutes": node.minutes,
     }
-    for key, attribute in _LINKS:
-        links: tuple[Link, ...] = getattr(node, attribute)
-        if links:
-            fields[key] = [{"node": link.node, "reason": link.reason} for link in links]
+    for kind, link in node.links:
+        written = cast(list[object], fields.setdefault(kind, []))
+        written.append({"node": link.node, "reason": link.reason})
     if node.resources:
         fields[RESOURCE_FIELD] = [_resource(resource) for resource in node.resources]
     if node.images:

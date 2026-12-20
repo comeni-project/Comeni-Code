@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { DraftNodeOut } from "../../api/schema";
 import { Body } from "../../node/Body";
+import { draftImageUrl } from "../../node/Picture";
 import { Origin } from "../drafting/Origin";
 
 export function PreviewPanel({
@@ -60,7 +61,7 @@ export function NodePreview({
   // The draft's own files, as Studio serves them (M6IM.3).
   const pictures = {
     records: node.images ?? [],
-    url: (file: string) => `/api/studio/drafts/${draftId}/images/${encodeURIComponent(file)}`,
+    url: (file: string) => draftImageUrl(draftId, file),
   };
   return (
     <div

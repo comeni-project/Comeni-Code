@@ -1,7 +1,8 @@
 // Which exam question to ask about a topic, and whether an answer is right (M8.3 P1, P5). Exam
 // answers are not a secret in v1 (M4E.6), so the browser grades, by the rule a try question uses.
-import type { ExamQuestionOut, FigureBlock, FigureOut } from "../api/schema";
+import type { ExamQuestionOut, FigureOut } from "../api/schema";
 import type { Entry } from "../learner/log";
+import { figuresIn } from "../node/body";
 import { isRight } from "../node/grading";
 import type { TestAsk } from "../node/TestQuestion";
 
@@ -38,7 +39,7 @@ export function pick(
 /** A figure question is answered by the one figure its stem places (M6FA.3). */
 function answering(question: ExamQuestionOut): string | null {
   if (question.kind !== "figure") return null;
-  return question.stem.find((block): block is FigureBlock => block.kind === "figure")?.file ?? null;
+  return figuresIn(question.stem)[0] ?? null;
 }
 
 export function grade(

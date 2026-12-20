@@ -14,7 +14,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from code_schema.blocks import Block, CalloutBlock, ImageBlock, ProblemBlock, TryBlock
+from code_schema.blocks import Block, CalloutBlock, ProblemBlock, TryBlock
 from code_schema.body import parse_blocks
 from code_schema.exam import EXAM_FILE, ExamQuestion, parse_exam
 from code_schema.fields import (
@@ -86,6 +86,15 @@ class Node:
             *(("goes-deeper", link) for link in self.goes_deeper),
             *(("related", link) for link in self.related),
         ]
+
+    @property
+    def misconceptions(self) -> set[str]:
+        """The titles of its misconception callouts, which a wrong answer may name."""
+        return {
+            block.title
+            for block in self.blocks
+            if isinstance(block, CalloutBlock) and block.callout == "misconception"
+        }
 
     @cached_property
     def blocks(self) -> tuple[Block, ...]:
@@ -481,7 +490,7 @@ def parse_node_files(
     if node is not None:
         # Placed by the body or by an exam stem, as a stem's image is the node's (M6IM.1).
         stems = [block for question in exam for block in question.blocks]
-        placed = {block.file for block in (*node.blocks, *stems) if isinstance(block, ImageBlock)}
+        placed = {file for block in (*node.blocks, *stems) for file in block.images}
         problems += image_problems(
             node.images, images, placed, file=f"{where}{NODE_FILE}", where=where
         )
@@ -532,12 +541,7 @@ def _problem(
     if not placed:
         said = f"{PROBLEM_FILE} is placed by no :::{{problem}} block in the body"
         return None, [Problem(file=file, code="CS1108", message=said)]
-    titles = {
-        block.title
-        for block in node.blocks
-        if isinstance(block, CalloutBlock) and block.callout == "misconception"
-    }
-    return read_problem(text, file=file, misconceptions=titles)
+    return read_problem(text, file=file, misconceptions=node.misconceptions)
 
 
 def _near_misses_of_exam(folder: Path, where: str) -> list[Problem]:

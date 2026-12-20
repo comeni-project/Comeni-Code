@@ -4,8 +4,9 @@ from typing import Any
 
 import pytest
 
+from code_schema.answers import ChoiceAnswer, NumberAnswer
 from code_schema.problems import Problem
-from code_schema.questions import ChoiceAnswer, NumberAnswer, TryQuestion, parse_questions
+from code_schema.questions import TryQuestion, parse_questions
 from code_schema.yaml_lines import load_mapping
 
 NUMBER = """try:

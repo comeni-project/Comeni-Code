@@ -12,6 +12,7 @@ from django.test import Client
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.studio.models import Revision
+from code_schema.vocabulary import LINK_KINDS
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -538,3 +539,20 @@ def test_a_problem_block_is_not_inserted_by_itself(client: Client) -> None:
         content_type="application/json",
     )
     assert answer.status_code == 422, answer.content
+
+
+def test_each_kind_of_link_is_saved_by_the_name_the_api_gives(client: Client) -> None:
+    # #570: Studio sent goes_deeper, and the API took goes-deeper only.
+    draft = opened(client, "tpm")
+    for revision, kind in enumerate(LINK_KINDS, start=1):
+        answer = call(
+            client,
+            "put",
+            f"/api/studio/drafts/{draft}/links/{kind}",
+            {"revision": revision, "links": [{"node": f"node-{revision}", "reason": "It helps."}]},
+        )
+        assert answer.status_code == 200, (kind, answer.content)
+        held = answer.json()["draft"]["node"][kind.replace("-", "_")]
+        assert [link["node"] for link in held] == [f"node-{revision}"]
+    unknown = f"/api/studio/drafts/{draft}/links/helps"
+    assert call(client, "put", unknown, {"revision": 4, "links": []}).status_code == 422

@@ -12,7 +12,6 @@ from difflib import SequenceMatcher
 from code_schema import (
     Block,
     ExamQuestion,
-    FigureBlock,
     FigureFile,
     ImageBlock,
     ImageRecord,
@@ -22,7 +21,6 @@ from code_schema import (
     TryBlock,
     TryQuestion,
 )
-from code_schema.figure_answers import option_figures
 from code_schema.problem_file import ProblemFile
 
 QUESTIONS = ("try", "exam")
@@ -63,22 +61,21 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
     records = {record.file: record for record in node.images}
     drawn = {figure.stem: figure for figure in node.figures}
 
-    def shown(*stems: str | None) -> tuple[FigureFile, ...]:
-        return tuple(drawn[stem] for stem in stems if stem is not None and stem in drawn)
+    def shown(*stems: str) -> tuple[FigureFile, ...]:
+        return tuple(drawn[stem] for stem in stems if stem in drawn)
 
     keys = [Key("node", "node", node)]
     for at, block in enumerate(node.blocks):
+        if isinstance(block, ProblemBlock):
+            continue
+        content: Content = block
         if isinstance(block, TryBlock):
-            question = asked[block.question]
-            stems = (question.figure, *option_figures(question.answer))
-            keys.append(Key(f"try/{question.id}", "try", question, shown(*stems)))
+            content = asked[block.question]
         elif isinstance(block, ImageBlock):
             sha = (shas or {}).get(block.file, "")
-            seen = Pictured(block, records.get(block.file), sha)
-            keys.append(Key(f"block/{at}", block.kind, seen))
-        elif not isinstance(block, ProblemBlock):
-            figures = shown(block.file) if isinstance(block, FigureBlock) else ()
-            keys.append(Key(f"block/{at}", block.kind, block, figures))
+            content = Pictured(block, records.get(block.file), sha)
+        stems = content.figures if isinstance(content, TryQuestion) else block.figures
+        keys.append(Key(block.key(at), block.kind, content, shown(*stems)))
     # The problem is one key, its file; its block gets none of its own (M6PR.6).
     if node.problem is not None:
         keys.append(Key("problem", "problem", node.problem))
@@ -88,10 +85,7 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
             f"exam/{question.id}",
             "exam",
             question,
-            shown(
-                *(b.file for b in question.blocks if isinstance(b, FigureBlock)),
-                *option_figures(question.answer),
-            ),
+            shown(*question.figures),
         )
         for question in node.exam
     ]

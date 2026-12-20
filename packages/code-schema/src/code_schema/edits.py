@@ -12,11 +12,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from typing import Any
 
 from code_figures import COMPONENTS
+from code_schema.answers import FigureAnswer
 from code_schema.blocks import (
     Block,
-    CalloutBlock,
     FigureBlock,
     ImageBlock,
     ProblemBlock,
@@ -35,8 +36,9 @@ from code_schema.node import Node
 from code_schema.problem_file import PROBLEM_FILE, read_problem
 from code_schema.problems import Problem
 from code_schema.provenance import tracked
-from code_schema.questions import FigureAnswer, TryQuestion
+from code_schema.questions import TryQuestion
 from code_schema.resources import Resource
+from code_schema.vocabulary import LinkKind
 
 
 class EditError(ValueError):
@@ -70,16 +72,10 @@ def set_fields(
 
 
 @tracked
-def set_links(node: Node, kind: str, links: Sequence[Link]) -> Node:
+def set_links(node: Node, kind: LinkKind, links: Sequence[Link]) -> Node:
     """One kind of link replaced whole: the lists are short, and CS0111 reads across kinds."""
-    match kind:
-        case "needs":
-            return replace(node, needs=tuple(links))
-        case "goes-deeper":
-            return replace(node, goes_deeper=tuple(links))
-        case "related":
-            return replace(node, related=tuple(links))
-    raise EditError(f"{kind} is not a kind of link (needs, goes-deeper, related)")
+    field: dict[str, Any] = {kind.replace("-", "_"): tuple(links)}
+    return replace(node, **field)
 
 
 @tracked
@@ -272,10 +268,7 @@ class ProblemRefused(EditError):
 def set_problem(node: Node, text: str) -> Node:
     """The node's problem replaced by `text`, kept as written; its block added at the body's end
     when it has none. Refused unless the file validates against this node's callouts."""
-    titles = {
-        b.title for b in node.blocks if isinstance(b, CalloutBlock) and b.callout == "misconception"
-    }
-    problem, problems = read_problem(text, file=PROBLEM_FILE, misconceptions=titles)
+    problem, problems = read_problem(text, file=PROBLEM_FILE, misconceptions=node.misconceptions)
     if problem is None:
         raise ProblemRefused("the problem would not validate", problems)
     placed = any(isinstance(block, ProblemBlock) for block in node.blocks)
