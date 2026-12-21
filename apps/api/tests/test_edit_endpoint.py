@@ -159,3 +159,32 @@ def test_an_upload_with_an_edit_that_places_no_image_is_ca0229(client: Client) -
     form = {"body": sent, "upload": SimpleUploadedFile("a.png", b"\x89PNG\r\n\x1a\n")}
     answer = client.post(f"/api/studio/drafts/{draft}/images", form)
     assert (answer.status_code, answer.json()["code"]) == (422, "CA0229")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "{not json",
+        json.dumps({"revision": 1, "edit": {"kind": "nope"}}),
+        json.dumps(
+            {"revision": 1, "edit": {**{"kind": "set-image-record"}, "record": RECORD, "x": 1}}
+        ),
+    ],
+    ids=["not-json", "unknown-kind", "extra-field"],
+)
+def test_an_upload_whose_body_does_not_read_is_ca0013(client: Client, body: str) -> None:
+    draft = opened(client)
+    form = {"body": body, "upload": SimpleUploadedFile("a.png", b"\x89PNG\r\n\x1a\n")}
+    answer = client.post(f"/api/studio/drafts/{draft}/images", form)
+    assert (answer.status_code, answer.json()["code"]) == (422, "CA0013")
+    assert answer.json()["detail"]
+
+
+def test_removing_an_image_the_draft_does_not_hold_is_refused(client: Client) -> None:
+    draft = opened(client)
+    answer = edit(
+        client, draft, {"revision": 1, "edit": {"kind": "remove-image", "file": "nope.png"}}
+    )
+    assert (answer.status_code, answer.json()["code"]) == (422, "CA0205")
+    assert "nope.png" in answer.json()["detail"]
+    assert drafts.latest(Draft.objects.get(public_id=draft)).number == 1

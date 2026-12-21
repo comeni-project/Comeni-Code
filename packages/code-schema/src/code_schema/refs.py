@@ -47,7 +47,7 @@ class ItemRef(ABC):
             ref = found._read(rest)
             if ref is not None:
                 return ref
-        raise RefError(f"{text!r} is not how a {found.said} is named")
+        raise RefError(f"{text!r} names no {found.said}")
 
     @classmethod
     def _read(cls, text: str) -> Self | None:

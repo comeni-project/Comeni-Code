@@ -285,7 +285,7 @@ class Edit(ABC):
         return {}
 
     def run(self, node: Node) -> Node:
-        """The one path every edit takes; no kind overrides it."""
+        """The one path every edit takes; no kind a client sends overrides it."""
         after = without_unplaced_figures(self.apply(node))
         if node.provenance is None:
             return after
@@ -377,6 +377,9 @@ class RemoveImage(Edit):
         return isinstance(block, ImageBlock) and block.file == self.file
 
     def apply(self, node: Node) -> Node:
+        if not any(each.file == self.file for each in node.images):
+            raise EditError(f"this draft has no image {self.file}")
+
         def kept(blocks: Sequence[Block]) -> list[Block]:
             return [b for b in blocks if not self._places(b)]
 

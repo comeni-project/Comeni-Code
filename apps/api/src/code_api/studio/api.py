@@ -5,7 +5,6 @@ Every route is the team's: `studio(Role.AUTHOR)`, so any author or above (M4W.1)
 review step past that is `studio.review`'s to say; too low a role is CA0102, as M4.3's gate says.
 """
 
-import json
 from dataclasses import fields as dataclass_fields
 from dataclasses import replace
 from typing import Annotated, Any, Literal
@@ -19,12 +18,11 @@ from pydantic import BeforeValidator, Field
 from code_api.accounts.access import member, studio
 from code_api.accounts.api import MemberOut
 from code_api.accounts.roles import Role
-from code_api.codec import read
 from code_api.content import live
 from code_api.content.problems import seed_of
 from code_api.content.reads import pool_out
 from code_api.content.schemas import ExamPoolOut
-from code_api.errors import DomainError, Message, ProblemOut
+from code_api.errors import DomainError, Message, ProblemOut, Unreadable
 from code_api.studio import commons, drafts, landing, review
 from code_api.studio.ai_schemas import FigureAssociationIn
 from code_api.studio.log import history
@@ -293,7 +291,7 @@ def add_image(
     """An uploaded file and `body`, its edit as JSON (`{revision, edit}`), as one save (M6IM.4):
     an add-image places a new image, under the next free name if the draft holds its name (#355);
     a set-image-record gives a recorded image a new file, which a reviewer sees as changed."""
-    sent = read(EditIn, json.loads(body))
+    sent = Unreadable.read(EditIn, body)
     edit = sent.edit
     if isinstance(edit, AddImage):
         free = free_name(edit.record.file, _taken(public_id))

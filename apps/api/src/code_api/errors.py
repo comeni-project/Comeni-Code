@@ -5,13 +5,16 @@ HTTP status and its sentence, so a rule is worded once whoever asks, and a route
 error answer. Raised inside a transaction, it also undoes what the step had written.
 """
 
+import json
 from collections.abc import Sequence
 from typing import ClassVar
 
 from django.http import HttpRequest, HttpResponse
 from ninja import NinjaAPI, Schema
 from ninja.errors import ValidationError
+from pydantic import ValidationError as PydanticError
 
+from code_api.codec import read
 from code_schema import Problem
 
 
@@ -96,6 +99,18 @@ class Unreadable(DomainError):
         first = error.errors[0] if error.errors else {}
         where = ".".join(str(part) for part in first.get("loc", ())[2:]) or "the body"
         return Unreadable(f"{where}: {first.get('msg', 'not what this route takes')}.")
+
+    @staticmethod
+    def read[T](kind: type[T], text: str) -> T:
+        """`text`, JSON a route takes in a form field, as a `kind`; refused as a body is."""
+        try:
+            return read(kind, json.loads(text))
+        except PydanticError as wrong:
+            [first, *_] = wrong.errors()
+            where = ".".join(str(part) for part in first["loc"]) or "the body"
+            raise Unreadable(f"{where}: {first['msg']}.") from None
+        except ValueError as wrong:  # not JSON
+            raise Unreadable(f"the body is not JSON: {wrong}.") from None
 
 
 def install_refusals(api: NinjaAPI) -> None:
