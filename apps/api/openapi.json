@@ -13601,6 +13601,25 @@
       "text": "markdown",
       "try": null
     },
+    "itemRefs": {
+      "block": {
+        "at": "place"
+      },
+      "exam": {
+        "question": "name"
+      },
+      "figure": {
+        "stem": "name"
+      },
+      "node": {},
+      "problem": {},
+      "resource": {
+        "at": "place"
+      },
+      "try": {
+        "question": "name"
+      }
+    },
     "limits": {
       "examQuestions": 4,
       "goals": 3,

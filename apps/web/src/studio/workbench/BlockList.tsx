@@ -12,6 +12,7 @@ import type { Block } from "../../node/body";
 import { composerPath, useOpenComposer } from "../composer/open";
 import { DraftAI } from "../drafting/DraftAI";
 import { Origin } from "../drafting/Origin";
+import { blockRef, refText, tryRef } from "../refs";
 import { BlockEditor } from "./BlockEditor";
 import { ADDS, blankOf, firstWords, kindOf } from "./blockKinds";
 import { type Edit, moveBlock } from "./edits";
@@ -137,7 +138,7 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
         if (blank(block) && !(opened?.fresh === null && opened.at === at)) return null;
         const n = at + 1;
         const { opens, deleting, remove } = kindOf(block);
-        const target = block.kind === "try" ? `try/${block.question}` : `block/${at}`;
+        const target = refText(block.kind === "try" ? tryRef(block.question) : blockRef(at));
         const row =
           opened !== null && opened.fresh === null && opened.at === at ? (
             editor(opened, block)

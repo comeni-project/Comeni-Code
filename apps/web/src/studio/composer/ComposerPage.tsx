@@ -15,6 +15,7 @@ import { ErrorNotice } from "../../layout/ErrorNotice";
 import { endLine } from "../../node/blockText";
 import { lineOf, pathParts, writeFile } from "../../yaml/document";
 import { DraftAI, type FigureUse } from "../drafting/DraftAI";
+import { figureRef, refText } from "../refs";
 import {
   addFigureFile,
   addFigureFor,
@@ -36,6 +37,9 @@ import { headline } from "./summary";
 import { ThisFigure } from "./ThisFigure";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { useWorkingCopy } from "./useWorkingCopy";
+
+/** What a proposal for a figure not yet made is asked for: its stem is free only once made. */
+const NEW_FIGURE = "new";
 
 type Step = "data" | "interaction";
 
@@ -409,7 +413,7 @@ function Composer({
               <DraftAI
                 draftId={draft.public_id}
                 kind="figure"
-                target={`figure/${stem ?? "new"}`}
+                target={refText(figureRef(stem ?? NEW_FIGURE))}
                 copyText={copy.text}
                 {...(stem === null && question === null ? { figureAt: at } : {})}
                 {...(question === null ? {} : { figureQuestion: question })}

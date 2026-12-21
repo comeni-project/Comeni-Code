@@ -12,6 +12,7 @@ import { refusalOf } from "../../api/refusal";
 import type { ExamQuestion, Level, QuestionKitOut } from "../../api/schema";
 import { type Answer, asks } from "../../node/grading";
 import { composerPath, useOpenComposer } from "../composer/open";
+import { examRef, refText } from "../refs";
 import { AnswerEditor, blankAnswer, KindSwitch } from "./AnswerEditor";
 import { BOX, LABEL } from "./bench";
 import { kindOf, STEM_ADDS } from "./blockKinds";
@@ -157,7 +158,9 @@ export function ExamEditor({
 
   return (
     <LeaveToSave onLeave={commit} className="flex flex-col gap-2.5 border-0 p-0">
-      {editable && base !== null && <DraftAI draftId={draftId} target={`exam/${base.id}`} />}
+      {editable && base !== null && (
+        <DraftAI draftId={draftId} target={refText(examRef(base.id))} />
+      )}
       <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 max-w-full items-center gap-1.5 text-[15px] font-semibold">

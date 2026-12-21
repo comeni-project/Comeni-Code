@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
 import { asks } from "../../node/grading";
+import { examRef, refText } from "../refs";
 import { ExamEditor } from "./ExamEditor";
 import { ExamSidePanel } from "./ExamSidePanel";
 import { newExamQuestion } from "./exam";
@@ -86,7 +87,7 @@ export function ExamPoolTab({
               on={openId === q.id}
               onClick={() => choose(() => ({ id: q.id }))}
             />
-            <RequestNote draftId={draftId} keyNow={`exam/${q.id}`} />
+            <RequestNote draftId={draftId} keyNow={refText(examRef(q.id))} />
           </div>
         ))}
         {fresh !== null && (
