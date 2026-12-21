@@ -32,8 +32,10 @@ it("can inspect a private source from the draft receipt while public history rem
         draftId="d-1"
         target="block/0"
         provenance={{
-          receipts: { "p-1": { model: "local/test", prompt_id: "draft-block@1", sources: [] } },
-          items: { "block/0": { receipts: ["p-1"] } },
+          receipts: {
+            "p-1": { model: "local/test", prompt_id: "draft-block@1", settings: {}, sources: [] },
+          },
+          items: { "block/0": { fingerprint: "f", receipts: ["p-1"] } },
         }}
       />
     </QueryClientProvider>,

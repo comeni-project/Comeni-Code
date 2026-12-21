@@ -46,7 +46,8 @@ from code_api.studio.ai_replay import Replay, replay, resolve
 from code_api.studio.ai_schemas import CreateProposalIn, DraftAnswer
 from code_api.studio.models import Draft, DraftProposal, DraftScore, Revision
 from code_schema import Node, NodeFiles, Resource
-from code_schema.provenance import attach, digest
+from code_schema.provenance import Receipt, Source, attach, digest
+from code_schema.refs import ItemRef
 from code_schema.writer import node_texts
 
 SITES = {"block": "page-drafting", "resource": "resource-suggestion", "figure": "figure-data"}
@@ -222,12 +223,11 @@ def _candidate_node(proposal: DraftProposal, node: Node, value: dict[str, Any]) 
 
 def replayed(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Replay:
     current = proposal.context["current"]
-    binding = (proposal.base_revision.provenance or {}).get("items", {}).get(proposal.target)
-    if proposal.kind == "resource" or not binding:
+    public = proposal.base_revision.provenance
+    binding = None if public is None else public.items.get(proposal.target)
+    if proposal.kind == "resource" or binding is None:
         return Replay(value, [])
-    identity = binding.get(
-        "baseline", binding["receipts"][-1] if len(binding["receipts"]) == 1 else None
-    )
+    identity = binding.baseline or (binding.receipts[-1] if len(binding.receipts) == 1 else None)
     parent = (
         DraftProposal.objects.filter(public_id=identity, state="accepted").first()
         if identity
@@ -525,7 +525,7 @@ def _propose(proposal: DraftProposal) -> None:
         )
 
 
-def public_receipt(proposal: DraftProposal) -> dict[str, Any]:
+def public_receipt(proposal: DraftProposal) -> Receipt:
     assert proposal.call is not None
     sources = []
     for source in proposal.sources:
@@ -538,12 +538,12 @@ def public_receipt(proposal: DraftProposal) -> dict[str, Any]:
         for candidate in proposal.candidates:
             if candidate["id"] == selected:
                 sources.append({"hash": digest(candidate)})
-    return {
-        "model": proposal.call.model,
-        "prompt_id": proposal.prompt_id,
-        "settings": proposal.call.call_settings,
-        "sources": sources,
-    }
+    return Receipt(
+        proposal.call.model,
+        proposal.prompt_id,
+        dict(proposal.call.call_settings),
+        tuple(Source(**source) for source in sources),
+    )
 
 
 @model_values()
@@ -581,7 +581,7 @@ def accept(
         def edit(node: Node) -> Node:
             changed = _candidate_node(held, node, value)
             target = f"resource/{len(node.resources)}" if held.kind == "resource" else held.target
-            return attach(changed, target, str(held.public_id), public_receipt(held))
+            return attach(changed, ItemRef.parse(target), str(held.public_id), public_receipt(held))
 
         saved = drafts.save(
             draft, based_on=based_on, edit=edit, by=by, change=f"kept AI proposal {held.public_id}"
@@ -689,7 +689,7 @@ def save_figure(
             score_target = key
             if actual.get("component") != held.context["current"]["component"]:
                 raise ProposalClosed("The chosen figure component changed.")
-            return attach(changed, key, str(held.public_id), public_receipt(held))
+            return attach(changed, ItemRef.parse(key), str(held.public_id), public_receipt(held))
 
         saved = drafts.save(locked, based_on=based_on, by=by, edit=with_receipt, change=change)
         held.state, held.accepted_revision, held.applied_by = "accepted", saved.revision, by

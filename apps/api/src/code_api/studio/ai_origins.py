@@ -17,4 +17,4 @@ def require_mapping(before: Node, after: Node) -> None:
 
 
 def snapshot(node: Node) -> dict[str, Any]:
-    return {} if node.provenance is None else node.provenance["items"]
+    return {} if node.provenance is None else node.provenance.json()["items"]

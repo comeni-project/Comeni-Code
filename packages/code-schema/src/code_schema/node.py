@@ -11,7 +11,6 @@ import difflib
 from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
 
 from code_schema.blocks import AnyBlock, Block, CalloutBlock, ProblemBlock, TryBlock
 from code_schema.body import parse_blocks, write_blocks
@@ -44,7 +43,7 @@ from code_schema.levels import Level as Level
 from code_schema.links import Link, parse_links
 from code_schema.problem_file import ProblemFile, read_problem
 from code_schema.problems import Problem
-from code_schema.provenance import read_provenance
+from code_schema.provenance import Provenance, read_provenance
 from code_schema.providers import Provider
 from code_schema.questions import TRY_FIELD, TryQuestion, parse_questions
 from code_schema.resources import RESOURCE_FIELD, Resource, parse_resources
@@ -75,7 +74,7 @@ class Node:
     figures: tuple[FigureFile, ...] = ()  # each file in figures/, read (M6FG.1)
     problem: ProblemFile | None = None  # problem.yaml, placed by one :::{problem} (M6PR.3)
 
-    provenance: dict[str, Any] | None = None
+    provenance: Provenance | None = None
     origin_mapped: bool = field(default=False, compare=False, repr=False)
 
     @property

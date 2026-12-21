@@ -601,6 +601,39 @@
         "title": "BatchIn",
         "type": "object"
       },
+      "Binding": {
+        "description": "An item's receipts, bound to the item as it is by its fingerprint.",
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "receipts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Receipts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "receipts"
+        ],
+        "title": "Binding",
+        "type": "object"
+      },
       "BuildOut": {
         "properties": {
           "commit": {
@@ -1544,14 +1577,12 @@
           "provenance": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Provenance"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Provenance"
+            ]
           },
           "questions": {
             "items": {
@@ -3718,14 +3749,12 @@
           "provenance": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Provenance"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Provenance"
+            ]
           },
           "providers": {
             "items": {
@@ -4427,6 +4456,36 @@
         "title": "ProposalOut",
         "type": "object"
       },
+      "Provenance": {
+        "description": "What provenance.json holds: public receipts, and the items each is bound to. Items are keyed\nby the ref as written (`block/3`), as the file and the API hold them.",
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Binding"
+            },
+            "title": "Items",
+            "type": "object"
+          },
+          "receipts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "title": "Receipts",
+            "type": "object"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipts",
+          "items"
+        ],
+        "title": "Provenance",
+        "type": "object"
+      },
       "ProviderOut": {
         "description": "The name a page shows for a resource's provider.",
         "properties": {
@@ -4717,6 +4776,54 @@
           "needs"
         ],
         "title": "ReadyDraftOut",
+        "type": "object"
+      },
+      "Receipt": {
+        "description": "Which model wrote an item, by which prompt and settings, from which sources.",
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_id": {
+            "title": "Prompt Id",
+            "type": "string"
+          },
+          "settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Settings",
+            "type": "object"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model",
+          "prompt_id",
+          "settings",
+          "sources"
+        ],
+        "title": "Receipt",
         "type": "object"
       },
       "ReceiptOut": {
@@ -5463,14 +5570,12 @@
           "provenance": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Provenance"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Provenance"
+            ]
           },
           "revision": {
             "title": "Revision",
@@ -6635,6 +6740,53 @@
           "parts"
         ],
         "title": "SkeletonScoreOut",
+        "type": "object"
+      },
+      "Source": {
+        "description": "A source a model was given, by its hash; what is public of it, when it is.",
+        "properties": {
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "hash"
+        ],
+        "title": "Source",
         "type": "object"
       },
       "SourceIn": {

@@ -337,7 +337,7 @@ def provenance(made: Landing, entries: list[LandingDraft]) -> str:
         revision = draft.revisions.get(number=entry.revision)
         if revision.provenance:
             lines.append(
-                f"- AI provenance: {len(revision.provenance['items'])} items; "
+                f"- AI provenance: {len(revision.provenance.items)} items; "
                 f"public receipt in {PROVENANCE_FILE}"
             )
             lines.append(

@@ -9,11 +9,12 @@ import pytest
 from places import SALMON
 
 from code_api.accounts.models import User
+from code_api.codec import to_text
 from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_api.studio import drafts
-from code_schema import read_node, write_node_folder
-from code_schema.provenance import attach
+from code_schema import BlockRef, read_node, write_node_folder
+from code_schema.provenance import Receipt, Source, attach
 
 pytestmark = pytest.mark.django_db
 IDENTITY = "12345678-1234-4234-8234-123456789abc"
@@ -29,13 +30,8 @@ def test_a_public_receipt_survives_index_and_a_new_draft(tmp_path: Path, ada: Us
 
     content = read_content(root)
     node = content.nodes["dna-and-genes"]
-    public = {
-        "model": "openai/test",
-        "prompt_id": "draft-block@1",
-        "settings": {},
-        "sources": [{"hash": "a" * 64}],
-    }
-    node = attach(node, "block/0", IDENTITY, public)
+    public = Receipt("openai/test", "draft-block@1", {}, (Source(hash="a" * 64),))
+    node = attach(node, BlockRef(0), IDENTITY, public)
     assert node.provenance is not None
     write_node_folder(node, folder)
     first = rebuild_index(root)
@@ -47,10 +43,9 @@ def test_a_public_receipt_survives_index_and_a_new_draft(tmp_path: Path, ada: Us
     # A provenance-only change matters to the follower's digest.
     changed = replace(
         node,
-        provenance={
-            **node.provenance,
-            "receipts": {IDENTITY: {**public, "prompt_id": "draft-block@2"}},
-        },
+        provenance=replace(
+            node.provenance, receipts={IDENTITY: replace(public, prompt_id="draft-block@2")}
+        ),
     )
     write_node_folder(changed, folder)
     assert rebuild_index(root).digest != first.digest
@@ -63,4 +58,4 @@ def test_a_public_receipt_survives_index_and_a_new_draft(tmp_path: Path, ada: Us
     (folder / "provenance.json").write_text(json.dumps(broken))
     assert rebuild_index(root).outcome == "refused"
     survived = live.node("dna-and-genes")
-    assert survived is not None and "PRIVATE" not in json.dumps(survived.provenance)
+    assert survived is not None and "PRIVATE" not in to_text(survived)

@@ -6,7 +6,7 @@ index never touches a draft. Its state is its latest revision; a revision is nev
 
 import json
 import uuid
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from code_schema.files import PROVENANCE_FILE
+from code_schema.provenance import Provenance
 
 
 class DraftState(models.TextChoices):
@@ -91,10 +92,10 @@ class Revision(models.Model):
         return f"{self.draft.node_id} r{self.number}"
 
     @property
-    def provenance(self) -> dict[str, Any] | None:
+    def provenance(self) -> Provenance | None:
         """What its provenance.json holds; it parsed when it was saved."""
         text = self.texts.get(PROVENANCE_FILE)
-        return None if text is None else json.loads(text)
+        return None if text is None else Provenance.of(json.loads(text))
 
 
 class DraftProposal(models.Model):

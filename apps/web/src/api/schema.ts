@@ -34,6 +34,7 @@ export interface ApiSchemas {
   AssistantTurnIn: AssistantTurnIn;
   AssistantTurnOut: AssistantTurnOut;
   BatchIn: BatchIn;
+  Binding: Binding;
   BuildOut: BuildOut;
   BulkIn: BulkIn;
   CallOut: CallOut;
@@ -127,6 +128,7 @@ export interface ApiSchemas {
   ProblemKitOut: ProblemKitOut;
   ProblemOut: ProblemOut;
   ProposalOut: ProposalOut;
+  Provenance: Provenance;
   ProviderOut: ProviderOut;
   PublishTrackIn: PublishTrackIn;
   QuestionChecksOut: QuestionChecksOut;
@@ -134,6 +136,7 @@ export interface ApiSchemas {
   QueueKeyOut: QueueKeyOut;
   QueuedDraftOut: QueuedDraftOut;
   ReadyDraftOut: ReadyDraftOut;
+  Receipt: Receipt;
   ReceiptOut: ReceiptOut;
   Region: Region;
   RegionChoiceOut: RegionChoiceOut;
@@ -176,6 +179,7 @@ export interface ApiSchemas {
   SkeletonOut: SkeletonOut;
   SkeletonReply: SkeletonReply;
   SkeletonScoreOut: SkeletonScoreOut;
+  Source: Source;
   SourceIn: SourceIn;
   SpanOut: SpanOut;
   StartWorkIn: StartWorkIn;
@@ -343,9 +347,7 @@ export interface DraftNodeOut {
   minutes: number;
   needs: Link[];
   problem?: NodeProblemOut | null;
-  provenance?: {
-    [k: string]: unknown;
-  } | null;
+  provenance?: Provenance | null;
   questions: TryQuestion[];
   region: string;
   related: Link[];
@@ -563,6 +565,47 @@ export interface NodeProblemOut {
 export interface MappedMistakeOut {
   callout: string;
   name: string;
+}
+/**
+ * What provenance.json holds: public receipts, and the items each is bound to. Items are keyed
+ * by the ref as written (`block/3`), as the file and the API hold them.
+ */
+export interface Provenance {
+  items: {
+    [k: string]: Binding;
+  };
+  receipts: {
+    [k: string]: Receipt;
+  };
+  version?: number;
+}
+/**
+ * An item's receipts, bound to the item as it is by its fingerprint.
+ */
+export interface Binding {
+  baseline?: string | null;
+  fingerprint: string;
+  receipts: string[];
+}
+/**
+ * Which model wrote an item, by which prompt and settings, from which sources.
+ */
+export interface Receipt {
+  model: string;
+  prompt_id: string;
+  settings: {
+    [k: string]: number | string | null;
+  };
+  sources: Source[];
+}
+/**
+ * A source a model was given, by its hash; what is public of it, when it is.
+ */
+export interface Source {
+  hash: string;
+  licence?: string | null;
+  title?: string | null;
+  url?: string | null;
 }
 /**
  * A question asked inside the prose, with hints. Exam questions are not these (M4E.2).
@@ -1229,9 +1272,7 @@ export interface NodeOut {
   needed_by: SideCardOut[];
   needs: SideCardOut[];
   problem?: LearnerProblemOut | null;
-  provenance?: {
-    [k: string]: unknown;
-  } | null;
+  provenance?: Provenance | null;
   providers: ProviderOut[];
   questions: TryQuestion[];
   region: Region;
@@ -1518,9 +1559,7 @@ export interface ReviewItemOut {
 }
 export interface ReviewOut {
   items: ReviewItemOut[];
-  provenance?: {
-    [k: string]: unknown;
-  } | null;
+  provenance?: Provenance | null;
   revision: number;
 }
 export interface RevisionOut {

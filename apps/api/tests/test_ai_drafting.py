@@ -16,7 +16,7 @@ from code_api.studio import ai_drafting, drafts
 from code_api.studio.ai_refusals import DraftingError
 from code_api.studio.ai_schemas import CreateProposalIn
 from code_api.studio.models import Draft, DraftProposal, DraftScore
-from code_schema import TextBlock
+from code_schema import FigureRef, ItemRef, TextBlock
 from code_schema.edits import update_block
 
 pytestmark = pytest.mark.django_db
@@ -105,7 +105,7 @@ def test_generation_duplicate_delivery_and_acceptance_are_distinct(
     assert draft.revisions.count() == 2
     latest = drafts.latest(draft)
     assert latest.provenance is not None
-    assert latest.provenance["items"][body.target]["baseline"] == str(proposal.public_id)
+    assert latest.provenance.items[body.target].baseline == str(proposal.public_id)
 
 
 def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
@@ -407,7 +407,7 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
     proposal.refresh_from_db()
     assert proposal.state == "accepted" and proposal.accepted_revision_id == saved.revision.pk
     assert saved.revision.provenance is not None
-    assert any(k.startswith("figure/") for k in saved.revision.provenance["items"])
+    assert any(isinstance(ItemRef.parse(k), FigureRef) for k in saved.revision.provenance.items)
 
 
 @pytest.mark.parametrize(
@@ -437,15 +437,16 @@ def test_invalid_model_edits_are_visible_without_saves(
 def test_imported_origin_needs_an_explicit_resolution_and_no_model_baseline_is_invented(
     draft: Draft, ada: User, configured: list[object]
 ) -> None:
-    from code_schema.provenance import attach
+    from code_schema import ItemRef
+    from code_schema.provenance import Receipt, attach
 
     identity = str(uuid.uuid4())
     body = request(draft)
-    public = {"model": "old/model", "prompt_id": "draft-block@1", "settings": {}, "sources": []}
+    public = Receipt("old/model", "draft-block@1", {}, ())
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: attach(n, body.target, identity, public),
+        edit=lambda n: attach(n, ItemRef.parse(body.target), identity, public),
         by=ada,
         change="imported",
     )
@@ -612,12 +613,9 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     assert payload(final, f"figure/{stem}")["alt"] == value["alt"]
     assert final.provenance is not None
     placed_key = f"try/{question}" if question else "block/0"
-    assert str(p.public_id) in final.provenance["items"][placed_key]["receipts"]
+    assert str(p.public_id) in final.provenance.items[placed_key].receipts
     if question is None:
-        assert (
-            str(p.public_id)
-            in final.provenance["items"][f"block/{len(final.blocks) - 1}"]["receipts"]
-        )
+        assert str(p.public_id) in final.provenance.items[f"block/{len(final.blocks) - 1}"].receipts
     # A repeated normal Save cannot consume the association a second time.
     again = client.put(
         url,
