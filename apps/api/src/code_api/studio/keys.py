@@ -22,6 +22,7 @@ from code_schema import (
     TryQuestion,
 )
 from code_schema.problem_file import ProblemFile
+from code_schema.refs import ExamRef, NodeRef, ProblemRef, ResourceRef
 
 QUESTIONS = ("try", "exam")
 
@@ -64,7 +65,7 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
     def shown(*stems: str) -> tuple[FigureFile, ...]:
         return tuple(drawn[stem] for stem in stems if stem in drawn)
 
-    keys = [Key("node", "node", node)]
+    keys = [Key(str(NodeRef()), "node", node)]
     for at, block in enumerate(node.blocks):
         if isinstance(block, ProblemBlock):
             continue
@@ -75,14 +76,14 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
             sha = (shas or {}).get(block.file, "")
             content = Pictured(block, records.get(block.file), sha)
         stems = content.figures if isinstance(content, TryQuestion) else block.figures
-        keys.append(Key(block.key(at), block.kind, content, shown(*stems)))
+        keys.append(Key(str(block.key(at)), block.kind, content, shown(*stems)))
     # The problem is one key, its file; its block gets none of its own (M6PR.6).
     if node.problem is not None:
-        keys.append(Key("problem", "problem", node.problem))
-    keys += [Key(f"resource/{at}", "resource", r) for at, r in enumerate(node.resources)]
+        keys.append(Key(str(ProblemRef()), "problem", node.problem))
+    keys += [Key(str(ResourceRef(at)), "resource", r) for at, r in enumerate(node.resources)]
     keys += [
         Key(
-            f"exam/{question.id}",
+            str(ExamRef(question.id)),
             "exam",
             question,
             shown(*question.figures),

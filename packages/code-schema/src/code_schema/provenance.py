@@ -72,7 +72,7 @@ def items(node: Node) -> dict[str, Any]:
 
     for at, block in enumerate(node.blocks):
         held = questions[block.question] if isinstance(block, TryBlock) else block
-        result[block.key(at)] = shown(held, held.figures)
+        result[str(block.key(at))] = shown(held, held.figures)
     result.update({f"resource/{at}": _plain(r) for at, r in enumerate(node.resources)})
     for asked in node.exam:
         result[f"exam/{asked.id}"] = shown(asked, asked.figures)
@@ -95,7 +95,7 @@ def remap(
     """
     if before.provenance is None:
         return after
-    tagged = [(b, [b.key(i)]) for i, b in enumerate(before.blocks)]
+    tagged = [(b, [str(b.key(i))]) for i, b in enumerate(before.blocks)]
 
     def argument(index: int, name: str) -> Any:
         return args[index] if index < len(args) else kwargs.get(name)
@@ -142,7 +142,7 @@ def remap(
         raise ValueError("AI origins need an explicit mapping for this edit")
     mapping: dict[str, list[str]] = {}
     for at, (block, (_, labels)) in enumerate(zip(after.blocks, groups, strict=True)):
-        mapping[block.key(at)] = labels
+        mapping[str(block.key(at))] = labels
     for at, resource in enumerate(after.resources):
         mapping[f"resource/{at}"] = [
             f"resource/{i}" for i, r in enumerate(before.resources) if r.url == resource.url

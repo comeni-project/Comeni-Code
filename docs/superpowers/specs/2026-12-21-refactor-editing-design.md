@@ -66,15 +66,15 @@ class Edit(ABC):
     kind: str
 
     @abstractmethod
-    def apply(self, node: Node) -> Node: ...          # the change, as the function did
+    def apply(self, node: Node) -> Node: ...  # the change, as the function did
 
     @abstractmethod
-    def describe(self) -> str: ...                    # the revision's change line
+    def describe(self) -> str: ...  # the revision's change line
 
     def relabel(self, labels: Labels, after: Node) -> Labels:
-        return labels                                  # how AI labels follow blocks
+        return labels  # how AI labels follow blocks
 
-    def run(self, node: Node) -> Node:                 # final: the one path
+    def run(self, node: Node) -> Node:  # final: the one path
         after = without_unplaced_figures(self.apply(node))
         return carry_origins(node, after, self.relabel(...))
 ```

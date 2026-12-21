@@ -42,6 +42,17 @@ from code_schema.node import Level, Node, parse_node, parse_node_files, read_nod
 from code_schema.problems import Problem
 from code_schema.providers import Provider, parse_providers, read_providers
 from code_schema.questions import TryQuestion
+from code_schema.refs import (
+    BlockRef,
+    ExamRef,
+    FigureRef,
+    ItemRef,
+    NodeRef,
+    ProblemRef,
+    RefError,
+    ResourceRef,
+    TryRef,
+)
 from code_schema.regions import Region, parse_regions, read_regions
 from code_schema.resources import Resource
 from code_schema.variants import Varied
@@ -78,6 +89,15 @@ __all__ = [
     "FigureSource",
     "ImageBlock",
     "ImageRecord",
+    "ItemRef",
+    "RefError",
+    "BlockRef",
+    "ExamRef",
+    "FigureRef",
+    "NodeRef",
+    "ProblemRef",
+    "ResourceRef",
+    "TryRef",
     "TextBlock",
     "TryBlock",
     "TryQuestion",
