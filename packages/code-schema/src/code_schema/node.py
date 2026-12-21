@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Collection
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from code_schema.blocks import AnyBlock, Block, CalloutBlock, ProblemBlock, TryBlock
@@ -75,7 +75,6 @@ class Node:
     problem: ProblemFile | None = None  # problem.yaml, placed by one :::{problem} (M6PR.3)
 
     provenance: Provenance | None = None
-    origin_mapped: bool = field(default=False, compare=False, repr=False)
 
     @property
     def links(self) -> list[tuple[LinkKind, Link]]:

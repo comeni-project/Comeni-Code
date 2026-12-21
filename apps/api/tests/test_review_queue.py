@@ -9,7 +9,7 @@ from django.test import Client
 from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
-from code_schema.edits import set_fields
+from code_schema.edits import SetFields
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -62,7 +62,7 @@ def test_drafts_you_wrote_are_left_out_unless_you_are_an_operator(
     ada: User, grace: User, otto: User, ready: Ready
 ) -> None:
     draft = ready(ada)
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=grace, change="m")
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=grace)
     review.submit(draft, revision=3, by=ada)
     assert queue(grace).json() == []
     assert [d["node_id"] for d in queue(otto).json()] == ["tpm"]

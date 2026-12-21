@@ -5,6 +5,8 @@ import uuid
 from typing import Any
 
 import pytest
+from changed import Changed
+from edit_body import edit_body
 from places import SALMON
 
 from code_api.accounts.models import User
@@ -17,7 +19,7 @@ from code_api.studio.ai_refusals import DraftingError
 from code_api.studio.ai_schemas import CreateProposalIn
 from code_api.studio.models import Draft, DraftProposal, DraftScore
 from code_schema import FigureRef, ItemRef, TextBlock
-from code_schema.edits import update_block
+from code_schema.edits import UpdateBlock
 
 pytestmark = pytest.mark.django_db
 
@@ -118,7 +120,7 @@ def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
 
     from code_api.studio.reading import Reading
     from code_schema import TextBlock
-    from code_schema.edits import update_block
+    from code_schema.edits import UpdateBlock
 
     body = request(draft)
     SiteSetting.objects.create(site="block-evaluation", minimum_score=3, max_redrafts=1)
@@ -169,11 +171,8 @@ def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
     drafts.save(
         draft,
         based_on=2,
-        edit=lambda node: update_block(
-            node, int(body.target[6:]), TextBlock("Human changed it.\n")
-        ),
+        edit=UpdateBlock(at=int(body.target[6:]), block=TextBlock("Human changed it.\n")),
         by=ada,
-        change="manual correction",
     )
     assert body.target not in Reading(draft).scores
 
@@ -188,9 +187,8 @@ def test_a_late_reply_cannot_overwrite_a_manual_save(
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: update_block(n, at, TextBlock("Human wins.\n")),
+        edit=UpdateBlock(at=at, block=TextBlock("Human wins.\n")),
         by=ada,
-        change="manual",
     )
     with pytest.raises(drafts.Stale):
         ai_drafting.accept(proposal, by=ada, based_on=1, resolutions={})
@@ -361,7 +359,7 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
 
     from code_api.ai.gateway import Completion
     from code_figures import COMPONENTS
-    from code_schema.edits import add_figure
+    from code_schema.edits import AddFigure
 
     component = COMPONENTS["kmer-graph"]
     assert component is not None
@@ -393,16 +391,12 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
         draft,
         based_on=1,
         by=ada,
-        edit=lambda n: add_figure(n, 0, text=text, caption="A graph.\n"),
-        change="added figure",
+        edit=AddFigure(at=0, text=text, caption="A graph.\n"),
         association={
             "proposal_id": str(proposal.public_id),
             "copy_digest": body.copy_digest,
             "resolutions": {},
         },
-        target="figure/new",
-        at=0,
-        question=None,
     )
     proposal.refresh_from_db()
     assert proposal.state == "accepted" and proposal.accepted_revision_id == saved.revision.pk
@@ -446,9 +440,8 @@ def test_imported_origin_needs_an_explicit_resolution_and_no_model_baseline_is_i
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: attach(n, ItemRef.parse(body.target), identity, public),
+        edit=Changed(lambda n: attach(n, ItemRef.parse(body.target), identity, public)),
         by=ada,
-        change="imported",
     )
     body.based_on = 2
     p = ai_drafting.create(draft, body, by=ada)
@@ -521,7 +514,7 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
 
     from code_api.studio.ai_edits import payload
     from code_figures import COMPONENTS
-    from code_schema.edits import add_figure
+    from code_schema.edits import AddFigure
 
     value: dict[str, Any] = {
         "component": "kmer-graph",
@@ -538,20 +531,20 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
 
     def place(n: Any) -> Any:
         from code_schema import FigureBlock
-        from code_schema.edits import insert_block
+        from code_schema.edits import InsertBlock
 
-        made = add_figure(
-            n, 0 if question is None else None, text=text, caption="Graph.\n", question=question
-        )
+        made = AddFigure(
+            at=0 if question is None else None, text=text, caption="Graph.\n", question=question
+        ).run(n)
         return (
             made
             if question
-            else insert_block(
-                made, len(made.blocks), FigureBlock(made.figures[0].stem, "Shared graph.\n")
-            )
+            else InsertBlock(
+                at=len(made.blocks), block=FigureBlock(made.figures[0].stem, "Shared graph.\n")
+            ).run(made)
         )
 
-    initial = drafts.save(draft, based_on=1, by=ada, change="placed figure", edit=place)
+    initial = drafts.save(draft, based_on=1, by=ada, edit=Changed(place))
     node, _ = drafts.node_of(draft)
     assert node is not None
     stem = node.figures[0].stem
@@ -574,35 +567,47 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     assert p.state == "ready"
     client = Client()
     client.force_login(ada)
-    url = f"/api/studio/drafts/{draft.public_id}/figures/{stem}"
+    url = f"/api/studio/drafts/{draft.public_id}/edits"
     association = {
         "proposal_id": str(p.public_id),
         "copy_digest": body.copy_digest,
         "resolutions": {},
     }
     # A malformed file makes no receipt or revision; the same association remains usable.
-    invalid = client.put(
+    invalid = client.post(
         url,
-        {"revision": 2, "text": "component: [", "ai_proposal": association},
+        edit_body(
+            "set-figure",
+            {"revision": 2, "text": "component: [", "ai_proposal": association},
+            stem=stem,
+        ),
         content_type="application/json",
     )
     assert invalid.status_code == 422
     p.refresh_from_db()
     assert p.state == "ready" and draft.revisions.count() == 2
-    forged = client.put(
+    forged = client.post(
         url,
-        {
-            "revision": 2,
-            "text": yaml.safe_dump(value),
-            "ai_proposal": {**association, "copy_digest": "a" * 64},
-        },
+        edit_body(
+            "set-figure",
+            {
+                "revision": 2,
+                "text": yaml.safe_dump(value),
+                "ai_proposal": {**association, "copy_digest": "a" * 64},
+            },
+            stem=stem,
+        ),
         content_type="application/json",
     )
     assert forged.status_code == 422 and forged.json()["code"] == "CA0506"
     value["alt"] = "A human correction after Use."
-    result = client.put(
+    result = client.post(
         url,
-        {"revision": 2, "text": yaml.safe_dump(value), "ai_proposal": association},
+        edit_body(
+            "set-figure",
+            {"revision": 2, "text": yaml.safe_dump(value), "ai_proposal": association},
+            stem=stem,
+        ),
         content_type="application/json",
     )
     assert result.status_code == 200, result.content
@@ -617,9 +622,13 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     if question is None:
         assert str(p.public_id) in final.provenance.items[f"block/{len(final.blocks) - 1}"].receipts
     # A repeated normal Save cannot consume the association a second time.
-    again = client.put(
+    again = client.post(
         url,
-        {"revision": 3, "text": yaml.safe_dump(value), "ai_proposal": association},
+        edit_body(
+            "set-figure",
+            {"revision": 3, "text": yaml.safe_dump(value), "ai_proposal": association},
+            stem=stem,
+        ),
         content_type="application/json",
     )
     assert again.status_code == 409 and draft.revisions.count() == 3

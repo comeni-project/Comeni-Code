@@ -25,17 +25,17 @@ from code_schema import (
 )
 from code_schema.blocks import CalloutBlock, SequenceBlock, TextBlock, TryBlock
 from code_schema.edits import (
+    AddExamQuestion,
+    DeleteBlock,
+    DeleteExamQuestion,
     EditError,
-    add_exam_question,
-    delete_block,
-    delete_exam_question,
-    insert_block,
-    move_block,
-    set_fields,
-    set_links,
-    set_resources,
-    update_block,
-    update_exam_question,
+    InsertBlock,
+    MoveBlock,
+    SetFields,
+    SetLinks,
+    SetResources,
+    UpdateBlock,
+    UpdateExamQuestion,
 )
 
 CONTENT = read_content(SALMON)
@@ -69,15 +69,15 @@ def reread(node: Node) -> Node:
 
 
 def test_fields_change_and_nothing_else() -> None:
-    edited = reread(set_fields(TPM, title="TPM, in short", level=Level.FOUNDATIONS))
+    edited = reread(SetFields(title="TPM, in short", level=Level.FOUNDATIONS).run(TPM))
     assert (edited.title, edited.level) == ("TPM, in short", Level.FOUNDATIONS)
     assert replace(edited, title=TPM.title, level=TPM.level) == TPM
 
 
 def test_a_link_list_is_replaced() -> None:
     needs = (*TPM.needs, Link(node="probability", reason="TPM is a proportion of the sample."))
-    assert reread(set_links(TPM, "needs", needs)).needs == needs
-    assert reread(set_links(TPM, "needs", ())).needs == ()
+    assert reread(SetLinks(link_kind="needs", links=tuple(needs)).run(TPM)).needs == needs
+    assert reread(SetLinks(link_kind="needs", links=()).run(TPM)).needs == ()
 
 
 def test_resources_are_replaced() -> None:
@@ -90,19 +90,19 @@ def test_resources_are_replaced() -> None:
         display="link",
         level=Level.FOUNDATIONS,
     )
-    assert reread(set_resources(TPM, (resource,))).resources == (resource,)
+    assert reread(SetResources(resources=(resource,)).run(TPM)).resources == (resource,)
 
 
 def test_a_callout_is_inserted_between_blocks() -> None:
     callout = CalloutBlock(callout="caveat", title="Effective length", markdown="It is shorter.\n")
-    edited = reread(insert_block(DBG, 2, callout))
+    edited = reread(InsertBlock(at=2, block=callout).run(DBG))
     assert edited.blocks[2] == callout
     assert len(edited.blocks) == len(DBG.blocks) + 1
 
 
 def test_a_try_block_carries_its_question_in() -> None:
     edited = reread(
-        insert_block(DBG, ASKED + 1, TryBlock(question="edge-count"), question=QUESTION)
+        InsertBlock(at=ASKED + 1, block=TryBlock(question="edge-count"), question=QUESTION).run(DBG)
     )
     assert [question.id for question in edited.questions] == [
         "kmers-per-read",
@@ -117,21 +117,20 @@ def test_a_try_block_carries_its_question_in() -> None:
 
 def test_a_try_block_without_its_question_is_an_edit_error() -> None:
     with pytest.raises(EditError, match="edge-count"):
-        insert_block(DBG, 2, TryBlock(question="edge-count"))
+        InsertBlock(at=2, block=TryBlock(question="edge-count")).run(DBG)
 
 
 def test_a_question_id_already_asked_is_an_edit_error() -> None:
     with pytest.raises(EditError, match="kmers-per-read"):
-        insert_block(
-            DBG,
-            2,
-            TryBlock(question="kmers-per-read"),
+        InsertBlock(
+            at=2,
+            block=TryBlock(question="kmers-per-read"),
             question=replace(QUESTION, id="kmers-per-read"),
-        )
+        ).run(DBG)
 
 
 def test_deleting_a_try_block_deletes_its_question() -> None:
-    edited = reread(delete_block(DBG, ASKED))
+    edited = reread(DeleteBlock(at=ASKED).run(DBG))
     assert [question.id for question in edited.questions] == [
         "shared-unitig",
         "spell-the-path",
@@ -144,7 +143,7 @@ def test_deleting_a_try_block_deletes_its_question() -> None:
 
 def test_texts_brought_together_merge() -> None:
     # Deleting the try between two texts leaves one text block, as the body reads back.
-    edited = reread(delete_block(DBG, ASKED))
+    edited = reread(DeleteBlock(at=ASKED).run(DBG))
     assert not any(
         isinstance(a, TextBlock) and isinstance(b, TextBlock)
         for a, b in zip(edited.blocks, edited.blocks[1:], strict=False)
@@ -154,13 +153,13 @@ def test_texts_brought_together_merge() -> None:
 def test_texts_brought_together_keep_a_paragraph_break() -> None:
     # #258: a text typed in the workbench ends its line but leaves no blank one; merged with the
     # text after it, the two stay paragraphs, never one run-on paragraph.
-    typed = update_block(DBG, 0, TextBlock(markdown="First paragraph.\n"))
-    edited = reread(insert_block(typed, 1, TextBlock(markdown="Second paragraph.\n")))
+    typed = UpdateBlock(at=0, block=TextBlock(markdown="First paragraph.\n")).run(DBG)
+    edited = reread(InsertBlock(at=1, block=TextBlock(markdown="Second paragraph.\n")).run(typed))
     assert edited.blocks[0] == TextBlock(markdown="First paragraph.\n\nSecond paragraph.\n")
 
 
 def test_texts_already_apart_gain_no_second_blank_line() -> None:
-    edited = reread(insert_block(DBG, 1, TextBlock(markdown="A new paragraph.\n")))
+    edited = reread(InsertBlock(at=1, block=TextBlock(markdown="A new paragraph.\n")).run(DBG))
     first = DBG.blocks[0]
     assert isinstance(first, TextBlock)
     assert edited.blocks[0] == TextBlock(markdown=f"{first.markdown}A new paragraph.\n")
@@ -168,12 +167,14 @@ def test_texts_already_apart_gain_no_second_blank_line() -> None:
 
 def test_a_try_question_is_updated_through_its_block() -> None:
     changed = replace(DBG.questions[0], ask="How many 4-mers does a 10-base read contain?")
-    edited = reread(update_block(DBG, ASKED, TryBlock(question="kmers-per-read"), question=changed))
+    edited = reread(
+        UpdateBlock(at=ASKED, block=TryBlock(question="kmers-per-read"), question=changed).run(DBG)
+    )
     assert edited.questions[0].ask == "How many 4-mers does a 10-base read contain?"
 
 
 def test_a_block_moves() -> None:
-    edited = reread(move_block(DBG, ASKED, SHARED))
+    edited = reread(MoveBlock(at=ASKED, to=SHARED).run(DBG))
     assert [block for block in edited.blocks if isinstance(block, TryBlock)] == [
         TryBlock(question="shared-unitig"),
         TryBlock(question="kmers-per-read"),
@@ -187,11 +188,11 @@ def test_a_block_moves() -> None:
 @pytest.mark.parametrize("at", [-1, 99])
 def test_a_position_out_of_range_is_an_edit_error(at: int) -> None:
     with pytest.raises(EditError, match="position"):
-        delete_block(DBG, at)
+        DeleteBlock(at=at).run(DBG)
 
 
 def test_the_exam_pool_is_edited_a_question_at_a_time() -> None:
-    added = reread(add_exam_question(TPM, EXAM))
+    added = reread(AddExamQuestion(question=EXAM).run(TPM))
     assert [question.id for question in added.exam][-1] == "tpm-share"
     choice = replace(
         EXAM,
@@ -203,20 +204,20 @@ def test_the_exam_pool_is_edited_a_question_at_a_time() -> None:
             )
         ),
     )
-    updated = reread(update_exam_question(added, "tpm-share", choice))
+    updated = reread(UpdateExamQuestion(question_id="tpm-share", question=choice).run(added))
     assert updated.exam[-1].answer == choice.answer
-    assert reread(delete_exam_question(updated, "tpm-share")).exam == TPM.exam
+    assert reread(DeleteExamQuestion(question_id="tpm-share").run(updated)).exam == TPM.exam
 
 
 def test_an_unknown_exam_question_is_an_edit_error() -> None:
     with pytest.raises(EditError, match="nothing-like-it"):
-        delete_exam_question(TPM, "nothing-like-it")
+        DeleteExamQuestion(question_id="nothing-like-it").run(TPM)
 
 
 def test_edits_never_change_their_input() -> None:
     before = (DBG.body, DBG.questions)
-    delete_block(DBG, 1)
-    insert_block(DBG, 0, TextBlock(markdown="Lead.\n\n"))
+    DeleteBlock(at=1).run(DBG)
+    InsertBlock(at=0, block=TextBlock(markdown="Lead.\n\n")).run(DBG)
     assert (DBG.body, DBG.questions) == before
 
 
@@ -232,7 +233,7 @@ def test_updating_a_try_block_finds_its_question_by_id() -> None:
     node = reread(_swapped())
     changed = replace(DBG.questions[0], ask="How many 4-mers does a 10-base read contain?")
     edited = reread(
-        update_block(node, ASKED, TryBlock(question="kmers-per-read"), question=changed)
+        UpdateBlock(at=ASKED, block=TryBlock(question="kmers-per-read"), question=changed).run(node)
     )
     by_id = {question.id: question for question in edited.questions}
     assert by_id["kmers-per-read"].ask == changed.ask
@@ -241,7 +242,7 @@ def test_updating_a_try_block_finds_its_question_by_id() -> None:
 
 def test_moving_a_block_leaves_the_questions_list_alone() -> None:
     node = reread(_swapped())
-    assert reread(move_block(node, 0, 1)).questions == node.questions
+    assert reread(MoveBlock(at=0, to=1).run(node)).questions == node.questions
 
 
 @pytest.mark.parametrize(
@@ -253,14 +254,14 @@ def test_moving_a_block_leaves_the_questions_list_alone() -> None:
 )
 def test_a_block_must_end_its_line(block: TextBlock | CalloutBlock) -> None:
     with pytest.raises(EditError, match="newline"):
-        insert_block(DBG, 0, block)
+        InsertBlock(at=0, block=block).run(DBG)
 
 
 def test_a_block_uses_the_bodys_line_endings() -> None:
     crlf = replace(DBG, blocks=blocks_of(DBG.body.replace("\n", "\r\n")))
     with pytest.raises(EditError, match="line endings"):
-        insert_block(crlf, 0, TextBlock(markdown="Lead.\n\n"))
-    edited = reread(insert_block(crlf, 0, TextBlock(markdown="Lead.\r\n\r\n")))
+        InsertBlock(at=0, block=TextBlock(markdown="Lead.\n\n")).run(crlf)
+    edited = reread(InsertBlock(at=0, block=TextBlock(markdown="Lead.\r\n\r\n")).run(crlf))
     assert edited.body.startswith("Lead.\r\n\r\nA sequencer returns")
     assert "\n" not in edited.body.replace("\r\n", "")
 
@@ -277,9 +278,9 @@ def test_blocks_that_would_read_back_otherwise_are_refused(block: CalloutBlock) 
     from code_schema.edits import Unfaithful
 
     with pytest.raises(Unfaithful):
-        insert_block(DBG, 2, block)
+        InsertBlock(at=2, block=block).run(DBG)
 
 
 def test_a_sequence_block_is_inserted() -> None:
-    edited = reread(insert_block(DBG, 1, SequenceBlock(letters="ACGTTGCA\n")))
+    edited = reread(InsertBlock(at=1, block=SequenceBlock(letters="ACGTTGCA\n")).run(DBG))
     assert SequenceBlock(letters="ACGTTGCA\n") in edited.blocks

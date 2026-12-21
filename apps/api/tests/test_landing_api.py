@@ -91,12 +91,15 @@ def test_a_refused_batch_names_its_code(
 
 def test_a_batch_that_fails_in_place_lists_its_problems(otto: User) -> None:
     from code_schema import Link
-    from code_schema.edits import set_links
+    from code_schema.edits import SetLinks
 
     draft = drafts.open_existing("tpm", by=otto)
     tie = Link(node="kallisto", reason="Both quantify from TPM.")
     drafts.save(
-        draft, based_on=1, edit=lambda n: set_links(n, "related", [tie]), by=otto, change="t"
+        draft,
+        based_on=1,
+        edit=SetLinks(link_kind="related", links=tuple([tie])),
+        by=otto,
     )
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=otto, revision=2, reason="r", self_approved=True)
@@ -147,7 +150,7 @@ def test_sending_back_a_draft_in_a_landing_is_ca0303(otto: User) -> None:
 
 def test_a_missing_needed_draft_is_422_ca0312(otto: User) -> None:
     from code_schema import Level, Link
-    from code_schema.edits import set_links
+    from code_schema.edits import SetLinks
 
     def opened(node_id: str) -> Draft:
         return drafts.open_new(
@@ -163,7 +166,12 @@ def test_a_missing_needed_draft_is_422_ca0312(otto: User) -> None:
     opened("base")
     tied = opened("tied")
     tie = Link(node="base", reason="It leans on base for the test.")
-    drafts.save(tied, based_on=1, edit=lambda n: set_links(n, "needs", [tie]), by=otto, change="t")
+    drafts.save(
+        tied,
+        based_on=1,
+        edit=SetLinks(link_kind="needs", links=tuple([tie])),
+        by=otto,
+    )
     Draft.objects.filter(pk=tied.pk).update(state=Draft.State.APPROVED)
     record(tied, DraftEvent.Kind.APPROVED, by=otto, revision=2, reason="r", self_approved=True)
     answer = signed_in(otto).post(

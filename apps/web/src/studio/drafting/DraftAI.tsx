@@ -220,9 +220,11 @@ function Panel({
         close();
       } else {
         await edit.mutateAsync({
-          method: "POST",
-          path: `ai/proposals/${proposal.public_id}/accept`,
-          body: { based_on: proposal.base_revision, resolutions: chosen },
+          accept: {
+            proposal: proposal.public_id,
+            based_on: proposal.base_revision,
+            resolutions: chosen,
+          },
         });
         await client.invalidateQueries({
           queryKey: queryKeys.proposal(draftId, proposal.public_id),

@@ -6,7 +6,7 @@ import { type ReactNode, useId, useState } from "react";
 import { discardDraft } from "../../api/drafts";
 import { draftMoved, useMe, useRegions } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
-import type { DraftNodeOut, DraftOut, FieldsIn, Level } from "../../api/schema";
+import type { DraftNodeOut, DraftOut, Level, SetFields } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
@@ -135,7 +135,7 @@ export function SettingsTab({
 }
 
 /** What a field's edit sends: minutes as a number, the rest as typed. */
-function change(name: Name, value: string): Omit<FieldsIn, "revision"> {
+function change(name: Name, value: string): Omit<SetFields, "kind"> {
   if (name === "minutes") return { minutes: Number(value) };
   if (name === "level") return { level: value as Level };
   return { [name]: value };

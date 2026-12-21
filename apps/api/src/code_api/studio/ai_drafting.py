@@ -31,7 +31,14 @@ from code_api.content import live
 from code_api.errors import DomainError
 from code_api.studio import drafts
 from code_api.studio.ai_context import build_messages
-from code_api.studio.ai_edits import add_candidate, apply_candidate, checked, figure_text, payload
+from code_api.studio.ai_edits import (
+    add_candidate,
+    candidate_edit,
+    checked,
+    figure_text,
+    payload,
+    target_of,
+)
 from code_api.studio.ai_refusals import (
     BadSource,
     CopyChanged,
@@ -46,13 +53,16 @@ from code_api.studio.ai_replay import Replay, replay, resolve
 from code_api.studio.ai_schemas import CreateProposalIn, DraftAnswer
 from code_api.studio.models import Draft, DraftProposal, DraftScore, Revision
 from code_schema import Node, NodeFiles, Resource
-from code_schema.provenance import Receipt, Source, attach, digest
-from code_schema.refs import ItemRef
+from code_schema.edits import Accepted, AddFigure, Edit, SetFigure
+from code_schema.provenance import Receipt, Source, digest
+from code_schema.refs import FigureRef, ResourceRef
 from code_schema.writer import node_texts
 
 SITES = {"block": "page-drafting", "resource": "resource-suggestion", "figure": "figure-data"}
 PROMPTS = {"block": "draft-block@1", "resource": "suggest-resource@1", "figure": "draft-figure@1"}
 EVALUATION_PROMPT = "block-evaluation@1"
+# What a proposal for a figure not yet made is asked for: its stem is free only once it is made.
+NEW_FIGURE = str(FigureRef("new"))
 
 
 def text_digest(text: str) -> str:
@@ -127,7 +137,7 @@ def _candidates(
         url = urlsplit(resource["url"])
         if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
             raise BadSource("A candidate needs an HTTP(S) URL without credentials.")
-        validate(draft, base, add_candidate(node, resource))
+        validate(draft, base, add_candidate(node, resource).run(node))
         captured.append({"id": identity, **resource})
     if not captured or len({c["id"] for c in captured}) != len(captured):
         raise BadSource("Supply distinct resource candidates, or index resources first.")
@@ -166,9 +176,9 @@ def create(draft: Draft, body: CreateProposalIn, *, by: User) -> DraftProposal:
                 raise WrongTarget("Resource suggestions belong to Resources.")
             current: dict[str, Any] = {}
         elif body.kind == "figure":
-            if not body.target.startswith("figure/"):
+            if not isinstance(target_of(body.target), FigureRef):
                 raise WrongTarget("Choose a figure target.")
-            if body.target != "figure/new":
+            if body.target != NEW_FIGURE:
                 payload(node, body.target)
             if body.copy_text is None or body.copy_digest != text_digest(body.copy_text):
                 raise CopyChanged("The figure working copy changed before asking.")
@@ -179,7 +189,7 @@ def create(draft: Draft, body: CreateProposalIn, *, by: User) -> DraftProposal:
             if not isinstance(current, dict) or "component" not in current:
                 raise WrongTarget("Choose a figure component first.")
         else:
-            if body.target.startswith("figure/"):
+            if isinstance(target_of(body.target), FigureRef):
                 raise WrongTarget("Use the figure composer's Ask.")
             current = payload(node, body.target)
         prompt_id = PROMPTS[body.kind]
@@ -210,7 +220,7 @@ def create(draft: Draft, body: CreateProposalIn, *, by: User) -> DraftProposal:
     return proposal
 
 
-def _candidate_node(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Node:
+def _candidate_edit(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Edit:
     if proposal.kind == "resource":
         if set(value) != {"candidate_id"}:
             raise BadSource("Select a declared candidate id.")
@@ -218,7 +228,11 @@ def _candidate_node(proposal: DraftProposal, node: Node, value: dict[str, Any]) 
         if candidate is None:
             raise BadSource("The resource was not among this request's candidates.")
         return add_candidate(node, {k: v for k, v in candidate.items() if k != "id"})
-    return apply_candidate(node, proposal.target, value)
+    return candidate_edit(node, proposal.target, value)
+
+
+def _candidate_node(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Node:
+    return _candidate_edit(proposal, node, value).run(node)
 
 
 def replayed(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Replay:
@@ -433,7 +447,7 @@ def _propose(proposal: DraftProposal) -> None:
                 and source.get("url") not in {s["url"] for s in proposal.sources if s.get("public")}
             ):
                 raise BadSource("The figure cited an unseen source.")
-            if proposal.target != "figure/new":
+            if proposal.target != NEW_FIGURE:
                 score_value = payload(_candidate_node(proposal, node, value), proposal.target)
         else:
             candidate_node = _candidate_node(proposal, node, value)
@@ -576,16 +590,18 @@ def accept(
             raise ProposalClosed("Use the composer and Save to the page to apply figure data.")
         value = chosen(held, resolutions)
         node = drafts.readable(draft, current)
-        score_target = f"resource/{len(node.resources)}" if held.kind == "resource" else held.target
-
-        def edit(node: Node) -> Node:
-            changed = _candidate_node(held, node, value)
-            target = f"resource/{len(node.resources)}" if held.kind == "resource" else held.target
-            return attach(changed, ItemRef.parse(target), str(held.public_id), public_receipt(held))
-
-        saved = drafts.save(
-            draft, based_on=based_on, edit=edit, by=by, change=f"kept AI proposal {held.public_id}"
+        # A resource is added at the list's end: its receipt goes to the place it takes.
+        bound = (
+            ResourceRef(len(node.resources)) if held.kind == "resource" else target_of(held.target)
         )
+        score_target = str(bound)
+        accepted = Accepted(
+            edit=_candidate_edit(held, node, value),
+            identity=str(held.public_id),
+            receipt=public_receipt(held),
+            ref=bound,
+        )
+        saved = drafts.save(draft, based_on=based_on, edit=accepted, by=by)
         held.state, held.accepted_revision, held.applied_by = "accepted", saved.revision, by
         held.save(update_fields=["state", "accepted_revision", "applied_by"])
         final = next(
@@ -636,15 +652,14 @@ def save_figure(
     *,
     based_on: int,
     by: User,
-    edit: drafts.Edit,
-    change: str,
+    edit: AddFigure | SetFigure,
     association: dict[str, Any],
-    target: str,
-    at: int | None,
-    question: str | None,
 ) -> drafts.Saved:
     """Consume a figure receipt in the same transaction as the ordinary file save."""
     active(by, Role.AUTHOR, "use AI drafting")
+    # A new figure's proposal is asked for as figure/new: its stem is free only once it is made.
+    target = str(FigureRef(edit.stem)) if isinstance(edit, SetFigure) else NEW_FIGURE
+    at, question = (None, None) if isinstance(edit, SetFigure) else (edit.at, edit.question)
     with transaction.atomic():
         locked = Draft.objects.select_for_update().get(pk=draft.pk)
         held = (
@@ -666,32 +681,22 @@ def save_figure(
             raise drafts.Stale(drafts.latest(locked))
         if association.get("copy_digest") != held.copy_digest:
             raise CopyChanged("The figure working copy changed before Use.")
-        if target == "figure/new" and (
+        if target == NEW_FIGURE and (
             held.context.get("figure_at") != at or held.context.get("figure_question") != question
         ):
             raise ProposalClosed("The new figure's placement changed.")
         value = chosen(held, association.get("resolutions", {}))
         figure_text(value, held.context["current"]["component"])
-        score_target = target
-
-        def with_receipt(node: Node) -> Node:
-            nonlocal score_target
-            changed = edit(node)
-            if target == "figure/new":
-                old = {f.stem for f in node.figures}
-                added = [f.stem for f in changed.figures if f.stem not in old]
-                if len(added) != 1:
-                    raise ProposalClosed("Save must add exactly this figure.")
-                key = f"figure/{added[0]}"
-            else:
-                key = target
-            actual = payload(changed, key)
-            score_target = key
-            if actual.get("component") != held.context["current"]["component"]:
-                raise ProposalClosed("The chosen figure component changed.")
-            return attach(changed, ItemRef.parse(key), str(held.public_id), public_receipt(held))
-
-        saved = drafts.save(locked, based_on=based_on, by=by, edit=with_receipt, change=change)
+        accepted = Accepted(
+            edit=edit,
+            identity=str(held.public_id),
+            receipt=public_receipt(held),
+            ref=FigureRef(edit.stem) if isinstance(edit, SetFigure) else None,
+            component=held.context["current"]["component"],
+        )
+        before = drafts.readable(locked, drafts.latest(locked))
+        saved = drafts.save(locked, based_on=based_on, by=by, edit=accepted)
+        score_target = str(accepted.bound(before, drafts.readable(locked, saved.revision)))
         held.state, held.accepted_revision, held.applied_by = "accepted", saved.revision, by
         held.save(update_fields=["state", "accepted_revision", "applied_by"])
         final = next(

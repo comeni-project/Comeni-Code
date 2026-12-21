@@ -14,7 +14,7 @@ from code_api.content.index import rebuild_index
 from code_api.studio import drafts
 from code_api.studio.models import Draft
 from code_schema import Level, Resource
-from code_schema.edits import set_resources
+from code_schema.edits import SetResources
 
 LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
@@ -91,7 +91,10 @@ def ready() -> Callable[[User], Draft]:
     def make(by: User) -> Draft:
         draft = drafts.open_existing("tpm", by=by)
         drafts.save(
-            draft, based_on=1, edit=lambda n: set_resources(n, [READING]), by=by, change="r"
+            draft,
+            based_on=1,
+            edit=SetResources(resources=tuple([READING])),
+            by=by,
         )
         return draft
 

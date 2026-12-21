@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftNodeOut } from "../../api/schema";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { addFigureFile, removeFigure, setFigure } from "./edits";
 import { DRAFT, FLOW, FLOW_TEXT, NODE } from "./fixtures";
 import { WorkbenchPage } from "./WorkbenchPage";
@@ -27,24 +27,18 @@ const bench = (extra: Record<string, Answer> = {}, node: DraftNodeOut = WITH_FLO
 };
 const writes = (fake: ReturnType<typeof answering>) =>
   fake.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET");
-const sent = (fake: ReturnType<typeof answering>, n = 0) =>
-  JSON.parse(String(writes(fake)[n]?.[1]?.body));
+const sent = (fake: ReturnType<typeof answering>, n = 0) => sentEdit(writes(fake)[n]?.[1]);
 
 describe("figure edits", () => {
-  it("name a figure by its stem in the path (M6FG.5, M6CO.2)", () => {
+  it("name a figure by its stem (M6FG.5, M6CO.2)", () => {
     expect(addFigureFile(2, FLOW_TEXT, "Steps.\n")).toEqual({
-      method: "POST",
-      path: "figures",
-      body: { at: 2, text: FLOW_TEXT, caption: "Steps.\n" },
+      edit: { kind: "add-figure", at: 2, text: FLOW_TEXT, caption: "Steps.\n" },
     });
     expect(setFigure("salmon-steps", FLOW_TEXT)).toEqual({
-      method: "PUT",
-      path: "figures/salmon-steps",
-      body: { text: FLOW_TEXT },
+      edit: { kind: "set-figure", stem: "salmon-steps", text: FLOW_TEXT },
     });
     expect(removeFigure("salmon-steps")).toEqual({
-      method: "DELETE",
-      path: "figures/salmon-steps",
+      edit: { kind: "remove-figure", stem: "salmon-steps" },
     });
   });
 });
@@ -77,7 +71,7 @@ describe("the workbench's figures open the composer (M6CO.1)", () => {
 
   it("deletes a figure whole: its file and every place it is shown", async () => {
     const fake = bench({
-      "DELETE /api/studio/drafts/d-1/figures/flow?revision=3": saved(4, NODE),
+      "POST /api/studio/drafts/d-1/edits remove-figure": saved(4, NODE),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Delete block 2" }));
     expect(
@@ -104,7 +98,7 @@ describe("the workbench's figures open the composer (M6CO.1)", () => {
 
   it("a try question picks one of the node's figures", async () => {
     const node = asking(null);
-    const fake = bench({ "PUT /api/studio/drafts/d-1/blocks/2": saved(4, node) }, node);
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits update-block": saved(4, node) }, node);
     await userEvent.click(await screen.findByRole("button", { name: "Edit block 3" }));
     const picker = screen.getByRole("combobox", { name: "Figure" });
     expect(picker).toHaveValue("");
@@ -117,7 +111,7 @@ describe("the workbench's figures open the composer (M6CO.1)", () => {
 
   it("a try question's figure opens in the composer, its edit saved first", async () => {
     const node = asking("flow");
-    const fake = bench({ "PUT /api/studio/drafts/d-1/blocks/2": saved(4, node) }, node);
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits update-block": saved(4, node) }, node);
     await userEvent.click(await screen.findByRole("button", { name: "Edit block 3" }));
     await userEvent.type(screen.getByLabelText("Question"), " Count them.");
     await userEvent.click(screen.getByRole("button", { name: "Edit in the composer" }));

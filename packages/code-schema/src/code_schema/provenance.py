@@ -5,15 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from code_schema.blocks import (
     Block,
-    FigureBlock,
-    ImageBlock,
-    ProblemBlock,
     TextBlock,
     TryBlock,
 )
@@ -262,56 +259,7 @@ def _bound(public: Provenance, node: Node, mapping: Mapping[ItemRef, list[ItemRe
     result = Provenance(
         receipts={i: r for i, r in public.receipts.items() if i in used}, items=bound
     )
-    return replace(node, provenance=result if bound else None, origin_mapped=True)
-
-
-def remap(
-    before: Node, after: Node, operation: str, args: tuple[Any, ...], kwargs: dict[str, Any]
-) -> Node:
-    """Transform origin labels with the operation (until part 7 makes each edit a class)."""
-    if before.provenance is None:
-        return after
-    tagged = labels_of(before)
-
-    def argument(index: int, name: str) -> Any:
-        return args[index] if index < len(args) else kwargs.get(name)
-
-    if operation == "insert_block":
-        tagged.insert(argument(0, "at"), (argument(1, "block"), []))
-    elif operation == "delete_block":
-        tagged.pop(argument(0, "at"))
-    elif operation == "update_block":
-        at = argument(0, "at")
-        tagged[at] = (argument(1, "block"), tagged[at][1])
-    elif operation == "move_block":
-        tagged.insert(argument(1, "to"), tagged.pop(argument(0, "at")))
-    elif operation in ("remove_image", "remove_figure", "remove_problem"):
-        cls = {
-            "remove_image": ImageBlock,
-            "remove_figure": FigureBlock,
-            "remove_problem": ProblemBlock,
-        }[operation]
-        tagged = [
-            (b, ids)
-            for b, ids in tagged
-            if not (
-                isinstance(b, cls)
-                and (
-                    operation == "remove_problem"
-                    or getattr(b, "file", None)
-                    == argument(0, "file" if operation == "remove_image" else "stem")
-                )
-            )
-        ]
-    elif operation == "add_figure" and kwargs.get("question") is None:
-        at = argument(0, "at")
-        tagged.insert(at, (after.blocks[at], []))
-    elif operation == "set_problem" and before.problem is None:
-        tagged.append((after.blocks[-1], []))
-    renamed: dict[ItemRef, ItemRef] = {}
-    if operation == "update_exam_question":
-        renamed = {ExamRef(argument(1, "question").id): ExamRef(argument(0, "question_id"))}
-    return carry_origins(before, after, tagged, renamed)
+    return replace(node, provenance=result if bound else None)
 
 
 def attach(node: Node, ref: ItemRef, identity: str, receipt: Receipt) -> Node:
@@ -331,16 +279,6 @@ def attach(node: Node, ref: ItemRef, identity: str, receipt: Receipt) -> Node:
         },
     )
     return _bound(with_receipt, node, {})
-
-
-def tracked(function: Callable[..., Node]) -> Callable[..., Node]:
-    def applied(node: Node, *args: Any, **kwargs: Any) -> Node:
-        result = function(node, *args, **kwargs)
-        return remap(node, result, function.__name__, args, kwargs)
-
-    applied.__name__ = function.__name__
-    applied.__doc__ = function.__doc__
-    return applied
 
 
 def write_provenance(provenance: Provenance) -> str:

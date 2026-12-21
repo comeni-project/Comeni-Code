@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExamQuestion, FigureOut, StudioFigureOut } from "../../api/schema";
 import { ERROR_BUBBLE } from "../../figures/answer/answers.fixture";
-import { type Answer, type answering, holding } from "../../test-kit";
+import { type Answer, type answering, holding, sentEdit } from "../../test-kit";
 import { renderPool } from "./examKit";
 import { DRAFT, examQuestion, NODE } from "./fixtures";
 
@@ -14,10 +14,10 @@ const savedWith = (exam: ExamQuestion[]): Answer => ({
 });
 const writes = (fake: ReturnType<typeof answering>) =>
   fake.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET");
-const bodyOf = async (fake: ReturnType<typeof answering>, method: string) => {
-  await vi.waitFor(() => expect(writes(fake).some(([, i]) => i?.method === method)).toBe(true));
-  const call = writes(fake).find(([, i]) => i?.method === method);
-  return JSON.parse(String(call?.[1]?.body));
+const bodyOf = async (fake: ReturnType<typeof answering>, kind: string) => {
+  const sentAs = ([, i]: (typeof fake.mock.calls)[number]) => sentEdit(i).kind === kind;
+  await vi.waitFor(() => expect(writes(fake).some(sentAs)).toBe(true));
+  return sentEdit(writes(fake).find(sentAs)?.[1]);
 };
 /** Focus leaves the editor for the page's heading, as a person clicking away does. */
 const leave = () => userEvent.click(screen.getByRole("heading", { level: 1 }));
@@ -27,13 +27,15 @@ describe("ExamEditor", () => {
   it("leaving a changed question saves it with PUT (M4P.5)", async () => {
     const a = examQuestion("a", "draft");
     const fake = renderPool([a], {
-      "PUT /api/studio/drafts/d-1/exam/a": savedWith([{ ...a, title: "Count the edges" }]),
+      "POST /api/studio/drafts/d-1/edits update-exam-question": savedWith([
+        { ...a, title: "Count the edges" },
+      ]),
     });
     const title = await screen.findByLabelText("Title");
     await userEvent.clear(title);
     await userEvent.type(title, "Count the edges");
     await leave();
-    const body = await bodyOf(fake, "PUT");
+    const body = await bodyOf(fake, "update-exam-question");
     expect(body.revision).toBe(3);
     expect(body.question).toMatchObject({
       id: "a",
@@ -45,14 +47,14 @@ describe("ExamEditor", () => {
   it("choosing another question saves this one even with no blur, as Safari gives none (#268)", async () => {
     const a = examQuestion("a", "draft");
     const fake = renderPool([a, examQuestion("b", "draft")], {
-      "PUT /api/studio/drafts/d-1/exam/a": savedWith([
+      "POST /api/studio/drafts/d-1/edits update-exam-question": savedWith([
         { ...a, title: "Kept" },
         examQuestion("b", "draft"),
       ]),
     });
     fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Kept" } });
     fireEvent.click(row("Question b"));
-    expect((await bodyOf(fake, "PUT")).question.title).toBe("Kept");
+    expect((await bodyOf(fake, "update-exam-question")).question.title).toBe("Kept");
     await vi.waitFor(() => expect(row("Question b")).toHaveAttribute("aria-current", "true"));
   });
 
@@ -66,7 +68,7 @@ describe("ExamEditor", () => {
   it("a new question is sent with POST, then selected by its id", async () => {
     const made = { ...examQuestion("k-mers-q1", "draft", "choice"), title: "Which mark?" };
     const fake = renderPool([], {
-      "POST /api/studio/drafts/d-1/exam": savedWith([made]),
+      "POST /api/studio/drafts/d-1/edits add-exam-question": savedWith([made]),
     });
     await userEvent.click(await screen.findByRole("button", { name: "+ New" }));
     await userEvent.type(screen.getByLabelText("Title"), "Which mark?");
@@ -78,7 +80,7 @@ describe("ExamEditor", () => {
     await userEvent.click(screen.getByLabelText("Option C is plain on purpose"));
     await userEvent.type(screen.getByLabelText("Rationale"), "A bubble.");
     await leave();
-    const body = await bodyOf(fake, "POST");
+    const body = await bodyOf(fake, "add-exam-question");
     expect(body.question).toMatchObject({
       id: "k-mers-q1",
       answer: { kind: "choice" },
@@ -94,7 +96,7 @@ describe("ExamEditor", () => {
   it("+ New while the last new question is saving names the next one after it (#268)", async () => {
     const made = { ...examQuestion("k-mers-q1", "draft", "choice"), title: "First" };
     const fake = renderPool([]);
-    const release = holding(fake, "POST /api/studio/drafts/d-1/exam");
+    const release = holding(fake, "POST /api/studio/drafts/d-1/edits add-exam-question");
     await userEvent.click(await screen.findByRole("button", { name: "+ New" }));
     await userEvent.type(screen.getByLabelText("Title"), "First");
     await userEvent.click(screen.getByRole("button", { name: "+ New" }));
@@ -120,7 +122,7 @@ describe("ExamEditor", () => {
 
   it("a refused save keeps the question selected and the text typed (Review Focus 2)", async () => {
     renderPool([examQuestion("a", "draft"), examQuestion("b", "draft")], {
-      "PUT /api/studio/drafts/d-1/exam/a": {
+      "POST /api/studio/drafts/d-1/edits update-exam-question": {
         status: 422,
         body: {
           detail: "The draft would not read.",
@@ -148,7 +150,9 @@ describe("ExamEditor", () => {
 
   it("edits the stem as blocks: add a sequence, move it up, delete the text", async () => {
     const a = examQuestion("a", "draft");
-    const fake = renderPool([a], { "PUT /api/studio/drafts/d-1/exam/a": savedWith([a]) });
+    const fake = renderPool([a], {
+      "POST /api/studio/drafts/d-1/edits update-exam-question": savedWith([a]),
+    });
     await userEvent.click(
       await screen.findByRole("button", { name: "Add a sequence to the stem" }),
     );
@@ -156,14 +160,16 @@ describe("ExamEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Move stem block 2 up" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete stem block 2" }));
     await leave();
-    expect((await bodyOf(fake, "PUT")).question.stem).toEqual([
+    expect((await bodyOf(fake, "update-exam-question")).question.stem).toEqual([
       { kind: "sequence", letters: "ACGT\n" },
     ]);
   });
 
   it("a stem gains a math block, drawn and sent (M6MX.4)", async () => {
     const a = examQuestion("a", "draft");
-    const fake = renderPool([a], { "PUT /api/studio/drafts/d-1/exam/a": savedWith([a]) });
+    const fake = renderPool([a], {
+      "POST /api/studio/drafts/d-1/edits update-exam-question": savedWith([a]),
+    });
     await userEvent.click(
       await screen.findByRole("button", { name: "Add a math block to the stem" }),
     );
@@ -171,7 +177,7 @@ describe("ExamEditor", () => {
     await userEvent.paste("x^2");
     expect(document.querySelector(".katex-display")).not.toBeNull();
     await leave();
-    const stem = (await bodyOf(fake, "PUT")).question.stem;
+    const stem = (await bodyOf(fake, "update-exam-question")).question.stem;
     expect(stem.at(-1)).toEqual({ kind: "math", tex: "x^2\n" });
   });
 
@@ -183,7 +189,7 @@ describe("ExamEditor", () => {
     } as const;
     const a = { ...examQuestion("a", "draft"), stem: [examQuestion("a", "draft").stem[0], figure] };
     const fake = renderPool([a as ExamQuestion], {
-      "PUT /api/studio/drafts/d-1/exam/a": savedWith([a as ExamQuestion]),
+      "POST /api/studio/drafts/d-1/edits update-exam-question": savedWith([a as ExamQuestion]),
     });
     expect(
       await screen.findByText("two-transcripts", { selector: ".font-mono" }),
@@ -192,7 +198,7 @@ describe("ExamEditor", () => {
     await userEvent.clear(caption);
     await userEvent.type(caption, "Two transcripts.");
     await leave();
-    expect((await bodyOf(fake, "PUT")).question.stem).toEqual([
+    expect((await bodyOf(fake, "update-exam-question")).question.stem).toEqual([
       { kind: "text", markdown: "What is a?\n" },
       { kind: "figure", file: "two-transcripts", caption: "Two transcripts.\n" },
     ]);
@@ -202,7 +208,7 @@ describe("ExamEditor", () => {
     const figure = { kind: "figure", file: "two-transcripts", caption: "Reads.\n" } as const;
     const a = { ...examQuestion("a", "draft"), stem: [examQuestion("a", "draft").stem[0], figure] };
     const fake = renderPool([a as ExamQuestion], {
-      "PUT /api/studio/drafts/d-1/exam/a": savedWith([a as ExamQuestion]),
+      "POST /api/studio/drafts/d-1/edits update-exam-question": savedWith([a as ExamQuestion]),
     });
     const caption = await screen.findByLabelText("Stem block 2 caption");
     await userEvent.clear(caption);
@@ -211,13 +217,15 @@ describe("ExamEditor", () => {
     expect(await screen.findByTestId("where")).toHaveTextContent(
       "/studio/drafts/d-1/figures/two-transcripts",
     );
-    expect((await bodyOf(fake, "PUT")).question.stem.at(-1).caption).toBe("Reads. Again.\n");
+    expect((await bodyOf(fake, "update-exam-question")).question.stem.at(-1).caption).toBe(
+      "Reads. Again.\n",
+    );
   });
 
   it("delete question asks first, sends DELETE and opens the first left", async () => {
     const b = examQuestion("b", "draft");
     const fake = renderPool([examQuestion("a", "draft"), b], {
-      "DELETE /api/studio/drafts/d-1/exam/a?revision=3": savedWith([b]),
+      "POST /api/studio/drafts/d-1/edits delete-exam-question": savedWith([b]),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Delete question" }));
     const confirm = screen.getByText("Delete this question?").parentElement as HTMLElement;
@@ -249,7 +257,7 @@ describe("an exam question answered by a figure (M6.6b spec, M6FA.7)", () => {
     const question = examQuestion("a", "draft");
     const fake = renderPool(
       [question],
-      { "PUT /api/studio/drafts/d-1/exam/a": savedWith([question]) },
+      { "POST /api/studio/drafts/d-1/edits update-exam-question": savedWith([question]) },
       {
         node: { ...NODE, exam: [question], figures: [studio(ERROR_BUBBLE)] },
       },
@@ -264,7 +272,7 @@ describe("an exam question answered by a figure (M6.6b spec, M6FA.7)", () => {
       "right: GTC or TCA or CAG",
     );
     await leave();
-    const body = await bodyOf(fake, "PUT");
+    const body = await bodyOf(fake, "update-exam-question");
     expect(body.question.answer.kind).toBe("figure");
     expect(body.question.stem.at(-1)).toEqual({
       kind: "figure",

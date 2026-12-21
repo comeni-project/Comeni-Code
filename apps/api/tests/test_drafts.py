@@ -6,6 +6,7 @@ The save is driven through `studio.drafts` with the pure edits; the edit routes 
 from dataclasses import replace
 
 import pytest
+from changed import both
 from django.test import Client
 from places import SALMON
 
@@ -16,7 +17,7 @@ from code_api.content.models import IndexBuild
 from code_api.studio import drafts
 from code_api.studio.models import Draft, Revision
 from code_schema import read_content
-from code_schema.edits import set_fields, update_exam_question
+from code_schema.edits import SetFields, UpdateExamQuestion
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -149,13 +150,12 @@ def test_a_save_makes_the_next_revision() -> None:
     result = drafts.save(
         draft,
         based_on=1,
-        edit=lambda node: set_fields(node, title="TPM, briefly"),
+        edit=SetFields(title="TPM, briefly"),
         by=ada,
-        change="set the title",
     )
     assert (result.revision.number, result.revision.change, result.warnings) == (
         2,
-        "set the title",
+        "set title",
         [],
     )
     assert "title: TPM, briefly" in result.revision.texts["node.yaml"]
@@ -165,9 +165,9 @@ def test_a_save_makes_the_next_revision() -> None:
 def test_a_save_on_a_stale_revision_is_refused() -> None:
     ada, grace = member(), member(email="grace@example.org")
     draft = drafts.open_existing("tpm", by=ada)
-    drafts.save(draft, based_on=1, edit=lambda n: set_fields(n, minutes=11), by=grace, change="m")
+    drafts.save(draft, based_on=1, edit=SetFields(minutes=11), by=grace)
     with pytest.raises(drafts.Stale) as stale:
-        drafts.save(draft, based_on=1, edit=lambda n: set_fields(n, minutes=12), by=ada, change="m")
+        drafts.save(draft, based_on=1, edit=SetFields(minutes=12), by=ada)
     assert (stale.value.latest.number, stale.value.latest.saved_by) == (2, grace)
 
 
@@ -178,9 +178,8 @@ def test_a_save_that_makes_an_error_stores_nothing() -> None:
         drafts.save(
             draft,
             based_on=1,
-            edit=lambda n: set_fields(n, region="nowhere"),
+            edit=SetFields(region="nowhere"),
             by=ada,
-            change="moved",
         )
     (problem,) = refused.value.problems
     assert (problem.file, problem.line, problem.field, problem.code) == (
@@ -193,7 +192,7 @@ def test_a_save_that_makes_an_error_stores_nothing() -> None:
 
 
 def test_a_save_with_only_a_warning_is_stored_with_it() -> None:
-    from code_schema.edits import delete_exam_question
+    from code_schema.edits import DeleteExamQuestion
 
     ada = member()
     draft = drafts.open_existing("tpm", by=ada)
@@ -201,12 +200,12 @@ def test_a_save_with_only_a_warning_is_stored_with_it() -> None:
         draft,
         based_on=1,
         # Six questions since M4.8c: three go, so the pool warns under four (CS0813).
-        edit=lambda n: delete_exam_question(
-            delete_exam_question(delete_exam_question(n, "tpm-of-a"), "tpm-steps"),
-            "tpm-unit-name",
+        edit=both(
+            DeleteExamQuestion(question_id="tpm-of-a"),
+            DeleteExamQuestion(question_id="tpm-steps"),
+            DeleteExamQuestion(question_id="tpm-unit-name"),
         ),
         by=ada,
-        change="dropped a question",
     )
     assert result.revision.number == 2
     assert [problem.code for problem in result.warnings] == ["CS0813"]
@@ -215,8 +214,8 @@ def test_a_save_with_only_a_warning_is_stored_with_it() -> None:
 def test_contributors_are_everyone_who_saved() -> None:
     ada, grace = member(), member(email="grace@example.org")
     draft = drafts.open_existing("tpm", by=ada)
-    drafts.save(draft, based_on=1, edit=lambda n: set_fields(n, minutes=11), by=grace, change="m")
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=12), by=ada, change="m")
+    drafts.save(draft, based_on=1, edit=SetFields(minutes=11), by=grace)
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=12), by=ada)
     assert drafts.contributors(draft) == [ada, grace]
 
 
@@ -261,13 +260,13 @@ def test_open_drafts_are_listed(client: Client) -> None:
 def test_revisions_are_listed_with_who_saved_them() -> None:
     ada = member()
     draft = drafts.open_existing("tpm", by=ada)
-    drafts.save(draft, based_on=1, edit=lambda n: set_fields(n, minutes=11), by=ada, change="m")
+    drafts.save(draft, based_on=1, edit=SetFields(minutes=11), by=ada)
     client = Client()
     client.force_login(ada)
     listed = client.get(f"/api/studio/drafts/{draft.public_id}/revisions").json()
     assert [(r["number"], r["change"], r["saved_by"]["email"]) for r in listed] == [
         (1, "opened from the index", "ada@example.org"),
-        (2, "m", "ada@example.org"),
+        (2, "set minutes", "ada@example.org"),
     ]
 
 
@@ -313,7 +312,7 @@ def test_a_draft_reads_when_the_registries_change_under_it(client: Client) -> No
         problem["code"].startswith("CS") for problem in body["problems"]
     )
     with pytest.raises(drafts.Refused):
-        drafts.save(draft, based_on=1, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
+        drafts.save(draft, based_on=1, edit=SetFields(minutes=9), by=ada)
     assert client.post(f"/api/studio/drafts/{draft.public_id}/discard").status_code == 200
 
 
@@ -322,7 +321,7 @@ def test_a_discarded_draft_takes_no_saves() -> None:
     draft = drafts.open_existing("tpm", by=ada)
     drafts.discard(draft, by=ada)
     with pytest.raises(drafts.Discarded):
-        drafts.save(draft, based_on=1, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
+        drafts.save(draft, based_on=1, edit=SetFields(minutes=9), by=ada)
     assert Revision.objects.filter(draft=draft).count() == 1
 
 
@@ -360,9 +359,8 @@ def test_a_draft_says_which_exam_questions_are_approved(client: Client) -> None:
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda node: update_exam_question(node, changed.id, changed),
+        edit=UpdateExamQuestion(question_id=changed.id, question=changed),
         by=author,
-        change="test",
     )
     approved = client.get(f"/api/studio/drafts/{draft.public_id}").json()["node"]["approved"]
     assert set(approved) == {question.id for question in landed.exam} - {changed.id}

@@ -8,7 +8,7 @@ from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft, Verdict
-from code_schema.edits import set_fields
+from code_schema.edits import SetFields
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -135,7 +135,7 @@ def test_who_may_give_verdicts(ada: User, grace: User, ready: Ready) -> None:
     with pytest.raises(RoleTooLow):
         review.set_verdicts(draft, revision=2, verdicts=[Given("node", "approved")], by=ada)
     review.withdraw(draft, by=ada)
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=grace, change="m")
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=grace)
     review.submit(draft, revision=3, by=ada)
     with pytest.raises(review.Contributor):
         review.set_verdicts(draft, revision=3, verdicts=[Given("node", "approved")], by=grace)

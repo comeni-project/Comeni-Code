@@ -11,7 +11,7 @@ from code_api.studio import drafts, review
 from code_api.studio.ai_edits import payload
 from code_api.studio.log import history, replay
 from code_api.studio.models import Draft, DraftProposal, DraftScore
-from code_schema.edits import set_fields
+from code_schema.edits import SetFields
 from code_schema.provenance import digest
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -23,7 +23,7 @@ def test_submitting_freezes_the_draft(ada: User, ready: Ready) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
     assert draft.state == "submitted"
     with pytest.raises(drafts.WrongState):
-        drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
+        drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=ada)
 
 
 def test_submitting_needs_the_checklist(ada: User) -> None:
@@ -108,7 +108,7 @@ def test_a_reviewer_who_contributed_may_not_send_it_back(
     ada: User, grace: User, ready: Ready
 ) -> None:
     draft = ready(ada)
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=grace, change="m")
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=grace)
     review.submit(draft, revision=3, by=ada)
     with pytest.raises(review.Contributor):
         review.send_back(draft, revision=3, reason="Mine.", by=grace)
@@ -155,7 +155,7 @@ def test_requests_come_in_reading_order(ada: User, grace: User, ready: Ready) ->
             draft, revision=2, verdicts=[review.Given(key, "changes", f"Fix {key}.")], by=grace
         )
     review.send_back(draft, revision=2, reason="", by=grace)
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=ada)
     back = review.sent_back(draft)
     assert back is not None
     assert [v.key for v in back.requests] == ["block/1", "exam/tpm-of-a"]
@@ -225,7 +225,7 @@ def test_a_request_follows_its_block_through_the_authors_edits(
     ada: User, grace: User, ready: Ready
 ) -> None:
     from code_schema import CalloutBlock
-    from code_schema.edits import delete_block, insert_block
+    from code_schema.edits import DeleteBlock, InsertBlock
 
     draft = review.submit(ready(ada), revision=2, by=ada)
     review.set_verdicts(
@@ -241,11 +241,11 @@ def test_a_request_follows_its_block_through_the_authors_edits(
     caveat = CalloutBlock(
         callout="caveat", title="Mind the length", markdown="Short ones vary more.\n"
     )
-    drafts.save(draft, based_on=2, edit=lambda n: insert_block(n, 1, caveat), by=ada, change="i")
+    drafts.save(draft, based_on=2, edit=InsertBlock(at=1, block=caveat), by=ada)
     back = review.sent_back(draft)
     assert back is not None
     assert back.now == {"block/1": "block/2", "block/2": "block/3"}
-    drafts.save(draft, based_on=3, edit=lambda n: delete_block(n, 3), by=ada, change="d")
+    drafts.save(draft, based_on=3, edit=DeleteBlock(at=3), by=ada)
     back = review.sent_back(draft)
     assert back is not None
     # Review Focus 5: a deleted block's request stays, pointing nowhere.

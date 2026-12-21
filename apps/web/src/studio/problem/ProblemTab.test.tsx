@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftNodeOut, DraftOut, NodeProblemOut } from "../../api/schema";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, NODE } from "../workbench/fixtures";
 import { WorkbenchPage } from "../workbench/WorkbenchPage";
 import { KITS, PROBLEM_TEXT } from "./kits.fixture";
@@ -39,7 +39,7 @@ const WITH_PROBLEM: DraftNodeOut = {
   },
 };
 const WITHOUT: DraftNodeOut = { ...NODE, blocks: [...NODE.blocks, CALLOUT] };
-const PUT = "PUT /api/studio/drafts/d-1/problem";
+const PUT = "POST /api/studio/drafts/d-1/edits set-problem";
 
 function bench(
   node: DraftNodeOut,
@@ -60,8 +60,9 @@ function bench(
 }
 const sent = (fake: ReturnType<typeof answering>) =>
   fake.mock.calls
-    .filter(([url, init]) => url === "/api/studio/drafts/d-1/problem" && init?.method === "PUT")
-    .map(([, init]) => JSON.parse(String(init?.body)) as { revision: number; text: string });
+    .filter(([url, init]) => url === "/api/studio/drafts/d-1/edits" && init?.method === "POST")
+    .map(([, init]) => sentEdit(init))
+    .filter((edit) => edit.kind === "set-problem") as { revision: number; text: string }[];
 const saved = (node: DraftNodeOut): Answer => ({
   body: { draft: { ...DRAFT, revision: 4, node }, warnings: [] },
 });
@@ -69,7 +70,7 @@ const saved = (node: DraftNodeOut): Answer => ({
 const echoed =
   (node: DraftNodeOut) =>
   (init?: RequestInit): Answer => {
-    const text = (JSON.parse(String(init?.body)) as { text: string }).text;
+    const text = sentEdit(init).text as string;
     return saved({ ...node, problem: { ...(node.problem as NodeProblemOut), text } });
   };
 
@@ -192,7 +193,7 @@ describe("a problem", () => {
 
   it("asks before removing the problem, then sends DELETE", async () => {
     const fake = bench(WITH_PROBLEM, {
-      "DELETE /api/studio/drafts/d-1/problem?revision=3": saved(WITHOUT),
+      "POST /api/studio/drafts/d-1/edits remove-problem": saved(WITHOUT),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Remove the problem" }));
     expect(
@@ -200,7 +201,9 @@ describe("a problem", () => {
     ).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Remove" }));
     await vi.waitFor(() =>
-      expect(fake.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true),
+      expect(
+        fake.mock.calls.some(([, init]) => init?.body && sentEdit(init).kind === "remove-problem"),
+      ).toBe(true),
     );
     expect(await screen.findByRole("region", { name: "de-bruijn-edges" })).toBeTruthy();
   });

@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from edit_body import edit_body
 
 from code_api.accounts.models import User
 from code_api.studio import drafts
@@ -49,13 +50,17 @@ def add(client: Client, draft: str, revision: int = 1, **extra: Any) -> Any:
         "caption": "Reads, then k-mers.",
         **extra,
     }
-    return client.post(f"/api/studio/drafts/{draft}/figures", body, content_type="application/json")
+    return client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        edit_body("add-figure", body),
+        content_type="application/json",
+    )
 
 
 def put(client: Client, draft: str, text: str, revision: int = 2, stem: str = "flow") -> Any:
-    return client.put(
-        f"/api/studio/drafts/{draft}/figures/{stem}",
-        {"revision": revision, "text": text},
+    return client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": revision, "edit": {"kind": "set-figure", "stem": stem, "text": text}},
         content_type="application/json",
     )
 
@@ -147,7 +152,11 @@ def test_an_added_file_that_reads_two_ways_is_refused(client: Client) -> None:
 def test_removing_a_figure_takes_its_file_and_block(client: Client) -> None:
     draft = opened(client)
     add(client, draft)
-    answer = client.delete(f"/api/studio/drafts/{draft}/figures/flow?revision=2")
+    answer = client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 2, "edit": {"kind": "remove-figure", "stem": "flow"}},
+        content_type="application/json",
+    )
     assert answer.status_code == 200, answer.content
     node = answer.json()["draft"]["node"]
     assert node["figures"] == []
@@ -174,9 +183,17 @@ def test_a_try_questions_figure_is_part_of_its_key(client: Client) -> None:
     shown = client.get(f"/api/studio/drafts/{draft}").json()["node"]
     at = next(n for n, block in enumerate(shown["blocks"]) if block["kind"] == "try")
     question = next(q for q in shown["questions"] if q["id"] == shown["blocks"][at]["question"])
-    answer = client.put(
-        f"/api/studio/drafts/{draft}/blocks/{at}",
-        {"revision": 2, "block": shown["blocks"][at], "question": {**question, "figure": "flow"}},
+    answer = client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {
+            "revision": 2,
+            "edit": {
+                "kind": "update-block",
+                "at": at,
+                "block": shown["blocks"][at],
+                "question": {**question, "figure": "flow"},
+            },
+        },
         content_type="application/json",
     )
     assert answer.status_code == 200, answer.content

@@ -5,6 +5,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from changed import both
 from django.test import Client
 
 from code_api.accounts.models import User
@@ -12,7 +13,7 @@ from code_api.studio import drafts, review
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent
 from code_schema import CalloutBlock, Level, TextBlock
-from code_schema.edits import insert_block, update_block, update_exam_question
+from code_schema.edits import InsertBlock, UpdateBlock, UpdateExamQuestion
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -33,11 +34,11 @@ def test_against_the_live_node(ada: User, grace: User, ready: Ready) -> None:
     drafts.save(
         draft,
         based_on=2,
-        edit=lambda n: insert_block(
-            update_block(n, 0, TextBlock(markdown="Shorter.\n")), 1, CAVEAT
+        edit=both(
+            UpdateBlock(at=0, block=TextBlock(markdown="Shorter.\n")),
+            InsertBlock(at=1, block=CAVEAT),
         ),
         by=ada,
-        change="e",
     )
     review.submit(draft, revision=3, by=ada)
     shown = items(draft, grace)
@@ -80,9 +81,10 @@ def test_a_questions_before_hides_its_key_until_answered(
     drafts.save(
         draft,
         based_on=2,
-        edit=lambda n: update_exam_question(n, "tpm-of-a", replace(old, title="TPM of A, again")),
+        edit=UpdateExamQuestion(
+            question_id="tpm-of-a", question=replace(old, title="TPM of A, again")
+        ),
         by=ada,
-        change="t",
     )
     review.submit(draft, revision=3, by=ada)
     before = items(draft, grace)["exam/tpm-of-a"]

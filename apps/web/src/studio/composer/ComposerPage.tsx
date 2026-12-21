@@ -15,7 +15,14 @@ import { ErrorNotice } from "../../layout/ErrorNotice";
 import { endLine } from "../../node/blockText";
 import { lineOf, pathParts, writeFile } from "../../yaml/document";
 import { DraftAI, type FigureUse } from "../drafting/DraftAI";
-import { addFigureFile, addFigureFor, type Edit, setFigure, updateBlock } from "../workbench/edits";
+import {
+  addFigureFile,
+  addFigureFor,
+  type Edit,
+  setFigure,
+  updateBlock,
+  withProposal,
+} from "../workbench/edits";
 import { useDraftEdit } from "../workbench/useDraftEdit";
 import { ChecksList } from "./ChecksList";
 import { Choose } from "./Choose";
@@ -235,8 +242,7 @@ function Composer({
         question === null
           ? addFigureFile(at, copy.text, endLine(caption ?? ""))
           : addFigureFor(question, copy.text);
-      if (aiProposal) add.body = { ...add.body, ai_proposal: aiProposal };
-      edit.mutate(add, { onSuccess: back });
+      edit.mutate(aiProposal ? withProposal(add, aiProposal) : add, { onSuccess: back });
       return;
     }
     // One after another, each sent only once the one before it is saved: a refused file keeps
@@ -244,8 +250,7 @@ function Composer({
     const saves: Edit[] = [];
     if (copy.changed || aiProposal) {
       const file = setFigure(stem, copy.text);
-      if (aiProposal) file.body = { ...file.body, ai_proposal: aiProposal };
-      saves.push(file);
+      saves.push(aiProposal ? withProposal(file, aiProposal) : file);
     }
     if (block !== null && captionChanged) {
       saves.push(

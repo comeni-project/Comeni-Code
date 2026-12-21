@@ -1,22 +1,30 @@
-"""Edits to a node as pure functions (M4.4 spec, M4W.3): `Node` in, `Node` out, no Django.
+"""Edits to a node as commands (part 7 spec, E3): `Node` in, `Node` out, no Django.
 
-A draft's save applies one of these to the node its latest revision holds, writes the files and
-reads them back with `parse_node_files`, so an edit only has to make the change; the format's rules
-are checked by the same parse CI runs. M5's assistant calls the same functions (W5.2).
+An edit is a class: what it changes (`apply`), the change line its revision keeps (`describe`) and,
+for one that moves blocks, how a draft's AI origins follow them (`relabel`). `run` is the one path:
+apply, drop the figures nothing places, carry the origins. The API reads an edit as its JSON, by
+`kind`, so the class is also the request (E4).
 
-What an edit refuses itself — a block position out of range, a `try` block without its question,
-an exam question that is not there — raises `EditError` with a sentence, since no file could say it.
+A draft's save runs one of these on the node its latest revision holds, writes the files and reads
+them back with `parse_node_files`, so an edit only has to make the change; the format's rules are
+checked by the same parse CI runs. What an edit refuses itself — a block position out of range, a
+`try` block without its question, an exam question that is not there — raises `EditError` with a
+sentence, since no file could say it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from dataclasses import replace
-from typing import Any
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from functools import reduce
+from operator import or_
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from code_figures import COMPONENTS
 from code_schema.answers import FigureAnswer
 from code_schema.blocks import (
+    AnyBlock,
     Block,
     FigureBlock,
     ImageBlock,
@@ -36,8 +44,9 @@ from code_schema.math import FORMULA_CODES
 from code_schema.node import Node
 from code_schema.problem_file import read_problem
 from code_schema.problems import Problem
-from code_schema.provenance import tracked
+from code_schema.provenance import Labels, Receipt, attach, carry_origins, labels_of
 from code_schema.questions import TryQuestion
+from code_schema.refs import ExamRef, FigureRef, ItemRef
 from code_schema.resources import Resource
 from code_schema.vocabulary import LinkKind
 
@@ -54,48 +63,6 @@ class EditError(ValueError):
 class Unfaithful(EditError):
     """The blocks would not read back as sent: a title with a newline, a ::: line inside a
     block's text. Storing them would store something else than the edit (#174)."""
-
-
-@tracked
-def set_fields(
-    node: Node,
-    *,
-    title: str | None = None,
-    claim: str | None = None,
-    region: str | None = None,
-    level: Level | None = None,
-    minutes: int | None = None,
-) -> Node:
-    """The given fields changed, the rest kept."""
-    return replace(
-        node,
-        title=node.title if title is None else title,
-        claim=node.claim if claim is None else claim,
-        region=node.region if region is None else region,
-        level=node.level if level is None else level,
-        minutes=node.minutes if minutes is None else minutes,
-    )
-
-
-@tracked
-def set_links(node: Node, kind: LinkKind, links: Sequence[Link]) -> Node:
-    """One kind of link replaced whole: the lists are short, and CS0111 reads across kinds."""
-    field: dict[str, Any] = {kind.replace("-", "_"): tuple(links)}
-    return replace(node, **field)
-
-
-@tracked
-def set_resources(node: Node, resources: Sequence[Resource]) -> Node:
-    return replace(node, resources=tuple(resources))
-
-
-@tracked
-def set_image_record(node: Node, record: ImageRecord) -> Node:
-    """An image's record added, or replaced where its file is already recorded (M6IM.1)."""
-    kept = [each for each in node.images if each.file != record.file]
-    at = next((i for i, each in enumerate(node.images) if each.file == record.file), len(kept))
-    kept.insert(at, record)
-    return replace(node, images=tuple(kept))
 
 
 def _stems_without(
@@ -116,68 +83,8 @@ def _stems_without(
     )
 
 
-@tracked
-def remove_image(node: Node, file: str) -> Node:
-    """An image gone whole: its record and every block that places it, on the page and in each
-    exam stem (M6IM.3, #356)."""
-
-    def kept(blocks: Sequence[Block]) -> list[Block]:
-        return [b for b in blocks if not (isinstance(b, ImageBlock) and b.file == file)]
-
-    exam = _stems_without(node, kept, f"the image {file}")
-    images = tuple(each for each in node.images if each.file != file)
-    return replace(
-        _with_blocks(node, kept(node.blocks), list(node.questions)), images=images, exam=exam
-    )
-
-
 def _figure_file(stem: str) -> str:
     return f"{FIGURE_FOLDER}/{file_name(stem)}"
-
-
-@tracked
-def add_figure(
-    node: Node,
-    at: int | None,
-    component: str | None = None,
-    *,
-    caption: str,
-    alt: str | None = None,
-    text: str | None = None,
-    question: str | None = None,
-) -> Node:
-    """A new figure and its block at `at`: the file's whole text (the composer, M6CO.2), or a
-    component's starter data with its alt text. Its stem is free, after its component.
-
-    Made for a `question` instead (M6.6b spec, M6FA.7), it is placed by no block: it answers that
-    question, as a try's figure or as the one figure in an exam question's stem."""
-    by_text = text is not None and component is None and alt is None
-    if not by_text and (text is not None or component is None or alt is None):
-        raise EditError("give the file's text, or a component and alt text")
-    if text is None:
-        assert component is not None and alt is not None
-        found = COMPONENTS.get(component)
-        if found is None:
-            raise EditError(f"{component} is not a component ({', '.join(sorted(COMPONENTS))})")
-        text = starter_text(component, alt, found.starter)
-    else:
-        read, problems = read_figure("figure", text, file=_figure_file("figure"))
-        if read is None:
-            raise EditError("the new figure would not validate", problems)
-        component = read.component
-    taken = {f"{figure.stem}.yaml" for figure in node.figures}
-    stem = free_name(f"{component}.yaml", taken).removesuffix(".yaml")
-    figure, problems = read_figure(stem, text, file=_figure_file(stem))
-    if figure is None:
-        raise EditError("the new figure would not validate", problems)
-    block = FigureBlock(stem, caption if caption.endswith("\n") else f"{caption}\n")
-    # In file-name order, as figures/ is read, so the edit reads back as itself.
-    figures = tuple(sorted((*node.figures, figure), key=lambda each: each.name))
-    if question is not None:
-        return _answered_by(replace(node, figures=figures), question, stem, caption)
-    if at is None:
-        raise EditError("a new figure goes at a place in the body, or with a question")
-    return insert_block(replace(node, figures=figures), at, block)
 
 
 ASKED_CAPTION = "The figure the question is answered by."
@@ -213,66 +120,9 @@ def _answered_by(node: Node, question_id: str, stem: str, caption: str) -> Node:
     raise EditError(f"this node has no question {question_id}")
 
 
-@tracked
-def set_figure(node: Node, stem: str, text: str) -> Node:
-    """A figure's file replaced by `text`, kept as written; refused unless it validates."""
-    if not any(figure.stem == stem for figure in node.figures):
-        raise EditError(f"this draft has no figure {stem}")
-    figure, problems = read_figure(stem, text, file=_figure_file(stem))
-    if figure is None:
-        raise EditError(f"the figure {stem} would not validate", problems)
-    figures = tuple(figure if each.stem == stem else each for each in node.figures)
-    return replace(node, figures=figures)
-
-
-@tracked
-def remove_figure(node: Node, stem: str) -> Node:
-    """A figure gone whole: its file, every block that places it on the page and in each exam
-    stem, and every try question's `figure` naming it (M6FG.5; #356's lesson)."""
-
-    def kept(blocks: Sequence[Block]) -> list[Block]:
-        return [b for b in blocks if not (isinstance(b, FigureBlock) and b.file == stem)]
-
-    exam = _stems_without(node, kept, f"the figure {stem}")
-    questions = [replace(q, figure=None) if q.figure == stem else q for q in node.questions]
-    figures = tuple(each for each in node.figures if each.stem != stem)
-    return replace(_with_blocks(node, kept(node.blocks), questions), figures=figures, exam=exam)
-
-
 def placed_figures(node: Node) -> set[str]:
     """The stems a node places (M6FG.1, M6FA.3): its folder's read uses the same rule."""
     return placements(node.blocks, node.questions, node.exam)
-
-
-@tracked
-def without_unplaced_figures(node: Node) -> Node:
-    """A figure goes with its last placement: an edit that removes it, a block or an exam
-    question deleted, leaves no file nothing places (CS1021). A draft's save applies this after
-    every edit, so no edit has to remember it."""
-    placed = placed_figures(node)
-    kept = tuple(figure for figure in node.figures if figure.stem in placed)
-    return node if kept == node.figures else replace(node, figures=kept)
-
-
-@tracked
-def set_problem(node: Node, text: str) -> Node:
-    """The node's problem replaced by `text`, kept as written; its block added at the body's end
-    when it has none. Refused unless the file validates against this node's callouts."""
-    problem, problems = read_problem(text, file=PROBLEM_FILE, misconceptions=node.misconceptions)
-    if problem is None:
-        raise EditError("the problem would not validate", problems)
-    placed = any(isinstance(block, ProblemBlock) for block in node.blocks)
-    with_problem = replace(node, problem=problem)
-    return with_problem if placed else insert_block(with_problem, len(node.blocks), ProblemBlock())
-
-
-@tracked
-def remove_problem(node: Node) -> Node:
-    """The node's problem gone whole: its file and its block."""
-    if node.problem is None:
-        raise EditError("this node has no problem")
-    blocks = [block for block in node.blocks if not isinstance(block, ProblemBlock)]
-    return replace(_with_blocks(node, blocks, list(node.questions)), problem=None)
 
 
 def _merged(blocks: Sequence[Block]) -> list[Block]:
@@ -389,69 +239,6 @@ def _place_of(questions: Sequence[TryQuestion], question_id: str) -> int:
     raise EditError(f"the node has no question {question_id}")
 
 
-@tracked
-def insert_block(node: Node, at: int, block: Block, question: TryQuestion | None = None) -> Node:
-    """`block` at position `at`; a `try` block brings its question in with it."""
-    _check_position(node, at, inserting=True)
-    _check_lines(node, block)
-    blocks = list(node.blocks)
-    questions = list(node.questions)
-    _question_for(block, question, questions)
-    if isinstance(block, TryBlock):
-        assert question is not None
-        questions.insert(min(_asked_before(blocks, at), len(questions)), _asked(question))
-    blocks.insert(at, block)
-    return _with_blocks(node, blocks, questions)
-
-
-@tracked
-def delete_block(node: Node, at: int) -> Node:
-    """The block at `at` removed; a `try` block takes its question with it. The problem's block
-    goes only with its problem (`remove_problem`), never alone (M6PR.6)."""
-    _check_position(node, at)
-    if isinstance(node.blocks[at], ProblemBlock):
-        raise EditError("the problem's block goes with the problem: remove the problem instead")
-    blocks = list(node.blocks)
-    removed = blocks.pop(at)
-    questions = list(node.questions)
-    if isinstance(removed, TryBlock):
-        questions.pop(_place_of(questions, removed.question))
-    return _with_blocks(node, blocks, questions)
-
-
-@tracked
-def update_block(node: Node, at: int, block: Block, question: TryQuestion | None = None) -> Node:
-    """The block at `at` replaced in place. A `try` block's question is edited through it: a try
-    replacing a try replaces its question where it is listed; a try replacing another block brings
-    its question in; another block replacing a try takes the old question out."""
-    _check_position(node, at)
-    _check_lines(node, block)
-    old = node.blocks[at]
-    blocks = list(node.blocks)
-    blocks[at] = block
-    questions = list(node.questions)
-    place = min(_asked_before(node.blocks, at), len(questions))
-    if isinstance(old, TryBlock):
-        place = _place_of(questions, old.question)
-        questions.pop(place)
-    _question_for(block, question, questions)
-    if isinstance(block, TryBlock):
-        assert question is not None
-        questions.insert(place, _asked(question))
-    return _with_blocks(node, blocks, questions)
-
-
-@tracked
-def move_block(node: Node, at: int, to: int) -> Node:
-    """The block at `at` moved to position `to`. The questions list stays as it is: node.yaml's
-    order is the author's, and the body's markers say where each is asked (#173)."""
-    _check_position(node, at)
-    _check_position(node, to)
-    blocks = list(node.blocks)
-    blocks.insert(to, blocks.pop(at))
-    return _with_blocks(node, blocks, node.questions)
-
-
 def _exam_index(node: Node, question_id: str) -> int:
     for index, question in enumerate(node.exam):
         if question.id == question_id:
@@ -459,22 +246,544 @@ def _exam_index(node: Node, question_id: str) -> int:
     raise EditError(f"the exam pool has no question {question_id}")
 
 
-@tracked
-def add_exam_question(node: Node, question: ExamQuestion) -> Node:
-    if any(asked.id == question.id for asked in node.exam):
-        raise EditError(f"{question.id} is already in the exam pool")
-    return replace(node, exam=(*node.exam, _tested(question)))
+def without_unplaced_figures(node: Node) -> Node:
+    """A figure goes with its last placement: an edit that removes it, a block or an exam
+    question deleted, leaves no file nothing places (CS1021). `Edit.run` applies this after every
+    edit, so no edit has to remember it."""
+    placed = placed_figures(node)
+    kept = tuple(figure for figure in node.figures if figure.stem in placed)
+    return node if kept == node.figures else replace(node, figures=kept)
 
 
-@tracked
-def update_exam_question(node: Node, question_id: str, question: ExamQuestion) -> Node:
-    index = _exam_index(node, question_id)
-    exam = list(node.exam)
-    exam[index] = _tested(question)
-    return replace(node, exam=tuple(exam))
+@dataclass(frozen=True, kw_only=True)
+class Edit(ABC):
+    """One change to a node. A kind is a subclass with its `kind`, registered as it is defined."""
+
+    KINDS: ClassVar[dict[str, type[Edit]]] = {}
+    kind: str
+
+    def __init_subclass__(cls, sent: bool = True, **rest: Any) -> None:
+        super().__init_subclass__(**rest)
+        if sent and (kind := cls.__dict__.get("kind")) is not None:
+            Edit.KINDS[kind if isinstance(kind, str) else kind.default] = cls
+
+    @abstractmethod
+    def apply(self, node: Node) -> Node:
+        """The node with the change made, or an EditError saying why it cannot be."""
+
+    @abstractmethod
+    def describe(self) -> str:
+        """The change line its revision keeps: "deleted block 3"."""
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        """`before`'s blocks with their refs, as this edit leaves them: moved, a new one with none,
+        a removed one gone. Most edits move no block."""
+        return labels
+
+    def renamed(self) -> Mapping[ItemRef, ItemRef]:
+        """An item it gives a new ref, by its new ref: an exam question whose id changed."""
+        return {}
+
+    def run(self, node: Node) -> Node:
+        """The one path every edit takes; no kind overrides it."""
+        after = without_unplaced_figures(self.apply(node))
+        if node.provenance is None:
+            return after
+        labels = self.relabel(labels_of(node), node, after)
+        return carry_origins(node, after, labels, self.renamed())
 
 
-@tracked
-def delete_exam_question(node: Node, question_id: str) -> Node:
-    index = _exam_index(node, question_id)
-    return replace(node, exam=node.exam[:index] + node.exam[index + 1 :])
+@dataclass(frozen=True, kw_only=True)
+class SetFields(Edit):
+    """The given fields changed, the rest kept."""
+
+    kind: Literal["set-fields"] = "set-fields"
+    title: str | None = None
+    claim: str | None = None
+    region: str | None = None
+    level: Level | None = None
+    minutes: int | None = None
+
+    def _given(self) -> list[str]:
+        names = ("title", "claim", "region", "level", "minutes")
+        return [name for name in names if getattr(self, name) is not None]
+
+    def apply(self, node: Node) -> Node:
+        return replace(node, **{name: getattr(self, name) for name in self._given()})
+
+    def describe(self) -> str:
+        return f"set {', '.join(self._given()) or 'nothing'}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetLinks(Edit):
+    """One kind of link replaced whole: the lists are short, and CS0111 reads across kinds."""
+
+    kind: Literal["set-links"] = "set-links"
+    link_kind: LinkKind
+    links: tuple[Link, ...]
+
+    def apply(self, node: Node) -> Node:
+        changed: dict[str, Any] = {self.link_kind.replace("-", "_"): tuple(self.links)}
+        return replace(node, **changed)
+
+    def describe(self) -> str:
+        return f"replaced the {self.link_kind} links"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetResources(Edit):
+    kind: Literal["set-resources"] = "set-resources"
+    resources: tuple[Resource, ...]
+
+    def apply(self, node: Node) -> Node:
+        return replace(node, resources=tuple(self.resources))
+
+    def describe(self) -> str:
+        return "replaced the resources"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetImageRecord(Edit):
+    """An image's record added, or replaced where its file is already recorded (M6IM.1)."""
+
+    kind: Literal["set-image-record"] = "set-image-record"
+    record: ImageRecord
+
+    def apply(self, node: Node) -> Node:
+        record = self.record
+        kept = [each for each in node.images if each.file != record.file]
+        at = next((i for i, each in enumerate(node.images) if each.file == record.file), len(kept))
+        kept.insert(at, record)
+        return replace(node, images=tuple(kept))
+
+    def describe(self) -> str:
+        return f"edited the image {self.record.file}"
+
+
+def _without(labels: Labels, gone: Callable[[Block], bool]) -> Labels:
+    return [(block, held) for block, held in labels if not gone(block)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class RemoveImage(Edit):
+    """An image gone whole: its record and every block that places it, on the page and in each
+    exam stem (M6IM.3, #356). Its file goes with its record, in the save."""
+
+    kind: Literal["remove-image"] = "remove-image"
+    file: str
+
+    def _places(self, block: Block) -> bool:
+        return isinstance(block, ImageBlock) and block.file == self.file
+
+    def apply(self, node: Node) -> Node:
+        def kept(blocks: Sequence[Block]) -> list[Block]:
+            return [b for b in blocks if not self._places(b)]
+
+        exam = _stems_without(node, kept, f"the image {self.file}")
+        images = tuple(each for each in node.images if each.file != self.file)
+        return replace(
+            _with_blocks(node, kept(node.blocks), list(node.questions)), images=images, exam=exam
+        )
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        return _without(labels, self._places)
+
+    def describe(self) -> str:
+        return f"removed the image {self.file}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AddFigure(Edit):
+    """A new figure and its block at `at`: the file's whole text (the composer, M6CO.2), or a
+    component's starter data with its alt text. Its stem is free, after its component.
+
+    Made for a `question` instead (M6.6b spec, M6FA.7), it is placed by no block: it answers that
+    question, as a try's figure or as the one figure in an exam question's stem."""
+
+    kind: Literal["add-figure"] = "add-figure"
+    at: int | None = None
+    question: str | None = None
+    caption: str = ""
+    component: str | None = None
+    alt: str | None = None
+    text: str | None = None
+
+    def apply(self, node: Node) -> Node:
+        component, alt, text = self.component, self.alt, self.text
+        by_text = text is not None and component is None and alt is None
+        if not by_text and (text is not None or component is None or alt is None):
+            raise EditError("give the file's text, or a component and alt text")
+        if text is None:
+            assert component is not None and alt is not None
+            found = COMPONENTS.get(component)
+            if found is None:
+                raise EditError(f"{component} is not a component ({', '.join(sorted(COMPONENTS))})")
+            text = starter_text(component, alt, found.starter)
+        else:
+            read, problems = read_figure("figure", text, file=_figure_file("figure"))
+            if read is None:
+                raise EditError("the new figure would not validate", problems)
+            component = read.component
+        taken = {f"{figure.stem}.yaml" for figure in node.figures}
+        stem = free_name(f"{component}.yaml", taken).removesuffix(".yaml")
+        figure, problems = read_figure(stem, text, file=_figure_file(stem))
+        if figure is None:
+            raise EditError("the new figure would not validate", problems)
+        caption = self.caption
+        block = FigureBlock(stem, caption if caption.endswith("\n") else f"{caption}\n")
+        # In file-name order, as figures/ is read, so the edit reads back as itself.
+        figures = tuple(sorted((*node.figures, figure), key=lambda each: each.name))
+        if self.question is not None:
+            return _answered_by(replace(node, figures=figures), self.question, stem, caption)
+        if self.at is None:
+            raise EditError("a new figure goes at a place in the body, or with a question")
+        return InsertBlock(at=self.at, block=block).apply(replace(node, figures=figures))
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        if self.question is not None or self.at is None:
+            return labels
+        return [*labels[: self.at], (after.blocks[self.at], []), *labels[self.at :]]
+
+    def describe(self) -> str:
+        return f"added a {self.component} figure" if self.component else "added a figure"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetFigure(Edit):
+    """A figure's file replaced by `text`, kept as written; refused unless it validates."""
+
+    kind: Literal["set-figure"] = "set-figure"
+    stem: str
+    text: str
+
+    def apply(self, node: Node) -> Node:
+        stem = self.stem
+        if not any(figure.stem == stem for figure in node.figures):
+            raise EditError(f"this draft has no figure {stem}")
+        figure, problems = read_figure(stem, self.text, file=_figure_file(stem))
+        if figure is None:
+            raise EditError(f"the figure {stem} would not validate", problems)
+        figures = tuple(figure if each.stem == stem else each for each in node.figures)
+        return replace(node, figures=figures)
+
+    def describe(self) -> str:
+        return f"changed the figure {self.stem}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class RemoveFigure(Edit):
+    """A figure gone whole: its file, every block that places it on the page and in each exam
+    stem, and every try question's `figure` naming it (M6FG.5; #356's lesson)."""
+
+    kind: Literal["remove-figure"] = "remove-figure"
+    stem: str
+
+    def _places(self, block: Block) -> bool:
+        return isinstance(block, FigureBlock) and block.file == self.stem
+
+    def apply(self, node: Node) -> Node:
+        stem = self.stem
+
+        def kept(blocks: Sequence[Block]) -> list[Block]:
+            return [b for b in blocks if not self._places(b)]
+
+        exam = _stems_without(node, kept, f"the figure {stem}")
+        questions = [replace(q, figure=None) if q.figure == stem else q for q in node.questions]
+        figures = tuple(each for each in node.figures if each.stem != stem)
+        return replace(_with_blocks(node, kept(node.blocks), questions), figures=figures, exam=exam)
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        return _without(labels, self._places)
+
+    def describe(self) -> str:
+        return f"removed the figure {self.stem}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetProblem(Edit):
+    """The node's problem replaced by `text`, kept as written; its block added at the body's end
+    when it has none. Refused unless the file validates against this node's callouts."""
+
+    kind: Literal["set-problem"] = "set-problem"
+    text: str
+
+    def apply(self, node: Node) -> Node:
+        problem, problems = read_problem(
+            self.text, file=PROBLEM_FILE, misconceptions=node.misconceptions
+        )
+        if problem is None:
+            raise EditError("the problem would not validate", problems)
+        placed = any(isinstance(block, ProblemBlock) for block in node.blocks)
+        with_problem = replace(node, problem=problem)
+        if placed:
+            return with_problem
+        return InsertBlock(at=len(node.blocks), block=ProblemBlock()).apply(with_problem)
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        if any(isinstance(block, ProblemBlock) for block in before.blocks):
+            return labels
+        return [*labels, (after.blocks[-1], [])]
+
+    def describe(self) -> str:
+        return "set the problem"
+
+
+@dataclass(frozen=True, kw_only=True)
+class RemoveProblem(Edit):
+    """The node's problem gone whole: its file and its block."""
+
+    kind: Literal["remove-problem"] = "remove-problem"
+
+    def apply(self, node: Node) -> Node:
+        if node.problem is None:
+            raise EditError("this node has no problem")
+        blocks = [block for block in node.blocks if not isinstance(block, ProblemBlock)]
+        return replace(_with_blocks(node, blocks, list(node.questions)), problem=None)
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        return _without(labels, lambda block: isinstance(block, ProblemBlock))
+
+    def describe(self) -> str:
+        return "removed the problem"
+
+
+@dataclass(frozen=True, kw_only=True)
+class InsertBlock(Edit):
+    """`block` at position `at`; a `try` block brings its question in with it."""
+
+    kind: Literal["insert-block"] = "insert-block"
+    at: int
+    block: AnyBlock
+    question: TryQuestion | None = None
+
+    def apply(self, node: Node) -> Node:
+        at, block, question = self.at, self.block, self.question
+        _check_position(node, at, inserting=True)
+        _check_lines(node, block)
+        blocks = list(node.blocks)
+        questions = list(node.questions)
+        _question_for(block, question, questions)
+        if isinstance(block, TryBlock):
+            assert question is not None
+            questions.insert(min(_asked_before(blocks, at), len(questions)), _asked(question))
+        blocks.insert(at, block)
+        return _with_blocks(node, blocks, questions)
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        return [*labels[: self.at], (self.block, []), *labels[self.at :]]
+
+    def describe(self) -> str:
+        return f"inserted a {self.block.kind} block at {self.at}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AddImage(Edit):
+    """An image's record and its block at `at`, one save (M6IM.4); its file comes with the save."""
+
+    kind: Literal["add-image"] = "add-image"
+    at: int
+    record: ImageRecord
+    caption: str
+
+    def _block(self) -> ImageBlock:
+        caption = self.caption if self.caption.endswith("\n") else f"{self.caption}\n"
+        return ImageBlock(file=self.record.file, caption=caption)
+
+    def apply(self, node: Node) -> Node:
+        recorded = SetImageRecord(record=self.record).apply(node)
+        return InsertBlock(at=self.at, block=self._block()).apply(recorded)
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        return [*labels[: self.at], (self._block(), []), *labels[self.at :]]
+
+    def describe(self) -> str:
+        return f"added the image {self.record.file}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeleteBlock(Edit):
+    """The block at `at` removed; a `try` block takes its question with it. The problem's block
+    goes only with its problem (`RemoveProblem`), never alone (M6PR.6)."""
+
+    kind: Literal["delete-block"] = "delete-block"
+    at: int
+
+    def apply(self, node: Node) -> Node:
+        at = self.at
+        _check_position(node, at)
+        if isinstance(node.blocks[at], ProblemBlock):
+            raise EditError("the problem's block goes with the problem: remove the problem instead")
+        blocks = list(node.blocks)
+        removed = blocks.pop(at)
+        questions = list(node.questions)
+        if isinstance(removed, TryBlock):
+            questions.pop(_place_of(questions, removed.question))
+        return _with_blocks(node, blocks, questions)
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        return [*labels[: self.at], *labels[self.at + 1 :]]
+
+    def describe(self) -> str:
+        return f"deleted block {self.at}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class UpdateBlock(Edit):
+    """The block at `at` replaced in place. A `try` block's question is edited through it: a try
+    replacing a try replaces its question where it is listed; a try replacing another block brings
+    its question in; another block replacing a try takes the old question out."""
+
+    kind: Literal["update-block"] = "update-block"
+    at: int
+    block: AnyBlock
+    question: TryQuestion | None = None
+
+    def apply(self, node: Node) -> Node:
+        at, block, question = self.at, self.block, self.question
+        _check_position(node, at)
+        _check_lines(node, block)
+        old = node.blocks[at]
+        blocks = list(node.blocks)
+        blocks[at] = block
+        questions = list(node.questions)
+        place = min(_asked_before(node.blocks, at), len(questions))
+        if isinstance(old, TryBlock):
+            place = _place_of(questions, old.question)
+            questions.pop(place)
+        _question_for(block, question, questions)
+        if isinstance(block, TryBlock):
+            assert question is not None
+            questions.insert(place, _asked(question))
+        return _with_blocks(node, blocks, questions)
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        changed = list(labels)
+        changed[self.at] = (self.block, labels[self.at][1])
+        return changed
+
+    def describe(self) -> str:
+        return f"updated block {self.at}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class MoveBlock(Edit):
+    """The block at `at` moved to position `to`. The questions list stays as it is: node.yaml's
+    order is the author's, and the body's markers say where each is asked (#173)."""
+
+    kind: Literal["move-block"] = "move-block"
+    at: int
+    to: int
+
+    def apply(self, node: Node) -> Node:
+        _check_position(node, self.at)
+        _check_position(node, self.to)
+        blocks = list(node.blocks)
+        blocks.insert(self.to, blocks.pop(self.at))
+        return _with_blocks(node, blocks, node.questions)
+
+    def relabel(self, labels: Labels, before: Node, after: Node) -> Labels:
+        moved = list(labels)
+        moved.insert(self.to, moved.pop(self.at))
+        return moved
+
+    def describe(self) -> str:
+        return f"moved block {self.at} to {self.to}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AddExamQuestion(Edit):
+    kind: Literal["add-exam-question"] = "add-exam-question"
+    question: ExamQuestion
+
+    def apply(self, node: Node) -> Node:
+        if any(asked.id == self.question.id for asked in node.exam):
+            raise EditError(f"{self.question.id} is already in the exam pool")
+        return replace(node, exam=(*node.exam, _tested(self.question)))
+
+    def describe(self) -> str:
+        return f"added exam question {self.question.id}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class UpdateExamQuestion(Edit):
+    kind: Literal["update-exam-question"] = "update-exam-question"
+    question_id: str
+    question: ExamQuestion
+
+    def apply(self, node: Node) -> Node:
+        index = _exam_index(node, self.question_id)
+        exam = list(node.exam)
+        exam[index] = _tested(self.question)
+        return replace(node, exam=tuple(exam))
+
+    def renamed(self) -> Mapping[ItemRef, ItemRef]:
+        return {ExamRef(self.question.id): ExamRef(self.question_id)}
+
+    def describe(self) -> str:
+        return f"updated exam question {self.question_id}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeleteExamQuestion(Edit):
+    kind: Literal["delete-exam-question"] = "delete-exam-question"
+    question_id: str
+
+    def apply(self, node: Node) -> Node:
+        index = _exam_index(node, self.question_id)
+        return replace(node, exam=node.exam[:index] + node.exam[index + 1 :])
+
+    def describe(self) -> str:
+        return f"deleted exam question {self.question_id}"
+
+
+# The kinds as one type, for a schema that says which there are: read from the classes. To a type
+# checker it is an `Edit`.
+if TYPE_CHECKING:
+    AnyEdit = Edit
+else:
+    AnyEdit = reduce(or_, Edit.KINDS.values())
+
+
+@dataclass(frozen=True)
+class Accepted(Edit, sent=False):
+    """An edit that keeps an AI proposal: it runs, then the proposal's public receipt is attached
+    to `ref`, or, with no ref, to the one figure the edit added (a new figure's stem is free only
+    once it is made). `component`, when given, is the component that figure must keep. Built by the
+    server from a stored proposal, so it is not one of the kinds a request sends."""
+
+    edit: Edit
+    identity: str
+    receipt: Receipt
+    ref: ItemRef | None = None
+    component: str | None = None
+    kind: str = field(default="accepted", init=False)
+
+    def apply(self, node: Node) -> Node:
+        changed = self.edit.run(node)
+        ref = self.ref
+        if ref is None:
+            old = {f.stem for f in node.figures}
+            added = [f.stem for f in changed.figures if f.stem not in old]
+            if len(added) != 1:
+                raise EditError("Save must add exactly this figure.")
+            ref = FigureRef(added[0])
+        if self.component is not None:
+            figure = ref.find(changed)
+            if getattr(figure, "component", None) != self.component:
+                raise EditError("The chosen figure component changed.")
+        return attach(changed, ref, self.identity, self.receipt)
+
+    def run(self, node: Node) -> Node:
+        # The edit inside carried the origins; attaching binds the rest. Nothing moves twice.
+        return self.apply(node)
+
+    def bound(self, node: Node, after: Node) -> ItemRef:
+        """The ref the receipt went to: what a score is saved against."""
+        if self.ref is not None:
+            return self.ref
+        old = {f.stem for f in node.figures}
+        return FigureRef(next(f.stem for f in after.figures if f.stem not in old))
+
+    def describe(self) -> str:
+        return f"kept AI proposal {self.identity}"

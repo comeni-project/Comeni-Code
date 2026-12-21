@@ -202,7 +202,7 @@ def test_removing_an_image_takes_it_from_the_body_and_every_stem(tmp_path: Path)
     from dataclasses import replace
 
     from code_schema import ExamQuestion, NumberAnswer
-    from code_schema.edits import remove_image
+    from code_schema.edits import RemoveImage
 
     node, _ = read_node(folder(tmp_path, graph_png=PNG), regions=REGIONS)
     assert node is not None
@@ -216,7 +216,7 @@ def test_removing_an_image_takes_it_from_the_body_and_every_stem(tmp_path: Path)
         level=None,
         rationale="Count them.",
     )
-    gone = remove_image(replace(node, exam=(asked,)), "graph.png")
+    gone = RemoveImage(file="graph.png").run(replace(node, exam=(asked,)))
     assert gone.images == ()
     assert not any(isinstance(b, ImageBlock) for b in gone.blocks)
     assert gone.exam[0].stem_text == "How many paths?\n\n"
@@ -227,7 +227,7 @@ def test_an_image_that_is_a_stems_only_block_is_not_removed(tmp_path: Path) -> N
     from dataclasses import replace
 
     from code_schema import ExamQuestion, NumberAnswer
-    from code_schema.edits import EditError, remove_image
+    from code_schema.edits import EditError, RemoveImage
 
     node, _ = read_node(folder(tmp_path, graph_png=PNG), regions=REGIONS)
     assert node is not None
@@ -241,7 +241,7 @@ def test_an_image_that_is_a_stems_only_block_is_not_removed(tmp_path: Path) -> N
         rationale="Count them.",
     )
     with pytest.raises(EditError, match="the exam question paths"):
-        remove_image(replace(node, exam=(asked,)), "graph.png")
+        RemoveImage(file="graph.png").run(replace(node, exam=(asked,)))
 
 
 def test_a_free_name_for_a_new_image() -> None:

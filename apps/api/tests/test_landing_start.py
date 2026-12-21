@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from changed import Changed
 from places import SALMON
 
 from code_api.accounts.models import User
@@ -14,7 +15,7 @@ from code_api.studio import drafts, landing, review
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent, Landing
 from code_schema import Link
-from code_schema.edits import set_links
+from code_schema.edits import SetLinks
 
 pytestmark = pytest.mark.django_db
 
@@ -31,7 +32,7 @@ def approved(node_id: str, by: User, edit: Callable[..., Any] | None = None) -> 
     """A draft of an indexed node, approved without the review's steps (M4.5 tests those)."""
     draft = drafts.open_existing(node_id, by=by)
     if edit is not None:
-        drafts.save(draft, based_on=1, edit=edit, by=by, change="edit")
+        drafts.save(draft, based_on=1, edit=Changed(edit), by=by)
     draft.state = Draft.State.APPROVED
     draft.save(update_fields=["state"])
     record(draft, DraftEvent.Kind.APPROVED, by=by, revision=drafts.latest(draft).number)
@@ -94,13 +95,19 @@ def test_a_related_link_needs_its_partner_in_the_batch(otto: User) -> None:
     tie = Link(node="probability", reason="A quality score is a probability of error.")
     back = Link(node="fastq-and-quality-scores", reason="Quality scores are error probabilities.")
     fastq = approved(
-        "fastq-and-quality-scores", otto, edit=lambda n: set_links(n, "related", [tie])
+        "fastq-and-quality-scores",
+        otto,
+        edit=lambda n: SetLinks(link_kind="related", links=tuple([tie])).run(n),
     )
     with pytest.raises(landing.BatchFails) as raised:
         landing.start([fastq.public_id], by=otto)
     assert "CS0502" in {problem.code for problem in raised.value.problems}
     assert not Landing.objects.exists()
-    probability = approved("probability", otto, edit=lambda n: set_links(n, "related", [back]))
+    probability = approved(
+        "probability",
+        otto,
+        edit=lambda n: SetLinks(link_kind="related", links=tuple([back])).run(n),
+    )
     made = landing.start([fastq.public_id, probability.public_id], by=otto)
     assert made.state == "pending"
 
@@ -130,7 +137,10 @@ def new_draft(node_id: str, by: User, needs: tuple[str, ...] = ()) -> Draft:
     if needs:
         links = [Link(target, f"It leans on {target} for the test.") for target in needs]
         drafts.save(
-            draft, based_on=1, edit=lambda n: set_links(n, "needs", links), by=by, change="needs"
+            draft,
+            based_on=1,
+            edit=SetLinks(link_kind="needs", links=tuple(links)),
+            by=by,
         )
     return draft
 

@@ -1,25 +1,27 @@
 // Generated from apps/api/openapi.json by `npm run api-types`. Do not edit (M0 part 7 spec, P7.2).
-export type AnswerKind = "choice" | "number" | "sequence" | "order" | "figure";
-export type CalloutKind = "misconception" | "caveat" | "convention";
 /**
  * T10.1's five. A level describes a node, never a learner.
  */
 export type Level = "first-steps" | "foundations" | "introductory" | "intermediate" | "advanced";
+export type CalloutKind = "misconception" | "caveat" | "convention";
+export type AnswerKind = "choice" | "number" | "sequence" | "order" | "figure";
 export type Display = "embed" | "link";
 export type ResourceKind = "video" | "reading" | "tutorial" | "exercise";
 export type DraftState = "open" | "submitted" | "approved" | "landed" | "discarded";
+export type LinkKind = "needs" | "goes-deeper" | "related";
 /**
  * In rank order: each role includes the ones before it.
  */
 export type Role = "author" | "reviewer" | "operator";
 export type LandingState = "pending" | "refused" | "open" | "failed" | "merged" | "closed";
-export type LinkKind = "needs" | "goes-deeper" | "related";
 
 export interface ApiSchemas {
   AISettingsOut: AISettingsOut;
   AcceptProposalIn: AcceptProposalIn;
   AccountOut: AccountOut;
-  AddFigureIn: AddFigureIn;
+  AddExamQuestion: AddExamQuestion;
+  AddFigure: AddFigure;
+  AddImage: AddImage;
   AnswerIn: AnswerIn;
   AnswerKind: AnswerKind;
   AnswerOut: AnswerOut;
@@ -53,30 +55,30 @@ export interface ApiSchemas {
   CreditOut: CreditOut;
   DecisionIn: DecisionIn;
   DecisionOut: DecisionOut;
+  DeleteBlock: DeleteBlock;
+  DeleteExamQuestion: DeleteExamQuestion;
   Display: Display;
   DraftNodeOut: DraftNodeOut;
   DraftOut: DraftOut;
   DraftState: DraftState;
   DraftSummaryOut: DraftSummaryOut;
   EarlierOut: EarlierOut;
+  EditIn: EditIn;
   EvaluationOut: EvaluationOut;
   EvaluationPartOut: EvaluationPartOut;
   EvaluationScoreOut: EvaluationScoreOut;
   EventOut: EventOut;
   EvidenceRefusedOut: EvidenceRefusedOut;
-  ExamIn: ExamIn;
   ExamPoolOut: ExamPoolOut;
   ExamQuestion: ExamQuestion;
   ExampleBlock: ExampleBlock;
   ExploreOut: ExploreOut;
   ExploreTopicOut: ExploreTopicOut;
-  FieldsIn: FieldsIn;
   FigureAnswer: FigureAnswer;
   FigureAssociationIn: FigureAssociationIn;
   FigureBlock: FigureBlock;
   FigureOut: FigureOut;
   FigureSource: FigureSource;
-  FigureTextIn: FigureTextIn;
   FileChangeOut: FileChangeOut;
   FilesOut: FilesOut;
   GivenIn: GivenIn;
@@ -84,9 +86,8 @@ export interface ApiSchemas {
   HealthOut: HealthOut;
   ImageBlock: ImageBlock;
   ImageRecord: ImageRecord;
-  ImageRecordIn: ImageRecordIn;
   IndexOut: IndexOut;
-  InsertBlockIn: InsertBlockIn;
+  InsertBlock: InsertBlock;
   InviteIn: InviteIn;
   InviteOut: InviteOut;
   ItemOut: ItemOut;
@@ -102,13 +103,12 @@ export interface ApiSchemas {
   Link: Link;
   LinkKind: LinkKind;
   LinkTargetOut: LinkTargetOut;
-  LinksIn: LinksIn;
   MappedMistakeOut: MappedMistakeOut;
   MathBlock: MathBlock;
   MeOut: MeOut;
   MemberOut: MemberOut;
   Message: Message;
-  MoveBlockIn: MoveBlockIn;
+  MoveBlock: MoveBlock;
   NamedTrackOut: NamedTrackOut;
   NeedProposal: NeedProposal;
   NeighbourOut: NeighbourOut;
@@ -124,7 +124,6 @@ export interface ApiSchemas {
   PendingInviteOut: PendingInviteOut;
   PersonUsageOut: PersonUsageOut;
   ProblemBlock: ProblemBlock;
-  ProblemIn: ProblemIn;
   ProblemKitOut: ProblemKitOut;
   ProblemOut: ProblemOut;
   ProposalOut: ProposalOut;
@@ -141,6 +140,9 @@ export interface ApiSchemas {
   Region: Region;
   RegionChoiceOut: RegionChoiceOut;
   RegionTargetIn: RegionTargetIn;
+  RemoveFigure: RemoveFigure;
+  RemoveImage: RemoveImage;
+  RemoveProblem: RemoveProblem;
   RenameIn: RenameIn;
   RequestFacetsOut: RequestFacetsOut;
   RequestIn: RequestIn;
@@ -149,7 +151,6 @@ export interface ApiSchemas {
   RequestsOut: RequestsOut;
   Resource: Resource;
   ResourceKind: ResourceKind;
-  ResourcesIn: ResourcesIn;
   ResultOut: ResultOut;
   ReviewContentOut: ReviewContentOut;
   ReviewFieldsOut: ReviewFieldsOut;
@@ -169,6 +170,12 @@ export interface ApiSchemas {
   SendSkeletonIn: SendSkeletonIn;
   SequenceAnswer: SequenceAnswer;
   SequenceBlock: SequenceBlock;
+  SetFields: SetFields;
+  SetFigure: SetFigure;
+  SetImageRecord: SetImageRecord;
+  SetLinks: SetLinks;
+  SetProblem: SetProblem;
+  SetResources: SetResources;
   SideCardOut: SideCardOut;
   SignInOut: SignInOut;
   SignInStateOut: SignInStateOut;
@@ -196,7 +203,8 @@ export interface ApiSchemas {
   TopicPoolOut: TopicPoolOut;
   TryBlock: TryBlock;
   TryQuestion: TryQuestion;
-  UpdateBlockIn: UpdateBlockIn;
+  UpdateBlock: UpdateBlock;
+  UpdateExamQuestion: UpdateExamQuestion;
   UsageOut: UsageOut;
   Varied: Varied;
   VerdictIn: VerdictIn;
@@ -254,172 +262,9 @@ export interface AccountOut {
   name: string;
   role: string;
 }
-/**
- * A new figure: its whole file (`text`, from the composer, M6CO.2), or a `component` and
- * `alt` for its starter; never both. Its block's caption either way. Placed at `at` in the
- * body, or made for a `question` it answers instead, with no block (M6.6b spec, M6FA.7).
- */
-export interface AddFigureIn {
-  ai_proposal?: FigureAssociationIn | null;
-  alt?: string | null;
-  at?: number | null;
-  caption?: string;
-  component?: string | null;
-  question?: string | null;
-  revision: number;
-  text?: string | null;
-}
-export interface FigureAssociationIn {
-  copy_digest: string;
-  proposal_id: string;
-  resolutions?: {
-    [k: string]: unknown;
-  };
-}
-/**
- * A learner's answer (M6LP.4). The seed is digits, as a JSON number loses them past 2**53.
- */
-export interface AnswerIn {
-  answer: string;
-  seed: string;
-  version: string;
-}
-/**
- * The kit's verdict: never the answer; the rationale only when right (M6LP.4).
- */
-export interface AnswerOut {
-  callouts: string[];
-  rationale: string | null;
-  right: boolean;
-  said: string;
-}
-export interface AppliedProposalOut {
-  draft: DraftOut;
-  proposal: ProposalOut;
-  warnings: ProblemOut[];
-}
-/**
- * The node, or null with `problems` when its latest revision no longer reads against the
- * index's registries (#173).
- */
-export interface DraftOut {
-  base_digest: string;
-  contributors: MemberOut[];
-  folder: string;
-  landing?: string | null;
-  node: DraftNodeOut | null;
-  node_id: string;
-  problems: ProblemOut[];
-  public_id: string;
-  requests?: RequestsOut | null;
-  revision: number;
-  state: DraftState;
-  submitted_revision: number | null;
-}
-/**
- * A member, named by public id; the integer key never leaves the database (M4A.1).
- */
-export interface MemberOut {
-  email: string;
-  name: string;
-  public_id: string;
-  role: string;
-}
-export interface DraftNodeOut {
-  approved?: string[];
-  blocks: (
-    | TextBlock
-    | TryBlock
-    | CalloutBlock
-    | SequenceBlock
-    | MathBlock
-    | ExampleBlock
-    | ImageBlock
-    | FigureBlock
-    | ProblemBlock
-  )[];
-  claim: string;
-  exam: ExamQuestion[];
-  figures?: StudioFigureOut[];
-  goes_deeper: Link[];
-  images?: ImageRecord[];
-  level: Level;
-  minutes: number;
-  needs: Link[];
-  problem?: NodeProblemOut | null;
-  provenance?: Provenance | null;
-  questions: TryQuestion[];
-  region: string;
-  related: Link[];
-  resources: Resource[];
-  title: string;
-}
-/**
- * Markdown: everything between the directives.
- */
-export interface TextBlock {
-  kind: "text";
-  markdown: string;
-}
-/**
- * Where a try question sits; the question itself is in node.yaml.
- */
-export interface TryBlock {
-  kind: "try";
-  question: string;
-}
-/**
- * A boxed note, written by its own kind: `:::{misconception} TPM is not a count`.
- */
-export interface CalloutBlock {
-  callout: CalloutKind;
-  kind: "callout";
-  markdown: string;
-  title: string;
-}
-/**
- * DNA, RNA or protein letters, drawn in groups of ten (M4.8c spec, M4Q.2).
- */
-export interface SequenceBlock {
-  kind: "sequence";
-  letters: string;
-}
-/**
- * A display formula in TeX, drawn by KaTeX (M6.2 spec, M6MX.1).
- */
-export interface MathBlock {
-  kind: "math";
-  tex: string;
-}
-/**
- * A worked example, read step by step, never run (M6MX.2).
- */
-export interface ExampleBlock {
-  kind: "example";
-  markdown: string;
-  title: string;
-}
-/**
- * An image from the node's images/ folder (M6.3 spec, M6IM.1).
- */
-export interface ImageBlock {
-  caption: string;
-  file: string;
-  kind: "image";
-}
-/**
- * A figure from the node's figures/ folder, by its stem (M6.4 spec, M6FG.1).
- */
-export interface FigureBlock {
-  caption: string;
-  file: string;
-  kind: "figure";
-}
-/**
- * Where the node's problem sits (M6.7 spec, M6PR.3); the problem is problem.yaml.
- */
-export interface ProblemBlock {
-  kind: "problem";
+export interface AddExamQuestion {
+  kind: "add-exam-question";
+  question: ExamQuestion;
 }
 /**
  * A question asked in a self-test (T7.1). `level` is None when it is the node's own.
@@ -505,6 +350,183 @@ export interface Varied {
   };
 }
 /**
+ * Markdown: everything between the directives.
+ */
+export interface TextBlock {
+  kind: "text";
+  markdown: string;
+}
+/**
+ * Where a try question sits; the question itself is in node.yaml.
+ */
+export interface TryBlock {
+  kind: "try";
+  question: string;
+}
+/**
+ * A boxed note, written by its own kind: `:::{misconception} TPM is not a count`.
+ */
+export interface CalloutBlock {
+  callout: CalloutKind;
+  kind: "callout";
+  markdown: string;
+  title: string;
+}
+/**
+ * DNA, RNA or protein letters, drawn in groups of ten (M4.8c spec, M4Q.2).
+ */
+export interface SequenceBlock {
+  kind: "sequence";
+  letters: string;
+}
+/**
+ * A display formula in TeX, drawn by KaTeX (M6.2 spec, M6MX.1).
+ */
+export interface MathBlock {
+  kind: "math";
+  tex: string;
+}
+/**
+ * A worked example, read step by step, never run (M6MX.2).
+ */
+export interface ExampleBlock {
+  kind: "example";
+  markdown: string;
+  title: string;
+}
+/**
+ * An image from the node's images/ folder (M6.3 spec, M6IM.1).
+ */
+export interface ImageBlock {
+  caption: string;
+  file: string;
+  kind: "image";
+}
+/**
+ * A figure from the node's figures/ folder, by its stem (M6.4 spec, M6FG.1).
+ */
+export interface FigureBlock {
+  caption: string;
+  file: string;
+  kind: "figure";
+}
+/**
+ * Where the node's problem sits (M6.7 spec, M6PR.3); the problem is problem.yaml.
+ */
+export interface ProblemBlock {
+  kind: "problem";
+}
+/**
+ * A new figure and its block at `at`: the file's whole text (the composer, M6CO.2), or a
+ * component's starter data with its alt text. Its stem is free, after its component.
+ *
+ * Made for a `question` instead (M6.6b spec, M6FA.7), it is placed by no block: it answers that
+ * question, as a try's figure or as the one figure in an exam question's stem.
+ */
+export interface AddFigure {
+  alt?: string | null;
+  at?: number | null;
+  caption?: string;
+  component?: string | null;
+  kind: "add-figure";
+  question?: string | null;
+  text?: string | null;
+}
+/**
+ * An image's record and its block at `at`, one save (M6IM.4); its file comes with the save.
+ */
+export interface AddImage {
+  at: number;
+  caption: string;
+  kind: "add-image";
+  record: ImageRecord;
+}
+export interface ImageRecord {
+  alt: string;
+  author: string;
+  file: string;
+  licence: string;
+  source: string | null;
+}
+/**
+ * A learner's answer (M6LP.4). The seed is digits, as a JSON number loses them past 2**53.
+ */
+export interface AnswerIn {
+  answer: string;
+  seed: string;
+  version: string;
+}
+/**
+ * The kit's verdict: never the answer; the rationale only when right (M6LP.4).
+ */
+export interface AnswerOut {
+  callouts: string[];
+  rationale: string | null;
+  right: boolean;
+  said: string;
+}
+export interface AppliedProposalOut {
+  draft: DraftOut;
+  proposal: ProposalOut;
+  warnings: ProblemOut[];
+}
+/**
+ * The node, or null with `problems` when its latest revision no longer reads against the
+ * index's registries (#173).
+ */
+export interface DraftOut {
+  base_digest: string;
+  contributors: MemberOut[];
+  folder: string;
+  landing?: string | null;
+  node: DraftNodeOut | null;
+  node_id: string;
+  problems: ProblemOut[];
+  public_id: string;
+  requests?: RequestsOut | null;
+  revision: number;
+  state: DraftState;
+  submitted_revision: number | null;
+}
+/**
+ * A member, named by public id; the integer key never leaves the database (M4A.1).
+ */
+export interface MemberOut {
+  email: string;
+  name: string;
+  public_id: string;
+  role: string;
+}
+export interface DraftNodeOut {
+  approved?: string[];
+  blocks: (
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock
+  )[];
+  claim: string;
+  exam: ExamQuestion[];
+  figures?: StudioFigureOut[];
+  goes_deeper: Link[];
+  images?: ImageRecord[];
+  level: Level;
+  minutes: number;
+  needs: Link[];
+  problem?: NodeProblemOut | null;
+  provenance?: Provenance | null;
+  questions: TryQuestion[];
+  region: string;
+  related: Link[];
+  resources: Resource[];
+  title: string;
+}
+/**
  * A figure as the workbench edits it: read, and its file's text as written (M6FG.5).
  */
 export interface StudioFigureOut {
@@ -533,13 +555,6 @@ export interface FigureSource {
 export interface Link {
   node: string;
   reason: string;
-}
-export interface ImageRecord {
-  alt: string;
-  author: string;
-  file: string;
-  licence: string;
-  source: string | null;
 }
 /**
  * A node's problem as Studio edits it (M6PR.6): its file as written, and what the page shows
@@ -960,6 +975,18 @@ export interface CreditOut {
   source: string;
   thumb_url: string;
 }
+/**
+ * The block at `at` removed; a `try` block takes its question with it. The problem's block
+ * goes only with its problem (`RemoveProblem`), never alone (M6PR.6).
+ */
+export interface DeleteBlock {
+  at: number;
+  kind: "delete-block";
+}
+export interface DeleteExamQuestion {
+  kind: "delete-exam-question";
+  question_id: string;
+}
 export interface DraftSummaryOut {
   base_digest: string;
   contributors: MemberOut[];
@@ -970,6 +997,156 @@ export interface DraftSummaryOut {
   revision: number;
   state: DraftState;
   submitted_revision: number | null;
+}
+export interface EditIn {
+  edit:
+    | SetFields
+    | SetLinks
+    | SetResources
+    | SetImageRecord
+    | RemoveImage
+    | AddFigure
+    | SetFigure
+    | RemoveFigure
+    | SetProblem
+    | RemoveProblem
+    | InsertBlock
+    | AddImage
+    | DeleteBlock
+    | UpdateBlock
+    | MoveBlock
+    | AddExamQuestion
+    | UpdateExamQuestion
+    | DeleteExamQuestion;
+  proposal?: FigureAssociationIn | null;
+  revision: number;
+}
+/**
+ * The given fields changed, the rest kept.
+ */
+export interface SetFields {
+  claim?: string | null;
+  kind: "set-fields";
+  level?: Level | null;
+  minutes?: number | null;
+  region?: string | null;
+  title?: string | null;
+}
+/**
+ * One kind of link replaced whole: the lists are short, and CS0111 reads across kinds.
+ */
+export interface SetLinks {
+  kind: "set-links";
+  link_kind: LinkKind;
+  links: Link[];
+}
+export interface SetResources {
+  kind: "set-resources";
+  resources: Resource[];
+}
+/**
+ * An image's record added, or replaced where its file is already recorded (M6IM.1).
+ */
+export interface SetImageRecord {
+  kind: "set-image-record";
+  record: ImageRecord;
+}
+/**
+ * An image gone whole: its record and every block that places it, on the page and in each
+ * exam stem (M6IM.3, #356). Its file goes with its record, in the save.
+ */
+export interface RemoveImage {
+  file: string;
+  kind: "remove-image";
+}
+/**
+ * A figure's file replaced by `text`, kept as written; refused unless it validates.
+ */
+export interface SetFigure {
+  kind: "set-figure";
+  stem: string;
+  text: string;
+}
+/**
+ * A figure gone whole: its file, every block that places it on the page and in each exam
+ * stem, and every try question's `figure` naming it (M6FG.5; #356's lesson).
+ */
+export interface RemoveFigure {
+  kind: "remove-figure";
+  stem: string;
+}
+/**
+ * The node's problem replaced by `text`, kept as written; its block added at the body's end
+ * when it has none. Refused unless the file validates against this node's callouts.
+ */
+export interface SetProblem {
+  kind: "set-problem";
+  text: string;
+}
+/**
+ * The node's problem gone whole: its file and its block.
+ */
+export interface RemoveProblem {
+  kind: "remove-problem";
+}
+/**
+ * `block` at position `at`; a `try` block brings its question in with it.
+ */
+export interface InsertBlock {
+  at: number;
+  block:
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock;
+  kind: "insert-block";
+  question?: TryQuestion | null;
+}
+/**
+ * The block at `at` replaced in place. A `try` block's question is edited through it: a try
+ * replacing a try replaces its question where it is listed; a try replacing another block brings
+ * its question in; another block replacing a try takes the old question out.
+ */
+export interface UpdateBlock {
+  at: number;
+  block:
+    | TextBlock
+    | TryBlock
+    | CalloutBlock
+    | SequenceBlock
+    | MathBlock
+    | ExampleBlock
+    | ImageBlock
+    | FigureBlock
+    | ProblemBlock;
+  kind: "update-block";
+  question?: TryQuestion | null;
+}
+/**
+ * The block at `at` moved to position `to`. The questions list stays as it is: node.yaml's
+ * order is the author's, and the body's markers say where each is asked (#173).
+ */
+export interface MoveBlock {
+  at: number;
+  kind: "move-block";
+  to: number;
+}
+export interface UpdateExamQuestion {
+  kind: "update-exam-question";
+  question: ExamQuestion;
+  question_id: string;
+}
+export interface FigureAssociationIn {
+  copy_digest: string;
+  proposal_id: string;
+  resolutions?: {
+    [k: string]: unknown;
+  };
 }
 /**
  * One entry of a draft's log (M4R.5).
@@ -995,10 +1172,6 @@ export interface EvidenceRefusedOut {
   entry: number | null;
   items?: ItemOut[];
   problems?: ProblemOut[];
-}
-export interface ExamIn {
-  question: ExamQuestion;
-  revision: number;
 }
 /**
  * A node's exam pool, its answers included: exam answers are not a secret in v1, so the
@@ -1055,19 +1228,6 @@ export interface NamedTrackOut {
   name: string;
   public_id: string;
 }
-export interface FieldsIn {
-  claim?: string | null;
-  level?: Level | null;
-  minutes?: number | null;
-  region?: string | null;
-  revision: number;
-  title?: string | null;
-}
-export interface FigureTextIn {
-  ai_proposal?: FigureAssociationIn | null;
-  revision: number;
-  text: string;
-}
 export interface FileChangeOut {
   change: string;
   file: string;
@@ -1096,13 +1256,6 @@ export interface HealthOut {
   checks: CheckOut[];
   status: "ok" | "down";
 }
-export interface ImageRecordIn {
-  alt: string;
-  author: string;
-  licence: string;
-  revision: number;
-  source?: string | null;
-}
 export interface IndexOut {
   behind: boolean;
   checked_at: string | null;
@@ -1115,21 +1268,6 @@ export interface IndexOut {
 export interface RegionChoiceOut {
   id: string;
   name: string;
-}
-export interface InsertBlockIn {
-  at: number;
-  block:
-    | TextBlock
-    | TryBlock
-    | CalloutBlock
-    | SequenceBlock
-    | MathBlock
-    | ExampleBlock
-    | ImageBlock
-    | FigureBlock
-    | ProblemBlock;
-  question?: TryQuestion | null;
-  revision: number;
 }
 export interface InviteIn {
   email: string;
@@ -1207,10 +1345,6 @@ export interface LinkTargetOut {
   id: string;
   title: string;
 }
-export interface LinksIn {
-  links: Link[];
-  revision: number;
-}
 export interface MeOut {
   evidence_seq?: number | null;
   user: MemberOut | null;
@@ -1224,10 +1358,6 @@ export interface Message {
   detail: string;
   items?: ItemOut[];
   problems?: ProblemOut[];
-}
-export interface MoveBlockIn {
-  revision: number;
-  to: number;
 }
 export interface NeedProposal {
   reason: string;
@@ -1323,10 +1453,6 @@ export interface PendingInviteOut {
 export interface PersonUsageOut {
   calls: number;
   name: string;
-}
-export interface ProblemIn {
-  revision: number;
-  text: string;
 }
 /**
  * A problem kit as the builder offers it (M6PB.4).
@@ -1439,10 +1565,6 @@ export interface RequestRegionIn {
    */
   items: [RegionTargetIn, ...RegionTargetIn[]];
   region: string;
-}
-export interface ResourcesIn {
-  resources: Resource[];
-  revision: number;
 }
 /**
  * A candidate as the Start board's *Is this what you mean?* panel shows it (L1).
@@ -1994,20 +2116,6 @@ export interface TopicPoolOut {
   level: Level;
   node: string;
   questions: ExamQuestion[];
-}
-export interface UpdateBlockIn {
-  block:
-    | TextBlock
-    | TryBlock
-    | CalloutBlock
-    | SequenceBlock
-    | MathBlock
-    | ExampleBlock
-    | ImageBlock
-    | FigureBlock
-    | ProblemBlock;
-  question?: TryQuestion | null;
-  revision: number;
 }
 export interface UsageOut {
   by_person: PersonUsageOut[];

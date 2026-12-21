@@ -8,7 +8,7 @@ import pytest
 
 from code_schema import BlockRef, Level, Node, TextBlock
 from code_schema import provenance as module
-from code_schema.edits import set_fields
+from code_schema.edits import SetFields
 from code_schema.provenance import Provenance, Receipt, attach
 
 R = "12345678-1234-4234-8234-123456789abc"
@@ -28,6 +28,6 @@ def test_one_field_set_takes_the_items_once(monkeypatch: pytest.MonkeyPatch) -> 
         return taken(node)
 
     monkeypatch.setattr(module, "items", counted)
-    changed = set_fields(node, title="Another")
+    changed = SetFields(title="Another").run(node)
     assert changed.provenance is not None
     assert calls == 1

@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, renderAt, signedInAs } from "../../test-kit";
+import { answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, NODE } from "./fixtures";
 import { WorkbenchPage } from "./WorkbenchPage";
 
@@ -19,9 +19,7 @@ const bench = () => {
   const fake = answering({
     "GET /api/me": signedInAs("author"),
     "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: { ...NODE, needs: NEEDS } } },
-    "PUT /api/studio/drafts/d-1/links/needs": savedAs,
-    "PUT /api/studio/drafts/d-1/links/goes-deeper": savedAs,
-    "PUT /api/studio/drafts/d-1/links/related": savedAs,
+    "POST /api/studio/drafts/d-1/edits set-links": savedAs,
     "GET /api/studio/index/nodes": { body: TARGETS },
   });
   renderAt(
@@ -48,8 +46,10 @@ describe("LinksTab", () => {
     );
     await leave();
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    expect(writes(fake)[0]?.[0]).toBe("/api/studio/drafts/d-1/links/needs");
-    expect(JSON.parse(String(writes(fake)[0]?.[1]?.body))).toEqual({
+    expect(writes(fake)[0]?.[0]).toBe("/api/studio/drafts/d-1/edits");
+    expect(sentEdit(writes(fake)[0]?.[1])).toEqual({
+      kind: "set-links",
+      link_kind: "needs",
       links: [...NEEDS, { node: "k-mer-counting", reason: "Counting comes first." }],
       revision: 3,
     });
@@ -64,7 +64,7 @@ describe("LinksTab", () => {
     );
     await leave();
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    expect(JSON.parse(String(writes(fake)[0]?.[1]?.body)).links).toEqual([]);
+    expect(sentEdit(writes(fake)[0]?.[1]).links).toEqual([]);
   });
 
   it("drops a row left without a node", async () => {
@@ -87,7 +87,7 @@ describe("LinksTab", () => {
       await userEvent.type(within(list(name)).getByLabelText("Node"), "overlap-graphs");
       await leave();
       await vi.waitFor(() =>
-        expect(writes(fake).map(([url]) => url)).toContain(`/api/studio/drafts/d-1/links/${path}`),
+        expect(writes(fake).map(([, init]) => sentEdit(init).link_kind)).toContain(path),
       );
     }
     expect(screen.getByText("At most four.")).toBeInTheDocument();

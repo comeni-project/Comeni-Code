@@ -5,18 +5,21 @@ Every route is the team's: `studio(Role.AUTHOR)`, so any author or above (M4W.1)
 review step past that is `studio.review`'s to say; too low a role is CA0102, as M4.3's gate says.
 """
 
-from collections.abc import Mapping
+import json
+from dataclasses import fields as dataclass_fields
 from dataclasses import replace
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from django.http import HttpRequest, HttpResponse
 from ninja import File, Form, Router, Schema, Status
 from ninja.files import UploadedFile
+from pydantic import BeforeValidator, Field
 
 from code_api.accounts.access import member, studio
 from code_api.accounts.api import MemberOut
 from code_api.accounts.roles import Role
+from code_api.codec import read
 from code_api.content import live
 from code_api.content.problems import seed_of
 from code_api.content.reads import pool_out
@@ -24,15 +27,6 @@ from code_api.content.schemas import ExamPoolOut
 from code_api.errors import DomainError, Message, ProblemOut
 from code_api.studio import commons, drafts, landing, review
 from code_api.studio.ai_schemas import FigureAssociationIn
-from code_api.studio.edit_inputs import (
-    ExamIn,
-    FieldsIn,
-    InsertBlockIn,
-    LinksIn,
-    MoveBlockIn,
-    ResourcesIn,
-    UpdateBlockIn,
-)
 from code_api.studio.log import history
 from code_api.studio.models import LIVE_STATES, Draft, DraftState
 from code_api.studio.schemas import (
@@ -51,29 +45,10 @@ from code_api.studio.schemas import (
     review_out,
     review_question_out,
 )
-from code_schema import ImageBlock, ImageRecord, Level
-from code_schema.edits import (
-    add_exam_question,
-    add_figure,
-    delete_block,
-    delete_exam_question,
-    insert_block,
-    move_block,
-    remove_figure,
-    remove_image,
-    remove_problem,
-    set_fields,
-    set_figure,
-    set_image_record,
-    set_links,
-    set_problem,
-    set_resources,
-    update_block,
-    update_exam_question,
-)
+from code_schema import ImageRecord, Level
+from code_schema.edits import AddFigure, AddImage, AnyEdit, Edit, SetFigure, SetImageRecord
 from code_schema.images import MAX_IMAGE_BYTES, free_name, sniff
 from code_schema.variants import draw
-from code_schema.vocabulary import LinkKind
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -88,6 +63,16 @@ class NoSuchImage(DomainError):
 
     def __init__(self, file: str) -> None:
         super().__init__(f"This draft has no image {file}.")
+
+
+class ProposalElsewhere(DomainError):
+    code, status = "CA0228", 422
+    says = "An AI figure proposal is kept with an add-figure or a set-figure edit."
+
+
+class ImageElsewhere(DomainError):
+    code, status = "CA0229", 422
+    says = "An uploaded image comes with an add-image or a set-image-record edit."
 
 
 class NoSuchExamQuestion(DomainError):
@@ -236,8 +221,10 @@ def discard(request: HttpRequest, public_id: UUID) -> DraftOut:
     return draft_out(drafts.discard(drafts.get(public_id), by=member(request)))
 
 
-# ── The content API's edits (M4W.4) ─────────────────────────────────────────────────────────────
-# Each edit names the revision it was based on and makes one revision, or none.
+# ── The content API's edits (M4W.4; part 7 spec, E4) ────────────────────────────────────────────
+# One endpoint takes an edit, the content format's own class, read by its kind; it names the
+# revision it was based on and makes one revision, or none. Two routes stay because the server does
+# more than edit: an uploaded image's bytes, and an image fetched from Commons.
 
 
 class SavedOut(Schema):
@@ -248,103 +235,45 @@ class SavedOut(Schema):
 _EDIT_RESPONSES = {200: SavedOut, 404: Message, 409: Message, 422: Message}
 
 
-def _edit(
-    request: HttpRequest,
-    public_id: UUID,
-    based_on: int,
-    edit: drafts.Edit,
-    change: str,
-    images: Mapping[str, bytes | None] | None = None,
-    ai_figure: dict[str, Any] | None = None,
-) -> SavedOut:
-    """One save through `drafts.save`."""
-    draft, by = drafts.get(public_id), member(request)
-    if ai_figure is None:
-        saved = drafts.save(
-            draft, based_on=based_on, edit=edit, by=by, change=change, images=images
-        )
-    else:
-        from code_api.studio import ai_drafting
+def _closed(value: Any) -> Any:
+    """An edit holds its own fields and nothing else, as a model's reply is read."""
+    kind = Edit.KINDS.get(str(value.get("kind"))) if isinstance(value, dict) else None
+    if kind is not None:
+        unknown = set(value) - {each.name for each in dataclass_fields(kind)}
+        if unknown:
+            raise ValueError(f"a {value['kind']} edit has no field {', '.join(sorted(unknown))}")
+    return value
 
-        saved = ai_drafting.save_figure(
-            draft, based_on=based_on, edit=edit, by=by, change=change, **ai_figure
-        )
+
+class EditIn(Schema):
+    revision: int
+    edit: Annotated[AnyEdit, Field(discriminator="kind"), BeforeValidator(_closed)]
+    # The composer's AI figure, kept with the save that places it (M5): add-figure or set-figure.
+    proposal: FigureAssociationIn | None = None
+
+
+def _saved(draft: Draft, saved: drafts.Saved) -> SavedOut:
     return SavedOut(
         draft=draft_out(draft),
         warnings=[ProblemOut.of(problem) for problem in saved.warnings],
     )
 
 
-@router.patch("/{public_id}/fields", response=_EDIT_RESPONSES, summary="Set fields")
-def edit_fields(request: HttpRequest, public_id: UUID, body: FieldsIn) -> SavedOut:
-    given = body.dict(exclude={"revision"}, exclude_none=True)
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: set_fields(node, **given),
-        f"set {', '.join(given) or 'nothing'}",
+@router.post("/{public_id}/edits", response=_EDIT_RESPONSES, summary="Edit a draft")
+def edit(request: HttpRequest, public_id: UUID, body: EditIn) -> SavedOut:
+    draft, by = drafts.get(public_id), member(request)
+    if body.proposal is None:
+        saved = drafts.save(draft, based_on=body.revision, edit=body.edit, by=by)
+        return _saved(draft, saved)
+    if not isinstance(body.edit, AddFigure | SetFigure):
+        raise ProposalElsewhere()
+    from code_api.studio import ai_drafting
+
+    association = body.proposal.model_dump(mode="json")
+    saved = ai_drafting.save_figure(
+        draft, based_on=body.revision, edit=body.edit, by=by, association=association
     )
-
-
-@router.put("/{public_id}/links/{kind}", response=_EDIT_RESPONSES, summary="Replace a link list")
-def edit_links(request: HttpRequest, public_id: UUID, kind: LinkKind, body: LinksIn) -> SavedOut:
-    links = body.links
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: set_links(node, kind, links),
-        f"replaced the {kind} links",
-    )
-
-
-@router.post("/{public_id}/blocks", response=_EDIT_RESPONSES, summary="Insert a block")
-def insert(request: HttpRequest, public_id: UUID, body: InsertBlockIn) -> SavedOut:
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: insert_block(node, body.at, body.block, body.question),
-        f"inserted a {body.block.kind} block at {body.at}",
-    )
-
-
-@router.put("/{public_id}/blocks/{at}", response=_EDIT_RESPONSES, summary="Update a block")
-def update(request: HttpRequest, public_id: UUID, at: int, body: UpdateBlockIn) -> SavedOut:
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: update_block(node, at, body.block, body.question),
-        f"updated block {at}",
-    )
-
-
-@router.post("/{public_id}/blocks/{at}/move", response=_EDIT_RESPONSES, summary="Move a block")
-def move(request: HttpRequest, public_id: UUID, at: int, body: MoveBlockIn) -> SavedOut:
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: move_block(node, at, body.to),
-        f"moved block {at} to {body.to}",
-    )
-
-
-@router.delete("/{public_id}/blocks/{at}", response=_EDIT_RESPONSES, summary="Delete a block")
-def delete(request: HttpRequest, public_id: UUID, at: int, revision: int) -> SavedOut:
-    return _edit(
-        request, public_id, revision, lambda node: delete_block(node, at), f"deleted block {at}"
-    )
-
-
-class ImageRecordIn(Schema):
-    revision: int
-    alt: str
-    author: str
-    source: str | None = None  # optional (#360)
-    licence: str
+    return _saved(draft, saved)
 
 
 def _taken(public_id: UUID) -> set[str]:
@@ -359,33 +288,27 @@ def _uploaded(upload: UploadedFile) -> bytes:
 
 @router.post("/{public_id}/images", response=_EDIT_RESPONSES, summary="Add an image")
 def add_image(
-    request: HttpRequest,
-    public_id: UUID,
-    upload: File[UploadedFile],
-    revision: Form[int],
-    file: Form[str],
-    at: Form[int],
-    caption: Form[str],
-    alt: Form[str],
-    author: Form[str],
-    licence: Form[str],
-    source: Form[str | None] = None,
+    request: HttpRequest, public_id: UUID, upload: File[UploadedFile], body: Form[str]
 ) -> SavedOut:
-    """An uploaded image: its file, its record and its block at `at`, as one save (M6IM.4); a
-    name the draft already holds takes the next free one, so nothing is replaced (#355)."""
-    file = free_name(file, _taken(public_id))
-    # A form sends a field left empty as "": no source (#360).
-    record = ImageRecord(file=file, alt=alt, author=author, source=source or None, licence=licence)
-    block = ImageBlock(file=file, caption=caption if caption.endswith("\n") else f"{caption}\n")
-    data = _uploaded(upload)
-    return _edit(
-        request,
-        public_id,
-        revision,
-        lambda node: insert_block(set_image_record(node, record), at, block),
-        f"added the image {file}",
-        images={file: data},
+    """An uploaded file and `body`, its edit as JSON (`{revision, edit}`), as one save (M6IM.4):
+    an add-image places a new image, under the next free name if the draft holds its name (#355);
+    a set-image-record gives a recorded image a new file, which a reviewer sees as changed."""
+    sent = read(EditIn, json.loads(body))
+    edit = sent.edit
+    if isinstance(edit, AddImage):
+        free = free_name(edit.record.file, _taken(public_id))
+        edit = replace(edit, record=replace(edit.record, file=free))
+    elif not isinstance(edit, SetImageRecord):
+        raise ImageElsewhere()
+    draft = drafts.get(public_id)
+    saved = drafts.save(
+        draft,
+        based_on=sent.revision,
+        edit=edit,
+        by=member(request),
+        images={edit.record.file: _uploaded(upload)},
     )
+    return _saved(draft, saved)
 
 
 class CommonsIn(Schema):
@@ -407,153 +330,19 @@ def add_from_commons(request: HttpRequest, public_id: UUID, body: CommonsIn) -> 
     as one save (M6IM.4)."""
     fetched = commons.fetch(body.link)
     credit = fetched.credit
-    credit = replace(credit, file=free_name(credit.file, _taken(public_id)))
+    file = free_name(credit.file, _taken(public_id))
     record = ImageRecord(
-        file=credit.file,
-        alt=body.alt,
-        author=credit.author,
-        source=credit.source,
-        licence=credit.licence,
+        file=file, alt=body.alt, author=credit.author, source=credit.source, licence=credit.licence
     )
-    caption = body.caption if body.caption.endswith("\n") else f"{body.caption}\n"
-    block = ImageBlock(file=credit.file, caption=caption)
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: insert_block(set_image_record(node, record), body.at, block),
-        f"added the image {credit.file} from Commons",
-        images={credit.file: fetched.data},
+    draft = drafts.get(public_id)
+    saved = drafts.save(
+        draft,
+        based_on=body.revision,
+        edit=AddImage(at=body.at, record=record, caption=body.caption),
+        by=member(request),
+        images={file: fetched.data},
     )
-
-
-@router.post(
-    "/{public_id}/images/{file}/file", response=_EDIT_RESPONSES, summary="Replace an image's file"
-)
-def replace_image_file(
-    request: HttpRequest,
-    public_id: UUID,
-    file: str,
-    upload: File[UploadedFile],
-    revision: Form[int],
-) -> SavedOut:
-    return _edit(
-        request,
-        public_id,
-        revision,
-        lambda node: node,
-        f"replaced the image {file}",
-        images={file: _uploaded(upload)},
-    )
-
-
-@router.put(
-    "/{public_id}/images/{file}", response=_EDIT_RESPONSES, summary="Edit an image's record"
-)
-def edit_image(request: HttpRequest, public_id: UUID, file: str, body: ImageRecordIn) -> SavedOut:
-    record = ImageRecord(
-        file=file, alt=body.alt, author=body.author, source=body.source, licence=body.licence
-    )
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: set_image_record(node, record),
-        f"edited the image {file}",
-    )
-
-
-@router.delete("/{public_id}/images/{file}", response=_EDIT_RESPONSES, summary="Remove an image")
-def delete_image(request: HttpRequest, public_id: UUID, file: str, revision: int) -> SavedOut:
-    """The image whole: its block, its record and its file, as one save (M6IM.3)."""
-    return _edit(
-        request,
-        public_id,
-        revision,
-        lambda node: remove_image(node, file),
-        f"removed the image {file}",
-        images={file: None},
-    )
-
-
-class AddFigureIn(Schema):
-    """A new figure: its whole file (`text`, from the composer, M6CO.2), or a `component` and
-    `alt` for its starter; never both. Its block's caption either way. Placed at `at` in the
-    body, or made for a `question` it answers instead, with no block (M6.6b spec, M6FA.7)."""
-
-    revision: int
-    at: int | None = None
-    question: str | None = None
-    caption: str = ""
-    component: str | None = None
-    alt: str | None = None
-    text: str | None = None
-    ai_proposal: FigureAssociationIn | None = None
-
-
-class FigureTextIn(Schema):
-    revision: int
-    text: str  # the file as written, kept byte for byte (M6FG.5)
-    ai_proposal: FigureAssociationIn | None = None
-
-
-@router.post("/{public_id}/figures", response=_EDIT_RESPONSES, summary="Add a figure")
-def add_a_figure(request: HttpRequest, public_id: UUID, body: AddFigureIn) -> SavedOut:
-    """The figure's file under a free stem, and its block at `at`, as one save."""
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: add_figure(
-            node,
-            body.at,
-            body.component,
-            alt=body.alt,
-            text=body.text,
-            caption=body.caption,
-            question=body.question,
-        ),
-        f"added a {body.component} figure" if body.component else "added a figure",
-        ai_figure=None
-        if body.ai_proposal is None
-        else {
-            "association": body.ai_proposal.model_dump(mode="json"),
-            "target": "figure/new",
-            "at": body.at,
-            "question": body.question,
-        },
-    )
-
-
-@router.put("/{public_id}/figures/{stem}", response=_EDIT_RESPONSES, summary="Set a figure's file")
-def set_a_figure(request: HttpRequest, public_id: UUID, stem: str, body: FigureTextIn) -> SavedOut:
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: set_figure(node, stem, body.text),
-        f"changed the figure {stem}",
-        ai_figure=None
-        if body.ai_proposal is None
-        else {
-            "association": body.ai_proposal.model_dump(mode="json"),
-            "target": f"figure/{stem}",
-            "at": None,
-            "question": None,
-        },
-    )
-
-
-@router.delete("/{public_id}/figures/{stem}", response=_EDIT_RESPONSES, summary="Remove a figure")
-def remove_a_figure(request: HttpRequest, public_id: UUID, stem: str, revision: int) -> SavedOut:
-    """The figure whole: its file, its blocks, a try question's figure and each stem's."""
-    return _edit(
-        request,
-        public_id,
-        revision,
-        lambda node: remove_figure(node, stem),
-        f"removed the figure {stem}",
-    )
+    return _saved(draft, saved)
 
 
 @router.get(
@@ -565,78 +354,6 @@ def image_file(request: HttpRequest, public_id: UUID, file: str) -> HttpResponse
     if data is None:
         raise NoSuchImage(file)
     return HttpResponse(data, content_type=sniff(data) or "application/octet-stream")
-
-
-@router.put("/{public_id}/resources", response=_EDIT_RESPONSES, summary="Replace the resources")
-def edit_resources(request: HttpRequest, public_id: UUID, body: ResourcesIn) -> SavedOut:
-    resources = body.resources
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: set_resources(node, resources),
-        "replaced the resources",
-    )
-
-
-class ProblemIn(Schema):
-    revision: int
-    text: str
-
-
-@router.put("/{public_id}/problem", response=_EDIT_RESPONSES, summary="Set the node's problem")
-def set_the_problem(request: HttpRequest, public_id: UUID, body: ProblemIn) -> SavedOut:
-    """problem.yaml whole, kept as written, its block added when the body has none (M6PR.6)."""
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: set_problem(node, body.text),
-        "set the problem",
-    )
-
-
-@router.delete("/{public_id}/problem", response=_EDIT_RESPONSES, summary="Remove the problem")
-def remove_the_problem(request: HttpRequest, public_id: UUID, revision: int) -> SavedOut:
-    """problem.yaml and its block, gone together."""
-    return _edit(request, public_id, revision, remove_problem, "removed the problem")
-
-
-@router.post("/{public_id}/exam", response=_EDIT_RESPONSES, summary="Add an exam question")
-def exam_add(request: HttpRequest, public_id: UUID, body: ExamIn) -> SavedOut:
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: add_exam_question(node, body.question),
-        f"added exam question {body.question.id}",
-    )
-
-
-@router.put(
-    "/{public_id}/exam/{question_id}", response=_EDIT_RESPONSES, summary="Update an exam question"
-)
-def exam_update(request: HttpRequest, public_id: UUID, question_id: str, body: ExamIn) -> SavedOut:
-    return _edit(
-        request,
-        public_id,
-        body.revision,
-        lambda node: update_exam_question(node, question_id, body.question),
-        f"updated exam question {question_id}",
-    )
-
-
-@router.delete(
-    "/{public_id}/exam/{question_id}", response=_EDIT_RESPONSES, summary="Delete an exam question"
-)
-def exam_delete(request: HttpRequest, public_id: UUID, question_id: str, revision: int) -> SavedOut:
-    return _edit(
-        request,
-        public_id,
-        revision,
-        lambda node: delete_exam_question(node, question_id),
-        f"deleted exam question {question_id}",
-    )
 
 
 @router.get(

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Resource } from "../../api/schema";
-import { type Answer, answering, holding, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, holding, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, NODE } from "./fixtures";
 import { WorkbenchPage } from "./WorkbenchPage";
 
@@ -34,7 +34,7 @@ const bench = (put: Answer = savedAs) => {
   const fake = answering({
     "GET /api/me": signedInAs("author"),
     "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: { ...NODE, resources: [KHAN] } } },
-    "PUT /api/studio/drafts/d-1/resources": put,
+    "POST /api/studio/drafts/d-1/edits set-resources": put,
   });
   renderAt(
     "/studio/drafts/d-1?tab=resources",
@@ -64,7 +64,7 @@ describe("ResourcesTab", () => {
     await fill();
     await leave();
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    const body = JSON.parse(String(writes(fake)[0]?.[1]?.body));
+    const body = sentEdit(writes(fake)[0]?.[1]);
     expect(body.resources).toEqual([KHAN, { ...OPENSTAX, video: "", part: "" }]);
     expect(body.revision).toBe(3);
   });
@@ -93,7 +93,7 @@ describe("ResourcesTab", () => {
     const fake = answering({
       "GET /api/me": signedInAs("author"),
       "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: { ...NODE, resources: [section] } } },
-      "PUT /api/studio/drafts/d-1/resources": savedAs,
+      "POST /api/studio/drafts/d-1/edits set-resources": savedAs,
     });
     renderAt(
       "/studio/drafts/d-1?tab=resources",
@@ -104,7 +104,7 @@ describe("ResourcesTab", () => {
     await userEvent.type(screen.getByLabelText("Covers"), " More.");
     await leave();
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    expect(JSON.parse(String(writes(fake)[0]?.[1]?.body)).resources).toEqual([
+    expect(sentEdit(writes(fake)[0]?.[1]).resources).toEqual([
       { ...section, covers: `${section.covers} More.` },
     ]);
   });
@@ -115,7 +115,7 @@ describe("ResourcesTab", () => {
       await screen.findByRole("button", { name: "Remove Video · khan-academy" }),
     );
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    expect(JSON.parse(String(writes(fake)[0]?.[1]?.body)).resources).toEqual([]);
+    expect(sentEdit(writes(fake)[0]?.[1]).resources).toEqual([]);
   });
 
   it("removes from the list as saved, keeping an edit still in flight (#255)", async () => {
@@ -124,13 +124,13 @@ describe("ResourcesTab", () => {
     const fake = answering({
       "GET /api/me": signedInAs("author"),
       "GET /api/studio/drafts/d-1": { body: both },
-      "PUT /api/studio/drafts/d-1/resources": savedAs,
+      "POST /api/studio/drafts/d-1/edits set-resources": savedAs,
     });
     renderAt(
       "/studio/drafts/d-1?tab=resources",
       <Route path="/studio/drafts/:id" element={<WorkbenchPage />} />,
     );
-    const release = holding(fake, "PUT /api/studio/drafts/d-1/resources");
+    const release = holding(fake, "POST /api/studio/drafts/d-1/edits set-resources");
     await userEvent.click(await screen.findByRole("button", { name: "Edit Video · khan-academy" }));
     const covers = screen.getByLabelText("Covers");
     await userEvent.clear(covers);
@@ -140,7 +140,7 @@ describe("ResourcesTab", () => {
       body: { draft: { ...both, revision: 4, node: { ...NODE, resources: [edited, OPENSTAX] } } },
     });
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(2));
-    expect(JSON.parse(String(writes(fake)[1]?.[1]?.body)).resources).toEqual([edited]);
+    expect(sentEdit(writes(fake)[1]?.[1]).resources).toEqual([edited]);
   });
 
   it("asks before the page goes while a card holds unsaved changes", async () => {

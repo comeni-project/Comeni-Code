@@ -17,12 +17,12 @@ def _adapter(kind: type) -> TypeAdapter[Any]:
 
 def as_json(value: object) -> Any:
     """A class's value as JSON data: what the API sends of it."""
-    return _adapter(type(value)).dump_python(value, mode="json", exclude={"origin_mapped"})
+    return _adapter(type(value)).dump_python(value, mode="json")
 
 
 def to_text(value: object) -> str:
     """As JSON text: what the index stores."""
-    return _adapter(type(value)).dump_json(value, exclude={"origin_mapped"}).decode()
+    return _adapter(type(value)).dump_json(value).decode()
 
 
 def from_text[T](kind: type[T], text: str) -> T:

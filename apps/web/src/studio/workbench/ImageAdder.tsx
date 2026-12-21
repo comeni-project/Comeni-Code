@@ -77,7 +77,7 @@ export function ImageAdder({
               file: nameFor((upload as File).name, (upload as File).type),
               alt: alt.trim(),
               author: author.trim(),
-              ...(source.trim() === "" ? {} : { source: source.trim() }),
+              source: source.trim() === "" ? null : source.trim(),
               licence,
             },
             caption.trim(),

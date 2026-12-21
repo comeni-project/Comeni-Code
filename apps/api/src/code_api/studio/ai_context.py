@@ -6,9 +6,10 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
+from code_api.studio.ai_edits import reply_type
 from code_api.studio.ai_refusals import NoSuchPrompt, WrongTarget
 from code_api.studio.ai_schemas import DraftAnswer
-from code_schema import Block, Node
+from code_schema import Node
 
 PROMPTS = {
     "draft-block@1": "draft-block.v1.txt",
@@ -53,15 +54,7 @@ def build_messages(
         "reply_schema": DraftAnswer.model_json_schema(),
     }
     if prompt_id == "draft-block@1":
-        from code_schema import ExamQuestion, TryQuestion
-
-        schema: type[Any] = (
-            Block.KINDS[current["kind"]]
-            if target.startswith("block/")
-            else TryQuestion
-            if target.startswith("try/")
-            else ExamQuestion
-        )
+        schema = reply_type(node, target)
         if current.get("answer", {}).get("kind") == "varied":
             context["varies"] = VARIES
         context["item_schema"] = (
