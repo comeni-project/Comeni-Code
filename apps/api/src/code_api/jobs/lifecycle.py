@@ -42,10 +42,19 @@ def claim(job: Job, *, runs: timedelta | None = None) -> bool:
             return False
         now = timezone.now()
         held.state, held.started_at = Job.State.RUNNING, now
-        held.deadline_at = now + (runs or kind_of(held.kind).runs)
+        held.deadline_at = now + (runs or bound(held.kind))
         held.save(update_fields=["state", "started_at", "deadline_at"])
     job.refresh_from_db()
     return True
+
+
+def bound(name: str) -> timedelta:
+    """How long a run of this kind may take: its kind's bound, or longer when its site's timeout
+    lets each of its calls take longer."""
+    from code_api.ai.gateway import time_for  # the gateway records calls for jobs: imports them
+
+    declared = kind_of(name)
+    return max(declared.runs, time_for(declared.site, declared.calls))
 
 
 def finish_if_running(job: Job, state: Job.State, code: str = "", detail: str = "") -> bool:

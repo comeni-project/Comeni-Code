@@ -7,7 +7,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -88,6 +88,14 @@ transport: Transport = litellm_transport
 def _today() -> datetime:
     now = datetime.now(UTC)
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def time_for(key: str, calls: int) -> timedelta:
+    """How long `calls` calls at a site may take: each within its route's timeout, and a minute
+    more for the work around them. Jobs bound a run by it (#583)."""
+    route = resolve(key)
+    timeout = DEFAULT_TIMEOUT if isinstance(route, Refused) else route.timeout or DEFAULT_TIMEOUT
+    return timedelta(seconds=timeout * calls + 60)
 
 
 def call_settings(route: Route) -> dict[str, Any]:

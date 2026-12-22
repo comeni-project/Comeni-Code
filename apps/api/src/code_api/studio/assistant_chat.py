@@ -271,10 +271,11 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
             if isinstance(result, Refused)
             else Refused("CA0406", "The reply was not in the shape asked for.")
         )
-        turn.answer = _safe_refusal(refusal)
         with transaction.atomic():
-            turn.save(update_fields=["answer"])
-            lifecycle.finish_if_running(turn.job, Job.State.REFUSED, refusal.code)
+            # A turn past its deadline reads failed: it keeps no answer (#583).
+            if lifecycle.finish_if_running(turn.job, Job.State.REFUSED, refusal.code):
+                turn.answer = _safe_refusal(refusal)
+                turn.save(update_fields=["answer"])
         return _session_out(session)
 
     accepted: list[tuple[str, str]] = []
@@ -288,9 +289,10 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
         used_targets.add(suggested.target)
         accepted.append((suggested.target, instruction))
     with transaction.atomic():
+        if not lifecycle.finish_if_running(turn.job, Job.State.SUCCEEDED):
+            return _session_out(session)  # past its deadline: no answer, no proposals (#583)
         turn.answer = result.value.answer.strip()
         turn.save(update_fields=["answer"])
-        lifecycle.finish_if_running(turn.job, Job.State.SUCCEEDED)
         for number, (target, instruction) in enumerate(accepted, start=1):
             AssistantAction.objects.create(
                 turn=turn, number=number, target=target, instruction=instruction

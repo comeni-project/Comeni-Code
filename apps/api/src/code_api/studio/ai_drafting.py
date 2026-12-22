@@ -1,7 +1,6 @@
 """Private proposals: one claimed call, explicit acceptance, normal transactional draft saves."""
 
 import hashlib
-from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -391,8 +390,7 @@ def run(identity: str) -> None:
         # A draft, a judge and up to `rounds` redrafts, each within the route's timeout.
         setting = SiteSetting.objects.filter(site="block-evaluation").first()
         rounds = 1 if setting is None else setting.max_redrafts
-        timeout = route.timeout or gateway.DEFAULT_TIMEOUT
-        runs = timedelta(seconds=timeout * (2 * rounds + 2) + 60)
+        runs = gateway.time_for(SITES[proposal.kind], 2 * rounds + 2)
     if not lifecycle.claim(proposal.job, runs=runs):
         return
     if (

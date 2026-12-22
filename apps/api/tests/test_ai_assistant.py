@@ -258,3 +258,25 @@ def test_a_dead_turn_is_not_replayed_to_the_model(
     assert send(client, session["public_id"]).status_code == 200
     assert all(message["content"] for message in seen)
     assert left.user_text not in [message["content"] for message in seen]
+
+
+def test_an_answer_that_comes_after_the_turn_went_stuck_is_not_kept(
+    client: Client, draft: tuple[Any, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#583: a turn that reads failed shows no answer and queues no proposal."""
+    opened, _ = draft
+    session = create_session(client, opened)
+    configured()
+    action = {"target": "block/0", "instruction": "Tighten."}
+    reply = {"answer": "Here is how.", "actions": [action]}
+
+    def slow(route: Any, messages: Any) -> Completion:
+        [turn] = AssistantTurn.objects.all()
+        ran(turn.job_id, stuck=True)  # the call outlived the turn's deadline
+        return Completion(json.dumps(reply), 1, 1, None)
+
+    monkeypatch.setattr(gateway, "transport", slow)
+    assert send(client, session["public_id"]).status_code == 200
+    [turn] = AssistantTurn.objects.all()
+    assert (turn.state, turn.answer) == ("failed", "")
+    assert not turn.actions.exists() and not DraftProposal.objects.exists()

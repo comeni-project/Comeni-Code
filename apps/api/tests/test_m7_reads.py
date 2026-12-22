@@ -182,3 +182,19 @@ def test_the_track_catalogue_loads_the_index_once(
     # A bundle's word is its job's: fetched with the bundle, never one query per track (part 9).
     alone = [q for q in [*made, *staffed] if q["sql"].startswith('SELECT "jobs_job"')]
     assert alone == []
+
+
+def test_asking_again_cancels_a_grouping_still_queued(
+    client: Client, ada: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#583: the old job is not left queued to go stuck."""
+    from code_api.studio import request_grouping
+
+    monkeypatch.setattr(request_grouping, "enqueue", lambda identity: None)
+    item = asked("Topic", 0)
+    request_grouping.schedule(item)
+    first = item.grouping_job_id
+    assert first is not None
+    client.force_login(ada)
+    client.post(f"/api/studio/requests/{item.public_id}/grouping")
+    assert stored(first) == "cancelled"

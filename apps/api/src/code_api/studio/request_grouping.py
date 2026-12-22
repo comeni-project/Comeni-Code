@@ -35,7 +35,10 @@ def enqueue(identity: str) -> None:
 
 def schedule(item: ContentRequest) -> None:
     """A look for duplicates asked for: a new job, its attempt counted (part 9 spec, J4)."""
-    attempt = 1 if item.grouping_job is None else item.grouping_job.attempt + 1
+    attempt = 1
+    if item.grouping_job is not None:
+        attempt = item.grouping_job.attempt + 1
+        lifecycle.cancel(item.grouping_job)  # one still queued is not left to go stuck (#583)
     job = lifecycle.start("request-grouping", by=None, attempt=attempt)
     item.grouping_job = job
     item.save(update_fields=["grouping_job"])
@@ -118,7 +121,11 @@ def generate(identity: str) -> None:
         ending = Job.State.SUCCEEDED
     code = result.code if isinstance(result, Refused) else ""
     with transaction.atomic():
-        if lifecycle.finish_if_running(job, ending, code) and ending == Job.State.SUCCEEDED:
-            ContentRequest.objects.filter(
+        if ending == Job.State.SUCCEEDED:
+            written = ContentRequest.objects.filter(
                 pk=source.pk, version=source.version, state__in=["requested", "snoozed"]
             ).update(suggestions=suggestions)
+            if not written:  # it changed while it was grouped: these suggestions are for another
+                ending, code = Job.State.FAILED, "CA0600"
+        if not lifecycle.finish_if_running(job, ending, code):
+            transaction.set_rollback(True)  # past its deadline or cancelled: nothing it found stays

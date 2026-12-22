@@ -144,3 +144,41 @@ def test_a_late_answer_never_brings_back_a_job_past_its_deadline() -> None:
     assert lifecycle.finish_if_running(job, Job.State.SUCCEEDED) is False
     job.refresh_from_db()
     assert lifecycle.state_now(job) == Job.State.STUCK
+
+
+def test_a_run_may_take_as_long_as_its_site_lets_its_calls_take() -> None:
+    """#583: an operator's longer timeout for a site is not cut short by the kind's bound."""
+    connection = Connection.objects.create(
+        name="Local", kind="self-hosted", endpoint="http://local/v1"
+    )
+    SiteSetting.objects.create(
+        site="skeleton-drafting",
+        same_as_default=False,
+        connection=connection,
+        model="openai/test",
+        timeout=600,
+    )
+    job = lifecycle.start("skeleton", by=None)
+    lifecycle.claim(job)
+    assert job.started_at is not None
+    # Two calls (the drafter and the judge), each within ten minutes.
+    assert job.deadline_at - job.started_at >= timedelta(seconds=1200)
+
+
+def test_every_foreign_key_to_a_job_names_its_way_back() -> None:
+    """#583: prune finds the subjects that hold a job through their reverse relations; one hidden
+    (`related_name="+"`) would make it delete nothing and raise instead."""
+    from django.apps import apps
+    from django.db.models import ForeignKey
+
+    pointing = [
+        field
+        for model in apps.get_models()
+        for field in model._meta.get_fields()
+        if isinstance(field, ForeignKey) and field.related_model is Job
+    ]
+    assert pointing
+    hidden = [
+        f"{field.model.__name__}.{field.name}" for field in pointing if field.remote_field.hidden
+    ]
+    assert hidden == []
