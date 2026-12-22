@@ -19,6 +19,7 @@ from code_api.ai import chatgpt
 from code_api.ai.models import AICall
 from code_api.ai.resolve import CHATGPT_PREFIX, Refused, Route, cap_of, resolve
 from code_api.ai.sites import site as declared
+from code_api.jobs.models import Job
 
 DEFAULT_TIMEOUT = 60
 # LiteLLM fills a missing key from the host (`api_key or … get_secret("OPENAI_API_KEY")`), so a
@@ -127,6 +128,7 @@ def call(
     prompt_id: str,
     reply: type[BaseModel] | None = None,
     draft: UUID | None = None,
+    job: Job | None = None,
 ) -> Reply | Refused:
     route = resolve(site)
     if isinstance(route, Refused):
@@ -138,7 +140,7 @@ def call(
         used = AICall.objects.filter(site=site, outcome="answered", at__gte=_today()).count()
         if used >= cap:
             record = _record(
-                site, by, route, prompt_id, outcome="capped", code="CA0404", draft=draft
+                site, by, route, prompt_id, outcome="capped", code="CA0404", draft=draft, job=job
             )
             calls = "call" if cap == 1 else "calls"
             return Refused("CA0404", f"{site} reached its cap of {cap} {calls} today.", record.pk)
@@ -147,7 +149,7 @@ def call(
         token = chatgpt.fresh_token()
         if isinstance(token, Refused):
             record = _record(
-                site, by, route, prompt_id, outcome="refused", code=token.code, draft=draft
+                site, by, route, prompt_id, outcome="refused", code=token.code, draft=draft, job=job
             )
             return Refused(token.code, token.sentence, record.pk)
     started = time.monotonic()
@@ -165,6 +167,7 @@ def call(
             code="CA0405",
             duration_ms=took,
             draft=draft,
+            job=job,
         )
         return Refused("CA0405", said, record.pk)
     took = round((time.monotonic() - started) * 1000)
@@ -184,6 +187,7 @@ def call(
                 tokens_out=done.tokens_out,
                 cost=done.cost,
                 draft=draft,
+                job=job,
             )
             return Refused("CA0406", "The reply was not in the shape asked for.", record.pk)
     record = _record(
@@ -197,5 +201,6 @@ def call(
         tokens_out=done.tokens_out,
         cost=done.cost,
         draft=draft,
+        job=job,
     )
     return Reply(done.text, value, record.pk)

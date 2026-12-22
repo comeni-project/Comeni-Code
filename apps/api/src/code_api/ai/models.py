@@ -71,6 +71,9 @@ class AICall(models.Model):
     outcome = models.TextField(choices=OUTCOMES)
     code = models.TextField(blank=True, default="")
     draft = models.UUIDField(null=True, blank=True)
+    # The model run it was made for (part 9 spec, J3); null when the run is pruned, or for a call
+    # answered inside a request (goal suggestions).
+    job = models.ForeignKey("jobs.Job", null=True, on_delete=models.SET_NULL, related_name="calls")
     at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:

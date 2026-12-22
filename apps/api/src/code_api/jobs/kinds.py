@@ -1,0 +1,35 @@
+"""Every kind of job, declared once (part 9 spec, J4): the site it calls (invariant 7: the ten sites
+stay, `ai/sites.py`), how long it may wait for a worker, and how long it may run. A kind run inside
+a request, not by a worker, is not `background`."""
+
+from dataclasses import dataclass
+from datetime import timedelta
+
+
+@dataclass(frozen=True)
+class Kind:
+    name: str
+    site: str
+    waits: timedelta  # queued this long with no worker: stuck
+    runs: timedelta  # running this long: stuck
+    background: bool = True
+
+
+MINUTES = timedelta(minutes=1)
+
+KINDS: dict[str, Kind] = {
+    kind.name: kind
+    for kind in (
+        # The drafter, then the judge (block-evaluation), up to two redrafts.
+        Kind("ai-drafting", "page-drafting", waits=5 * MINUTES, runs=5 * MINUTES),
+        Kind("skeleton", "skeleton-drafting", waits=6 * MINUTES, runs=6 * MINUTES),
+        Kind("connecting-text", "connecting-text", waits=2 * MINUTES, runs=2 * MINUTES),
+        # Answered inside the author's request: claimed and finished there.
+        Kind("assistant-turn", "assistant", waits=2 * MINUTES, runs=2 * MINUTES, background=False),
+        Kind("request-grouping", "request-grouping", waits=5 * MINUTES, runs=2 * MINUTES),
+    )
+}
+
+
+def kind(name: str) -> Kind:
+    return KINDS[name]
