@@ -15,6 +15,7 @@ from code_api.content.goals import router as goals_router
 from code_api.content.routes import router as routes_router
 from code_api.content.search import router as search_router
 from code_api.content.search import topics_router
+from code_api.drafts.api import router as drafts_router
 from code_api.errors import install_refusals
 from code_api.health.api import router as health_router
 from code_api.learning.evidence_api import router as evidence_router
@@ -48,6 +49,7 @@ api.add_router("/routes", routes_router)
 api.add_router("/search", search_router)
 api.add_router("/topics", topics_router)
 api.add_router("/goals", goals_router)
+api.add_router("/studio/drafts", drafts_router)
 api.add_router("/studio/drafts", studio_router)
 api.add_router("/studio/drafts", drafting_router)
 api.add_router("/studio/assistant", assistant_router)

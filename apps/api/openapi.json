@@ -10130,7 +10130,7 @@
     "/api/studio/drafts": {
       "get": {
         "description": "Open drafts by default; `?state=submitted` is the review queue (M4R.6).",
-        "operationId": "code_api_studio_api_open_drafts",
+        "operationId": "code_api_drafts_api_open_drafts",
         "parameters": [
           {
             "in": "query",
@@ -10181,7 +10181,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_api_open_draft",
+        "operationId": "code_api_drafts_api_open_draft",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -10248,7 +10248,7 @@
     },
     "/api/studio/drafts/commons": {
       "get": {
-        "operationId": "code_api_studio_api_commons_credit",
+        "operationId": "code_api_drafts_api_commons_credit",
         "parameters": [
           {
             "in": "query",
@@ -10687,7 +10687,7 @@
     },
     "/api/studio/drafts/{public_id}": {
       "get": {
-        "operationId": "code_api_studio_api_read_draft",
+        "operationId": "code_api_drafts_api_read_draft",
         "parameters": [
           {
             "in": "path",
@@ -10823,7 +10823,7 @@
     },
     "/api/studio/drafts/{public_id}/checklist": {
       "get": {
-        "operationId": "code_api_studio_api_checklist",
+        "operationId": "code_api_drafts_api_checklist",
         "parameters": [
           {
             "in": "path",
@@ -10871,7 +10871,7 @@
     },
     "/api/studio/drafts/{public_id}/discard": {
       "post": {
-        "operationId": "code_api_studio_api_discard",
+        "operationId": "code_api_drafts_api_discard",
         "parameters": [
           {
             "in": "path",
@@ -10939,7 +10939,7 @@
     },
     "/api/studio/drafts/{public_id}/edits": {
       "post": {
-        "operationId": "code_api_studio_api_edit",
+        "operationId": "code_api_drafts_api_edit",
         "parameters": [
           {
             "in": "path",
@@ -11025,7 +11025,7 @@
     },
     "/api/studio/drafts/{public_id}/events": {
       "get": {
-        "operationId": "code_api_studio_api_events",
+        "operationId": "code_api_drafts_api_events",
         "parameters": [
           {
             "in": "path",
@@ -11078,7 +11078,7 @@
     "/api/studio/drafts/{public_id}/exam/{question_id}/drawn": {
       "get": {
         "description": "The saved question (M8.6 spec, V6), in the shape a learner's page gets a pool in.",
-        "operationId": "code_api_studio_api_exam_drawn",
+        "operationId": "code_api_drafts_api_exam_drawn",
         "parameters": [
           {
             "in": "path",
@@ -11156,7 +11156,7 @@
     "/api/studio/drafts/{public_id}/images": {
       "post": {
         "description": "An uploaded file and `body`, its edit as JSON (`{revision, edit}`), as one save (M6IM.4):\nan add-image places a new image, under the next free name if the draft holds its name (#355);\na set-image-record gives a recorded image a new file, which a reviewer sees as changed.",
-        "operationId": "code_api_studio_api_add_image",
+        "operationId": "code_api_drafts_api_add_image",
         "parameters": [
           {
             "in": "path",
@@ -11259,7 +11259,7 @@
     "/api/studio/drafts/{public_id}/images/commons": {
       "post": {
         "description": "The file and its credit from Commons, the author's alt text and caption, and its block,\nas one save (M6IM.4).",
-        "operationId": "code_api_studio_api_add_from_commons",
+        "operationId": "code_api_drafts_api_add_from_commons",
         "parameters": [
           {
             "in": "path",
@@ -11338,7 +11338,7 @@
     "/api/studio/drafts/{public_id}/images/{file}": {
       "get": {
         "description": "The latest revision's file, for Studio's preview (M6IM.3).",
-        "operationId": "code_api_studio_api_image_file",
+        "operationId": "code_api_drafts_api_image_file",
         "parameters": [
           {
             "in": "path",
@@ -11651,7 +11651,7 @@
     },
     "/api/studio/drafts/{public_id}/revisions": {
       "get": {
-        "operationId": "code_api_studio_api_revisions",
+        "operationId": "code_api_drafts_api_revisions",
         "parameters": [
           {
             "in": "path",
@@ -11703,7 +11703,7 @@
     },
     "/api/studio/drafts/{public_id}/revisions/{number}": {
       "get": {
-        "operationId": "code_api_studio_api_revision_files",
+        "operationId": "code_api_drafts_api_revision_files",
         "parameters": [
           {
             "in": "path",
@@ -11936,7 +11936,7 @@
     },
     "/api/studio/drafts/{public_id}/verify": {
       "get": {
-        "operationId": "code_api_studio_api_verify",
+        "operationId": "code_api_drafts_api_verify",
         "parameters": [
           {
             "in": "path",

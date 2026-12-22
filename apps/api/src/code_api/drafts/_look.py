@@ -12,13 +12,21 @@ from code_schema import Node, NodeFiles, Problem
 
 
 class Look:
-    def __init__(self, draft: Draft, overlay: Overlay | None = None) -> None:
+    def __init__(
+        self,
+        draft: Draft,
+        overlay: Overlay | None = None,
+        revisions: list[Revision] | None = None,
+    ) -> None:
         self.draft = draft
         self.overlay = overlay or Overlay()
+        self._revisions = revisions
 
     @cached_property
     def revisions(self) -> list[Revision]:
-        """Every revision, oldest first, in one query."""
+        """Every revision, oldest first: given by `looks`, or read here in one query."""
+        if self._revisions is not None:
+            return self._revisions
         return list(self.draft.revisions.order_by("number").select_related("saved_by"))
 
     @property
@@ -60,6 +68,13 @@ class Look:
 
 
 def looks(drafts: Iterable[Draft]) -> dict[Draft, Look]:
-    """A look at each draft, sharing one view of the index and the live drafts."""
+    """A look at each draft, sharing one view of the index and the live drafts, their revisions
+    read in one query for all."""
+    held = list(drafts)
     overlay = Overlay()
-    return {draft: Look(draft, overlay) for draft in drafts}
+    by_draft: dict[int, list[Revision]] = {draft.pk: [] for draft in held}
+    for revision in (
+        Revision.objects.filter(draft__in=held).order_by("number").select_related("saved_by")
+    ):
+        by_draft[revision.draft_id].append(revision)
+    return {draft: Look(draft, overlay, by_draft[draft.pk]) for draft in held}

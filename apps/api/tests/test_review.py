@@ -195,7 +195,7 @@ def test_only_an_open_draft_is_submitted(ada: User, ready: Ready) -> None:
     draft = review.submit(ready(ada), revision=2, by=ada)
     with pytest.raises(drafts.WrongState) as wrong:
         review.submit(draft, revision=2, by=ada)
-    assert wrong.value.state == "submitted"
+    assert wrong.value.was == "submitted"
 
 
 def test_sending_back_is_an_operators_with_a_reason(

@@ -33,7 +33,7 @@ NEEDS: Mapping[str, frozenset[str]] = {
 }
 
 # The apps the guard holds so far: each joins as it is built (part 10 plan); at the end, all.
-MOVED: frozenset[str] = frozenset()
+MOVED: frozenset[str] = frozenset({"drafts"})
 
 # Modules any app may import: the shared ground under every app (A3).
 SHARED = frozenset({"errors", "codec", "rates", "redis", "vocabulary", "config", "celery"})
@@ -175,6 +175,8 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
                     continue
                 if not top and other not in NEEDS.get(app, frozenset()):
                     found.edges.append(f"{where}:{node.lineno}: {app} → {other}")
+                if other not in apps:
+                    continue  # its interface is held once it is moved (part 10 plan)
                 public = PUBLIC | (TOP_ONLY.get(other, frozenset()) if top else frozenset())
                 target = parts[2] if len(parts) > 2 else None
                 if target is None or target not in public:

@@ -19,6 +19,7 @@ from code_api.drafts._checks import (
 from code_api.drafts._log import events, history, replay
 from code_api.drafts._look import Look, looks
 from code_api.drafts._moves import AFTER, MOVES, Approval, Move, MoveRule, moving, moving_all
+from code_api.drafts._parts import DraftPart, parts
 from code_api.drafts._reading import (
     contributors,
     get,
@@ -69,6 +70,7 @@ __all__ = [
     "Checked",
     "Discarded",
     "Draft",
+    "DraftPart",
     "DraftEvent",
     "DraftState",
     "Garbled",
@@ -110,6 +112,7 @@ __all__ = [
     "node_of",
     "open_existing",
     "open_new",
+    "parts",
     "read",
     "readable",
     "replay",

@@ -28,7 +28,7 @@ class WrongState(DomainError):
 
     def __init__(self, state: str, needs: Sequence[str]) -> None:
         super().__init__(f"This draft is {state}; this step needs it {' or '.join(needs)}.")
-        self.state = state
+        self.was = state  # the state it was in
 
 
 class AlreadyOpen(DomainError):

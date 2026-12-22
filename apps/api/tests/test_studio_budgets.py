@@ -145,3 +145,10 @@ def test_a_problem_dry_run(budget: Any, ada: User, graphs: Draft) -> None:
     with budget(queries=30, reads=60):
         answer = _dry(client, graphs, {"kind": "set-problem", "text": node.problem.text})
     assert answer.status_code == 200 and answer.json()["saves"] is True, answer.content
+
+
+def test_a_drafts_page(budget: Any, ada: User, tpm: Draft) -> None:
+    """Drafts, review and landing on one page (part 10 spec, A4): its revisions read once."""
+    client = signed_in(ada)
+    with budget(queries=9, reads=10):
+        assert client.get(url(tpm)).status_code == 200

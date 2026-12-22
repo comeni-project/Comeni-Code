@@ -9,6 +9,7 @@ from ninja import Router, Schema
 from code_api.accounts.access import member, studio
 from code_api.accounts.roles import Role
 from code_api.drafts import services as drafts
+from code_api.drafts.schemas import DraftOut
 from code_api.errors import Message, ProblemOut
 from code_api.studio import ai_drafting
 from code_api.studio.ai_refusals import NoSuchProposal
@@ -18,7 +19,6 @@ from code_api.studio.ai_schemas import (
     ProposalOut,
 )
 from code_api.studio.models import DraftProposal
-from code_api.studio.schemas import DraftOut
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 ERRORS = {403: Message, 404: Message, 409: Message, 422: Message}
@@ -123,7 +123,6 @@ def read_proposal(request: HttpRequest, draft_id: UUID, identity: UUID) -> Propo
 def accept_proposal(
     request: HttpRequest, draft_id: UUID, identity: UUID, body: AcceptProposalIn
 ) -> AppliedProposalOut:
-    from code_api.studio.api import draft_out
 
     proposal = _find(draft_id, identity)
     ai_drafting.accept(
@@ -132,7 +131,7 @@ def accept_proposal(
     proposal.refresh_from_db()
     _, findings = drafts.node_of(proposal.draft)
     return AppliedProposalOut(
-        draft=draft_out(proposal.draft),
+        draft=DraftOut.of(proposal.draft),
         proposal=shown(proposal),
         warnings=[ProblemOut.of(p) for p in findings],
     )

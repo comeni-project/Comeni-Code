@@ -77,3 +77,14 @@ def test_a_drafts_proposals(signed: Client, ada: Any) -> None:
         )
 
     flat(signed, f"/api/studio/drafts/{draft.public_id}/ai/proposals", add)
+
+
+def test_the_drafts_list(signed: Client, ada: Any) -> None:
+    """Each draft's latest revision, contributors and landing, asked once for all (part 10, A4)."""
+    rebuild_index(SALMON, commit="budgets")
+    ids = iter(["tpm", "salmon", "gene-expression", "dna-and-genes"])
+
+    def add() -> None:
+        drafts.open_existing(next(ids), by=ada)
+
+    flat(signed, "/api/studio/drafts", add)
