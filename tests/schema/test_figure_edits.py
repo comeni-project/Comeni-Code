@@ -106,8 +106,8 @@ def test_a_figure_that_would_not_validate_is_refused_with_its_problems() -> None
     linked = TEXT + "  href: x\n"
     with pytest.raises(EditError) as refused:
         SetFigure(stem="flow", text=linked).run(added())
-    assert [(p.code, p.message) for p in refused.value.problems] == [
-        ("CS1002", "data.href: not allowed")
+    assert [(p.code, p.field, p.message) for p in refused.value.problems] == [
+        ("CS1002", "data.href", "not allowed")
     ]
     with pytest.raises(EditError) as broken:
         SetFigure(stem="flow", text="component: [\n").run(added())

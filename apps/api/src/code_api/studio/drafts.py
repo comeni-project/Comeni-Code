@@ -331,6 +331,45 @@ def _edited(node: Node, edit: Edit) -> Node:
     return edited
 
 
+@dataclass(frozen=True)
+class Made:
+    """What a save would store: the node, its files and their problems, none of which refuse."""
+
+    node: Node
+    files: NodeFiles
+    held: dict[str, bytes]
+    warnings: list[Problem]
+
+
+def _made(
+    draft: Draft, current: Revision, edit: Edit, images: Mapping[str, bytes] | None
+) -> tuple[Node, Made]:
+    """The edit applied to `current` and its files read back, as CI reads them; refused as a save
+    is (Refused, CannotEdit, Garbled). The node before the edit comes too."""
+    node = readable(draft, current)
+    edited = _edited(node, edit)
+    recorded = {record.file for record in edited.images}
+    brought = {**images_of(current), **(images or {})}
+    held = {name: data for name, data in brought.items() if name in recorded}
+    files = NodeFiles(node_texts(edited), held)
+    again, problems = read(draft.node_id, draft.folder, files)
+    if any(problem.refuses for problem in problems):
+        raise Refused(problems)
+    if again != edited:
+        # A title with a newline, a ::: line inside a callout: the files say something else
+        # than the edit, so storing them would not be what was sent (#174).
+        raise Garbled()
+    return node, Made(edited, files, held, problems)
+
+
+def _current(draft: Draft, based_on: int) -> Revision:
+    need(draft, Draft.State.OPEN)
+    current = latest(draft)
+    if current.number != based_on:
+        raise Stale(current)
+    return current
+
+
 def save(
     draft: Draft,
     *,
@@ -349,33 +388,56 @@ def save(
     """
     with transaction.atomic():
         locked = Draft.objects.select_for_update().get(pk=draft.pk)
-        need(locked, Draft.State.OPEN)
-        current = latest(locked)
-        if current.number != based_on:
-            raise Stale(current)
-        node = readable(locked, current)
-        edited = _edited(node, edit)
-        recorded = {record.file for record in edited.images}
-        brought = {**images_of(current), **(images or {})}
-        held = {name: data for name, data in brought.items() if name in recorded}
-        files = NodeFiles(node_texts(edited), held)
-        again, problems = read(locked.node_id, locked.folder, files)
-        if any(problem.refuses for problem in problems):
-            raise Refused(problems)
-        if again != edited:
-            # A title with a newline, a ::: line inside a callout: the files say something else
-            # than the edit, so storing them would not be what was sent (#174).
-            raise Garbled()
+        current = _current(locked, based_on)
+        _, made = _made(locked, current, edit, images)
         revision = Revision.objects.create(
             draft=locked,
             number=current.number + 1,
-            texts=files.texts,
-            images=_stored(held),
-            origins=origin_snapshot(edited),
+            texts=made.files.texts,
+            images=_stored(made.held),
+            origins=origin_snapshot(made.node),
             saved_by=by,
             change=edit.describe(),
         )
-    return Saved(revision=revision, warnings=problems)
+    return Saved(revision=revision, warnings=made.warnings)
+
+
+@dataclass(frozen=True)
+class Checked:
+    """What a save would say (part 8 spec, K5): whether it would store the edit, the problems that
+    would refuse it, its warnings, and the node before and as it would be."""
+
+    saves: bool
+    problems: list[Problem]
+    warnings: list[Problem]
+    before: Node
+    after: Node | None
+
+
+def check(
+    draft: Draft,
+    *,
+    based_on: int,
+    edit: Edit,
+    images: Mapping[str, bytes] | None = None,
+) -> Checked:
+    """The save's path, storing nothing and locking nothing: a check while an author types. A stale
+    revision, an edit that cannot apply or files that would read back otherwise refuse as a save
+    does; problems in the files are the answer, not a refusal."""
+    current = _current(draft, based_on)
+    try:
+        before, made = _made(draft, current, edit, images)
+    except Refused as refused:
+        found = list(refused.problems)
+        before = readable(draft, current)
+        return Checked(
+            False,
+            [p for p in found if p.refuses],
+            [p for p in found if not p.refuses],
+            before,
+            None,
+        )
+    return Checked(True, [], made.warnings, before, made.node)
 
 
 def discard(draft: Draft, *, by: User) -> Draft:

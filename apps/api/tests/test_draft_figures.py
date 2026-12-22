@@ -107,8 +107,8 @@ def test_a_figure_that_would_not_validate_is_refused_with_its_path(client: Clien
     assert answer.status_code == 422, answer.content
     body = answer.json()
     assert body["code"] == "CA0208"
-    assert [(p["code"], p["message"]) for p in body["problems"]] == [
-        ("CS1002", "data.href: not allowed")
+    assert [(p["code"], p["field"], p["message"]) for p in body["problems"]] == [
+        ("CS1002", "data.href", "not allowed")
     ]
     broken = put(client, draft, "component: [\n")
     assert [p["code"] for p in broken.json()["problems"]] == ["CS1023"]

@@ -43,6 +43,7 @@ export interface ApiSchemas {
   CalloutBlock: CalloutBlock;
   CalloutKind: CalloutKind;
   CheckOut: CheckOut;
+  CheckedOut: CheckedOut;
   ChecklistOut: ChecklistOut;
   ChoiceAnswer: ChoiceAnswer;
   CommonsIn: CommonsIn;
@@ -77,8 +78,10 @@ export interface ApiSchemas {
   FigureAnswer: FigureAnswer;
   FigureAssociationIn: FigureAssociationIn;
   FigureBlock: FigureBlock;
+  FigureKitOut: FigureKitOut;
   FigureOut: FigureOut;
   FigureSource: FigureSource;
+  FigureTaskOut: FigureTaskOut;
   FileChangeOut: FileChangeOut;
   FilesOut: FilesOut;
   GivenIn: GivenIn;
@@ -839,6 +842,18 @@ export interface CheckOut {
   status: "ok" | "down";
 }
 /**
+ * A dry run's answer (part 8 spec, K5): whether the save would store the edit, the problems
+ * that would refuse it, its warnings, and what the composer and the problem tab draw: the edit's
+ * figure as far as it reads, with what it derives, and the node's problem with its sample.
+ */
+export interface CheckedOut {
+  figure?: StudioFigureOut | null;
+  problem?: NodeProblemOut | null;
+  problems: ProblemOut[];
+  saves: boolean;
+  warnings: ProblemOut[];
+}
+/**
  * The checklist, the problems behind it and each exam question's checks, so Checks is one
  * request (M4K.6, M4P.4).
  */
@@ -999,6 +1014,7 @@ export interface DraftSummaryOut {
   submitted_revision: number | null;
 }
 export interface EditIn {
+  dry_run?: boolean;
   edit:
     | SetFields
     | SetLinks
@@ -1227,6 +1243,32 @@ export interface NamedTrackOut {
   goals: string[];
   name: string;
   public_id: string;
+}
+/**
+ * A figure kit as the composer offers it (part 8 spec, K5): its data's schema, a starter and
+ * what the starter derives, for Choose's drawing, and what a learner may do with its figures.
+ */
+export interface FigureKitOut {
+  data_schema: {
+    [k: string]: unknown;
+  };
+  derived: {
+    [k: string]: unknown;
+  };
+  name: string;
+  starter: {
+    [k: string]: unknown;
+  };
+  tasks: FigureTaskOut[];
+}
+/**
+ * A task a learner may do with a kit's figures (M6FA.2), and its fields' schema.
+ */
+export interface FigureTaskOut {
+  fields_schema: {
+    [k: string]: unknown;
+  };
+  name: string;
 }
 export interface FileChangeOut {
   change: string;

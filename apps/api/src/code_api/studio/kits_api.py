@@ -1,18 +1,23 @@
 """What the problem builder knows about each kit (M6.8b spec, M6PB.4): its rung, a line on it, its
 params' schema, its mistakes with a line each, and an example with its sample computed. Read from
-code-problems' registry, the one place kits are declared."""
+code-problems' registry, the one place kits are declared. And each figure kit, as the composer
+offers it (part 8 spec, K5)."""
+
+from typing import Any
 
 from code_problems import QUESTION_KITS, Case, Rng, registry
 from code_problems.kit import Kit
 from django.http import HttpRequest
-from ninja import Router
+from ninja import Router, Schema
 
 from code_api.accounts.access import studio
 from code_api.accounts.roles import Role
 from code_api.studio.schemas import KitMistakeOut, ProblemKitOut, QuestionKitOut
+from code_figures import FigureKit, derived
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 questions = Router(tags=["studio"], auth=studio(Role.AUTHOR))
+figures = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
 
 def _kit_out(kit: Kit) -> ProblemKitOut:
@@ -53,4 +58,40 @@ def question_kits(request: HttpRequest) -> list[QuestionKitOut]:
             example=dict(kit.example),
         )
         for kit in sorted(QUESTION_KITS.values(), key=lambda kit: kit.name)
+    ]
+
+
+class FigureTaskOut(Schema):
+    """A task a learner may do with a kit's figures (M6FA.2), and its fields' schema."""
+
+    name: str
+    fields_schema: dict[str, Any]
+
+
+class FigureKitOut(Schema):
+    """A figure kit as the composer offers it (part 8 spec, K5): its data's schema, a starter and
+    what the starter derives, for Choose's drawing, and what a learner may do with its figures."""
+
+    name: str
+    data_schema: dict[str, Any]
+    starter: dict[str, Any]
+    derived: dict[str, Any]
+    tasks: list[FigureTaskOut]
+
+
+@figures.get(
+    "", response=list[FigureKitOut], summary="The figure kits, as the composer offers them"
+)
+def figure_kits(request: HttpRequest) -> list[FigureKitOut]:
+    return [
+        FigureKitOut(
+            name=kit.name,
+            data_schema=dict(kit.schema),
+            starter=dict(kit.starter),
+            derived=derived(kit.name, kit.starter),
+            tasks=[
+                FigureTaskOut(name=n, fields_schema=dict(t.schema)) for n, t in kit.tasks.items()
+            ],
+        )
+        for kit in sorted(FigureKit.KITS.values(), key=lambda kit: kit.name)
     ]

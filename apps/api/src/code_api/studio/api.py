@@ -17,6 +17,7 @@ from pydantic import BeforeValidator, Field
 
 from code_api.accounts.access import member, studio
 from code_api.accounts.api import MemberOut
+from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content import live
 from code_api.content.problems import seed_of
@@ -33,18 +34,31 @@ from code_api.studio.schemas import (
     DraftSummaryOut,
     EventOut,
     FilesOut,
+    NodeProblemOut,
     QuestionChecksOut,
     ReviewOut,
     ReviewQuestionOut,
     RevisionOut,
+    StudioFigureOut,
     VerifyOut,
+    figure_out,
     node_out,
+    problem_out,
     requests_out,
     review_out,
     review_question_out,
 )
 from code_schema import ImageRecord, Level
-from code_schema.edits import AddFigure, AddImage, AnyEdit, Edit, SetFigure, SetImageRecord
+from code_schema.edits import (
+    AddFigure,
+    AddImage,
+    AnyEdit,
+    Edit,
+    SetFigure,
+    SetImageRecord,
+    SetProblem,
+)
+from code_schema.figures import drawable
 from code_schema.images import MAX_IMAGE_BYTES, free_name, sniff
 from code_schema.variants import draw
 
@@ -230,7 +244,19 @@ class SavedOut(Schema):
     warnings: list[ProblemOut]
 
 
-_EDIT_RESPONSES = {200: SavedOut, 404: Message, 409: Message, 422: Message}
+class CheckedOut(Schema):
+    """A dry run's answer (part 8 spec, K5): whether the save would store the edit, the problems
+    that would refuse it, its warnings, and what the composer and the problem tab draw: the edit's
+    figure as far as it reads, with what it derives, and the node's problem with its sample."""
+
+    saves: bool
+    problems: list[ProblemOut]
+    warnings: list[ProblemOut]
+    figure: StudioFigureOut | None = None
+    problem: NodeProblemOut | None = None
+
+
+_EDIT_RESPONSES = {200: SavedOut | CheckedOut, 404: Message, 409: Message, 422: Message}
 
 
 def _closed(value: Any) -> Any:
@@ -248,6 +274,8 @@ class EditIn(Schema):
     edit: Annotated[AnyEdit, Field(discriminator="kind"), BeforeValidator(_closed)]
     # The composer's AI figure, kept with the save that places it (M5): add-figure or set-figure.
     proposal: FigureAssociationIn | None = None
+    # Check the edit as its save would, and store nothing (part 8 spec, K5).
+    dry_run: bool = False
 
 
 def _saved(draft: Draft, saved: drafts.Saved) -> SavedOut:
@@ -258,8 +286,10 @@ def _saved(draft: Draft, saved: drafts.Saved) -> SavedOut:
 
 
 @router.post("/{public_id}/edits", response=_EDIT_RESPONSES, summary="Edit a draft")
-def edit(request: HttpRequest, public_id: UUID, body: EditIn) -> SavedOut:
+def edit(request: HttpRequest, public_id: UUID, body: EditIn) -> SavedOut | CheckedOut:
     draft, by = drafts.get(public_id), member(request)
+    if body.dry_run:
+        return _checked(draft, body, by)
     if body.proposal is None:
         saved = drafts.save(draft, based_on=body.revision, edit=body.edit, by=by)
         return _saved(draft, saved)
@@ -272,6 +302,49 @@ def edit(request: HttpRequest, public_id: UUID, body: EditIn) -> SavedOut:
         draft, based_on=body.revision, edit=body.edit, by=by, association=association
     )
     return _saved(draft, saved)
+
+
+def _checked(draft: Draft, body: EditIn, by: User) -> CheckedOut:
+    edit = body.edit
+    if body.proposal is None:
+        checked = drafts.check(draft, based_on=body.revision, edit=edit)
+    elif isinstance(edit, AddFigure | SetFigure):
+        from code_api.studio import ai_drafting
+
+        association = body.proposal.model_dump(mode="json")
+        checked = ai_drafting.check_figure(
+            draft, based_on=body.revision, edit=edit, by=by, association=association
+        )
+    else:
+        raise ProposalElsewhere()
+    return CheckedOut(
+        saves=checked.saves,
+        problems=[ProblemOut.of(problem) for problem in checked.problems],
+        warnings=[ProblemOut.of(problem) for problem in checked.warnings],
+        figure=_figure_of(edit, checked),
+        problem=problem_out((checked.after or checked.before).problem)
+        if isinstance(edit, SetProblem)
+        else None,
+    )
+
+
+def _figure_of(edit: Edit, checked: drafts.Checked) -> StudioFigureOut | None:
+    """The figure an add-figure or set-figure edit makes, as saved, or else as far as its text
+    reads; none for any other edit."""
+    if not isinstance(edit, AddFigure | SetFigure) or edit.text is None:
+        return None
+    if checked.after is not None:
+        old = {figure.stem for figure in checked.before.figures}
+        made = [
+            figure
+            for figure in checked.after.figures
+            if (figure.stem == edit.stem if isinstance(edit, SetFigure) else figure.stem not in old)
+        ]
+        if made:
+            return figure_out(made[0])
+    stem = edit.stem if isinstance(edit, SetFigure) else "new"
+    drawn = drawable(stem, edit.text, file=f"figures/{stem}.yaml")
+    return None if drawn is None else figure_out(drawn)
 
 
 def _taken(public_id: UUID) -> set[str]:

@@ -114,7 +114,7 @@ def test_a_figure_file_takes_interact() -> None:
 def test_a_task_finding_is_reported_at_the_file() -> None:
     _, found = read(TRY_FIGURE, trace_path=TRACE.replace("ACGTTAG", "ACGTCAG"))
     assert [(p.code, p.file) for p in found] == [("CS1030", "graphs/figures/trace-path.yaml")]
-    assert "interact.spells" in found[0].message
+    assert found[0].field == "interact.spells"
 
 
 # ── the figure answer kind ──────────────────────────────────────────────────────────────────────

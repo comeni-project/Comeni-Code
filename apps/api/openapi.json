@@ -843,6 +843,56 @@
         "title": "CheckOut",
         "type": "object"
       },
+      "CheckedOut": {
+        "description": "A dry run's answer (part 8 spec, K5): whether the save would store the edit, the problems\nthat would refuse it, its warnings, and what the composer and the problem tab draw: the edit's\nfigure as far as it reads, with what it derives, and the node's problem with its sample.",
+        "properties": {
+          "figure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioFigureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeProblemOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "saves": {
+            "title": "Saves",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "saves",
+          "problems",
+          "warnings"
+        ],
+        "title": "CheckedOut",
+        "type": "object"
+      },
       "ChecklistOut": {
         "description": "The checklist, the problems behind it and each exam question's checks, so Checks is one\nrequest (M4K.6, M4P.4).",
         "properties": {
@@ -1913,6 +1963,11 @@
       },
       "EditIn": {
         "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
           "edit": {
             "discriminator": {
               "mapping": {
@@ -2590,6 +2645,46 @@
         "title": "FigureBlock",
         "type": "object"
       },
+      "FigureKitOut": {
+        "description": "A figure kit as the composer offers it (part 8 spec, K5): its data's schema, a starter and\nwhat the starter derives, for Choose's drawing, and what a learner may do with its figures.",
+        "properties": {
+          "data_schema": {
+            "additionalProperties": true,
+            "title": "Data Schema",
+            "type": "object"
+          },
+          "derived": {
+            "additionalProperties": true,
+            "title": "Derived",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starter": {
+            "additionalProperties": true,
+            "title": "Starter",
+            "type": "object"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/FigureTaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "data_schema",
+          "starter",
+          "derived",
+          "tasks"
+        ],
+        "title": "FigureKitOut",
+        "type": "object"
+      },
       "FigureOut": {
         "description": "A figure's file, read: its component, alt text and data, and what its component computes\nfrom the data (`derived`, as a track's lanes); a figure block names it by stem (M6FG.5).",
         "properties": {
@@ -2672,6 +2767,26 @@
           "title"
         ],
         "title": "FigureSource",
+        "type": "object"
+      },
+      "FigureTaskOut": {
+        "description": "A task a learner may do with a kit's figures (M6FA.2), and its fields' schema.",
+        "properties": {
+          "fields_schema": {
+            "additionalProperties": true,
+            "title": "Fields Schema",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fields_schema"
+        ],
+        "title": "FigureTaskOut",
         "type": "object"
       },
       "FileChangeOut": {
@@ -10852,7 +10967,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SavedOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckedOut"
+                    }
+                  ],
+                  "title": "Response"
                 }
               }
             },
@@ -11077,7 +11200,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SavedOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckedOut"
+                    }
+                  ],
+                  "title": "Response"
                 }
               }
             },
@@ -11924,6 +12055,37 @@
           }
         ],
         "summary": "Withdraw from review",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/figure-kits": {
+      "get": {
+        "operationId": "code_api_studio_kits_api_figure_kits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FigureKitOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "The figure kits, as the composer offers them",
         "tags": [
           "studio"
         ]

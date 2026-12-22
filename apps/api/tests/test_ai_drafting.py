@@ -387,17 +387,19 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
     ai_drafting.run(str(proposal.public_id))
     proposal.refresh_from_db()
     assert proposal.state == "ready"
-    saved = ai_drafting.save_figure(
-        draft,
-        based_on=1,
-        by=ada,
-        edit=AddFigure(at=0, text=text, caption="A graph.\n"),
-        association={
-            "proposal_id": str(proposal.public_id),
-            "copy_digest": body.copy_digest,
-            "resolutions": {},
-        },
+    association = {
+        "proposal_id": str(proposal.public_id),
+        "copy_digest": body.copy_digest,
+        "resolutions": {},
+    }
+    added = AddFigure(at=0, text=text, caption="A graph.\n")
+    # A dry run checks the proposal with its save, and consumes nothing (part 8 spec, K5).
+    checked = ai_drafting.check_figure(
+        draft, based_on=1, by=ada, edit=added, association=association
     )
+    proposal.refresh_from_db()
+    assert checked.saves and proposal.state == "ready" and draft.revisions.count() == 1
+    saved = ai_drafting.save_figure(draft, based_on=1, by=ada, edit=added, association=association)
     proposal.refresh_from_db()
     assert proposal.state == "accepted" and proposal.accepted_revision_id == saved.revision.pk
     assert saved.revision.provenance is not None
