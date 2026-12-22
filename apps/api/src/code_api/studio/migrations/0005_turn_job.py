@@ -28,6 +28,10 @@ def forwards(apps, schema_editor):  # type: ignore[no-untyped-def]
 
 
 class Migration(migrations.Migration):
+    # Each step its own transaction: Postgres refuses to alter a table whose rows were just
+    # written in the same one (pending trigger events).
+    atomic = False
+
     dependencies = [("studio", "0004_bundle_job")]
 
     operations = [
