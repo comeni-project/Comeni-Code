@@ -390,9 +390,18 @@ class AssistantTurn(models.Model):
     request_id = models.UUIDField()
     user_text = models.TextField()
     answer = models.TextField(blank=True)
-    state = models.CharField(max_length=12, default="running")
-    code = models.TextField(blank=True)
+    # Its one call, answered inside the author's request (part 9 spec, J5).
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="turns")
     created_at = models.DateTimeField(default=timezone.now)
+
+    @property
+    def state(self) -> str:
+        """The word Studio shows (unchanged by part 9); a turn whose request died reads failed."""
+        return lifecycle.word(self.job)
+
+    @property
+    def code(self) -> str:
+        return lifecycle.said(self.job)[0]
 
     class Meta:
         ordering = ["number"]

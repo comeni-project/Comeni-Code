@@ -10,6 +10,7 @@ running never finishes, so a late answer for a cancelled or stuck job is dropped
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from code_api.accounts.models import User
@@ -94,6 +95,13 @@ def state_now(job: Job) -> Job.State:
     if job.state in UNFINISHED and job.deadline_at < timezone.now():
         return Job.State.STUCK
     return Job.State(job.state)
+
+
+def going(through: str = "") -> Q:
+    """The one stuck rule as a query: unfinished and within its deadline. `through` is the path to
+    the job from the rows asked for (`"job"` from a subject)."""
+    at = f"{through}__" if through else ""
+    return Q(**{f"{at}state__in": UNFINISHED, f"{at}deadline_at__gte": timezone.now()})
 
 
 def mark_stuck() -> int:

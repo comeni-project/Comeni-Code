@@ -14,6 +14,8 @@ from code_api.accounts.roles import Role
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
 from code_api.errors import DomainError
+from code_api.jobs import lifecycle
+from code_api.jobs.models import Job
 from code_api.studio import ai_drafting, drafts
 from code_api.studio.ai_edits import payload
 from code_api.studio.ai_refusals import DraftingError
@@ -86,7 +88,7 @@ def _messages(
         files("code_api.ai.prompts").joinpath("author-assistant.v1.txt").read_text(encoding="utf-8")
     )
     messages = [{"role": "system", "content": system}]
-    prior = list(session.turns.exclude(state="running").order_by("-number")[:RECENT_TURNS])
+    prior = list(session.turns.exclude(lifecycle.going("job")).order_by("-number")[:RECENT_TURNS])
     for turn in reversed(prior):
         messages.append({"role": "user", "content": turn.user_text})
         assistant_text = turn.answer
@@ -210,7 +212,7 @@ def _reserve_turn(
             context, allowed = _context(node, revision.number)
             return session, existing, context, allowed, False
         drafts.need(session.draft, Draft.State.OPEN)
-        if session.turns.filter(state="running").exists():
+        if session.turns.filter(lifecycle.going("job")).exists():
             raise CannotTurn("Wait for the current assistant turn to finish.")
         number = session.turns.count() + 1
         if number > MAX_TURNS:
@@ -218,12 +220,11 @@ def _reserve_turn(
         revision = drafts.latest(session.draft)
         node = drafts.readable(session.draft, revision)
         context, allowed = _context(node, revision.number)
+        # Answered inside this request: claimed now, finished before it returns.
+        job = lifecycle.start("assistant-turn", by=by)
+        lifecycle.claim(job)
         turn = AssistantTurn.objects.create(
-            session=session,
-            number=number,
-            request_id=request_id,
-            user_text=text,
-            state="running",
+            session=session, number=number, request_id=request_id, user_text=text, job=job
         )
         session.updated_at = timezone.now()
         session.save(update_fields=["updated_at"])
@@ -244,14 +245,20 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
     session, turn, context, allowed, is_new = _reserve_turn(identity, request_id, normalized, by=by)
     if not is_new:
         return _session_out(session)
-    result = gateway.call(
-        "assistant",
-        _messages(session, normalized, context),
-        by=by,
-        prompt_id=PROMPT_ID,
-        reply=AssistantReply,
-        draft=session.draft.public_id,
-    )
+    try:
+        result = gateway.call(
+            "assistant",
+            _messages(session, normalized, context),
+            by=by,
+            prompt_id=PROMPT_ID,
+            reply=AssistantReply,
+            draft=session.draft.public_id,
+            job=turn.job,
+        )
+    except BaseException:
+        # The turn is not left running: it failed, and the error goes on (Review Focus 4).
+        lifecycle.finish_if_running(turn.job, Job.State.FAILED, "CA0410")
+        raise
     if isinstance(result, Refused) or not isinstance(result.value, AssistantReply):
         refusal = (
             result
@@ -259,9 +266,9 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
             else Refused("CA0406", "The reply was not in the shape asked for.")
         )
         turn.answer = _safe_refusal(refusal)
-        turn.state = "refused"
-        turn.code = refusal.code
-        turn.save(update_fields=["answer", "state", "code"])
+        with transaction.atomic():
+            turn.save(update_fields=["answer"])
+            lifecycle.finish_if_running(turn.job, Job.State.REFUSED, refusal.code)
         return _session_out(session)
 
     accepted: list[tuple[str, str]] = []
@@ -276,8 +283,8 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
         accepted.append((suggested.target, instruction))
     with transaction.atomic():
         turn.answer = result.value.answer.strip()
-        turn.state = "ready"
-        turn.save(update_fields=["answer", "state"])
+        turn.save(update_fields=["answer"])
+        lifecycle.finish_if_running(turn.job, Job.State.SUCCEEDED)
         for number, (target, instruction) in enumerate(accepted, start=1):
             AssistantAction.objects.create(
                 turn=turn, number=number, target=target, instruction=instruction
