@@ -28,6 +28,18 @@ Branch `refactor/jobs`, stacked on `refactor/kits` (#582). [Spec](../../superpow
   second time rule outside `jobs/`.
 - **A rewrite's job is pointed to by nothing**: done when the request returns; its call keeps its cost.
 
+## The final review, and what it fixed
+
+- **A late answer could bring back a stuck job** in the minute before the beat wrote it: a run now finishes only
+  while `state_now` says running, the rule `claim` uses.
+- **Every list fetches its subjects' jobs** with them (proposals, skeletons, the request queue, the tracks queue,
+  Explore, a session's turns); a test holds their query counts flat as rows grow.
+- **A dead assistant turn is not replayed** to the model as an empty reply.
+- Migrations: an unfinished proposal gets no `finished_at`; each data step has its own transaction.
+- Grouping waits two minutes before it reads stuck, as before part 9.
+- **Words that did change**: a turn left running before part 9 reads failed (it read running forever); a grouping
+  whose request changed mid-run reads ready with no suggestions written. Smaller ones are in the deferred issue.
+
 ## Left for later parts
 
 - The web's words for a run could become the job's states (part 11). The proposal and turn migrations are not in the

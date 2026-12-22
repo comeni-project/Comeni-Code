@@ -235,3 +235,26 @@ def test_a_turn_whose_call_raises_ends_failed(
         send(client, session["public_id"])
     [turn] = AssistantTurn.objects.all()
     assert turn.job.state == Job.State.FAILED and turn.job.finished_at is not None
+
+
+def test_a_dead_turn_is_not_replayed_to_the_model(
+    client: Client, draft: tuple[Any, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The final review: a turn whose request died has no answer; sending it as an empty
+    assistant message would make some providers refuse every later turn in the session."""
+    opened, _ = draft
+    session = create_session(client, opened)
+    left = running(session)
+    ran(left.job_id, stuck=True)
+    configured()
+    seen: list[Any] = []
+    answer = json.dumps({"answer": "Here is how.", "actions": []})
+
+    def transport(route: Any, messages: Any) -> Completion:
+        seen.extend(messages)
+        return Completion(answer, 1, 1, None)
+
+    monkeypatch.setattr(gateway, "transport", transport)
+    assert send(client, session["public_id"]).status_code == 200
+    assert all(message["content"] for message in seen)
+    assert left.user_text not in [message["content"] for message in seen]

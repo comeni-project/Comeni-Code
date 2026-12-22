@@ -111,7 +111,7 @@ class RequestFacetsOut(Schema):
 
 def loaded(items: QuerySet[ContentRequest]) -> QuerySet[ContentRequest]:
     """Requests with everything `out` reads, in a fixed number of queries."""
-    return items.select_related("merged_request", "earlier").prefetch_related(
+    return items.select_related("merged_request", "earlier", "grouping_job").prefetch_related(
         Prefetch("submissions", queryset=RequestSubmission.objects.order_by("pk")),
         Prefetch("decisions", queryset=RequestDecision.objects.select_related("actor")),
         "earlier__decisions",

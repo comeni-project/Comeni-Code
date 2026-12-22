@@ -52,7 +52,7 @@ class Migration(migrations.Migration):
             name="by_hand",
             field=models.BooleanField(default=False),
         ),
-        migrations.RunPython(forwards, migrations.RunPython.noop),
+        migrations.RunPython(forwards, migrations.RunPython.noop, atomic=True),
         migrations.RemoveField(model_name="routebundle", name="state"),
         migrations.RemoveField(model_name="routebundle", name="code"),
         migrations.RemoveField(model_name="routebundle", name="call"),

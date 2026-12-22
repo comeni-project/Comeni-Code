@@ -46,7 +46,7 @@ class Migration(migrations.Migration):
                 to="jobs.job",
             ),
         ),
-        migrations.RunPython(forwards, migrations.RunPython.noop),
+        migrations.RunPython(forwards, migrations.RunPython.noop, atomic=True),
         migrations.RemoveField(model_name="skeletonimport", name="state"),
         migrations.RemoveField(model_name="skeletonimport", name="code"),
         migrations.RemoveField(model_name="skeletonimport", name="started_at"),

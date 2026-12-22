@@ -88,7 +88,8 @@ def _messages(
         files("code_api.ai.prompts").joinpath("author-assistant.v1.txt").read_text(encoding="utf-8")
     )
     messages = [{"role": "system", "content": system}]
-    prior = list(session.turns.exclude(lifecycle.going("job")).order_by("-number")[:RECENT_TURNS])
+    # Only turns that were answered: a running or dead one has no reply to replay.
+    prior = list(session.turns.exclude(answer="").order_by("-number")[:RECENT_TURNS])
     for turn in reversed(prior):
         messages.append({"role": "user", "content": turn.user_text})
         assistant_text = turn.answer
@@ -151,7 +152,12 @@ def _session_out(session: AssistantSession) -> AssistantSessionOut:
         node_id=session.draft.node_id,
         revision=latest.number,
         created_at=session.created_at,
-        turns=[_turn_out(turn) for turn in session.turns.prefetch_related("actions__proposal")],
+        turns=[
+            _turn_out(turn)
+            for turn in session.turns.select_related("job").prefetch_related(
+                "actions__proposal__job"
+            )
+        ],
     )
 
 

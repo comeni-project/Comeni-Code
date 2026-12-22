@@ -45,7 +45,7 @@ class Migration(migrations.Migration):
                 to="jobs.job",
             ),
         ),
-        migrations.RunPython(forwards, migrations.RunPython.noop),
+        migrations.RunPython(forwards, migrations.RunPython.noop, atomic=True),
         migrations.RemoveField(model_name="assistantturn", name="state"),
         migrations.RemoveField(model_name="assistantturn", name="code"),
         migrations.AlterField(

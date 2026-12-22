@@ -55,7 +55,8 @@ def finish_if_running(job: Job, state: Job.State, code: str = "", detail: str = 
         raise ValueError(f"a job finishes {', '.join(ENDINGS)}, not {state}")
     with transaction.atomic():
         held = Job.objects.select_for_update().get(pk=job.pk)
-        if held.state != Job.State.RUNNING:
+        # Past its deadline it is stuck, as reads already say, whether or not the beat wrote it.
+        if state_now(held) != Job.State.RUNNING:
             return False
         held.state, held.code, held.detail = state, code, detail
         held.finished_at = timezone.now()

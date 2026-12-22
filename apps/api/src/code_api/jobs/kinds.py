@@ -62,7 +62,7 @@ KINDS: dict[str, Kind] = {
             interrupted=("CA0410", "The assistant was interrupted. Ask again."),
             background=False,
         ),
-        Kind("request-grouping", "request-grouping", waits=5 * MINUTES, runs=2 * MINUTES),
+        Kind("request-grouping", "request-grouping", waits=2 * MINUTES, runs=2 * MINUTES),
     )
 }
 

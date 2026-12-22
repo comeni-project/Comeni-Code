@@ -44,7 +44,7 @@ class Migration(migrations.Migration):
                 to="jobs.job",
             ),
         ),
-        migrations.RunPython(forwards, migrations.RunPython.noop),
+        migrations.RunPython(forwards, migrations.RunPython.noop, atomic=True),
         migrations.RemoveField(model_name="contentrequest", name="grouping_state"),
         migrations.RemoveField(model_name="contentrequest", name="grouping_started_at"),
     ]

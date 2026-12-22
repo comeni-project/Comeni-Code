@@ -34,7 +34,7 @@ def forwards(apps, schema_editor):  # type: ignore[no-untyped-def]
             created_at=proposal.created_at,
             started_at=proposal.started_at,
             deadline_at=proposal.deadline_at or proposal.created_at + timedelta(minutes=5),
-            finished_at=proposal.deadline_at or proposal.created_at if finished else None,
+            finished_at=(proposal.deadline_at or proposal.created_at) if finished else None,
         )
         proposal.outcome = outcome
         proposal.save(update_fields=["job", "outcome"])
@@ -66,7 +66,7 @@ class Migration(migrations.Migration):
             name="outcome",
             field=models.CharField(blank=True, max_length=16),
         ),
-        migrations.RunPython(forwards, migrations.RunPython.noop),
+        migrations.RunPython(forwards, migrations.RunPython.noop, atomic=True),
         migrations.RemoveField(model_name="draftproposal", name="state"),
         migrations.RemoveField(model_name="draftproposal", name="code"),
         migrations.RemoveField(model_name="draftproposal", name="detail"),

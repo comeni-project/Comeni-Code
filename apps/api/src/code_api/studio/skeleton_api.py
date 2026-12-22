@@ -78,7 +78,9 @@ def out(made: SkeletonImport) -> SkeletonOut:
 
 @router.get("", response=list[SkeletonOut])
 def imports(request: HttpRequest) -> Any:
-    return [out(made) for made in SkeletonImport.objects.order_by("-pk")[:100]]
+    return [
+        out(made) for made in SkeletonImport.objects.select_related("job").order_by("-pk")[:100]
+    ]
 
 
 @router.post("", response={200: SkeletonOut, 409: Message})
@@ -88,7 +90,7 @@ def create(request: HttpRequest, body: SkeletonIn) -> Any:
 
 @router.get("/{identity}", response={200: SkeletonOut, 404: Message})
 def read(request: HttpRequest, identity: UUID) -> Any:
-    made = SkeletonImport.objects.filter(public_id=identity).first()
+    made = SkeletonImport.objects.select_related("job").filter(public_id=identity).first()
     if made is None:
         raise skeletons.NoSuchImport()
     return out(made)

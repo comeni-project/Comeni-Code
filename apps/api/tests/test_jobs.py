@@ -133,3 +133,14 @@ def test_a_call_made_for_a_job_is_recorded_with_it(
     ask = [{"role": "user", "content": "hi"}]
     gateway.call("page-drafting", ask, by=None, prompt_id="p@1", job=job)
     assert AICall.objects.get().job == job
+
+
+def test_a_late_answer_never_brings_back_a_job_past_its_deadline() -> None:
+    """The final review: between the deadline and the next mark_stuck, a job reads stuck; an
+    answer arriving then is dropped, so the word never flips back."""
+    job = lifecycle.start(KIND, by=None)
+    lifecycle.claim(job)
+    job = past(job)
+    assert lifecycle.finish_if_running(job, Job.State.SUCCEEDED) is False
+    job.refresh_from_db()
+    assert lifecycle.state_now(job) == Job.State.STUCK

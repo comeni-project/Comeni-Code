@@ -17,7 +17,7 @@ from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_api.jobs.models import Job
 from code_api.studio import connecting, requests, tracks
-from code_api.studio.models import ContentRequest, NamedTrack, RequestSubmission
+from code_api.studio.models import ContentRequest, NamedTrack, RequestSubmission, RouteBundle
 
 pytestmark = pytest.mark.django_db
 
@@ -158,6 +158,10 @@ def test_the_track_catalogue_loads_the_index_once(
             )
             tracks.review(bundle.public_id, item.key, edited.version, "approve", by=otto)
         tracks.publish(bundle.public_id, goal, by=grace)
+    # As a model-written bundle reads: its word from its job, not by hand.
+    for bundle in RouteBundle.objects.all():
+        ran(bundle.job_id, Job.State.SUCCEEDED)
+    RouteBundle.objects.update(by_hand=False)
     loads: list[int] = []
     real = live._read
 
@@ -168,8 +172,13 @@ def test_the_track_catalogue_loads_the_index_once(
     live.forget()
     monkeypatch.setattr(live, "_read", counted)
     assert NamedTrack.objects.count() == 2
-    assert len(client.get("/api/explore").json()["tracks"]) == 2
+    with CaptureQueriesContext(connection) as made:
+        assert len(client.get("/api/explore").json()["tracks"]) == 2
     assert len(loads) == 1
     client.force_login(grace)
-    assert len(client.get("/api/studio/tracks").json()) == 2
+    with CaptureQueriesContext(connection) as staffed:
+        assert len(client.get("/api/studio/tracks").json()) == 2
     assert len(loads) == 1  # the build is read once, whatever asks
+    # A bundle's word is its job's: fetched with the bundle, never one query per track (part 9).
+    alone = [q for q in [*made, *staffed] if q["sql"].startswith('SELECT "jobs_job"')]
+    assert alone == []
