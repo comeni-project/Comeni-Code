@@ -37,8 +37,10 @@ Branch `refactor/jobs`, stacked on `refactor/kits` (#582). [Spec](../../superpow
 - **A dead assistant turn is not replayed** to the model as an empty reply.
 - Migrations: an unfinished proposal gets no `finished_at`; each data step has its own transaction.
 - Grouping waits two minutes before it reads stuck, as before part 9.
-- **Words that did change**: a turn left running before part 9 reads failed (it read running forever); a grouping
-  whose request changed mid-run reads ready with no suggestions written. Smaller ones are in the deferred issue.
+- **Words that did change**: a turn left running before part 9 reads failed (it read running forever).
+- **The deferred minors (#583), fixed in the same branch**: a late assistant answer is not kept; a run's bound grows
+  with its site's timeout (`gateway.time_for`, a kind's `calls`); asking to group again cancels the queued job; a
+  grouping whose request changed reads unavailable; every foreign key to a job names its way back, which prune needs.
 
 ## Left for later parts
 
