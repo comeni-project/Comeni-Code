@@ -1,11 +1,9 @@
 """Author-only outline imports and explicit mapping into the human request queue."""
 
-from datetime import timedelta
 from typing import Any, Literal
 from uuid import UUID
 
 from django.http import HttpRequest
-from django.utils import timezone
 from ninja import Router, Schema
 from pydantic import Field
 
@@ -58,23 +56,14 @@ class SendSkeletonIn(Schema):
     note: str = Field(min_length=1, max_length=4000)
 
 
-STUCK = timedelta(minutes=6)
-
-
-def state(made: SkeletonImport) -> str:
-    """An import no worker finished within STUCK reads as failed; reads never write (#503)."""
-    since = made.started_at if made.state == "running" else made.created_at
-    stuck = since is not None and since < timezone.now() - STUCK
-    return "failed" if made.state in {"queued", "running"} and stuck else made.state
-
-
 def out(made: SkeletonImport) -> SkeletonOut:
-    shown = state(made)
+    """An import as Studio shows it; a stuck one reads as failed with CA0603, from its job (#503,
+    part 9 spec, J4)."""
     return SkeletonOut(
         public_id=made.public_id,
-        state=shown,
+        state=made.state,
         version=made.version,
-        code="CA0603" if shown != made.state else made.code,
+        code=made.code,
         source_kind=made.source_kind,
         source_url=made.source_url,
         source_version=made.source_version,

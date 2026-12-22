@@ -7,6 +7,7 @@ import pytest
 from django.test import Client
 
 from code_api.accounts.models import User
+from code_api.jobs.models import Job
 from code_api.studio import connecting, requests, skeletons
 from code_api.studio.models import ContentRequest, RouteBundle, SkeletonImport
 
@@ -195,9 +196,9 @@ def test_an_outline_becomes_requests_by_hand(ada: User) -> None:
     made = ok(ask(ada, "POST", "/skeletons", SOURCE))
     at = f"/skeletons/{made['public_id']}"
     assert (made["state"], made["result"]) == ("queued", None)
-    SkeletonImport.objects.filter(public_id=made["public_id"]).update(
-        state="ready", result={"stubs": [STUB]}
-    )
+    row = SkeletonImport.objects.get(public_id=made["public_id"])
+    SkeletonImport.objects.filter(pk=row.pk).update(result={"stubs": [STUB]})
+    Job.objects.filter(pk=row.job_id).update(state=Job.State.SUCCEEDED)
     ready = ok(ask(ada, "GET", at))
     assert [stub["id"] for stub in ready["result"]["stubs"]] == ["base-pairing"]
     assert [each["public_id"] for each in ok(ask(ada, "GET", "/skeletons"))] == [made["public_id"]]

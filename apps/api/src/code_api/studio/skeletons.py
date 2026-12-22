@@ -7,7 +7,6 @@ from urllib.parse import urlparse
 from uuid import UUID
 
 from django.db import transaction
-from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field
 
 from code_api.accounts.access import active
@@ -19,6 +18,8 @@ from code_api.ai.resolve import Refused
 from code_api.content import live
 from code_api.content.models import Region
 from code_api.errors import DomainError
+from code_api.jobs import lifecycle
+from code_api.jobs.models import Job
 from code_api.studio.models import ContentRequest, SkeletonImport
 from code_api.studio.targets import (
     NeedKey,
@@ -105,9 +106,8 @@ def _send(identity: str) -> None:
     try:
         enqueue(identity)
     except Exception:  # noqa: BLE001 — retain the private import when the broker is down
-        SkeletonImport.objects.filter(public_id=identity, state="queued").update(
-            state="failed", code="CA0603"
-        )
+        made = SkeletonImport.objects.select_related("job").get(public_id=identity)
+        lifecycle.fail_unclaimed(made.job, "CA0603", "The outline could not be queued.")
 
 
 @transaction.atomic
@@ -140,6 +140,7 @@ def create(
         "regions": list(Region.objects.order_by("position").values_list("id", flat=True)),
     }
     made = SkeletonImport.objects.create(
+        job=lifecycle.start("skeleton", by=user),
         owner=user,
         source_kind=kind,
         source_url=url,
@@ -193,16 +194,10 @@ def score_keys(reply: SkeletonReply) -> set[str]:
 
 
 def generate(identity: str) -> None:
-    with transaction.atomic():
-        made = (
-            SkeletonImport.objects.select_for_update()
-            .filter(public_id=identity, state="queued")
-            .first()
-        )
-        if made is None:
-            return
-        made.state, made.started_at = "running", timezone.now()
-        made.save(update_fields=["state", "started_at"])
+    """A worker's run: the import's job claimed once (part 9 spec, J4)."""
+    made = SkeletonImport.objects.select_related("job").filter(public_id=identity).first()
+    if made is None or not lifecycle.claim(made.job):
+        return
     prompts = files("code_api.ai.prompts")
     draft_prompt = prompts.joinpath("skeleton-drafting.v1.txt").read_text()
     judge_prompt = prompts.joinpath("skeleton-evaluation.v1.txt").read_text()
@@ -224,6 +219,7 @@ def generate(identity: str) -> None:
             ],
             by=made.owner,
             prompt_id="skeleton-drafting@1",
+            job=made.job,
             reply=SkeletonReply,
         )
         if isinstance(result, Refused) or not isinstance(result.value, SkeletonReply):
@@ -253,6 +249,7 @@ def generate(identity: str) -> None:
             ],
             by=made.owner,
             prompt_id="skeleton-evaluation@1",
+            job=made.job,
             reply=SkeletonScores,
         )
         previous = proposed
@@ -280,9 +277,11 @@ def generate(identity: str) -> None:
         if all(score["score"] >= 4 for score in scores) or attempt == 1:
             break
     made.result = {} if previous is None else previous.model_dump(mode="json")
-    made.scores, made.calls, made.code = scores, calls, code
-    made.state = "ready" if previous is not None else "refused"
-    made.save(update_fields=["result", "scores", "calls", "code", "state"])
+    made.scores, made.calls = scores, calls
+    ending = Job.State.SUCCEEDED if previous is not None else Job.State.REFUSED
+    with transaction.atomic():
+        if lifecycle.finish_if_running(made.job, ending, code):
+            made.save(update_fields=["result", "scores", "calls"])
 
 
 @transaction.atomic

@@ -338,9 +338,9 @@ class SkeletonImport(models.Model):
     source_version = models.CharField(max_length=240)
     licence = models.CharField(max_length=240)
     outline = models.TextField()
-    state = models.CharField(max_length=16, default="queued")
+    # Its drafting and judging (part 9 spec, J5): its state and code are the job's.
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="skeletons")
     version = models.PositiveIntegerField(default=1)
-    code = models.TextField(blank=True)
     candidates = models.JSONField(default=dict)
     result = models.JSONField(default=dict)
     scores = models.JSONField(default=list)
@@ -348,7 +348,15 @@ class SkeletonImport(models.Model):
     mappings = models.JSONField(default=dict)
     sent = models.JSONField(default=dict)
     created_at = models.DateTimeField(default=timezone.now)
-    started_at = models.DateTimeField(null=True)
+
+    @property
+    def state(self) -> str:
+        """The word Studio shows (unchanged by part 9); a stuck run reads as failed."""
+        return lifecycle.word(self.job)
+
+    @property
+    def code(self) -> str:
+        return lifecycle.said(self.job)[0]
 
 
 class AssistantSession(models.Model):
