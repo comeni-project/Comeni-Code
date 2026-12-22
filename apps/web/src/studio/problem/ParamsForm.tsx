@@ -1,7 +1,7 @@
 // A kit's params as inputs (M6.8b spec, M6PB.3): one per property of its schema, its bounds as the
 // hint, a range of two numbers as two inputs. Only the flat objects of numbers kits declare; the
 // composer's SchemaForm, made for figures' data, is not used.
-import type { Finding, Schema } from "../../figures/validate";
+import type { Finding, Schema } from "../../figures/types";
 import type { Path, Value } from "../../yaml/document";
 import { TypedInput } from "../composer/TypedInput";
 

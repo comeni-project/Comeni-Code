@@ -1,15 +1,14 @@
 // S4 · The figure composer (M6.5 spec): one figure's file edited in the browser as a working copy
-// (Choose, Data, Describe), drawn as you type, checked as the server checks it, and saved once:
+// (Choose, Data, Describe), drawn and checked by the server as you pause (part 8 spec, K5), saved once:
 // `/studio/drafts/:id/figures/:stem?block=<n>` to edit, `/figures/new?at=<n>` to add.
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { useDraft } from "../../api/queries";
+import { useDraft, useFigureKits } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { DraftOut } from "../../api/schema";
-import { STARTERS, TASKS } from "../../figures/kits";
 import type { Component } from "../../figures/schemas";
-import type { Finding } from "../../figures/validate";
+import type { Finding } from "../../figures/types";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { endLine } from "../../node/blockText";
@@ -32,6 +31,7 @@ import { DataPanel } from "./DataPanel";
 import { Describe } from "./Describe";
 import { focusPath, serverPath } from "./goTo";
 import { Interaction } from "./Interaction";
+import { KitsContext, useKits } from "./kits";
 import { StateStrip } from "./StateStrip";
 import { headline } from "./summary";
 import { ThisFigure } from "./ThisFigure";
@@ -201,10 +201,29 @@ function Composer({
   const initialCaption =
     placed?.kind === "figure" && placed.file === stem ? placed.caption.replace(/\n$/, "") : null;
   const [caption, setCaption] = useState(stem === null && question === null ? "" : initialCaption);
-  const copy = useWorkingCopy(stem ?? "new", record?.text ?? null);
+  const kits = useKits();
   const [choosing, setChoosing] = useState(stem === null);
   const [chosen, setChosen] = useState<Component | null>(null);
   const [aiProposal, setAIProposal] = useState<FigureUse | null>(null);
+  // The edit Save would send for a text: what the server checks as the author pauses.
+  const editOf = useCallback(
+    (text: string) => {
+      const sent =
+        stem === null
+          ? question === null
+            ? addFigureFile(at, text, endLine(caption ?? ""))
+            : addFigureFor(question, text)
+          : setFigure(stem, text);
+      const kept = aiProposal ? withProposal(sent, aiProposal) : sent;
+      return "edit" in kept && kept.upload === undefined ? kept : null;
+    },
+    [stem, question, at, caption, aiProposal],
+  );
+  const copy = useWorkingCopy(
+    record?.text ?? null,
+    { draftId: draft.public_id, editOf },
+    record ?? null,
+  );
   const [yamlOpen, setYamlOpen] = useState(false);
   const [step, setStep] = useState<Step>("data");
   const [drawn, setDrawn] = useState(0);
@@ -215,7 +234,7 @@ function Composer({
   const changed = copy.changed || (stem !== null && captionChanged) || aiProposal !== null;
   const allow = useLeaveGuard(changed || edit.isPending);
   const component = (copy.figure?.component ?? record?.component ?? chosen) as Component | null;
-  const tasks = component !== null && TASKS[component] !== undefined;
+  const tasks = component !== null && (kits[component]?.tasks.length ?? 0) > 0;
   // A figure that asks a question, as it would be asked: drawn in every state (M6FA.6).
   const asking = copy.asking;
   const answer = asking?.derived.answer as { accept?: string[][]; wrong?: string[] } | undefined;
@@ -228,11 +247,7 @@ function Composer({
   const problems = [...copy.problems, ...server];
   const needsCaption = caption !== null && caption.trim() === "";
   const ready =
-    !choosing &&
-    copy.problems.length === 0 &&
-    changed &&
-    !needsCaption &&
-    (asking === null || drawn === 4);
+    !choosing && copy.saves && changed && !needsCaption && (asking === null || drawn === 4);
   const back = () => {
     allow();
     navigate(`/studio/drafts/${draft.public_id}`);
@@ -341,14 +356,23 @@ function Composer({
         </div>
       </header>
       {refusal !== null && server.length === 0 && <ErrorNotice error={edit.error as Error} />}
+      {copy.error !== null && <ErrorNotice error={copy.error as Error} />}
       {choosing ? (
         <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
           <Choose
-            {...(question === null ? {} : { only: Object.keys(TASKS) as Component[] })}
+            {...(question === null
+              ? {}
+              : {
+                  only: Object.values(kits)
+                    .filter((kit) => kit.tasks.length > 0)
+                    .map((kit) => kit.name as Component),
+                })}
             chosen={chosen}
             onChoose={(picked) => {
               setChosen(picked);
-              copy.setText(writeFile({ component: picked, alt: "", data: STARTERS[picked] }));
+              copy.setText(
+                writeFile({ component: picked, alt: "", data: kits[picked]?.starter ?? {} }),
+              );
             }}
           />
           <aside className="flex flex-col gap-3.5">
@@ -435,9 +459,7 @@ function Composer({
                 problems,
                 component,
                 needsCaption,
-                component === null || copy.fd.errors.length > 0
-                  ? null
-                  : headline(component, (copy.fd.doc.toJS() as { data?: unknown } | null)?.data),
+                component === null ? null : headline(component, copy.lastGood),
                 asking === null
                   ? null
                   : {
@@ -460,17 +482,21 @@ export function ComposerPage() {
   const { id = "", stem = "" } = useParams();
   const [params] = useSearchParams();
   const draft = useDraft(id);
+  const kits = useFigureKits();
   if (draft.isError) return <ErrorNotice error={draft.error} />;
-  if (draft.data === undefined) return null;
+  if (kits.isError) return <ErrorNotice error={kits.error} />;
+  if (draft.data === undefined || kits.data === undefined) return null;
   const block = params.get("block");
   return (
-    <Composer
-      key={stem}
-      draft={draft.data}
-      stem={stem === "new" ? null : stem}
-      block={block === null ? null : Number(block)}
-      at={Number(params.get("at") ?? draft.data.node?.blocks.length ?? 0)}
-      question={params.get("for")}
-    />
+    <KitsContext value={Object.fromEntries(kits.data.map((kit) => [kit.name, kit]))}>
+      <Composer
+        key={stem}
+        draft={draft.data}
+        stem={stem === "new" ? null : stem}
+        block={block === null ? null : Number(block)}
+        at={Number(params.get("at") ?? draft.data.node?.blocks.length ?? 0)}
+        question={params.get("for")}
+      />
+    </KitsContext>
   );
 }

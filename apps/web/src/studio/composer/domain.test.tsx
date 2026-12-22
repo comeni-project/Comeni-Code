@@ -2,9 +2,10 @@
 // a `format: dna` column or field, and what was computed, in words.
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { STARTERS } from "../../figures/kits";
+import { KIT, SCHEMA, STARTERS, startedFigure } from "../../figures/served.fixture";
 import { Choose } from "./Choose";
 import { parseFasta } from "./fasta";
+import { KitsContext } from "./kits";
 import { SchemaForm } from "./SchemaForm";
 import { pasteOps, sheetsOf } from "./sheets";
 import { headline, summary } from "./summary";
@@ -13,7 +14,11 @@ const FOUR = ">r1 first\nACG\nTT\n>r2\nCGTTA\n>r3 third\nGTTAG\n>r4 another read
 
 describe("Choose (the M6.6a board)", () => {
   it("shows the de Bruijn components above the general kits", () => {
-    render(<Choose chosen={null} onChoose={vi.fn()} />);
+    render(
+      <KitsContext value={KIT}>
+        <Choose chosen={null} onChoose={vi.fn()} />
+      </KitsContext>,
+    );
     const groups = screen.getAllByRole("group");
     expect(groups.map((g) => g.querySelector("legend > span")?.textContent)).toEqual([
       "de Bruijn graphs",
@@ -45,7 +50,7 @@ describe("FASTA (M6DC.5)", () => {
   });
 
   it("fills a row per record from the cell pasted into, headers into notes", () => {
-    const [reads] = sheetsOf("kmer-graph", STARTERS["kmer-graph"]);
+    const [reads] = sheetsOf("kmer-graph", STARTERS["kmer-graph"], SCHEMA["kmer-graph"]);
     expect(reads?.columns.map((c) => [c.key, c.dna === true])).toEqual([
       ["sequence", true],
       ["note", false],
@@ -64,7 +69,11 @@ describe("FASTA (M6DC.5)", () => {
   });
 
   it("drops the headers where the sheet has no note, adding rows as needed", () => {
-    const [reads] = sheetsOf("compare-graphs", STARTERS["compare-graphs"]);
+    const [reads] = sheetsOf(
+      "compare-graphs",
+      STARTERS["compare-graphs"],
+      SCHEMA["compare-graphs"],
+    );
     const { ops } = pasteOps(reads as NonNullable<typeof reads>, 0, 0, ">a\nACGTT\n>b\nCGTTA\n");
     expect(ops).toEqual([
       { op: "set", path: ["data", "reads", 0, "sequence"], value: "ACGTT" },
@@ -78,6 +87,7 @@ describe("FASTA (M6DC.5)", () => {
     render(
       <SchemaForm
         component="read-tiling"
+        root={SCHEMA["read-tiling"]}
         data={STARTERS["read-tiling"] as unknown as Record<string, unknown>}
         problems={[]}
         onOps={onOps}
@@ -96,6 +106,7 @@ describe("FASTA (M6DC.5)", () => {
     render(
       <SchemaForm
         component="sequence-track"
+        root={SCHEMA["sequence-track"]}
         data={STARTERS["sequence-track"] as unknown as Record<string, unknown>}
         problems={[]}
         onOps={onOps}
@@ -112,7 +123,7 @@ describe("FASTA (M6DC.5)", () => {
 
 describe("what was computed, in words (M6DC.5)", () => {
   it("names a kmer-graph's k-mers, edges and branch, and what its path spells", () => {
-    expect(summary("kmer-graph", STARTERS["kmer-graph"])).toEqual([
+    expect(summary("kmer-graph", startedFigure("kmer-graph"))).toEqual([
       { label: "k-mers", value: "ACG CGT GTT TTA TAG GTC" },
       { label: "edges", value: "5 · one branch at CGT" },
       { label: "path of 1–3", value: "spells ACGTTAG" },
@@ -120,10 +131,10 @@ describe("what was computed, in words (M6DC.5)", () => {
   });
 
   it("gives Checks one line on it", () => {
-    expect(headline("kmer-graph", STARTERS["kmer-graph"])).toBe(
+    expect(headline("kmer-graph", startedFigure("kmer-graph"))).toBe(
       "6 k-mers, 5 edges; the path of 1–3 spells ACGTTAG",
     );
-    expect(headline("flow", STARTERS.flow)).toBeNull();
+    expect(headline("flow", startedFigure("flow"))).toBeNull();
   });
 
   it("says something for every domain component, and nothing for a general kit", () => {
@@ -133,12 +144,12 @@ describe("what was computed, in words (M6DC.5)", () => {
       "compare-graphs",
       "graph-artifacts",
     ] as const) {
-      expect(summary(component, STARTERS[component]).length).toBeGreaterThan(0);
+      expect(summary(component, startedFigure(component)).length).toBeGreaterThan(0);
     }
-    expect(summary("graph-artifacts", STARTERS["graph-artifacts"])).toContainEqual({
+    expect(summary("graph-artifacts", startedFigure("graph-artifacts"))).toContainEqual({
       label: "found",
       value: "a bubble (GTC TCA CAG) · a tip (AGG)",
     });
-    expect(summary("flow", STARTERS.flow)).toEqual([]);
+    expect(summary("flow", startedFigure("flow"))).toEqual([]);
   });
 });

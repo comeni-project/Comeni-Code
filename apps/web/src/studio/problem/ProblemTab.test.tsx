@@ -4,6 +4,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
 import type { DraftNodeOut, DraftOut, NodeProblemOut } from "../../api/schema";
 import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, NODE } from "../workbench/fixtures";
@@ -50,6 +51,7 @@ function bench(
     "GET /api/me": signedInAs("author"),
     "GET /api/studio/drafts/d-1": { body: { ...DRAFT, ...draft, node } },
     "GET /api/studio/problem-kits": { body: KITS },
+    [`${PUT} dry-run`]: (init) => ({ body: checkedProblem(String(sentEdit(init).text)) }),
     ...more,
   });
   renderAt(
@@ -58,14 +60,36 @@ function bench(
   );
   return fake;
 }
+/** The server's dry run, as far as these tests need it (part 8 spec, K5): a param under its
+ * minimum and a param the kit does not take, each under its field; else the text would save. */
+function checkedProblem(text: string) {
+  const file = parse(text) as { params?: Record<string, unknown> } | null;
+  const params = file?.params ?? {};
+  const problems = [
+    ...(typeof params.k === "number" && params.k < 3
+      ? [{ code: "CS1101", field: "params.k", message: "is less than 3" }]
+      : []),
+    ...("depth" in params
+      ? [{ code: "CS1101", field: "params.depth", message: "depth is not allowed" }]
+      : []),
+  ].map((p) => ({ ...p, file: "problem.yaml", line: null, text: p.message }));
+  return { saves: problems.length === 0, problems, warnings: [], figure: null, problem: null };
+}
 const sent = (fake: ReturnType<typeof answering>) =>
   fake.mock.calls
+    .filter(([, init]) => !String(init?.body).includes('"dry_run":true'))
     .filter(([url, init]) => url === "/api/studio/drafts/d-1/edits" && init?.method === "POST")
     .map(([, init]) => sentEdit(init))
     .filter((edit) => edit.kind === "set-problem") as { revision: number; text: string }[];
 const saved = (node: DraftNodeOut): Answer => ({
   body: { draft: { ...DRAFT, revision: 4, node }, warnings: [] },
 });
+/** Save once the server has said the text would save: it checks half a second after typing. */
+async function saveProblem() {
+  const button = screen.getByRole("button", { name: "Save problem" });
+  await vi.waitFor(() => expect(button).toBeEnabled(), { timeout: 3000 });
+  await userEvent.click(button);
+}
 /** As the server answers a save: the draft holding the file it was sent. */
 const echoed =
   (node: DraftNodeOut) =>
@@ -92,7 +116,7 @@ describe("a problem", () => {
     const title = await screen.findByLabelText("Title");
     await userEvent.clear(title);
     await userEvent.type(title, "Build a de Bruijn graph");
-    await userEvent.click(screen.getByRole("button", { name: "Save problem" }));
+    await saveProblem();
     await vi.waitFor(() => expect(sent(fake)).toHaveLength(1));
     const [body] = sent(fake);
     expect(body?.revision).toBe(3);
@@ -112,7 +136,9 @@ describe("a problem", () => {
     const k = await screen.findByLabelText("k", { selector: "input[data-root='params']" });
     await userEvent.clear(k);
     await userEvent.type(k, "2");
-    expect(screen.getAllByText("is less than 3").length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText("is less than 3", {}, { timeout: 3000 })).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Save problem" })).toBeDisabled();
   });
 
@@ -147,7 +173,7 @@ describe("a problem", () => {
     });
     const title = await screen.findByLabelText("Title");
     await userEvent.type(title, "!");
-    await userEvent.click(screen.getByRole("button", { name: "Save problem" }));
+    await saveProblem();
     const row = await screen.findByRole("group", { name: "duplicates" });
     expect(within(row).getByText(/not caught as itself/)).toBeTruthy();
     expect(screen.getByRole("alert")).toHaveTextContent("the kit failed (boom)");
@@ -183,7 +209,7 @@ describe("a problem", () => {
     await userEvent.click(screen.getByRole("button", { name: "Change the kit" }));
     expect(screen.getByLabelText("genome, longest")).toHaveValue("400");
     expect(screen.queryByRole("group", { name: "duplicates" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Save problem" }));
+    await saveProblem();
     await vi.waitFor(() => expect(sent(fake)).toHaveLength(1));
     const text = sent(fake)[0]?.text ?? "";
     expect(text).toContain("kit: count-kmers");
@@ -318,7 +344,7 @@ describe("the review's fixes", () => {
       },
     });
     await userEvent.type(await screen.findByLabelText("Title"), "!");
-    await userEvent.click(screen.getByRole("button", { name: "Save problem" }));
+    await saveProblem();
     // Drawn under the dataset's params, which it is about.
     expect(await screen.findByText(/at least 18 are needed/)).toBeTruthy();
   });
@@ -331,14 +357,16 @@ describe("the review's fixes", () => {
         text: PROBLEM_TEXT.replace("errors: 0}\nsample", "errors: 0, depth: 2}\nsample"),
       },
     });
-    expect(await screen.findByText(/depth/)).toBeTruthy();
+    // Checked by the server once the text differs from what is saved; here, as the tab opens.
+    await userEvent.type(await screen.findByLabelText("Title"), "!");
+    expect(await screen.findByText(/depth/, {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it("says nothing passed once the text changes after a save (#440)", async () => {
     bench(WITH_PROBLEM, { [PUT]: echoed(WITH_PROBLEM) });
     const title = await screen.findByLabelText("Title");
     await userEvent.type(title, "!");
-    await userEvent.click(screen.getByRole("button", { name: "Save problem" }));
+    await saveProblem();
     expect(await screen.findByText(/Self-test · passed/)).toBeTruthy();
     await userEvent.type(title, "?");
     expect(screen.queryByText(/Self-test · passed/)).toBeNull();

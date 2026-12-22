@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { STARTERS } from "../../figures/kits";
+import { SCHEMA, STARTERS } from "../../figures/served.fixture";
 import { Sheet } from "./Sheet";
 import { sheetsOf } from "./sheets";
 
-const [NODES, EDGES] = sheetsOf("flow", STARTERS.flow);
+const [NODES, EDGES] = sheetsOf("flow", STARTERS.flow, SCHEMA.flow);
 
 function shown(problems: { code: string; path: string; message: string }[] = []) {
   const onOps = vi.fn();

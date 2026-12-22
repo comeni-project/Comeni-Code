@@ -2,7 +2,7 @@
 // per key, rows added, moved and removed, and a paste filling rows from the cell pasted into. Each
 // cell carries its path, so a check can go to it.
 
-import type { Finding } from "../../figures/validate";
+import type { Finding } from "../../figures/types";
 import { type Op, pathText } from "../../yaml/document";
 import { type Column, cellValue, pasteOps, type SheetSpec } from "./sheets";
 import { TypedInput } from "./TypedInput";

@@ -1,6 +1,7 @@
 // npm run figure-types: regenerate src/figures/schemas.ts from code-figures' schemas (M6.4 spec,
-// M6FG.2). The schemas are the one statement of what a figure's data may hold: the browser checks
-// a figure against the same documents the API did, and its types come from them.
+// M6FG.2). The schemas are the one statement of what a figure's data may hold. The browser checks
+// nothing against them (part 8 spec, K5: the server checks); it takes its types from them, and the
+// YAML writer the forms the two readers read apart.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { compile, type JSONSchema } from "json-schema-to-typescript";
@@ -31,20 +32,6 @@ export function readSchemas(): Record<string, JSONSchema> {
   );
 }
 
-/** Each kit's tasks' schemas, by `<component>.<task>` (M6.6b spec, M6FA.2). */
-export function readTaskSchemas(): Record<string, JSONSchema> {
-  const folder = `${SCHEMA_FOLDER}tasks/`;
-  const names = readdirSync(folder)
-    .filter((name) => name.endsWith(".json"))
-    .sort();
-  return Object.fromEntries(
-    names.map((name) => [
-      name.replace(/\.json$/, ""),
-      JSON.parse(readFileSync(`${folder}${name}`, "utf8")),
-    ]),
-  );
-}
-
 /** The plain YAML forms the server and the browser read apart (M6.5 spec, M6CO.3). */
 export function readReadings(): { name: string; pattern: string }[] {
   return JSON.parse(readFileSync(READINGS, "utf8")).forms;
@@ -59,7 +46,6 @@ export async function renderFigureTypes(
   schemas: Record<string, JSONSchema>,
   readings = readReadings(),
   characters = readCharacters(),
-  tasks = readTaskSchemas(),
 ): Promise<string> {
   const types: string[] = [];
   for (const [component, schema] of Object.entries(schemas)) {
@@ -81,15 +67,13 @@ export async function renderFigureTypes(
     "// Generated from packages/code-figures/src/code_figures/schemas/ and readings.json by",
     "// `npm run figure-types`.",
     "// Do not edit (M6.4 spec, M6FG.2).",
-    `export const SCHEMAS = ${JSON.stringify(schemas, null, 2)} as const;`,
-    "",
-    `export const TASK_SCHEMAS = ${JSON.stringify(tasks, null, 2)} as const;`,
-    "",
     `export const TWO_READINGS = ${JSON.stringify(readings, null, 2)} as const;`,
     "",
     `export const CHARACTERS = ${JSON.stringify(characters, null, 2)} as const;`,
     "",
-    "export type Component = keyof typeof SCHEMAS;",
+    `export type Component = ${Object.keys(schemas)
+      .map((component) => JSON.stringify(component))
+      .join(" | ")};`,
     "",
     `export interface FigureData {\n${map}\n}`,
     "",

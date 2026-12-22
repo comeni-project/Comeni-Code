@@ -2,7 +2,8 @@
 // each column's cell decided by its key's schema. Which arrays are sheets is said once per kit;
 // everything else is the form (SchemaForm.tsx).
 
-import { type Component, SCHEMAS } from "../../figures/schemas";
+import type { Component } from "../../figures/schemas";
+import type { Schema } from "../../figures/types";
 import { type Op, type Path, pathText, type Value } from "../../yaml/document";
 import { isFasta, parseFasta } from "./fasta";
 import { parsePaste } from "./paste";
@@ -28,8 +29,6 @@ export interface SheetSpec {
   blank: unknown;
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: a schema is JSON, walked by key
-type Schema = { readonly [key: string]: any };
 type Item = Record<string, unknown>;
 
 const SHEETS: { [C in Component]: { title: string; path: Path }[] } = {
@@ -74,8 +73,7 @@ export function resolve(schema: Schema, root: Schema): Schema {
 }
 
 /** The schema of the array at `path` (which starts at the file's `data`). */
-function arraySchema(component: Component, path: Path): Schema {
-  const root = SCHEMAS[component] as Schema;
+function arraySchema(root: Schema, path: Path): Schema {
   let schema = root;
   for (const key of path.slice(1)) schema = resolve(schema.properties?.[key] ?? {}, root);
   return schema;
@@ -104,7 +102,8 @@ function blankOf(columns: Column[]): Item {
   return blank;
 }
 
-export function sheetsOf(component: Component, data: unknown): SheetSpec[] {
+/** `root`: the kit's data schema, as the server serves it (part 8 spec, K5). */
+export function sheetsOf(component: Component, data: unknown, root: Schema): SheetSpec[] {
   return SHEETS[component].flatMap(({ title, path }): SheetSpec[] => {
     const found = at(data, path);
     const rows = Array.isArray(found) ? found : [];
@@ -130,7 +129,7 @@ export function sheetsOf(component: Component, data: unknown): SheetSpec[] {
         { title, path, columns, rows, blank: Object.fromEntries(keys.map((k) => [k, null])) },
       ];
     }
-    const items = arraySchema(component, path).items as Schema;
+    const items = arraySchema(root, path).items as Schema;
     const required: string[] = items.required ?? [];
     const columns = Object.entries(items.properties as Record<string, Schema>).map(([key, own]) =>
       columnOf(key, own, required.includes(key)),

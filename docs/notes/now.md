@@ -189,8 +189,8 @@ form is in [the archive](journal/archive/).
   `problem.yaml` (`yaml/document.ts`) with an explicit Save. (11-09 to 11-13)
 - **Formulas**: KaTeX 0.19.0 strict in a `try`, bounded; unreadable shows as source. **The exam builder**:
   `ExamEditor`, `ExamSidePanel` (as `TestQuestion` asks it); `AnswerEditor` for both. (10-13, 10-16)
-- **Figures** (`apps/web/src/figures/`): one *Figure N* sequence; server checks twinned (`kits.ts`,
-  `read.ts`) on `cases.json`; Vega lazily, interpreter, SVG (#371). `FigureAnswer`: k-mer buttons, picks
+- **Figures** (`apps/web/src/figures/`): one *Figure N* sequence; the server checks and derives, the composer
+  asks by a dry run (part 8, 12-22); Vega lazily, interpreter, SVG (#371). `FigureAnswer`: k-mer buttons, picks
   along arrows, nothing given away. **The composer (S4)**: Choose, Data, Interaction, Describe; a `yaml`
   Document edited by ops, untouched lines kept (#385). (10-16 to 11-06)
 - **One of each**: `sendJson` writes (`sendForm` uploads), `useMe`, `api/queries.ts` (every key and hook),
