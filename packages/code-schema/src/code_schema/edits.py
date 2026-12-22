@@ -21,7 +21,7 @@ from functools import reduce
 from operator import or_
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from code_figures import COMPONENTS
+from code_figures import FigureKit
 from code_schema.answers import FigureAnswer
 from code_schema.blocks import (
     AnyBlock,
@@ -419,9 +419,11 @@ class AddFigure(Edit):
             raise EditError("give the file's text, or a component and alt text")
         if text is None:
             assert component is not None and alt is not None
-            found = COMPONENTS.get(component)
+            found = FigureKit.KITS.get(component)
             if found is None:
-                raise EditError(f"{component} is not a component ({', '.join(sorted(COMPONENTS))})")
+                raise EditError(
+                    f"{component} is not a component ({', '.join(sorted(FigureKit.KITS))})"
+                )
             text = starter_text(component, alt, found.starter)
         else:
             read, problems = read_figure("figure", text, file=_figure_file("figure"))

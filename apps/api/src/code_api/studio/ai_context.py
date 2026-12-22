@@ -9,6 +9,7 @@ from pydantic import TypeAdapter
 from code_api.studio.ai_edits import reply_type
 from code_api.studio.ai_refusals import NoSuchPrompt, WrongTarget
 from code_api.studio.ai_schemas import DraftAnswer
+from code_figures import FigureKit
 from code_schema import Node
 
 PROMPTS = {
@@ -63,9 +64,7 @@ def build_messages(
             else TypeAdapter(schema).json_schema()
         )
     if prompt_id == "draft-figure@1":
-        from code_figures import COMPONENTS
-
-        component = COMPONENTS.get(current.get("component", ""))
+        component = FigureKit.KITS.get(current.get("component", ""))
         if component is None:
             raise WrongTarget("Choose a known figure component first.")
         context["component_schema"] = component.schema

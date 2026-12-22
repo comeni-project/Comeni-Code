@@ -358,10 +358,10 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
     import yaml
 
     from code_api.ai.gateway import Completion
-    from code_figures import COMPONENTS
+    from code_figures import FigureKit
     from code_schema.edits import AddFigure
 
-    component = COMPONENTS["kmer-graph"]
+    component = FigureKit.KITS["kmer-graph"]
     assert component is not None
     text = yaml.safe_dump(
         {"component": "kmer-graph", "alt": "Reads as a graph.", "data": component.starter}
@@ -513,13 +513,13 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     from django.test import Client
 
     from code_api.studio.ai_edits import payload
-    from code_figures import COMPONENTS
+    from code_figures import FigureKit
     from code_schema.edits import AddFigure
 
     value: dict[str, Any] = {
         "component": "kmer-graph",
         "alt": "Reads as a graph.",
-        "data": COMPONENTS["kmer-graph"].starter,
+        "data": FigureKit.KITS["kmer-graph"].starter,
     }
     if placement == "question":
         value["data"] = {**value["data"], "highlight": "none"}

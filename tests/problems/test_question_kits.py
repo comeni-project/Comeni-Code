@@ -11,7 +11,7 @@ from code_problems.questions import QUESTION_KITS, Draw, DrawnOption, QuestionKi
 from code_problems.questions.self_test import params_findings, question_self_test
 from code_problems.rng import Rng, named
 
-from code_figures.graph_artifacts import derive
+from code_figures import FigureKit
 
 SEEDS = range(50)
 
@@ -61,7 +61,7 @@ def test_every_declared_slot_is_drawn_and_no_other() -> None:
 
 def shape(data: Any) -> str:
     """What a graph shows, told from its arrows alone: not the kit's own words for it."""
-    computed = derive(data)
+    computed = FigureKit.KITS["graph-artifacts"].derive(data)
     nodes, edges = computed["kmers"], computed["edges"]
     assert isinstance(nodes, list) and isinstance(edges, list)
     ends = [n for n in nodes if all(a != n for a, _ in edges)]
@@ -103,7 +103,7 @@ def test_a_graphs_alt_lists_its_arrows_and_names_no_shape() -> None:
             assert option.figure is not None
             alt = option.figure.alt
             assert len(alt) <= 300
-            edges = derive(option.figure.data)["edges"]
+            edges = FigureKit.KITS["graph-artifacts"].derive(option.figure.data)["edges"]
             assert isinstance(edges, list)
             assert all(f"{a} to {b}" for a, b in edges)
             assert alt.count(" to ") == len(edges)

@@ -8,7 +8,7 @@ asks the same of the finished question.
 
 from collections.abc import Callable, Mapping
 
-from code_figures.graph_artifacts import derive
+from code_figures import FigureKit
 from code_problems.kit import Params
 from code_problems.questions.kit import (
     Draw,
@@ -30,7 +30,7 @@ TRIES = 500
 
 
 def _computed(data: Mapping[str, object]) -> tuple[list[str], list[list[str]], list[str]]:
-    computed = derive(data)
+    computed = FigureKit.KITS["graph-artifacts"].derive(data)
     kmers, edges, runs = computed["kmers"], computed["edges"], computed["artifacts"]
     assert isinstance(kmers, list) and isinstance(edges, list) and isinstance(runs, list)
     return kmers, edges, [str(run["kind"]) for run in runs]

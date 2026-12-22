@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from places import FIXTURES
 
-from code_figures import CODES, COMPONENTS, derived, figure_findings
+from code_figures import CODES, FigureKit, derived, figure_findings
 from code_schema.figures import read_figure
 
 SHARED: dict[str, Any] = json.loads((FIXTURES / "figures" / "cases.json").read_text())
@@ -35,7 +35,7 @@ def test_each_file_finds_its_codes(case: dict[str, Any]) -> None:
 
 
 def test_the_cases_cover_every_kit_and_both_outcomes() -> None:
-    assert {case["component"] for case in CASES} == set(COMPONENTS)
+    assert {case["component"] for case in CASES} == set(FigureKit.KITS)
     assert any(case["codes"] for case in CASES) and any(not case["codes"] for case in CASES)
 
 
@@ -46,7 +46,7 @@ def test_every_code_has_a_case() -> None:
 
 
 def test_the_starters_are_code_figures_own() -> None:
-    assert SHARED["starters"] == {name: dict(c.starter) for name, c in COMPONENTS.items()}
+    assert SHARED["starters"] == {name: dict(c.starter) for name, c in FigureKit.KITS.items()}
 
 
 DERIVED: list[dict[str, Any]] = SHARED["derived"]

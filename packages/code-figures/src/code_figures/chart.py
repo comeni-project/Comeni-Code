@@ -9,6 +9,7 @@ import re
 from collections.abc import Iterator, Mapping
 
 from code_figures.findings import BOUND, WRONG, Finding
+from code_figures.kit import FigureKit
 
 NO_COLUMN = "CS1005"  # a field that is no column of the data
 NOT_ITS_TYPE = "CS1006"  # a field whose values are not of its type
@@ -48,47 +49,53 @@ def _fits(kind: object, value: object) -> bool:
     return True
 
 
-def check(data: Mapping[str, object]) -> list[Finding]:
-    if ("mark" in data) == ("layer" in data):
-        return [Finding(WRONG, "data", "has a mark and an encoding, or layers: one of the two")]
-    if "mark" in data and "encoding" not in data:
-        return [Finding(WRONG, "data.encoding", "is required with a mark")]
-    source = data["data"]
-    assert isinstance(source, Mapping)
-    rows = source["values"]
-    assert isinstance(rows, list)
-    columns = list(dict.fromkeys(key for row in rows for key in row))
-    if len(columns) > MAX_COLUMNS:
-        return [Finding(BOUND, "data.data.values", f"has more than {MAX_COLUMNS} columns")]
-    found: list[Finding] = []
-    for where, encoding in _encodings(data):
-        for channel, spec in encoding.items():
-            assert isinstance(spec, Mapping)
-            at = f"{where}.{channel}"
-            field = spec.get("field")
-            if field is None:
-                if spec.get("aggregate") != "count":
-                    found.append(Finding(WRONG, at, "names a field, or counts (aggregate: count)"))
-                continue
-            if field not in columns:
-                found.append(Finding(NO_COLUMN, f"{at}.field", f"{field} is not a column"))
-            elif not all(_fits(spec.get("type"), row.get(field)) for row in rows):
-                found.append(
-                    Finding(NOT_ITS_TYPE, f"{at}.field", f"{field} is not {spec.get('type')}")
-                )
-            elif channel == "color":
-                series = {row.get(field) for row in rows} - {None}
-                if len(series) > MAX_SERIES:
-                    found.append(
-                        Finding(
-                            BOUND,
-                            f"{at}.field",
-                            f"{field} names {len(series)} series; a chart colours at most "
-                            f"{MAX_SERIES}",
+class ChartKit(FigureKit):
+    name = "chart"
+    codes = frozenset({NO_COLUMN, NOT_ITS_TYPE})
+    starter = STARTER
+
+    def check(self, data: Mapping[str, object]) -> list[Finding]:
+        if ("mark" in data) == ("layer" in data):
+            return [Finding(WRONG, "data", "has a mark and an encoding, or layers: one of the two")]
+        if "mark" in data and "encoding" not in data:
+            return [Finding(WRONG, "data.encoding", "is required with a mark")]
+        source = data["data"]
+        assert isinstance(source, Mapping)
+        rows = source["values"]
+        assert isinstance(rows, list)
+        columns = list(dict.fromkeys(key for row in rows for key in row))
+        if len(columns) > MAX_COLUMNS:
+            return [Finding(BOUND, "data.data.values", f"has more than {MAX_COLUMNS} columns")]
+        found: list[Finding] = []
+        for where, encoding in _encodings(data):
+            for channel, spec in encoding.items():
+                assert isinstance(spec, Mapping)
+                at = f"{where}.{channel}"
+                field = spec.get("field")
+                if field is None:
+                    if spec.get("aggregate") != "count":
+                        found.append(
+                            Finding(WRONG, at, "names a field, or counts (aggregate: count)")
                         )
+                    continue
+                if field not in columns:
+                    found.append(Finding(NO_COLUMN, f"{at}.field", f"{field} is not a column"))
+                elif not all(_fits(spec.get("type"), row.get(field)) for row in rows):
+                    found.append(
+                        Finding(NOT_ITS_TYPE, f"{at}.field", f"{field} is not {spec.get('type')}")
                     )
-    return found
+                elif channel == "color":
+                    series = {row.get(field) for row in rows} - {None}
+                    if len(series) > MAX_SERIES:
+                        found.append(
+                            Finding(
+                                BOUND,
+                                f"{at}.field",
+                                f"{field} names {len(series)} series; a chart colours at most "
+                                f"{MAX_SERIES}",
+                            )
+                        )
+        return found
 
-
-def derive(data: Mapping[str, object]) -> dict[str, object]:
-    return {}
+    def derive(self, data: Mapping[str, object]) -> dict[str, object]:
+        return {}
