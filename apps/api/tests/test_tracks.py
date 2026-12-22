@@ -12,11 +12,11 @@ from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.index import rebuild_index
+from code_api.errors import RequestError
 from code_api.jobs.models import Job
 from code_api.studio import connecting, tracks
 from code_api.studio.connecting_api import out
 from code_api.studio.models import NamedTrack, RouteBundle
-from code_api.studio.requests import RequestError
 
 pytestmark = pytest.mark.django_db
 

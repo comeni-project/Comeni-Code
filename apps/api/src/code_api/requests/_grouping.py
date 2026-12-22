@@ -4,6 +4,7 @@ import json
 from importlib.resources import files
 from typing import Literal
 
+from celery import shared_task
 from django.db import transaction
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,7 +13,7 @@ from code_api.ai.resolve import Refused
 from code_api.content import live
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
-from code_api.studio.models import ContentRequest
+from code_api.requests.models import ContentRequest
 
 
 class GroupSuggestion(BaseModel):
@@ -27,9 +28,12 @@ class GroupReply(BaseModel):
     suggestions: list[GroupSuggestion] = Field(max_length=3)
 
 
-def enqueue(identity: str) -> None:
-    from code_api.studio.tasks import group_request
+@shared_task(name="code_api.requests._grouping.group_request", soft_time_limit=90, time_limit=100)
+def group_request(identity: str) -> None:
+    generate(identity)
 
+
+def enqueue(identity: str) -> None:
     group_request.delay(identity)
 
 

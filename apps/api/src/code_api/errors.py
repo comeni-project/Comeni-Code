@@ -129,3 +129,10 @@ def install_refusals(api: NinjaAPI) -> None:
 
     api.add_exception_handler(DomainError, refuse)
     api.add_exception_handler(ValidationError, unreadable)
+
+
+class RequestError(DomainError):
+    """A refused step on a request or a connecting text (M7): no state or decision is committed.
+    Shared ground, as the code is: requests and tracks both refuse with it (part 10 spec, A4)."""
+
+    code = "CA0600"

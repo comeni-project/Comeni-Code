@@ -12,9 +12,9 @@ from code_api.ai.gateway import Completion
 from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
 from code_api.jobs.models import Job
-from code_api.studio import skeletons
-from code_api.studio.models import ContentRequest, SkeletonImport
-from code_api.studio.skeletons import SkeletonError
+from code_api.requests import _skeletons as skeletons
+from code_api.requests._skeletons import SkeletonError
+from code_api.requests.services import ContentRequest, SkeletonImport
 
 pytestmark = pytest.mark.django_db
 
@@ -164,7 +164,7 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
     value["stubs"][0]["needs"] = [
         {"target": "stub/bases", "reason": "Recognise bases before pairing them."}
     ]
-    value["stubs"].append({**value["stubs"][0], "id": "bases", "needs": []})
+    value["stubs"].append({**value["stubs"][0], "id": "bases", "title": "DNA bases", "needs": []})
     imported.result = value
     imported.save(update_fields=["result"])
     answered(imported)
@@ -185,6 +185,9 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
         note="Reviewed both claims and the prerequisite.",
     )
     assert len(made.sent) == 2 and ContentRequest.objects.filter(state="requested").count() == 2
+    # Made the one way a request is made (part 10 spec, A4): keyed by title, and grouped.
+    for request in ContentRequest.objects.all():
+        assert request.grouping_key and request.grouping_job is not None
     with pytest.raises(SkeletonError, match="changed"):
         skeletons.send(
             imported.public_id,
@@ -202,7 +205,7 @@ def test_a_stuck_import_reads_as_failed_and_the_read_writes_nothing(
 
     from django.utils import timezone
 
-    from code_api.studio.skeleton_api import out
+    from code_api.requests.api import skeleton_out as out
 
     # Part 9 spec, J4: past its job's deadline, an import is stuck, read as failed with CA0603.
     Job.objects.filter(pk=imported.job_id).update(

@@ -15,11 +15,11 @@ from code_api.accounts.roles import Role, can_act_as
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
 from code_api.content.schemas import RouteOut
+from code_api.errors import RequestError
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
 from code_api.studio import connecting
 from code_api.studio.models import ConnectingText, NamedTrack, RouteBundle, TextReviewEvent
-from code_api.studio.requests import RequestError
 
 DECIDE = "decide connecting text"
 

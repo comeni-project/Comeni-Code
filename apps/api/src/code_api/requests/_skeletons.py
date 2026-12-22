@@ -6,6 +6,7 @@ from typing import Any, Literal
 from urllib.parse import urlparse
 from uuid import UUID
 
+from celery import shared_task
 from django.db import transaction
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,8 +21,9 @@ from code_api.content.models import Region
 from code_api.errors import DomainError
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
-from code_api.studio.models import ContentRequest, SkeletonImport
-from code_api.studio.targets import (
+from code_api.requests._intake import open_request
+from code_api.requests.models import SkeletonImport
+from code_api.requests.targets import (
     NeedKey,
     NeedTarget,
     NodeTarget,
@@ -96,9 +98,14 @@ class StubMapping(BaseModel):
     target: str = Field(default="", max_length=100)
 
 
-def enqueue(identity: str) -> None:
-    from code_api.studio.tasks import draft_skeleton
+@shared_task(
+    name="code_api.requests._skeletons.draft_skeleton", soft_time_limit=290, time_limit=300
+)
+def draft_skeleton(identity: str) -> None:
+    generate(identity)
 
+
+def enqueue(identity: str) -> None:
     draft_skeleton.delay(identity)
 
 
@@ -332,11 +339,12 @@ def send(
             continue
         if mapping.action == "new":
             stub = stubs[key]
-            item = ContentRequest.objects.create(
-                title=stub.title,
-                description=stub.claim,
-                created_by=user,
-                request_type="node",
+            # The one way a request is made: a live one with this title is the same request.
+            item, _ = open_request(
+                stub.title,
+                stub.claim,
+                kind="node",
+                by=user,
                 region=stub.region,
                 proposal={
                     "stub": stub.model_dump(mode="json"),

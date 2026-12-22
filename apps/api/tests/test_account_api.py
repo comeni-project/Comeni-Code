@@ -10,7 +10,7 @@ from django.test import Client
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
 from code_api.jobs import lifecycle
-from code_api.studio.models import SkeletonImport
+from code_api.requests.services import SkeletonImport
 
 pytestmark = pytest.mark.django_db
 

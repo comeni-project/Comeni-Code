@@ -7,8 +7,15 @@ from typing import Any
 import pytest
 from django.test import Client
 
-from code_api.studio import requests
-from code_api.studio.models import ContentRequest, RequestDecision
+from code_api.requests import services as requests
+from code_api.requests.services import ContentRequest, RequestDecision
+
+
+def _made(title: str, description: str, **kwargs: object) -> ContentRequest:  # noqa: D103
+    from code_api.requests.services import open_request
+
+    return open_request(title, description, **kwargs)[0]  # type: ignore[arg-type]
+
 
 pytestmark = pytest.mark.django_db
 
@@ -40,8 +47,8 @@ def test_anonymous_cannot_read_staff_queue_or_decide(client: Client) -> None:
 
 
 def test_bulk_stale_decision_rolls_back_the_whole_batch(client: Client, ada: Any) -> None:
-    first = requests.create("DNA", "Pairing.")
-    second = requests.create("RNA", "Transcription.")
+    first = _made("DNA", "Pairing.")
+    second = _made("RNA", "Transcription.")
     client.force_login(ada)
     response = post(
         client,

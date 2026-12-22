@@ -9139,7 +9139,7 @@
     },
     "/api/requests": {
       "post": {
-        "operationId": "code_api_studio_request_api_submit",
+        "operationId": "code_api_requests_api_submit",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9201,7 +9201,7 @@
     },
     "/api/requests/{identity}": {
       "get": {
-        "operationId": "code_api_studio_request_api_status",
+        "operationId": "code_api_requests_api_status",
         "parameters": [
           {
             "in": "path",
@@ -12093,7 +12093,7 @@
     },
     "/api/studio/implementing": {
       "get": {
-        "operationId": "code_api_studio_implementing_api_queue",
+        "operationId": "code_api_requests_api_work_queue",
         "parameters": [
           {
             "in": "query",
@@ -12135,7 +12135,7 @@
     },
     "/api/studio/implementing/assign": {
       "post": {
-        "operationId": "code_api_studio_implementing_api_assign",
+        "operationId": "code_api_requests_api_assign",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -12186,7 +12186,7 @@
     },
     "/api/studio/implementing/team": {
       "get": {
-        "operationId": "code_api_studio_implementing_api_team",
+        "operationId": "code_api_requests_api_team",
         "parameters": [],
         "responses": {
           "200": {
@@ -12217,7 +12217,7 @@
     },
     "/api/studio/implementing/{identity}/start": {
       "post": {
-        "operationId": "code_api_studio_implementing_api_start",
+        "operationId": "code_api_requests_api_start",
         "parameters": [
           {
             "in": "path",
@@ -12659,7 +12659,7 @@
     },
     "/api/studio/requests": {
       "get": {
-        "operationId": "code_api_studio_request_api_queue",
+        "operationId": "code_api_requests_api_queue",
         "parameters": [
           {
             "in": "query",
@@ -12771,7 +12771,7 @@
     },
     "/api/studio/requests/decisions": {
       "post": {
-        "operationId": "code_api_studio_request_api_decisions",
+        "operationId": "code_api_requests_api_decisions",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -12822,7 +12822,7 @@
     },
     "/api/studio/requests/facets": {
       "get": {
-        "operationId": "code_api_studio_request_api_facets",
+        "operationId": "code_api_requests_api_facets",
         "parameters": [],
         "responses": {
           "200": {
@@ -12849,7 +12849,7 @@
     },
     "/api/studio/requests/region": {
       "post": {
-        "operationId": "code_api_studio_request_api_assign_region",
+        "operationId": "code_api_requests_api_assign_region",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -12900,7 +12900,7 @@
     },
     "/api/studio/requests/{identity}/grouping": {
       "post": {
-        "operationId": "code_api_studio_request_api_group",
+        "operationId": "code_api_requests_api_group",
         "parameters": [
           {
             "in": "path",
@@ -12979,7 +12979,7 @@
     },
     "/api/studio/skeletons": {
       "get": {
-        "operationId": "code_api_studio_skeleton_api_imports",
+        "operationId": "code_api_requests_api_imports",
         "parameters": [],
         "responses": {
           "200": {
@@ -13008,7 +13008,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_skeleton_api_create",
+        "operationId": "code_api_requests_api_create",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -13055,7 +13055,7 @@
     },
     "/api/studio/skeletons/{identity}": {
       "get": {
-        "operationId": "code_api_studio_skeleton_api_read",
+        "operationId": "code_api_requests_api_read",
         "parameters": [
           {
             "in": "path",
@@ -13103,7 +13103,7 @@
     },
     "/api/studio/skeletons/{identity}/send": {
       "post": {
-        "operationId": "code_api_studio_skeleton_api_send",
+        "operationId": "code_api_requests_api_send",
         "parameters": [
           {
             "in": "path",

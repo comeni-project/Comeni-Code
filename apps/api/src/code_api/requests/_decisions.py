@@ -1,5 +1,6 @@
 """Request intake and the transactional human gate (M7.1, W3.6)."""
 
+from collections.abc import Mapping
 from datetime import datetime
 from uuid import UUID
 
@@ -11,14 +12,8 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content import live
 from code_api.content.models import Region
-from code_api.errors import DomainError
-from code_api.studio.models import ContentRequest, RequestDecision
-
-
-class RequestError(DomainError):
-    """A refused request operation; no state or decision is committed."""
-
-    code = "CA0600"
+from code_api.errors import RequestError
+from code_api.requests.models import ContentRequest, RequestDecision
 
 
 class BadRequest(RequestError):
@@ -53,11 +48,34 @@ def lock_once(chosen: list[UUID], *others: UUID) -> None:
     )
 
 
-def create(title: str, description: str, *, by: User | None = None) -> ContentRequest:
-    title, description = title.strip(), description.strip()
-    if not title or len(title) > 240 or not description or len(description) > 4000:
-        raise RequestError("A request needs a title (1–240) and description (1–4,000 characters).")
-    return ContentRequest.objects.create(title=title, description=description, created_by=by)
+def _decided(
+    item: ContentRequest,
+    action: str,
+    *,
+    by: User,
+    before: str,
+    reason: str = "",
+    logged: Mapping[str, object] | None = None,
+    **fields: object,
+) -> None:
+    """The one writer of a request's state and its log (part 10 spec, A4): the fields that change
+    (its state among them), a new version, and the decision that says so, a move that keeps the
+    state included. `logged` is what the decision records beside them (a merge's target)."""
+    for name, value in fields.items():
+        setattr(item, name, value)
+    item.version += 1
+    item.updated_at = timezone.now()
+    item.save(update_fields=[*fields, "version", "updated_at"])
+    RequestDecision.objects.create(
+        request=item,
+        actor=by,
+        action=action,
+        before=before,
+        after=item.state,
+        version=item.version,
+        reason=reason,
+        **(logged or {}),
+    )
 
 
 @transaction.atomic
@@ -110,36 +128,25 @@ def decide(
         until is None or timezone.is_naive(until) or until <= timezone.now()
     ):
         raise RequestError("Snooze needs a future time with a timezone.")
-    before = item.state
-    item.state = targets[action]
-    item.version += 1
-    item.merged_node_id = node_id if action == "merge" else ""
-    item.merged_request = target
-    item.snoozed_until = until if action == "snooze" else None
-    item.updated_at = timezone.now()
-    item.save(
-        update_fields=[
-            "state",
-            "version",
-            "merged_node_id",
-            "merged_request",
-            "snoozed_until",
-            "updated_at",
-        ]
-    )
+    merged = node_id if action == "merge" else ""
+    snoozed = until if action == "snooze" else None
     if target is not None:
         item.submissions.update(request=target)
-    RequestDecision.objects.create(
-        request=item,
-        actor=actor,
-        action=action,
-        before=before,
-        after=item.state,
-        version=item.version,
+    _decided(
+        item,
+        action,
+        by=actor,
+        before=item.state,
         reason=reason,
-        node_id=item.merged_node_id,
-        target_request=None if target is None else target.public_id,
-        snoozed_until=item.snoozed_until,
+        logged={
+            "node_id": merged,
+            "target_request": None if target is None else target.public_id,
+            "snoozed_until": snoozed,
+        },
+        state=targets[action],
+        merged_node_id=merged,
+        merged_request=target,
+        snoozed_until=snoozed,
     )
     return item
 
@@ -150,17 +157,12 @@ def set_region(identity: UUID, version: int, region: str, *, by: User) -> Conten
     item = get(identity, version)
     if region and not Region.objects.filter(id=region).exists():
         raise RequestError("Choose a registered region.")
-    item.region = region
-    item.version += 1
-    item.updated_at = timezone.now()
-    item.save(update_fields=["region", "version", "updated_at"])
-    RequestDecision.objects.create(
-        request=item,
-        actor=user,
-        action="region",
+    _decided(
+        item,
+        "region",
+        by=user,
         before=item.state,
-        after=item.state,
-        version=item.version,
         reason=region or "Unassigned region",
+        region=region,
     )
     return item
