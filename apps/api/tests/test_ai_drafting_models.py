@@ -10,9 +10,9 @@ from django.db import IntegrityError, transaction
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
+from code_api.assist.services import DraftProposal
 from code_api.drafts.services import Draft, Revision
 from code_api.jobs import lifecycle
-from code_api.studio.models import DraftProposal
 
 pytestmark = pytest.mark.django_db
 

@@ -11,12 +11,13 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from places import SALMON
 
+from code_api.assist.services import DraftProposal
 from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
 from code_api.jobs import lifecycle
 from code_api.studio import request_grouping, requests
-from code_api.studio.models import DraftProposal, SkeletonImport
+from code_api.studio.models import SkeletonImport
 
 pytestmark = pytest.mark.django_db
 

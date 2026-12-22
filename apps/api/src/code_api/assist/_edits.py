@@ -10,8 +10,8 @@ from typing import Any, cast
 
 import yaml
 
+from code_api.assist._refusals import InvalidEdit, WrongTarget, model_values
 from code_api.codec import as_json, read
-from code_api.studio.ai_refusals import InvalidEdit, WrongTarget, model_values
 from code_schema import (
     Block,
     BlockRef,

@@ -1,6 +1,6 @@
 """Three-way replay preserves corrections or asks a human about a concrete conflict."""
 
-from code_api.studio.ai_replay import replay, resolve
+from code_api.assist._replay import replay, resolve
 
 
 def test_non_overlapping_and_identical_corrections_survive() -> None:

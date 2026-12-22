@@ -12,12 +12,11 @@ from runs import ran
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
+from code_api.assist.services import AssistantAction, AssistantSession, AssistantTurn, DraftProposal
 from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
-from code_api.studio import ai_drafting
-from code_api.studio.models import AssistantAction, AssistantSession, AssistantTurn, DraftProposal
 
 pytestmark = pytest.mark.django_db
 
@@ -95,7 +94,9 @@ def test_an_assistant_turn_creates_a_normal_proposal_once(
         )
 
     monkeypatch.setattr(gateway, "transport", answer)
-    monkeypatch.setattr(ai_drafting, "enqueue", lambda identity: queued.append(identity))
+    monkeypatch.setattr(
+        "code_api.assist._running.enqueue", lambda identity: queued.append(identity)
+    )
     session = create_session(client, opened)
     request_id = uuid.uuid4()
     with django_capture_on_commit_callbacks(execute=True):

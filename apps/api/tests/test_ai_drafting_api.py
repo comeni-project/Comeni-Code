@@ -11,7 +11,6 @@ from code_api.accounts.models import User
 from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
-from code_api.studio import ai_drafting
 
 pytestmark = pytest.mark.django_db
 
@@ -27,7 +26,7 @@ def test_author_routes_are_draft_scoped_and_usage_stays_operator_only(
     SiteSetting.objects.create(
         site="default", same_as_default=False, connection=local, model="openai/test"
     )
-    monkeypatch.setattr(ai_drafting, "enqueue", lambda identity: None)
+    monkeypatch.setattr("code_api.assist._running.enqueue", lambda identity: None)
     client = Client()
     base = f"/api/studio/drafts/{first.public_id}/ai/proposals"
     assert client.get(base).status_code == 401

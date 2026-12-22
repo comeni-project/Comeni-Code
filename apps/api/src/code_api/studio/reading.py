@@ -6,14 +6,13 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
+from code_api.assist import services as assist
+from code_api.assist.services import DraftScore
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, Revision
-from code_api.studio.ai_refusals import DraftingError
 from code_api.studio.keys import Key, review_keys
-from code_api.studio.models import DraftScore
 from code_schema import FigureBlock, Node
 from code_schema.problems import Problem
-from code_schema.provenance import digest
 from code_schema.refs import FigureRef
 
 
@@ -54,14 +53,14 @@ class Reading:
         if self.node is None:
             return {}
         latest: dict[str, DraftScore] = {}
-        for made in DraftScore.objects.filter(
-            draft=self.draft, revision__number__lte=self.revision.number
-        ).order_by("revision__number", "pk"):
-            latest[made.target] = made
+        held = assist.scores([self.draft])[self.draft.pk]
+        for made in sorted(held, key=lambda score: (score.revision.number, score.pk)):
+            if made.revision.number <= self.revision.number:
+                latest[made.target] = made
         found = {}
         for key in self.keys:
             score = latest.get(_target(key))
-            if score is not None and self._judged(score, self.node):
+            if score is not None and assist.still_judged(score, self.node):
                 found[key.key] = {
                     "overall": score.overall,
                     "version": score.rubric_version,
@@ -69,12 +68,3 @@ class Reading:
                     "model": score.judge_model,
                 }
         return found
-
-    @staticmethod
-    def _judged(score: DraftScore, node: Node) -> bool:
-        from code_api.studio.ai_edits import payload
-
-        try:
-            return score.content_digest == digest(payload(node, score.target))
-        except DraftingError:
-            return False

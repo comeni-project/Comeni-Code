@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -13,14 +14,13 @@ from code_api.accounts.models import User
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
+from code_api.assist import services as ai_drafting
+from code_api.assist._refusals import DraftingError
+from code_api.assist.services import Ask, DraftProposal, DraftScore
 from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
 from code_api.jobs import lifecycle
-from code_api.studio import ai_drafting
-from code_api.studio.ai_refusals import DraftingError
-from code_api.studio.ai_schemas import CreateProposalIn
-from code_api.studio.models import DraftProposal, DraftScore
 from code_schema import FigureRef, ItemRef, TextBlock
 from code_schema.edits import UpdateBlock
 
@@ -69,15 +69,15 @@ def configured(settings: Any, monkeypatch: pytest.MonkeyPatch) -> list[object]:
         )
 
     monkeypatch.setattr(gateway, "transport", answer)
-    monkeypatch.setattr(ai_drafting, "enqueue", lambda identity: None)
+    monkeypatch.setattr("code_api.assist._running.enqueue", lambda identity: None)
     return calls
 
 
-def request(draft: Draft, *, revision: int = 1) -> CreateProposalIn:
+def request(draft: Draft, *, revision: int = 1) -> Ask:
     node, _ = drafts.node_of(draft)
     assert node is not None
     at = next(i for i, b in enumerate(node.blocks) if isinstance(b, TextBlock))
-    return CreateProposalIn(
+    return Ask(
         request_id=uuid.uuid4(),
         based_on=revision,
         kind="block",
@@ -89,7 +89,7 @@ def request(draft: Draft, *, revision: int = 1) -> CreateProposalIn:
 def test_no_model_does_not_create_a_job_or_call(draft: Draft, ada: User, settings: Any) -> None:
     settings.CODE_AI_MODEL = None
     with pytest.raises(DraftingError, match="No model"):
-        ai_drafting.create(draft, request(draft), by=ada)
+        ai_drafting.ask(draft, request(draft), by=ada)
     assert DraftProposal.objects.count() == AICall.objects.count() == 0
 
 
@@ -97,8 +97,8 @@ def test_generation_duplicate_delivery_and_acceptance_are_distinct(
     draft: Draft, ada: User, configured: list[object]
 ) -> None:
     body = request(draft)
-    proposal = ai_drafting.create(draft, body, by=ada)
-    assert ai_drafting.create(draft, body, by=ada).pk == proposal.pk
+    proposal = ai_drafting.ask(draft, body, by=ada)
+    assert ai_drafting.ask(draft, body, by=ada).pk == proposal.pk
     ai_drafting.run(str(proposal.public_id))
     ai_drafting.run(str(proposal.public_id))
     proposal.refresh_from_db()
@@ -157,7 +157,7 @@ def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
         return Completion(json.dumps(result), 12, 7, None)
 
     monkeypatch.setattr(gateway, "transport", sequence)
-    proposal = ai_drafting.create(draft, body, by=ada)
+    proposal = ai_drafting.ask(draft, body, by=ada)
     ai_drafting.run(str(proposal.public_id))
     proposal.refresh_from_db()
     assert proposal.state == "ready"
@@ -184,7 +184,7 @@ def test_a_late_reply_cannot_overwrite_a_manual_save(
     draft: Draft, ada: User, configured: list[object]
 ) -> None:
     body = request(draft)
-    proposal = ai_drafting.create(draft, body, by=ada)
+    proposal = ai_drafting.ask(draft, body, by=ada)
     ai_drafting.run(str(proposal.public_id))
     at = int(body.target[6:])
     drafts.save(
@@ -201,7 +201,7 @@ def test_a_late_reply_cannot_overwrite_a_manual_save(
 def test_discarded_and_interrupted_jobs_never_revive(
     draft: Draft, ada: User, configured: list[object]
 ) -> None:
-    proposal = ai_drafting.create(draft, request(draft), by=ada)
+    proposal = ai_drafting.ask(draft, request(draft), by=ada)
     ai_drafting.discard(proposal)
     ai_drafting.run(str(proposal.public_id))
     assert configured == []
@@ -217,9 +217,9 @@ def test_enqueue_waits_for_commit_and_broker_failure_is_visible(
     def unavailable(identity: str) -> None:
         raise RuntimeError("broker unavailable")
 
-    monkeypatch.setattr(ai_drafting, "enqueue", unavailable)
+    monkeypatch.setattr("code_api.assist._running.enqueue", unavailable)
     with django_capture_on_commit_callbacks(execute=True):
-        proposal = ai_drafting.create(draft, request(draft), by=ada)
+        proposal = ai_drafting.ask(draft, request(draft), by=ada)
         assert proposal.state == "queued"
     proposal.refresh_from_db()
     assert proposal.state == "failed" and proposal.code == "CA0505"
@@ -248,7 +248,7 @@ def test_two_workers_claim_one_call_without_holding_a_transaction(
         return transport(route, messages)
 
     monkeypatch.setattr(gateway, "transport", waiting)
-    proposal = ai_drafting.create(draft, request(draft), by=ada)
+    proposal = ai_drafting.ask(draft, request(draft), by=ada)
 
     def one() -> None:
         try:
@@ -274,7 +274,7 @@ def test_discard_during_a_call_keeps_its_evidence_without_reviving_it(
     configured: list[object],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    proposal = ai_drafting.create(draft, request(draft), by=ada)
+    proposal = ai_drafting.ask(draft, request(draft), by=ada)
     transport = gateway.transport
 
     def discarded(route: Any, messages: Any) -> Completion:
@@ -297,7 +297,7 @@ def test_expired_work_is_not_retried(draft: Draft, ada: User, configured: list[o
 
     from code_api.jobs.models import Job
 
-    proposal = ai_drafting.create(draft, request(draft), by=ada)
+    proposal = ai_drafting.ask(draft, request(draft), by=ada)
     Job.objects.filter(pk=proposal.job_id).update(deadline_at=timezone.now() - timedelta(seconds=1))
     proposal.refresh_from_db()
     assert (proposal.state, proposal.code) == ("failed", "CA0505")
@@ -312,7 +312,7 @@ def test_a_proposal_reads_its_run_from_its_job(
     """Part 9 spec, J5: the words Studio shows are unchanged, worked out from the job."""
     from code_api.jobs.models import Job
 
-    proposal = ai_drafting.create(draft, request(draft), by=ada)
+    proposal = ai_drafting.ask(draft, request(draft), by=ada)
     assert proposal.state == "queued"
     lifecycle.claim(proposal.job)
     proposal.refresh_from_db()
@@ -327,7 +327,7 @@ def test_discarding_a_queued_proposal_cancels_its_job(
 ) -> None:
     from code_api.jobs.models import Job
 
-    proposal = ai_drafting.create(draft, request(draft), by=ada)
+    proposal = ai_drafting.ask(draft, request(draft), by=ada)
     ai_drafting.discard(proposal)
     proposal.refresh_from_db()
     assert proposal.state == "discarded" and proposal.job.state == Job.State.CANCELLED
@@ -345,22 +345,25 @@ def test_private_source_evidence_is_not_in_landing_files_or_pr_text(
     from fake_github import FakeGitHub
     from logged import fresh, record
 
+    from code_api.assist.services import Passage
     from code_api.drafts.services import DraftEvent
     from code_api.landing import services as landing
-    from code_api.studio.ai_schemas import SourceIn
 
     body = request(draft)
-    body.sources = [
-        SourceIn(
-            id="private",
-            title="Private note",
-            url="https://private.example.org/note",
-            licence="Author permission",
-            excerpt="PRIVATE SOURCE EXCERPT",
-            public=False,
-        )
-    ]
-    proposal = ai_drafting.create(draft, body, by=ada)
+    body = replace(
+        body,
+        sources=(
+            Passage(
+                id="private",
+                title="Private note",
+                url="https://private.example.org/note",
+                licence="Author permission",
+                excerpt="PRIVATE SOURCE EXCERPT",
+                public=False,
+            ),
+        ),
+    )
+    proposal = ai_drafting.ask(draft, body, by=ada)
     ai_drafting.run(str(proposal.public_id))
     ai_drafting.accept(proposal, by=ada, based_on=1, resolutions={})
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
@@ -400,7 +403,7 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
     text = yaml.safe_dump(
         {"component": "kmer-graph", "alt": "Reads as a graph.", "data": component.starter}
     )
-    body = CreateProposalIn(
+    body = Ask(
         request_id=uuid.uuid4(),
         based_on=1,
         kind="figure",
@@ -417,7 +420,7 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
             json.dumps({"value": yaml.safe_load(text), "source_ids": []}), 10, 5, None
         ),
     )
-    proposal = ai_drafting.create(draft, body, by=ada)
+    proposal = ai_drafting.ask(draft, body, by=ada)
     ai_drafting.run(str(proposal.public_id))
     proposal.refresh_from_db()
     assert proposal.state == "ready"
@@ -457,7 +460,7 @@ def test_invalid_model_edits_are_visible_without_saves(
     code: str,
 ) -> None:
     monkeypatch.setattr(gateway, "transport", lambda *a: Completion(json.dumps(reply), 10, 5, None))
-    p = ai_drafting.create(draft, request(draft), by=ada)
+    p = ai_drafting.ask(draft, request(draft), by=ada)
     ai_drafting.run(str(p.public_id))
     p.refresh_from_db()
     assert p.state == "refused" and p.code == code
@@ -479,8 +482,8 @@ def test_imported_origin_needs_an_explicit_resolution_and_no_model_baseline_is_i
         edit=Changed(lambda n: attach(n, ItemRef.parse(body.target), identity, public)),
         by=ada,
     )
-    body.based_on = 2
-    p = ai_drafting.create(draft, body, by=ada)
+    body = replace(body, based_on=2)
+    p = ai_drafting.ask(draft, body, by=ada)
     ai_drafting.run(str(p.public_id))
     p.refresh_from_db()
     assert p.state == "ready" and p.code == "CA0504" and p.conflicts[0]["base_present"] is False
@@ -495,11 +498,11 @@ def test_stale_figure_copy_and_not_ready_are_diagnostics(
     draft: Draft, ada: User, configured: list[object]
 ) -> None:
     body = request(draft)
-    body.kind, body.target, body.copy_text = "figure", "figure/new", "component: kmer-graph"
+    body = replace(body, kind="figure", target="figure/new", copy_text="component: kmer-graph")
     with pytest.raises(DraftingError) as mismatch:
-        ai_drafting.create(draft, body, by=ada)
+        ai_drafting.ask(draft, body, by=ada)
     assert mismatch.value.code == "CA0506"
-    p = ai_drafting.create(draft, request(draft), by=ada)
+    p = ai_drafting.ask(draft, request(draft), by=ada)
     with pytest.raises(DraftingError) as unready:
         ai_drafting.chosen(p, {})
     assert unready.value.code == "CA0507"
@@ -509,7 +512,7 @@ def test_stale_figure_copy_and_not_ready_are_diagnostics(
 def test_a_claim_refuses_a_requester_draft_or_route_that_is_no_longer_available(
     draft: Draft, ada: User, configured: list[object], change: str
 ) -> None:
-    p = ai_drafting.create(draft, request(draft), by=ada)
+    p = ai_drafting.ask(draft, request(draft), by=ada)
     if change == "deactivate":
         User.objects.filter(pk=ada.pk).update(is_active=False)
     elif change == "delete":
@@ -530,10 +533,11 @@ def test_an_invalid_figure_working_copy_is_a_diagnostic(
     draft: Draft, ada: User, configured: list[object]
 ) -> None:
     body = request(draft)
-    body.kind, body.target, body.copy_text = "figure", "figure/new", "component: ["
-    body.copy_digest = ai_drafting.text_digest(body.copy_text)
+    text = "component: ["
+    body = replace(body, kind="figure", target="figure/new", copy_text=text)
+    body = replace(body, copy_digest=ai_drafting.text_digest(text))
     with pytest.raises(DraftingError) as invalid:
-        ai_drafting.create(draft, body, by=ada)
+        ai_drafting.ask(draft, body, by=ada)
     assert invalid.value.code == "CA0502" and DraftProposal.objects.count() == 0
 
 
@@ -548,7 +552,7 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     import yaml
     from django.test import Client
 
-    from code_api.studio.ai_edits import payload
+    from code_api.assist._edits import payload
     from code_figures import FigureKit
     from code_schema.edits import AddFigure
 
@@ -584,7 +588,7 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     node, _ = drafts.node_of(draft)
     assert node is not None
     stem = node.figures[0].stem
-    body = CreateProposalIn(
+    body = Ask(
         request_id=uuid.uuid4(),
         based_on=initial.revision.number,
         kind="figure",
@@ -597,7 +601,7 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     monkeypatch.setattr(
         gateway, "transport", lambda *a: Completion(json.dumps({"value": value}), 10, 5, None)
     )
-    p = ai_drafting.create(draft, body, by=ada)
+    p = ai_drafting.ask(draft, body, by=ada)
     ai_drafting.run(str(p.public_id))
     p.refresh_from_db()
     assert p.state == "ready"
@@ -685,7 +689,7 @@ def test_concurrent_creation_of_one_request_enqueues_one_proposal(
     def one() -> str:
         try:
             barrier.wait(timeout=5)
-            return str(ai_drafting.create(draft, body, by=ada).public_id)
+            return str(ai_drafting.ask(draft, body, by=ada).public_id)
         finally:
             db.connections.close_all()
 

@@ -13,23 +13,22 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
-from code_api.drafts import services as drafts
-from code_api.drafts.services import Draft
-from code_api.errors import DomainError
-from code_api.jobs import lifecycle
-from code_api.jobs.models import Job
-from code_api.studio import ai_drafting
-from code_api.studio.ai_edits import payload
-from code_api.studio.ai_refusals import DraftingError
-from code_api.studio.ai_schemas import (
+from code_api.assist._asking import Ask, ask
+from code_api.assist._edits import payload
+from code_api.assist._refusals import DraftingError
+from code_api.assist.models import AssistantAction, AssistantSession, AssistantTurn
+from code_api.assist.schemas import (
     AssistantActionOut,
     AssistantReply,
     AssistantSessionListOut,
     AssistantSessionOut,
     AssistantTurnOut,
-    CreateProposalIn,
 )
-from code_api.studio.models import AssistantAction, AssistantSession, AssistantTurn
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
+from code_api.errors import DomainError
+from code_api.jobs import lifecycle
+from code_api.jobs.models import Job
 from code_schema import BlockRef, Node
 
 PROMPT_ID = "author-assistant@1"
@@ -299,9 +298,9 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
 
     for stored_action in turn.actions.all():
         try:
-            proposal = ai_drafting.create(
+            proposal = ask(
                 session.draft,
-                CreateProposalIn(
+                Ask(
                     request_id=stored_action.request_id,
                     based_on=context["draft_revision"],
                     kind="block",

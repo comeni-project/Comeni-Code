@@ -9887,7 +9887,7 @@
     },
     "/api/studio/assistant/sessions": {
       "get": {
-        "operationId": "code_api_studio_assistant_api_sessions",
+        "operationId": "code_api_assist_api_sessions",
         "parameters": [],
         "responses": {
           "200": {
@@ -9916,7 +9916,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_assistant_api_create_session",
+        "operationId": "code_api_assist_api_create_session",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9993,7 +9993,7 @@
     },
     "/api/studio/assistant/sessions/{identity}": {
       "get": {
-        "operationId": "code_api_studio_assistant_api_read_session",
+        "operationId": "code_api_assist_api_read_session",
         "parameters": [
           {
             "in": "path",
@@ -10041,7 +10041,7 @@
     },
     "/api/studio/assistant/sessions/{identity}/turns": {
       "post": {
-        "operationId": "code_api_studio_assistant_api_send_turn",
+        "operationId": "code_api_assist_api_send_turn",
         "parameters": [
           {
             "in": "path",
@@ -10295,7 +10295,7 @@
     },
     "/api/studio/drafts/{draft_id}/ai/proposals": {
       "get": {
-        "operationId": "code_api_studio_ai_api_list_proposals",
+        "operationId": "code_api_assist_api_list_proposals",
         "parameters": [
           {
             "in": "path",
@@ -10355,7 +10355,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_ai_api_create_proposal",
+        "operationId": "code_api_assist_api_create_proposal",
         "parameters": [
           {
             "in": "path",
@@ -10443,7 +10443,7 @@
     },
     "/api/studio/drafts/{draft_id}/ai/proposals/{identity}": {
       "get": {
-        "operationId": "code_api_studio_ai_api_read_proposal",
+        "operationId": "code_api_assist_api_read_proposal",
         "parameters": [
           {
             "in": "path",
@@ -10501,7 +10501,7 @@
     },
     "/api/studio/drafts/{draft_id}/ai/proposals/{identity}/accept": {
       "post": {
-        "operationId": "code_api_studio_ai_api_accept_proposal",
+        "operationId": "code_api_assist_api_accept_proposal",
         "parameters": [
           {
             "in": "path",
@@ -10599,7 +10599,7 @@
     },
     "/api/studio/drafts/{draft_id}/ai/proposals/{identity}/discard": {
       "post": {
-        "operationId": "code_api_studio_ai_api_discard_proposal",
+        "operationId": "code_api_assist_api_discard_proposal",
         "parameters": [
           {
             "in": "path",

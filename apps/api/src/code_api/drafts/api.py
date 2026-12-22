@@ -16,6 +16,8 @@ from code_api.accounts.access import member, studio
 from code_api.accounts.api import MemberOut
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
+from code_api.assist import services as ai_drafting
+from code_api.assist.schemas import FigureAssociationIn
 from code_api.content.problems import seed_of
 from code_api.content.reads import pool_out
 from code_api.content.schemas import ExamPoolOut
@@ -37,8 +39,6 @@ from code_api.drafts.schemas import (
 )
 from code_api.drafts.services import LIVE_STATES, Draft, DraftState, history
 from code_api.errors import DomainError, Message, ProblemOut, Unreadable
-from code_api.studio import ai_drafting
-from code_api.studio.ai_schemas import FigureAssociationIn
 from code_schema import ImageRecord, Level
 from code_schema.edits import (
     AddFigure,

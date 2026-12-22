@@ -7,13 +7,6 @@ from celery import shared_task
 log = logging.getLogger(__name__)
 
 
-@shared_task(name="code_api.studio.tasks.draft_with_ai")
-def draft_with_ai(public_id: str) -> None:
-    from code_api.studio.ai_drafting import run
-
-    run(public_id)
-
-
 @shared_task(name="code_api.studio.tasks.connect_route", soft_time_limit=90, time_limit=100)
 def connect_route(identity: str) -> None:
     from code_api.studio.connecting import generate

@@ -6,9 +6,9 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from code_api.studio.ai_edits import reply_type
-from code_api.studio.ai_refusals import NoSuchPrompt, WrongTarget
-from code_api.studio.ai_schemas import DraftAnswer
+from code_api.assist._edits import reply_type
+from code_api.assist._refusals import NoSuchPrompt, WrongTarget
+from code_api.assist.schemas import DraftAnswer
 from code_figures import FigureKit
 from code_schema import Node
 

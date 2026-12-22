@@ -9,6 +9,8 @@ from ninja import NinjaAPI
 from code_api.accounts.account_api import router as account_router
 from code_api.accounts.api import router as accounts_router
 from code_api.ai.settings_api import router as ai_router
+from code_api.assist.api import assistant as assistant_router
+from code_api.assist.api import router as drafting_router
 from code_api.content.api import pools as pools_router
 from code_api.content.api import router as content_router
 from code_api.content.goals import router as goals_router
@@ -21,9 +23,7 @@ from code_api.health.api import router as health_router
 from code_api.landing.api import index_router
 from code_api.landing.api import router as landing_router
 from code_api.learning.evidence_api import router as evidence_router
-from code_api.studio.ai_api import router as drafting_router
 from code_api.studio.api import router as studio_router
-from code_api.studio.assistant_api import router as assistant_router
 from code_api.studio.connecting_api import router as connecting_router
 from code_api.studio.implementing_api import router as implementing_router
 from code_api.studio.kits_api import figures as figure_kits_router
