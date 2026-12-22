@@ -7,6 +7,7 @@ import pytest
 from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.ai.models import AICall
+from code_api.jobs import lifecycle
 from code_api.studio import drafts, review
 from code_api.studio.ai_edits import payload
 from code_api.studio.log import history, replay
@@ -46,7 +47,12 @@ def test_scored_verdict_requires_and_keeps_each_reviewers_agreement(
     node, _ = drafts.node_of(draft, revision)
     assert node is not None
     call = AICall.objects.create(site="block-evaluation", outcome="answered")
-    proposal = DraftProposal.objects.create(draft=draft, base_revision=revision, state="accepted")
+    proposal = DraftProposal.objects.create(
+        draft=draft,
+        base_revision=revision,
+        outcome="accepted",
+        job=lifecycle.start("ai-drafting", by=None),
+    )
     DraftScore.objects.create(
         proposal=proposal,
         draft=draft,

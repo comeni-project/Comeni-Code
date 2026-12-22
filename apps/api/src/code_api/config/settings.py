@@ -177,10 +177,6 @@ CELERY_BEAT_SCHEDULE = {
     # Part 9 (J4): an unfinished model run past its deadline is written stuck; superseded runs go.
     "jobs-mark-stuck": {"task": "code_api.jobs.tasks.mark_stuck", "schedule": 60},
     "jobs-prune": {"task": "code_api.jobs.tasks.prune", "schedule": 24 * 60 * 60},
-    "studio-expire-ai-proposals": {
-        "task": "code_api.studio.tasks.expire_ai_proposals",
-        "schedule": 60,
-    },
     "health-heartbeat": {
         "task": "code_api.health.tasks.heartbeat",
         "schedule": HEARTBEAT_INTERVAL_SECONDS,

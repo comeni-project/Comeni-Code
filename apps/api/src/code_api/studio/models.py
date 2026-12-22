@@ -14,6 +14,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from code_api.jobs import lifecycle
 from code_schema.files import PROVENANCE_FILE
 from code_schema.provenance import Provenance
 
@@ -118,7 +119,11 @@ class DraftProposal(models.Model):
     candidates = models.JSONField(default=list)
     context = models.JSONField(default=dict)
     prompt_id = models.TextField(blank=True)
-    state = models.CharField(max_length=16, default="queued")
+    # Its run (part 9 spec, J5): queued, running, how it ended, why, and its deadline.
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="proposals")
+    # What a person did with it: accepted or discarded; empty while it is only a run's answer.
+    outcome = models.CharField(max_length=16, blank=True)
+    # The call whose answer is the candidate: its receipt names that call's model and settings.
     call = models.ForeignKey(
         "ai.AICall", null=True, on_delete=models.PROTECT, related_name="proposals"
     )
@@ -126,12 +131,8 @@ class DraftProposal(models.Model):
     candidate = models.JSONField(null=True)
     conflicts = models.JSONField(default=list)
     findings = models.JSONField(default=list)
-    code = models.TextField(blank=True)
-    detail = models.TextField(blank=True)
     copy_digest = models.TextField(blank=True)
     created_at = models.DateTimeField(default=timezone.now)
-    started_at = models.DateTimeField(null=True)
-    deadline_at = models.DateTimeField(null=True)
     accepted_revision = models.ForeignKey(
         Revision, null=True, on_delete=models.PROTECT, related_name="accepted_proposals"
     )
@@ -148,6 +149,20 @@ class DraftProposal(models.Model):
         for revision in (self.base_revision, self.accepted_revision):
             if revision is not None and revision.draft_id != self.draft_id:
                 raise ValidationError("A proposal's revisions belong to its own draft.")
+
+    @property
+    def state(self) -> str:
+        """The word Studio shows (unchanged by part 9): what a person did with it, else its run's
+        state, a stuck run reading as failed."""
+        return self.outcome or lifecycle.word(self.job)
+
+    @property
+    def code(self) -> str:
+        return lifecycle.said(self.job)[0]
+
+    @property
+    def detail(self) -> str:
+        return lifecycle.said(self.job)[1]
 
 
 class DraftScore(models.Model):

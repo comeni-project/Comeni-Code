@@ -9,6 +9,7 @@ from django.test import Client
 from code_api.accounts.models import User
 from code_api.ai.models import AICall
 from code_api.content import live
+from code_api.jobs import lifecycle
 from code_api.studio import drafts
 from code_api.studio.ai_edits import payload
 from code_api.studio.models import Draft, DraftProposal, DraftScore
@@ -300,7 +301,12 @@ def test_a_scored_block_needs_an_agreement_answer(ada: User, grace: User, ready:
     node, _ = drafts.node_of(draft, revision)
     assert node is not None
     call_row = AICall.objects.create(site="block-evaluation", outcome="answered")
-    proposal = DraftProposal.objects.create(draft=draft, base_revision=revision, state="accepted")
+    proposal = DraftProposal.objects.create(
+        draft=draft,
+        base_revision=revision,
+        outcome="accepted",
+        job=lifecycle.start("ai-drafting", by=None),
+    )
     DraftScore.objects.create(
         proposal=proposal,
         draft=draft,

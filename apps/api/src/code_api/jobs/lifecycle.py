@@ -32,15 +32,16 @@ def start(kind: str, *, by: User | None, attempt: int = 1) -> Job:
     )
 
 
-def claim(job: Job) -> bool:
-    """Queued to running, once, under the row's lock; False if it was not queued or is stuck."""
+def claim(job: Job, *, runs: timedelta | None = None) -> bool:
+    """Queued to running, once, under the row's lock; False if it was not queued or is stuck.
+    `runs`: how long this run may take when not the kind's (drafting's grows with redrafts)."""
     with transaction.atomic():
         held = Job.objects.select_for_update().get(pk=job.pk)
         if state_now(held) != Job.State.QUEUED:
             return False
         now = timezone.now()
         held.state, held.started_at = Job.State.RUNNING, now
-        held.deadline_at = now + kind_of(held.kind).runs
+        held.deadline_at = now + (runs or kind_of(held.kind).runs)
         held.save(update_fields=["state", "started_at", "deadline_at"])
     job.refresh_from_db()
     return True
@@ -116,3 +117,28 @@ def prune(days: int = 30) -> int:
         old = old.filter(**{f"{name}__isnull": True})
     deleted, _ = old.delete()
     return deleted
+
+
+# How Studio words a run (unchanged by part 9): a succeeded run is ready, and a run that did not end
+# by itself (stuck or cancelled) has failed.
+WORDS = {
+    Job.State.QUEUED: "queued",
+    Job.State.RUNNING: "running",
+    Job.State.SUCCEEDED: "ready",
+    Job.State.REFUSED: "refused",
+    Job.State.FAILED: "failed",
+    Job.State.STUCK: "failed",
+    Job.State.CANCELLED: "failed",
+}
+
+
+def word(job: Job) -> str:
+    """The run's state in Studio's words, as of now."""
+    return WORDS[state_now(job)]
+
+
+def said(job: Job) -> tuple[str, str]:
+    """The run's code and sentence: its kind's when it is stuck, else what it finished with."""
+    if state_now(job) == Job.State.STUCK:
+        return kind_of(job.kind).interrupted
+    return job.code, job.detail

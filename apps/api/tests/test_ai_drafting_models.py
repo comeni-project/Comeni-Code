@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
+from code_api.jobs import lifecycle
 from code_api.studio.models import Draft, DraftProposal, Revision
 
 pytestmark = pytest.mark.django_db
@@ -36,9 +37,16 @@ def test_a_proposal_cannot_attach_another_drafts_revision() -> None:
 def test_duplicate_request_ids_share_one_proposal() -> None:
     base = revision("first")
     identity = uuid.uuid4()
-    DraftProposal.objects.create(draft=base.draft, base_revision=base, request_id=identity)
+
+    def asked() -> DraftProposal:
+        job = lifecycle.start("ai-drafting", by=None)
+        return DraftProposal.objects.create(
+            draft=base.draft, base_revision=base, request_id=identity, job=job
+        )
+
+    asked()
     with pytest.raises(IntegrityError), transaction.atomic():
-        DraftProposal.objects.create(draft=base.draft, base_revision=base, request_id=identity)
+        asked()
     assert base.origins == {} and base.provenance is None
 
 

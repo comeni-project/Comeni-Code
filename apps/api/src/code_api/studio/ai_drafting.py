@@ -7,7 +7,6 @@ from urllib.parse import urlsplit
 
 import yaml
 from django.db import transaction
-from django.utils import timezone
 
 from code_api.accounts.access import active
 from code_api.accounts.models import User
@@ -29,6 +28,8 @@ from code_api.ai.resolve import resolve as route_for
 from code_api.codec import as_json
 from code_api.content import live
 from code_api.errors import DomainError
+from code_api.jobs import lifecycle
+from code_api.jobs.models import Job
 from code_api.studio import drafts
 from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import (
@@ -89,10 +90,11 @@ def _send(identity: str) -> None:
     try:
         enqueue(identity)
     except Exception:
-        DraftProposal.objects.filter(public_id=identity, state="queued").update(
-            state="failed",
-            code="CA0505",
-            detail="Drafting could not be queued. Ask again when the worker is available.",
+        proposal = DraftProposal.objects.select_related("job").get(public_id=identity)
+        lifecycle.fail_unclaimed(
+            proposal.job,
+            "CA0505",
+            "Drafting could not be queued. Ask again when the worker is available.",
         )
 
 
@@ -197,6 +199,7 @@ def create(draft: Draft, body: CreateProposalIn, *, by: User) -> DraftProposal:
             prompt_id, node, body.target, body.instruction, sources, candidates, current
         )
         proposal = DraftProposal.objects.create(
+            job=lifecycle.start("ai-drafting", by=by),
             draft=locked,
             base_revision=base,
             requested_by=by,
@@ -243,7 +246,7 @@ def replayed(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Repl
         return Replay(value, [])
     identity = binding.baseline or (binding.receipts[-1] if len(binding.receipts) == 1 else None)
     parent = (
-        DraftProposal.objects.filter(public_id=identity, state="accepted").first()
+        DraftProposal.objects.filter(public_id=identity, outcome="accepted").first()
         if identity
         else None
     )
@@ -272,11 +275,12 @@ def replayed(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Repl
     return replay(parent.raw["value"], current, value)
 
 
-def _fail(proposal: DraftProposal, error: DomainError, *, state: str = "refused") -> None:
+def _fail(proposal: DraftProposal, error: DomainError) -> None:
+    """A claimed run refused: its job says why; its findings are the proposal's."""
     findings = [problem.model_dump() for problem in error.body().problems]
-    DraftProposal.objects.filter(pk=proposal.pk, state__in=["queued", "running"]).update(
-        state=state, code=error.code, detail=error.detail, findings=findings
-    )
+    with transaction.atomic():
+        if lifecycle.finish_if_running(proposal.job, Job.State.REFUSED, error.code, error.detail):
+            DraftProposal.objects.filter(pk=proposal.pk).update(findings=findings)
 
 
 def _evaluate(
@@ -313,6 +317,7 @@ def _evaluate(
         prompt_id=EVALUATION_PROMPT,
         reply=EvaluationAnswer,
         draft=proposal.draft.public_id,
+        job=proposal.job,
     )
     if isinstance(reply, Refused):
         return None, reply.call_id, reply.sentence
@@ -339,6 +344,7 @@ def _draft_again(
         prompt_id=proposal.prompt_id,
         reply=DraftAnswer,
         draft=proposal.draft.public_id,
+        job=proposal.job,
     )
     if isinstance(reply, Refused):
         return None, reply.call_id, reply.sentence
@@ -374,29 +380,32 @@ def _save_score(proposal: DraftProposal, revision: Revision, target: str) -> Non
 
 
 def run(identity: str) -> None:
-    with transaction.atomic():
-        proposal = DraftProposal.objects.select_for_update().filter(public_id=identity).first()
-        if proposal is None or proposal.state != "queued":
-            return
-        if (
-            proposal.requested_by is None
-            or not proposal.requested_by.is_active
-            or not proposal.requested_by.can_act_as(Role.AUTHOR)
-            or proposal.draft.state != Draft.State.OPEN
-        ):
-            _fail(proposal, ProposalClosed("The requester or draft is no longer available."))
-            return
-        route = route_for(SITES[proposal.kind])
-        if isinstance(route, Refused):
-            _fail(proposal, ModelRefused(route.code, route.sentence))
-            return
-        proposal.state, proposal.started_at = "running", timezone.now()
+    """A worker's run of one proposal: its job claimed once, so a second delivery, a discarded
+    proposal or a stuck job does nothing (part 9 spec, J4)."""
+    proposal = DraftProposal.objects.select_related("job").filter(public_id=identity).first()
+    if proposal is None or proposal.outcome:
+        return
+    route = route_for(SITES[proposal.kind])
+    runs = None
+    if not isinstance(route, Refused):
+        # A draft, a judge and up to `rounds` redrafts, each within the route's timeout.
         setting = SiteSetting.objects.filter(site="block-evaluation").first()
         rounds = 1 if setting is None else setting.max_redrafts
-        proposal.deadline_at = proposal.started_at + timedelta(
-            seconds=(route.timeout or gateway.DEFAULT_TIMEOUT) * (2 * rounds + 2) + 60
-        )
-        proposal.save(update_fields=["state", "started_at", "deadline_at"])
+        timeout = route.timeout or gateway.DEFAULT_TIMEOUT
+        runs = timedelta(seconds=timeout * (2 * rounds + 2) + 60)
+    if not lifecycle.claim(proposal.job, runs=runs):
+        return
+    if (
+        proposal.requested_by is None
+        or not proposal.requested_by.is_active
+        or not proposal.requested_by.can_act_as(Role.AUTHOR)
+        or proposal.draft.state != Draft.State.OPEN
+    ):
+        _fail(proposal, ProposalClosed("The requester or draft is no longer available."))
+        return
+    if isinstance(route, Refused):
+        _fail(proposal, ModelRefused(route.code, route.sentence))
+        return
     try:
         _propose(proposal)
     except DomainError as error:
@@ -417,6 +426,7 @@ def _propose(proposal: DraftProposal) -> None:
         prompt_id=proposal.prompt_id,
         reply=DraftAnswer,
         draft=proposal.draft.public_id,
+        job=proposal.job,
     )
     if isinstance(reply, Refused):
         if reply.call_id is not None:
@@ -511,32 +521,22 @@ def _propose(proposal: DraftProposal) -> None:
             proposal.base_revision,
             _candidate_node(proposal, node, merged.value),
         )
+    code = merged.conflicts[0].get("code", "CA0503") if merged.conflicts else ""
+    detail = (
+        "Resolve the human-edit conflicts before applying. " if merged.conflicts else ""
+    ) + stop_detail
     with transaction.atomic():
         held = DraftProposal.objects.select_for_update().get(pk=proposal.pk)
-        if held.state != "running":
+        if not lifecycle.finish_if_running(held.job, Job.State.SUCCEEDED, code, detail):
+            # Discarded, cancelled or stuck meanwhile: the answer is evidence, never revived.
             if held.call_id is None:
                 held.call_id = reply.call_id
                 held.save(update_fields=["call"])
             return
         held.call_id, held.raw = proposal.call_id, proposal.raw
         held.evaluations = attempts
-        held.candidate, held.conflicts, held.state = merged.value, merged.conflicts, "ready"
-        held.code = merged.conflicts[0].get("code", "CA0503") if merged.conflicts else ""
-        held.detail = (
-            "Resolve the human-edit conflicts before applying. " if merged.conflicts else ""
-        ) + stop_detail
-        held.save(
-            update_fields=[
-                "call",
-                "raw",
-                "candidate",
-                "conflicts",
-                "state",
-                "code",
-                "detail",
-                "evaluations",
-            ]
-        )
+        held.candidate, held.conflicts = merged.value, merged.conflicts
+        held.save(update_fields=["call", "raw", "candidate", "conflicts", "evaluations"])
 
 
 def public_receipt(proposal: DraftProposal) -> Receipt:
@@ -602,8 +602,8 @@ def accept(
             ref=bound,
         )
         saved = drafts.save(draft, based_on=based_on, edit=accepted, by=by)
-        held.state, held.accepted_revision, held.applied_by = "accepted", saved.revision, by
-        held.save(update_fields=["state", "accepted_revision", "applied_by"])
+        held.outcome, held.accepted_revision, held.applied_by = "accepted", saved.revision, by
+        held.save(update_fields=["outcome", "accepted_revision", "applied_by"])
         final = next(
             (attempt for attempt in reversed(held.evaluations) if attempt.get("score")), None
         )
@@ -627,24 +627,12 @@ def accept(
 def discard(proposal: DraftProposal) -> None:
     with transaction.atomic():
         held = DraftProposal.objects.select_for_update().get(pk=proposal.pk)
-        if held.state == "accepted":
+        if held.outcome == "accepted":
             raise ProposalClosed("An applied proposal is part of the draft's history.")
-        held.state = "discarded"
-        held.save(update_fields=["state"])
-
-
-def expire() -> int:
-    from django.db.models import Q
-
-    now = timezone.now()
-    return DraftProposal.objects.filter(
-        Q(state="running", deadline_at__lt=now)
-        | Q(state="queued", created_at__lt=now - timedelta(minutes=5))
-    ).update(
-        state="failed",
-        code="CA0505",
-        detail="Drafting was interrupted. Ask again to start a new proposal.",
-    )
+        held.outcome = "discarded"
+        held.save(update_fields=["outcome"])
+        # A run still going is stopped: its answer, if one comes, is kept as evidence only.
+        lifecycle.cancel(held.job)
 
 
 def _accepted_figure(
@@ -726,8 +714,8 @@ def save_figure(
         before = drafts.readable(locked, drafts.latest(locked))
         saved = drafts.save(locked, based_on=based_on, by=by, edit=accepted)
         score_target = str(accepted.bound(before, drafts.readable(locked, saved.revision)))
-        held.state, held.accepted_revision, held.applied_by = "accepted", saved.revision, by
-        held.save(update_fields=["state", "accepted_revision", "applied_by"])
+        held.outcome, held.accepted_revision, held.applied_by = "accepted", saved.revision, by
+        held.save(update_fields=["outcome", "accepted_revision", "applied_by"])
         final = next(
             (attempt for attempt in reversed(held.evaluations) if attempt.get("score")), None
         )

@@ -12,6 +12,8 @@ class Kind:
     site: str
     waits: timedelta  # queued this long with no worker: stuck
     runs: timedelta  # running this long: stuck
+    # What a stuck run says, as its feature said it before part 9: a code and a sentence.
+    interrupted: tuple[str, str] = ("CA0505", "The work was interrupted. Ask again.")
     background: bool = True
 
 
@@ -21,11 +23,36 @@ KINDS: dict[str, Kind] = {
     kind.name: kind
     for kind in (
         # The drafter, then the judge (block-evaluation), up to two redrafts.
-        Kind("ai-drafting", "page-drafting", waits=5 * MINUTES, runs=5 * MINUTES),
-        Kind("skeleton", "skeleton-drafting", waits=6 * MINUTES, runs=6 * MINUTES),
-        Kind("connecting-text", "connecting-text", waits=2 * MINUTES, runs=2 * MINUTES),
+        Kind(
+            "ai-drafting",
+            "page-drafting",
+            waits=5 * MINUTES,
+            runs=5 * MINUTES,
+            interrupted=("CA0505", "Drafting was interrupted. Ask again to start a new proposal."),
+        ),
+        Kind(
+            "skeleton",
+            "skeleton-drafting",
+            waits=6 * MINUTES,
+            runs=6 * MINUTES,
+            interrupted=("CA0603", "The outline's drafting was interrupted. Ask again."),
+        ),
+        Kind(
+            "connecting-text",
+            "connecting-text",
+            waits=2 * MINUTES,
+            runs=2 * MINUTES,
+            interrupted=("CA0602", "The connecting text was interrupted."),
+        ),
         # Answered inside the author's request: claimed and finished there.
-        Kind("assistant-turn", "assistant", waits=2 * MINUTES, runs=2 * MINUTES, background=False),
+        Kind(
+            "assistant-turn",
+            "assistant",
+            waits=2 * MINUTES,
+            runs=2 * MINUTES,
+            interrupted=("CA0410", "The assistant was interrupted. Ask again."),
+            background=False,
+        ),
         Kind("request-grouping", "request-grouping", waits=5 * MINUTES, runs=2 * MINUTES),
     )
 }
