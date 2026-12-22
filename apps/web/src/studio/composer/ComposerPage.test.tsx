@@ -6,7 +6,7 @@ import type { DraftNodeOut, StudioFigureOut } from "../../api/schema";
 import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, FLOW, FLOW_TEXT, NODE } from "../workbench/fixtures";
 import { ComposerPage } from "./ComposerPage";
-import { FIGURE_SERVER } from "./figureServer.fixture";
+import { checkedFigure, FIGURE_SERVER } from "./figureServer.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,7 +17,11 @@ const saved = (node: DraftNodeOut = WITH_FLOW): Answer => ({
   body: { draft: { ...DRAFT, revision: 4, node }, warnings: [] },
 });
 
-function composer(path: string, extra: Record<string, Answer> = {}, node = WITH_FLOW) {
+function composer(
+  path: string,
+  extra: Record<string, Answer | ((init: RequestInit | undefined) => Answer)> = {},
+  node = WITH_FLOW,
+) {
   const fake = answering({
     "GET /api/me": signedInAs("author"),
     "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node } },
@@ -339,5 +343,28 @@ describe("a figure made for a question (M6.6b spec, M6FA.7)", () => {
     expect(body.question).toBe("trace-the-path");
     expect(body.at).toBeUndefined();
     expect(String(body.text)).toContain("interact:\n  task: trace\n");
+  });
+});
+
+describe("a stale draft while typing (the final review)", () => {
+  it("says so with Reload, and asks again once the draft is reloaded", async () => {
+    let revision = 3;
+    composer(`/studio/drafts/d-1/figures/flow?block=${AT}`, {
+      "GET /api/studio/drafts/d-1": () => ({
+        body: { ...DRAFT, revision, node: WITH_FLOW },
+      }),
+      "POST /api/studio/drafts/d-1/edits dry-run": (init) =>
+        JSON.parse(String(init?.body)).revision === 3
+          ? { status: 409, body: { detail: "This draft has moved on.", code: "CA0203" } }
+          : { body: checkedFigure(String(sentEdit(init).text)) },
+    });
+    const cell = await screen.findByRole("textbox", { name: "Nodes row 2 label" });
+    await userEvent.type(cell, "s");
+    const reload = await screen.findByRole("button", { name: /Reload/ }, { timeout: 3000 });
+    revision = 4;
+    await userEvent.click(reload);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Reload/ })).toBeNull(), {
+      timeout: 3000,
+    });
   });
 });

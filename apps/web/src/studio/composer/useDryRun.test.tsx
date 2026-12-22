@@ -85,3 +85,35 @@ describe("useDryRun", () => {
     expect(hook.result.current.checked?.saves).toBe(true);
   });
 });
+
+describe("useDryRun after a refusal (the final review)", () => {
+  it("clears a refusal once the copy changes, and asks again when the draft moves on", async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.draft("d-1"), { public_id: "d-1", revision: 3 } as DraftOut);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const fake = vi.fn(async (_url: string, init?: RequestInit) => {
+      const revision = JSON.parse(String(init?.body)).revision;
+      return revision === 3
+        ? new Response(JSON.stringify({ detail: "Stale.", code: "CA0203" }), { status: 409 })
+        : new Response(JSON.stringify(checked(true)), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fake);
+    const hook = renderHook(
+      ({ text }: { text: string }) => useDryRun("d-1", setFigure("flow", text) as { edit: never }),
+      { wrapper, initialProps: { text: "a" } },
+    );
+    await act(async () => vi.advanceTimersByTime(PAUSE));
+    expect(hook.result.current.error).not.toBeNull();
+    hook.rerender({ text: "b" });
+    expect(hook.result.current.error).toBeNull();
+    expect(hook.result.current.pending).toBe(true);
+    // Reload: the draft moves on to revision 4, and the copy is asked again with no typing.
+    await act(async () => {
+      client.setQueryData(queryKeys.draft("d-1"), { public_id: "d-1", revision: 4 } as DraftOut);
+    });
+    await act(async () => vi.advanceTimersByTime(PAUSE));
+    expect(hook.result.current.checked?.saves).toBe(true);
+  });
+});

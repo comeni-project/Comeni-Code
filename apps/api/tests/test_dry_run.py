@@ -99,3 +99,21 @@ def test_the_figure_kits_are_served(client: Client) -> None:
     assert graph["data_schema"]["type"] == "object" and graph["starter"]["k"] == 3
     assert "kmers" in graph["derived"] and [task["name"] for task in graph["tasks"]] == ["trace"]
     assert Client().get("/api/studio/figure-kits").status_code == 401
+
+
+def test_a_new_figure_with_no_caption_yet_is_still_drawn(client: Client) -> None:
+    """The final review's finding: alt text written before the caption. The block's empty caption
+    would not read back (CA0210), which a save refuses; a dry run says so and still draws."""
+    draft = opened(client)
+    answer = dry(client, draft, {"kind": "add-figure", "at": 0, "caption": "", "text": FLOW})
+    assert answer.status_code == 200, answer.content
+    body = answer.json()
+    assert body["saves"] is False and [p["code"] for p in body["problems"]] == ["CA0210"]
+    assert body["figure"]["component"] == "flow"
+    assert stored(draft) == 1
+
+
+def test_an_edit_that_cannot_apply_is_a_problem_of_the_check(client: Client) -> None:
+    answer = dry(client, opened(client), {"kind": "delete-block", "at": 99})
+    assert answer.status_code == 200, answer.content
+    assert [p["code"] for p in answer.json()["problems"]] == ["CA0205"]

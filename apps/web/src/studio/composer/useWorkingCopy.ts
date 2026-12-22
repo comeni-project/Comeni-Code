@@ -24,6 +24,8 @@ export function useWorkingCopy(
   // The figure as far as it reads: drawn whenever its data and task read, though its alt text or
   // source may still refuse the file (M6FA.6): Describe does not change what is drawn or asked.
   const read = run.checked?.figure ?? null;
+  // While the next copy is asked, what the last answer drew stays: a task's states do not blink.
+  const shown = run.checked !== null ? read : (run.last?.figure ?? null);
   if (read !== null) {
     // While the data reads the same (only the alt text or source changed), the last good data and
     // what was derived from it are kept as they were, so the preview has nothing to redraw (#399).
@@ -33,7 +35,15 @@ export function useWorkingCopy(
       last.component === read.component &&
       JSON.stringify(last.data) === JSON.stringify(read.data) &&
       JSON.stringify(last.interact ?? null) === JSON.stringify(read.interact ?? null);
-    good.current = same ? { ...last, alt: read.alt, source: read.source } : read;
+    const described =
+      last !== null &&
+      last.alt === read.alt &&
+      JSON.stringify(last.source ?? null) === JSON.stringify(read.source ?? null);
+    good.current = same
+      ? described
+        ? last
+        : { ...last, alt: read.alt, source: read.source }
+      : read;
   }
   const saves = run.checked?.saves === true;
   return {
@@ -45,7 +55,7 @@ export function useWorkingCopy(
     problems: findingsOf(run.checked?.problems ?? []),
     lastGood: good.current,
     /** A figure that asks a question, drawn in every state once its data and task read. */
-    asking: read !== null && read.interact != null ? read : null,
+    asking: shown !== null && shown.interact != null ? shown : null,
     /** Whether Save would store this copy, as the server said of it. */
     saves,
     /** An answer is being waited for. */

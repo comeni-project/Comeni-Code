@@ -189,6 +189,31 @@ describe("a problem", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("Construct a de Bruijn graph");
   });
 
+  it("says in the YAML view what the server would refuse, so a disabled Save has its reason", async () => {
+    bench(WITH_PROBLEM);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit as YAML" }));
+    const area = screen.getByLabelText("problem.yaml");
+    const text = PROBLEM_TEXT.replace(/\{k: \d+/, "{k: 2");
+    await userEvent.clear(area);
+    await userEvent.click(area);
+    await userEvent.paste(text);
+    expect(
+      await screen.findByText(/params\.k: is less than 3/, {}, { timeout: 3000 }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save problem" })).toBeDisabled();
+  });
+
+  it("offers Reload when the draft moved on while typing", async () => {
+    bench(WITH_PROBLEM, {
+      [`${PUT} dry-run`]: {
+        status: 409,
+        body: { detail: "This draft has moved on.", code: "CA0203" },
+      },
+    });
+    await userEvent.type(await screen.findByLabelText("Title"), "!");
+    expect(await screen.findByRole("button", { name: "Reload" }, { timeout: 3000 })).toBeTruthy();
+  });
+
   it("keeps a file the form cannot hold in YAML, with why", async () => {
     bench({
       ...WITH_PROBLEM,

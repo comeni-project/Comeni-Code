@@ -322,8 +322,9 @@ def _checked(draft: Draft, body: EditIn, by: User) -> CheckedOut:
         problems=[ProblemOut.of(problem) for problem in checked.problems],
         warnings=[ProblemOut.of(problem) for problem in checked.warnings],
         figure=_figure_of(edit, checked),
-        problem=problem_out((checked.after or checked.before).problem)
-        if isinstance(edit, SetProblem)
+        # The problem as the save would store it; none for any other edit, or one refused.
+        problem=problem_out(checked.after.problem)
+        if isinstance(edit, SetProblem) and checked.after is not None
         else None,
     )
 

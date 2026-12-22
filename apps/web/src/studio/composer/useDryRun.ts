@@ -2,7 +2,7 @@
 // run once typing has paused for half a second, as Wagtail's live preview does. One request is in
 // flight at a time; a newer copy waits for it, then goes alone; an answer for an older copy than
 // the one on screen is dropped. Nothing is stored.
-import { useQueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { queryKeys } from "../../api/queries";
 import type { CheckedOut, DraftOut, FigureAssociationIn } from "../../api/schema";
@@ -14,33 +14,36 @@ export type Checkable = { edit: Command; proposal?: FigureAssociationIn };
 
 export function useDryRun(draftId: string, change: Checkable | null) {
   const client = useQueryClient();
-  const key = change === null ? null : JSON.stringify(change);
+  // The draft as the cache holds it, never fetched here: when it moves on (a save, a Reload),
+  // the copy is asked again against its new revision.
+  const draft = useQuery<DraftOut>({ queryKey: queryKeys.draft(draftId), queryFn: skipToken });
+  const revision = draft.data?.revision ?? null;
+  const key = change === null ? null : JSON.stringify([revision, change]);
   const [answer, setAnswer] = useState<{ key: string; checked: CheckedOut } | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  // A refusal belongs to the copy it was for; a new copy is asked afresh.
+  const [failure, setFailure] = useState<{ key: string; error: unknown } | null>(null);
   const latest = useRef(key);
   latest.current = key;
   const flying = useRef(false);
   const queued = useRef<Checkable | null>(null);
 
   const send = (sent: Checkable) => {
-    const draft = client.getQueryData<DraftOut>(queryKeys.draft(draftId));
-    if (draft === undefined) return;
-    const sentKey = JSON.stringify(sent);
+    const held = client.getQueryData<DraftOut>(queryKeys.draft(draftId));
+    if (held === undefined) return;
+    const sentKey = JSON.stringify([held.revision, sent]);
     flying.current = true;
-    checkEdit(draftId, draft.revision, sent)
+    checkEdit(draftId, held.revision, sent)
       .then((checked) => {
-        if (sentKey !== latest.current) return;
-        setAnswer({ key: sentKey, checked });
-        setError(null);
+        if (sentKey === latest.current) setAnswer({ key: sentKey, checked });
       })
       .catch((failed: unknown) => {
-        if (sentKey === latest.current) setError(failed);
+        if (sentKey === latest.current) setFailure({ key: sentKey, error: failed });
       })
       .finally(() => {
         flying.current = false;
         const next = queued.current;
         queued.current = null;
-        if (next !== null && JSON.stringify(next) === latest.current) send(next);
+        if (next !== null) sendRef.current(next);
       });
   };
   const sendRef = useRef(send);
@@ -57,6 +60,7 @@ export function useDryRun(draftId: string, change: Checkable | null) {
   }, [key]);
 
   const current = answer !== null && answer.key === key ? answer.checked : null;
+  const error = failure !== null && failure.key === key ? failure.error : null;
   return {
     /** The answer for the copy on screen, or null while it is asked. */
     checked: current,

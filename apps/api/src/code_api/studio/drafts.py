@@ -422,11 +422,16 @@ def check(
     images: Mapping[str, bytes] | None = None,
 ) -> Checked:
     """The save's path, storing nothing and locking nothing: a check while an author types. A stale
-    revision, an edit that cannot apply or files that would read back otherwise refuse as a save
-    does; problems in the files are the answer, not a refusal."""
+    revision refuses as a save does; problems in the files, an edit that cannot apply and files
+    that would read back otherwise are the answer, not a refusal."""
     current = _current(draft, based_on)
     try:
         before, made = _made(draft, current, edit, images)
+    except (CannotEdit, Garbled) as refusal:
+        # An edit that cannot apply, or whose files would read back otherwise (a new figure's
+        # empty caption), is the check's answer too: the composer still draws what reads.
+        said = Problem(file=draft.folder, code=refusal.code, message=refusal.body().detail)
+        return Checked(False, [said], [], readable(draft, current), None)
     except Refused as refused:
         found = list(refused.problems)
         before = readable(draft, current)

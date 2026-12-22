@@ -34,6 +34,7 @@ class FigureKit(ABC):
 
     def __init_subclass__(cls, **rest: Any) -> None:
         super().__init_subclass__(**rest)
+        assert cls.name not in FigureKit.KITS, f"two figure kits are named {cls.name}"
         FigureKit.KITS[cls.name] = cls()
 
     @cached_property

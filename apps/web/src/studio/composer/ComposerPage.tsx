@@ -23,7 +23,8 @@ import {
   updateBlock,
   withProposal,
 } from "../workbench/edits";
-import { useDraftEdit } from "../workbench/useDraftEdit";
+import { RefusalNotice } from "../workbench/RefusalNotice";
+import { reloadDraft, useDraftEdit } from "../workbench/useDraftEdit";
 import { ChecksList } from "./ChecksList";
 import { Choose } from "./Choose";
 import { ComposerPreview } from "./ComposerPreview";
@@ -228,7 +229,6 @@ function Composer({
   const [step, setStep] = useState<Step>("data");
   const [drawn, setDrawn] = useState(0);
   const yamlRef = useRef<HTMLTextAreaElement>(null);
-  void client;
 
   const captionChanged = caption !== null && caption !== (initialCaption ?? "");
   const changed = copy.changed || (stem !== null && captionChanged) || aiProposal !== null;
@@ -240,6 +240,8 @@ function Composer({
   const answer = asking?.derived.answer as { accept?: string[][]; wrong?: string[] } | undefined;
 
   const refusal = refusalOf(edit.error);
+  // A check the server would not make: a stale draft offers Reload, as a stale save does.
+  const checkRefused = refusalOf(copy.error as Error | null);
   const server: Finding[] = (refusal?.problems ?? []).map((p) => ({
     code: p.code,
     ...serverPath(p.message),
@@ -356,7 +358,14 @@ function Composer({
         </div>
       </header>
       {refusal !== null && server.length === 0 && <ErrorNotice error={edit.error as Error} />}
-      {copy.error !== null && <ErrorNotice error={copy.error as Error} />}
+      {checkRefused !== null ? (
+        <RefusalNotice
+          refusal={checkRefused}
+          onReload={() => reloadDraft(client, draft.public_id)}
+        />
+      ) : (
+        copy.error !== null && <ErrorNotice error={copy.error as Error} />
+      )}
       {choosing ? (
         <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
           <Choose

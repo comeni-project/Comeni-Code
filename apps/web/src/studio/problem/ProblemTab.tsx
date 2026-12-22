@@ -147,14 +147,18 @@ function Builder({
   const file = why === null ? (fd.doc.toJS() as Record<string, unknown>) : null;
   const kit = file === null ? undefined : kits.find((k) => k.name === file.kit);
   const found = findingsOf(run.checked?.problems ?? []);
-  const refusal = refusalOf(edit.error);
+  // A check the server would not make (a stale draft) is said as a save's refusal is, with Reload.
+  const refusal = refusalOf(edit.error) ?? refusalOf(run.error as Error | null);
   const showForm = why === null && !asYaml && file !== null && kit !== undefined;
   // A problem goes under the field that draws it; any other, the server's or the browser's, above.
   const drawn = (path: string | null | undefined) => showForm && !!path && onForm(path, kit);
   const fromServer = (refusal?.problems ?? []).filter((p) => drawn(p.field));
   const elsewhere = [
     ...(refusal?.problems ?? []).filter((p) => !fromServer.includes(p)).map((p) => p.message),
-    ...found.filter((f) => showForm && !drawn(f.path)).map((f) => `${f.path}: ${f.message}`),
+    // In the YAML view no field draws one, so every finding is said here: Save waits for them.
+    ...found
+      .filter((f) => !drawn(f.path))
+      .map((f) => (f.path ? `${f.path}: ${f.message}` : f.message)),
   ];
   const save = () => edit.mutate(setProblem(text));
   const remove = () =>

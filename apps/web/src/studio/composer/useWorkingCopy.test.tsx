@@ -49,7 +49,13 @@ function server(text: string): CheckedOut {
   const data = /label: kmer[}\n]/.test(text)
     ? { ...DATA, nodes: [DATA.nodes[0], { id: "kmers", label: "kmer" }] }
     : DATA;
-  return { saves: true, problems: [], warnings: [], figure: drawn(alt, data) };
+  const interact = text.includes("interact:") ? { task: "trace", spells: "ACG" } : undefined;
+  return {
+    saves: true,
+    problems: [],
+    warnings: [],
+    figure: interact === undefined ? drawn(alt, data) : { ...drawn(alt, data), interact },
+  };
 }
 
 function harness(initial: string | null) {
@@ -65,7 +71,7 @@ function harness(initial: string | null) {
   );
   const editOf = (text: string) => setFigure("flow", text) as never;
   const hook = renderHook(() => useWorkingCopy(initial, { draftId: "d-1", editOf }), { wrapper });
-  return { fake, result: hook.result };
+  return { fake, result: hook.result, rerender: hook.rerender };
 }
 
 describe("the working copy", () => {
@@ -115,6 +121,22 @@ describe("the working copy", () => {
       result.current.edit([{ op: "set", path: ["data", "nodes", 1, "label"], value: "kmer" }]),
     );
     await waitFor(() => expect(result.current.lastGood?.data).not.toBe(data));
+  });
+
+  it("draws the same object on a render that changed nothing (#399)", async () => {
+    const { result, rerender } = harness(FLOW);
+    await waitFor(() => expect(result.current.saves).toBe(true));
+    const drawn = result.current.lastGood;
+    rerender();
+    expect(result.current.lastGood).toBe(drawn);
+  });
+
+  it("keeps a task's states drawn while the next copy is asked", async () => {
+    const { result } = harness(`${FLOW}interact: {task: trace, spells: ACG}\n`);
+    await waitFor(() => expect(result.current.asking).not.toBeNull());
+    act(() => result.current.edit([{ op: "set", path: ["alt"], value: "Reads, then k-mers." }]));
+    expect(result.current.checking).toBe(true);
+    expect(result.current.asking).not.toBeNull();
   });
 
   it("starts empty for a new figure, and asks nothing until a component is chosen", () => {
