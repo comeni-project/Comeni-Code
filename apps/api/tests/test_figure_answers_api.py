@@ -12,7 +12,7 @@ from places import SALMON
 from code_api.accounts.models import User
 from code_api.content import live
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts
+from code_api.drafts import services as drafts
 
 pytestmark = pytest.mark.django_db
 

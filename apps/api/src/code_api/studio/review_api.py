@@ -6,7 +6,8 @@ from ninja import Router
 from code_api.accounts.access import member, studio
 from code_api.accounts.api import MemberOut
 from code_api.accounts.roles import Role
-from code_api.studio import drafts, review
+from code_api.drafts import services as drafts
+from code_api.studio import review
 from code_api.studio.keys import label
 from code_api.studio.schemas import QueuedDraftOut, QueueKeyOut
 

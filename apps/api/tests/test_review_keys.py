@@ -5,9 +5,9 @@ from collections.abc import Callable
 import pytest
 
 from code_api.accounts.models import User
-from code_api.studio import drafts
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_api.studio.keys import review_keys
-from code_api.studio.models import Draft
 from code_schema import Node, NumberAnswer, TryBlock, TryQuestion
 from code_schema.edits import InsertBlock
 

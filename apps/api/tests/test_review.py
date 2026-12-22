@@ -7,11 +7,12 @@ import pytest
 from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.ai.models import AICall
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, history, replay
 from code_api.jobs import lifecycle
-from code_api.studio import drafts, review
+from code_api.studio import review
 from code_api.studio.ai_edits import payload
-from code_api.studio.log import history, replay
-from code_api.studio.models import Draft, DraftProposal, DraftScore
+from code_api.studio.models import DraftProposal, DraftScore
 from code_schema.edits import SetFields
 from code_schema.provenance import digest
 

@@ -19,11 +19,11 @@ from django.utils import timezone
 
 from code_api.accounts.models import User
 from code_api.content.models import IndexBuild, Region
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent, Revision
 from code_api.errors import DomainError
-from code_api.studio import drafts
 from code_api.studio.github import GitHub, GitHubError, Pull
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent, Landing, LandingDraft, Revision
+from code_api.studio.models import Landing, LandingDraft
 from code_schema import Problem
 from code_schema.files import IMAGE_FOLDER, NODE_FILE, PROVENANCE_FILE, TEXTS
 
@@ -382,14 +382,11 @@ def _opened(made: Landing, pull: Pull, state: str, reason: str = "") -> Landing 
         made.pull_number, made.pull_url = pull.number, pull.url
         made.state, made.reason = state, reason
         made.save()
-        for entry in made.entries.filter(live=True).select_related("draft"):
-            record(
-                entry.draft,
-                DraftEvent.Kind.LANDING,
-                by=made.started_by,
-                revision=entry.revision,
-                landing=made,
-            )
+        entries = list(made.entries.filter(live=True).select_related("draft"))
+        with drafts.moving_all([entry.draft for entry in entries], "land") as moves:
+            revisions = {entry.draft_id: entry.revision for entry in entries}
+            for move in moves:
+                move.done(by=made.started_by, revision=revisions[move.draft.pk])
     return made
 
 
@@ -538,19 +535,16 @@ def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
             log.warning("landing %s: cannot check its merge: %s", made.public_id, error)
             continue
         with transaction.atomic():
-            for entry in made.entries.filter(live=True).select_related("draft"):
-                draft = Draft.objects.select_for_update().get(pk=entry.draft.pk)
-                draft.state = Draft.State.LANDED
-                draft.save(update_fields=["state"])
-                record(
-                    draft,
-                    DraftEvent.Kind.LANDED,
-                    by=None,
-                    revision=entry.revision,
-                    reason=f"in the index at {commit[:12]}",
-                    landing=made,
-                )
-                count += 1
+            entries = list(made.entries.filter(live=True).select_related("draft"))
+            revisions = {entry.draft_id: entry.revision for entry in entries}
+            with drafts.moving_all([entry.draft for entry in entries], "landed") as moves:
+                for move in moves:
+                    move.done(
+                        by=None,
+                        revision=revisions[move.draft.pk],
+                        reason=f"in the index at {commit[:12]}",
+                    )
+                    count += 1
             made.entries.filter(live=True).update(live=False)
     return count
 

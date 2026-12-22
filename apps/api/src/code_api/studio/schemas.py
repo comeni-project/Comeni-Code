@@ -12,9 +12,10 @@ from ninja import Schema
 from code_api.accounts.api import MemberOut
 from code_api.content.problems import shown
 from code_api.content.schemas import FigureOut, ProblemShownOut
+from code_api.drafts.services import DraftState
 from code_api.errors import ItemOut, ProblemOut
 from code_api.studio.keys import Key, Pictured
-from code_api.studio.models import DraftState, LandingState
+from code_api.studio.models import LandingState
 from code_api.studio.review import Answered, Reviewed, SentBack, Sheet, question_of
 from code_schema import (
     Block,

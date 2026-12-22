@@ -5,13 +5,15 @@ from typing import Any
 
 import pytest
 from django.db import connection
+from logged import record
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts, landing
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent, LandingDraft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.studio import landing
+from code_api.studio.models import LandingDraft
 
 
 @pytest.mark.django_db(transaction=True)

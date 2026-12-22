@@ -13,9 +13,10 @@ from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.content.index import rebuild_index
+from code_api.drafts import services as drafts
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
-from code_api.studio import ai_drafting, drafts
+from code_api.studio import ai_drafting
 from code_api.studio.models import AssistantAction, AssistantSession, AssistantTurn, DraftProposal
 
 pytestmark = pytest.mark.django_db

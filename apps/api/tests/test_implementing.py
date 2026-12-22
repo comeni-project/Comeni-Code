@@ -6,9 +6,9 @@ import pytest
 from places import SALMON
 
 from code_api.content.index import rebuild_index
+from code_api.drafts.services import Draft
 from code_api.studio import implementing, requests
 from code_api.studio.implementing_api import StartWorkIn
-from code_api.studio.models import Draft
 from code_schema import Level
 from code_schema.node import MAX_MINUTES
 

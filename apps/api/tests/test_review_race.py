@@ -10,9 +10,10 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts, review
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.studio import review
 from code_api.studio.keys import Key, review_keys
-from code_api.studio.models import Draft, DraftEvent
 
 TPM_KEYS: dict[str, object] = {
     "tpm-sums-to": 1000000,

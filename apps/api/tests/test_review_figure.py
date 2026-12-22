@@ -10,8 +10,9 @@ from django.test import Client
 
 from code_api.accounts.models import User
 from code_api.content import live
-from code_api.studio import drafts, review
-from code_api.studio.models import Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
+from code_api.studio import review
 from code_schema.answers import FigureAnswer
 from code_schema.blocks import TryBlock
 from code_schema.edits import InsertBlock

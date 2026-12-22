@@ -9,7 +9,8 @@ from django.utils import timezone
 from code_api.accounts.access import active
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role, can_act_as
-from code_api.studio import drafts, requests
+from code_api.drafts import services as drafts
+from code_api.studio import requests
 from code_api.studio.models import ContentRequest, RequestDecision
 from code_api.studio.requests import RequestError
 from code_schema import Level

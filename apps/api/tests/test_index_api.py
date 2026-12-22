@@ -74,7 +74,7 @@ def test_the_index_route_says_how_often_main_is_followed(ada: User, settings: An
 
 def test_link_targets_list_nodes_and_drafts(ada: User) -> None:
     from code_api.content.index import rebuild_index
-    from code_api.studio import drafts
+    from code_api.drafts import services as drafts
     from code_schema import Level
 
     rebuild_index(SALMON)

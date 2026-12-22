@@ -23,11 +23,12 @@ from code_api.content import live
 from code_api.content.problems import seed_of
 from code_api.content.reads import pool_out
 from code_api.content.schemas import ExamPoolOut
+from code_api.drafts import _commons as commons
+from code_api.drafts import services as drafts
+from code_api.drafts.services import LIVE_STATES, Draft, DraftState, history
 from code_api.errors import DomainError, Message, ProblemOut, Unreadable
-from code_api.studio import commons, drafts, landing, review
+from code_api.studio import landing, review
 from code_api.studio.ai_schemas import FigureAssociationIn
-from code_api.studio.log import history
-from code_api.studio.models import LIVE_STATES, Draft, DraftState
 from code_api.studio.schemas import (
     ChecklistOut,
     DraftOut,
@@ -109,8 +110,9 @@ class OpenIn(Schema):
     new: NewNodeIn | None = None
 
 
-def summary_out(draft: Draft) -> DraftSummaryOut:
-    number = drafts.latest(draft).number
+def summary_out(draft: Draft, look: drafts.Look | None = None) -> DraftSummaryOut:
+    look = look or drafts.Look(draft)
+    number = look.revision.number
     under_review = draft.state in (Draft.State.SUBMITTED, Draft.State.APPROVED)
     return DraftSummaryOut(
         public_id=draft.public_id,
@@ -120,18 +122,19 @@ def summary_out(draft: Draft) -> DraftSummaryOut:
         base_digest=draft.base_digest,
         revision=number,
         submitted_revision=number if under_review else None,
-        contributors=[MemberOut.of(user) for user in drafts.contributors(draft)],
+        contributors=[MemberOut.of(user) for user in look.contributors],
         landing=None if (held := landing.live_landing(draft)) is None else held.public_id,
     )
 
 
 def draft_out(draft: Draft) -> DraftOut:
     """The draft, each exam question compared with the live index's (M4Q.5)."""
-    node, problems = drafts.node_of(draft)
+    look = drafts.Look(draft)
+    node, problems = look.read
     landed = live.node(draft.node_id)
     pool = {} if landed is None else {question.id: question for question in landed.exam}
     return DraftOut(
-        **summary_out(draft).dict(),
+        **summary_out(draft, look).dict(),
         node=None if node is None else node_out(node, pool),
         problems=[ProblemOut.of(problem) for problem in problems],
         requests=requests_out(review.sent_back(draft)),
@@ -456,7 +459,7 @@ def exam_drawn(
 def verify(request: HttpRequest, public_id: UUID) -> VerifyOut:
     draft = drafts.get(public_id)
     drafts.need(draft, *LIVE_STATES)
-    problems = drafts.verify(draft)
+    problems = drafts.Look(draft).problems
     return VerifyOut(
         clean=not any(problem.refuses for problem in problems),
         problems=[ProblemOut.of(problem) for problem in problems],
@@ -469,7 +472,8 @@ def verify(request: HttpRequest, public_id: UUID) -> VerifyOut:
 def checklist(request: HttpRequest, public_id: UUID) -> ChecklistOut:
     draft = drafts.get(public_id)
     drafts.need(draft, *LIVE_STATES)
-    items, problems, by_question = drafts.checks(draft)
+    look = drafts.Look(draft)
+    items, problems, by_question = look.checklist, look.problems, look.by_question
     return ChecklistOut(
         passed=all(item.passed for item in items),
         items=[item.out for item in items],

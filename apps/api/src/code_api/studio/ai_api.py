@@ -8,8 +8,9 @@ from ninja import Router, Schema
 
 from code_api.accounts.access import member, studio
 from code_api.accounts.roles import Role
+from code_api.drafts import services as drafts
 from code_api.errors import Message, ProblemOut
-from code_api.studio import ai_drafting, drafts
+from code_api.studio import ai_drafting
 from code_api.studio.ai_refusals import NoSuchProposal
 from code_api.studio.ai_schemas import (
     AcceptProposalIn,

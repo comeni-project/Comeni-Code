@@ -9,14 +9,16 @@ from allauth.socialaccount.models import SocialAccount
 from changed import NOTHING, Changed
 from django.utils import timezone
 from fake_github import FakeGitHub
+from logged import record
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.content.models import IndexBuild
-from code_api.studio import drafts, landing
-from code_api.studio.log import history, record
-from code_api.studio.models import Draft, DraftEvent, Landing
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent, history
+from code_api.studio import landing
+from code_api.studio.models import Landing
 from code_schema.edits import SetFields
 
 pytestmark = pytest.mark.django_db
@@ -90,7 +92,7 @@ def test_two_drafts_are_one_commit_one_branch_one_pull_request(batch: Ready) -> 
     assert list(fake.pulls) == [landed.pull_number] and fake.auto_merged == {1}
     assert landed.pull_url == "https://github.test/pull/1"
     assert [event.kind for event in history(tpm)][-1] == "landing"
-    assert history(tpm)[-1].landing == landed
+    assert history(tpm)[-1].kind == DraftEvent.Kind.LANDING
     assert tpm.state == "approved"  # M4.7 moves it on
 
 

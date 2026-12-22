@@ -4,13 +4,15 @@ from typing import Any
 
 import pytest
 from fake_github import FakeGitHub
+from logged import record
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts, landing, tasks
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent, Landing
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.studio import landing, tasks
+from code_api.studio.models import Landing
 
 pytestmark = pytest.mark.django_db
 

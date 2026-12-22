@@ -8,9 +8,9 @@ from django.test import Client
 from edit_body import edit_body
 
 from code_api.accounts.models import User
-from code_api.studio import drafts
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_api.studio.keys import review_keys
-from code_api.studio.models import Draft
 from code_schema import NodeFiles
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]

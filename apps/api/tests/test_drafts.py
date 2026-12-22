@@ -14,8 +14,8 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content import live
 from code_api.content.models import IndexBuild
-from code_api.studio import drafts
-from code_api.studio.models import Draft, Revision
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, Revision
 from code_schema import read_content
 from code_schema.edits import SetFields, UpdateExamQuestion
 

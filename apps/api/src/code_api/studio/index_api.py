@@ -12,7 +12,7 @@ from code_api.accounts.access import studio
 from code_api.accounts.roles import Role
 from code_api.content import live
 from code_api.content.models import IndexBuild, Region
-from code_api.studio import drafts
+from code_api.drafts import services as drafts
 from code_api.studio.follow import MAIN_KEY
 from code_api.studio.schemas import BuildOut, IndexOut, LinkTargetOut, RegionChoiceOut
 

@@ -11,8 +11,8 @@ from places import SALMON
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts
-from code_api.studio.models import Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_schema import Level, Resource
 from code_schema.edits import SetResources
 

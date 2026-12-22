@@ -26,10 +26,11 @@ from code_api.ai.resolve import Refused
 from code_api.ai.resolve import resolve as route_for
 from code_api.codec import as_json
 from code_api.content import live
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, Revision
 from code_api.errors import DomainError
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
-from code_api.studio import drafts
 from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import (
     add_candidate,
@@ -51,7 +52,7 @@ from code_api.studio.ai_refusals import (
 )
 from code_api.studio.ai_replay import Replay, replay, resolve
 from code_api.studio.ai_schemas import CreateProposalIn, DraftAnswer
-from code_api.studio.models import Draft, DraftProposal, DraftScore, Revision
+from code_api.studio.models import DraftProposal, DraftScore
 from code_schema import Node, NodeFiles, Resource
 from code_schema.edits import Accepted, AddFigure, Edit, SetFigure
 from code_schema.provenance import Receipt, Source, digest

@@ -12,7 +12,7 @@ from code_api.accounts.models import User
 from code_api.codec import to_text
 from code_api.content import live
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts
+from code_api.drafts import services as drafts
 from code_schema import BlockRef, read_node, write_node_folder
 from code_schema.provenance import Receipt, Source, attach
 

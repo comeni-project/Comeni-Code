@@ -10,7 +10,8 @@ from places import SALMON
 from code_api.accounts.models import User
 from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
-from code_api.studio import ai_drafting, drafts
+from code_api.drafts import services as drafts
+from code_api.studio import ai_drafting
 
 pytestmark = pytest.mark.django_db
 

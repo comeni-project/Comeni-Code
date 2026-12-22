@@ -18,19 +18,12 @@ from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content import live
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent, Revision
 from code_api.errors import DomainError, sentence
-from code_api.studio import drafts
 from code_api.studio.keys import Key, align, review_keys, same
 from code_api.studio.landing import AlreadyLanding
-from code_api.studio.log import record
-from code_api.studio.models import (
-    Draft,
-    DraftEvent,
-    LandingDraft,
-    Review,
-    Revision,
-    Verdict,
-)
+from code_api.studio.models import LandingDraft, Review, Verdict
 from code_api.studio.reading import Reading
 from code_schema import ExamQuestion, FigureFile, TryQuestion, Varied
 from code_schema.answers import NotAnAnswer
@@ -129,7 +122,7 @@ class NeedsScoreAgreement(Keyed):
 
 
 def _locked(draft: Draft) -> Draft:
-    return Draft.objects.select_for_update().get(pk=draft.pk)
+    return drafts.lock(draft)
 
 
 def _reason(reason: str) -> str:
@@ -157,67 +150,65 @@ def _submitted(draft: Draft, revision: int) -> Revision:
     return current
 
 
-def _passes(draft: Draft) -> None:
-    failed = [item for item in drafts.checklist(draft) if not item.passed]
+def _passes(look: drafts.Look) -> None:
+    failed = [item for item in look.checklist if not item.passed]
     if failed:
         raise ChecklistFails(failed)
 
 
-def _move(draft: Draft, state: str) -> None:
-    draft.state = state
-    draft.save(update_fields=["state"])
-
-
 def submit(draft: Draft, *, revision: int, by: User) -> Draft:
-    with transaction.atomic():
-        locked = _locked(draft)
-        drafts.need(locked, State.OPEN)
-        current = drafts.latest(locked)
+    with drafts.moving(draft, "submit") as move:
+        current = move.look.revision
         if current.number != revision:
             raise drafts.Stale(current)
-        _passes(locked)
-        _move(locked, State.SUBMITTED)
-        record(locked, Kind.SUBMITTED, by=by, revision=current.number)
-    return locked
+        _passes(move.look)
+        move.done(by=by)
+    return move.draft
 
 
 def withdraw(draft: Draft, *, by: User) -> Draft:
-    with transaction.atomic():
-        locked = _locked(draft)
-        drafts.need(locked, State.SUBMITTED)
-        drafts.need_contributor(locked, by)
-        _move(locked, State.OPEN)
-        record(locked, Kind.WITHDRAWN, by=by, revision=drafts.latest(locked).number)
-    return locked
+    with drafts.moving(draft, "withdraw") as move:
+        drafts.need_contributor(move.draft, by)
+        move.done(by=by)
+    return move.draft
 
 
 def send_back(draft: Draft, *, reason: str, by: User, revision: int | None = None) -> Draft:
     """Back to its author (M4.9a spec, M4V.2): from review, by whoever may approve, with this
     reviewer's requests or a note; from approved, by an operator, with a reason (M4R.3)."""
-    with transaction.atomic():
-        locked = _locked(draft)
-        drafts.need(locked, State.SUBMITTED, State.APPROVED)
-        if locked.state == State.APPROVED:
-            if not by.can_act_as(Role.OPERATOR):
-                raise RoleTooLow()
-            entry = LandingDraft.objects.filter(draft=locked, live=True).select_related("landing")
-            held = entry.first()
-            if held is not None:
-                raise AlreadyLanding(locked, held.landing)
-            why = _reason(reason)
-            _move(locked, State.OPEN)
-            record(locked, Kind.SENT_BACK, by=by, revision=drafts.latest(locked).number, reason=why)
-            return locked
-        _judge(locked, by)
-        current = _submitted(locked, -1 if revision is None else revision)
-        found = _review(locked, by)
-        asks = [v for v in _verdicts(found).values() if v.verdict == Verdict.Given.CHANGES]
-        why = reason.strip()
-        if not asks and not why:
-            raise NothingToSendBack()
-        _move(locked, State.OPEN)
-        record(locked, Kind.SENT_BACK, by=by, revision=current.number, reason=why, review=found)
-    return locked
+    with drafts.moving(draft, "send_back", "unapprove") as move:
+        if move.name == "unapprove":
+            _unapprove(move, reason=reason, by=by)
+        else:
+            _send_back(move, reason=reason, by=by, revision=revision)
+    return move.draft
+
+
+def _unapprove(move: drafts.Move, *, reason: str, by: User) -> None:
+    """An operator takes back an approval, with a reason, while no landing holds the draft."""
+    if not by.can_act_as(Role.OPERATOR):
+        raise RoleTooLow()
+    entry = LandingDraft.objects.filter(draft=move.draft, live=True).select_related("landing")
+    held = entry.first()
+    if held is not None:
+        raise AlreadyLanding(move.draft, held.landing)
+    move.done(by=by, reason=_reason(reason))
+
+
+def _send_back(move: drafts.Move, *, reason: str, by: User, revision: int | None) -> None:
+    """A judge sends a submission back with their requests or a note; it closes their review."""
+    locked = move.draft
+    _judge(locked, by)
+    current = _submitted(locked, -1 if revision is None else revision)
+    found = _review(locked, by)
+    asks = [v for v in _verdicts(found).values() if v.verdict == Verdict.Given.CHANGES]
+    why = reason.strip()
+    if not asks and not why:
+        raise NothingToSendBack()
+    event = move.done(by=by, reason=why, revision=current.number)
+    if found is not None:
+        found.decision = event
+        found.save(update_fields=["decision"])
 
 
 @dataclass(frozen=True)
@@ -234,9 +225,10 @@ def sent_back(draft: Draft) -> SentBack | None:
     last = draft.events.filter(kind__in=[Kind.SUBMITTED, Kind.SENT_BACK]).order_by("-id").first()
     if last is None or last.kind != Kind.SENT_BACK:
         return None
-    if last.review is None:
+    decided = Review.objects.filter(decision=last).first()
+    if decided is None:
         return SentBack(last, [], {})
-    asks = list(last.review.verdicts.filter(verdict=Verdict.Given.CHANGES).order_by("id"))
+    asks = list(decided.verdicts.filter(verdict=Verdict.Given.CHANGES).order_by("id"))
     # Placed by the revision that was sent back, not the draft's latest, which the author may
     # have edited since; a revision that no longer reads keeps the order the requests were made.
     sent = None if last.revision is None else draft.revisions.filter(number=last.revision).first()
@@ -571,13 +563,12 @@ def approve(draft: Draft, *, revision: int, reason: str, by: User) -> Draft:
     """Approve the submitted revision: a judge who approved every key (a question only once
     answered), the checklist still passing; an operator's own draft only with a reason, marked
     self-approved."""
-    with transaction.atomic():
-        locked = _locked(draft)
-        drafts.need(locked, State.SUBMITTED)
+    with drafts.moving(draft, "approve") as move:
+        locked = move.draft
         own = _judge(locked, by)
         current = _submitted(locked, revision)
         why = _reason(reason) if own else reason.strip()
-        _passes(locked)
+        _passes(move.look)
         keys = _reading(locked).keys
         found = _review(locked, by)
         verdicts = _verdicts(found)
@@ -593,17 +584,14 @@ def approve(draft: Draft, *, revision: int, reason: str, by: User) -> Draft:
         questions = [question for key in keys if (question := question_of(key)) is not None]
         given = _given(locked, by)
         wrong = sum(not q.question.answer.is_right(given[q.id]) for q in questions)
-        _move(locked, State.APPROVED)
-        record(
-            locked,
-            Kind.APPROVED,
+        event = move.done(
             by=by,
             revision=current.number,
             reason=why,
             self_approved=own,
-            review=found,
-            answered=len(questions),
-            wrong=wrong,
-            blocks=len(keys),
+            approval=drafts.Approval(answered=len(questions), wrong=wrong, blocks=len(keys)),
         )
+        if found is not None:
+            found.decision = event
+            found.save(update_fields=["decision"])
     return locked

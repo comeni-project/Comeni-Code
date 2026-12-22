@@ -10,9 +10,10 @@ from django.test import Client
 from places import SALMON
 
 from code_api.accounts.models import User
-from code_api.studio import drafts, landing
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
+from code_api.studio import landing
 from code_api.studio.keys import review_keys
-from code_api.studio.models import Draft
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 

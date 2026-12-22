@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from code_api.studio import drafts
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, Revision
 from code_api.studio.ai_refusals import DraftingError
 from code_api.studio.keys import Key, review_keys
-from code_api.studio.models import Draft, DraftScore, Revision
+from code_api.studio.models import DraftScore
 from code_schema import FigureBlock, Node
 from code_schema.problems import Problem
 from code_schema.provenance import digest

@@ -7,14 +7,16 @@ import pytest
 from changed import NOTHING, Changed
 from django.test import Client
 from fake_github import FakeGitHub
+from logged import record
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.content.models import Region
-from code_api.studio import drafts, github, landing
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent, Landing
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.studio import github, landing
+from code_api.studio.models import Landing
 from code_schema import Level, TextBlock
 from code_schema.edits import DeleteExamQuestion, SetFields, UpdateBlock
 

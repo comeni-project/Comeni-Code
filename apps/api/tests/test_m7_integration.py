@@ -208,7 +208,8 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     reviewer's verdicts and approval. Approval is not landing; the receipt never says live."""
     from dataclasses import replace
 
-    from code_api.studio import drafts, review
+    from code_api.drafts import services as drafts
+    from code_api.studio import review
     from code_api.studio.keys import review_keys
     from code_schema import Resource
     from code_schema.content import read_content
@@ -260,7 +261,7 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
         ),
         by=ada,
     )
-    assert all(entry.passed for entry in drafts.checklist(draft))
+    assert all(entry.passed for entry in drafts.Look(draft).checklist)
 
     revision = drafts.latest(draft).number
     review.submit(draft, revision=revision, by=ada)

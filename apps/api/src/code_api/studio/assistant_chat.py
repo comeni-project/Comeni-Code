@@ -13,10 +13,12 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_api.errors import DomainError
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
-from code_api.studio import ai_drafting, drafts
+from code_api.studio import ai_drafting
 from code_api.studio.ai_edits import payload
 from code_api.studio.ai_refusals import DraftingError
 from code_api.studio.ai_schemas import (
@@ -27,12 +29,7 @@ from code_api.studio.ai_schemas import (
     AssistantTurnOut,
     CreateProposalIn,
 )
-from code_api.studio.models import (
-    AssistantAction,
-    AssistantSession,
-    AssistantTurn,
-    Draft,
-)
+from code_api.studio.models import AssistantAction, AssistantSession, AssistantTurn
 from code_schema import BlockRef, Node
 
 PROMPT_ID = "author-assistant@1"

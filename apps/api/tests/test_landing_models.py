@@ -2,11 +2,12 @@
 
 import pytest
 from django.db import IntegrityError, transaction
+from logged import record
 
 from code_api.accounts.models import User
-from code_api.studio import drafts
-from code_api.studio.log import AFTER, record, replay
-from code_api.studio.models import DraftEvent, Landing, LandingDraft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import AFTER, DraftEvent, replay
+from code_api.studio.models import Landing, LandingDraft
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -24,12 +25,10 @@ def test_a_draft_is_in_one_live_landing_at_most(otto: User) -> None:
 
 def test_a_landing_event_leaves_the_draft_approved(otto: User) -> None:
     draft = drafts.open_existing("tpm", by=otto)
-    landing = Landing.objects.create(started_by=otto)
     record(draft, DraftEvent.Kind.APPROVED, by=otto, revision=1)
-    record(draft, DraftEvent.Kind.LANDING, by=otto, revision=1, landing=landing)
+    record(draft, DraftEvent.Kind.LANDING, by=otto, revision=1)
     assert AFTER[DraftEvent.Kind.LANDING] == "approved"
     assert replay(draft.events.order_by("id")) == "approved"
-    assert draft.events.order_by("id").last().landing == landing  # type: ignore[union-attr]
 
 
 def test_a_new_landing_is_pending_and_has_a_public_id(otto: User) -> None:

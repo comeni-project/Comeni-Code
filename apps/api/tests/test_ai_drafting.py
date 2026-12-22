@@ -14,11 +14,13 @@ from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.content.index import rebuild_index
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_api.jobs import lifecycle
-from code_api.studio import ai_drafting, drafts
+from code_api.studio import ai_drafting
 from code_api.studio.ai_refusals import DraftingError
 from code_api.studio.ai_schemas import CreateProposalIn
-from code_api.studio.models import Draft, DraftProposal, DraftScore
+from code_api.studio.models import DraftProposal, DraftScore
 from code_schema import FigureRef, ItemRef, TextBlock
 from code_schema.edits import UpdateBlock
 
@@ -341,11 +343,11 @@ def test_private_source_evidence_is_not_in_landing_files_or_pr_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from fake_github import FakeGitHub
+    from logged import record
 
+    from code_api.drafts.services import DraftEvent
     from code_api.studio import landing
     from code_api.studio.ai_schemas import SourceIn
-    from code_api.studio.log import record
-    from code_api.studio.models import DraftEvent
 
     body = request(draft)
     body.sources = [

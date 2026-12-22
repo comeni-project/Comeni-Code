@@ -9,7 +9,8 @@ from code_problems import QUESTION_KITS
 from django.test import Client
 
 from code_api.accounts.models import User
-from code_api.studio import drafts, review
+from code_api.drafts import services as drafts
+from code_api.studio import review
 from code_api.studio.ai_context import build_messages
 from code_api.studio.ai_edits import candidate_edit, payload
 from code_api.studio.ai_refusals import DraftingError
