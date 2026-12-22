@@ -8,8 +8,8 @@ from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
-from code_api.studio import review
-from code_api.studio.models import Verdict
+from code_api.review import services as review
+from code_api.review.services import Verdict
 from code_schema.edits import SetFields
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]

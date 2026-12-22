@@ -17,10 +17,10 @@ def events(draft: Draft, *kinds: str) -> list[DraftEvent]:
     return list(draft.events.filter(kind__in=kinds).order_by("-id"))
 
 
-def last_events(drafts: Iterable[Draft], kind: str) -> dict[int, DraftEvent]:
-    """Each draft's latest event of `kind`, by the draft's key, in one query."""
+def last_events(drafts: Iterable[Draft], *kinds: str) -> dict[int, DraftEvent]:
+    """Each draft's latest event of any of `kinds`, by the draft's key, in one query."""
     found = (
-        DraftEvent.objects.filter(draft__in=list(drafts), kind=kind)
+        DraftEvent.objects.filter(draft__in=list(drafts), kind__in=kinds)
         .order_by("draft", "-id")
         .distinct("draft")
         .select_related("by")

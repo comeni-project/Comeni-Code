@@ -17,7 +17,7 @@ from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent
 from code_api.landing import services as landing
 from code_api.landing.services import Landing
-from code_api.studio import review
+from code_api.review import services as review
 from code_schema import Link
 from code_schema.edits import SetLinks
 

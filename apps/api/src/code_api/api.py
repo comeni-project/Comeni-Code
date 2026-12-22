@@ -23,7 +23,8 @@ from code_api.health.api import router as health_router
 from code_api.landing.api import index_router
 from code_api.landing.api import router as landing_router
 from code_api.learning.evidence_api import router as evidence_router
-from code_api.studio.api import router as studio_router
+from code_api.review.api import queue_router as review_router
+from code_api.review.api import router as studio_router
 from code_api.studio.connecting_api import router as connecting_router
 from code_api.studio.implementing_api import router as implementing_router
 from code_api.studio.kits_api import figures as figure_kits_router
@@ -31,7 +32,6 @@ from code_api.studio.kits_api import questions as question_kits_router
 from code_api.studio.kits_api import router as kits_router
 from code_api.studio.request_api import public as request_public
 from code_api.studio.request_api import staff as request_staff
-from code_api.studio.review_api import router as review_router
 from code_api.studio.skeleton_api import router as skeleton_router
 from code_api.studio.tracks_api import public as explore
 from code_api.studio.tracks_api import staff as tracks_staff

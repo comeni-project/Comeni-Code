@@ -10735,7 +10735,7 @@
     },
     "/api/studio/drafts/{public_id}/approve": {
       "post": {
-        "operationId": "code_api_studio_api_approve",
+        "operationId": "code_api_review_api_approve",
         "parameters": [
           {
             "in": "path",
@@ -11388,7 +11388,7 @@
     },
     "/api/studio/drafts/{public_id}/review": {
       "get": {
-        "operationId": "code_api_studio_api_your_review",
+        "operationId": "code_api_review_api_your_review",
         "parameters": [
           {
             "in": "path",
@@ -11466,7 +11466,7 @@
     },
     "/api/studio/drafts/{public_id}/review/answers/{question_id}": {
       "put": {
-        "operationId": "code_api_studio_api_answer",
+        "operationId": "code_api_review_api_answer",
         "parameters": [
           {
             "in": "path",
@@ -11563,7 +11563,7 @@
     },
     "/api/studio/drafts/{public_id}/review/verdicts": {
       "put": {
-        "operationId": "code_api_studio_api_set_verdicts",
+        "operationId": "code_api_review_api_set_verdicts",
         "parameters": [
           {
             "in": "path",
@@ -11760,7 +11760,7 @@
     },
     "/api/studio/drafts/{public_id}/send-back": {
       "post": {
-        "operationId": "code_api_studio_api_send_back",
+        "operationId": "code_api_review_api_send_back",
         "parameters": [
           {
             "in": "path",
@@ -11848,7 +11848,7 @@
     },
     "/api/studio/drafts/{public_id}/submit": {
       "post": {
-        "operationId": "code_api_studio_api_submit",
+        "operationId": "code_api_review_api_submit",
         "parameters": [
           {
             "in": "path",
@@ -11984,7 +11984,7 @@
     },
     "/api/studio/drafts/{public_id}/withdraw": {
       "post": {
-        "operationId": "code_api_studio_api_withdraw",
+        "operationId": "code_api_review_api_withdraw",
         "parameters": [
           {
             "in": "path",
@@ -12948,7 +12948,7 @@
     },
     "/api/studio/review": {
       "get": {
-        "operationId": "code_api_studio_review_api_queue",
+        "operationId": "code_api_review_api_queue",
         "parameters": [],
         "responses": {
           "200": {

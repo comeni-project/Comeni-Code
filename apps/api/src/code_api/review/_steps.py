@@ -17,15 +17,17 @@ from django.utils import timezone
 from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
+from code_api.accounts.services import Judging, judging
+from code_api.assist import services as assist
 from code_api.content import live
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, Revision
 from code_api.errors import DomainError, sentence
 from code_api.landing import services as landing
 from code_api.landing.services import AlreadyLanding
-from code_api.studio.keys import Key, align, review_keys, same
-from code_api.studio.models import Review, Verdict
-from code_api.studio.reading import Reading
+from code_api.review._keys import Key, align, review_keys, same
+from code_api.review._reading import Reading
+from code_api.review.models import Review, Verdict
 from code_schema import ExamQuestion, FigureFile, TryQuestion, Varied
 from code_schema.answers import NotAnAnswer
 from code_schema.variants import draw
@@ -132,20 +134,20 @@ def _reason(reason: str) -> str:
     return reason.strip()
 
 
-def _judge(draft: Draft, by: User) -> bool:
-    """Whether `by` may approve or reject: a reviewer or above who did not contribute, or an
-    operator. True when it is an operator judging their own draft (self-approval)."""
-    if not by.can_act_as(Role.REVIEWER):
+def _judge(look: drafts.Look, by: User) -> bool:
+    """Whether `by` may approve or reject, by the one rule (invariant 5): True when it is an
+    operator judging their own draft (self-approval); refused in review's words otherwise."""
+    said = judging(by, wrote=by in look.contributors)
+    if said is Judging.TOO_LOW:
         raise RoleTooLow()
-    own = by in drafts.contributors(draft)
-    if own and not by.can_act_as(Role.OPERATOR):
+    if said is Judging.WROTE_IT:
         raise Contributor()
-    return own
+    return said.needs_reason
 
 
-def _submitted(draft: Draft, revision: int) -> Revision:
+def _submitted(look: drafts.Look, revision: int) -> Revision:
     """The submitted revision, which the call must name (M4R.3)."""
-    current = drafts.latest(draft)
+    current = look.revision
     if current.number != revision:
         raise NotSubmittedRevision(current.number)
     return current
@@ -198,8 +200,8 @@ def _unapprove(move: drafts.Move, *, reason: str, by: User) -> None:
 def _send_back(move: drafts.Move, *, reason: str, by: User, revision: int | None) -> None:
     """A judge sends a submission back with their requests or a note; it closes their review."""
     locked = move.draft
-    _judge(locked, by)
-    current = _submitted(locked, -1 if revision is None else revision)
+    _judge(move.look, by)
+    current = _submitted(move.look, -1 if revision is None else revision)
     found = _review(locked, by)
     asks = [v for v in _verdicts(found).values() if v.verdict == Verdict.Given.CHANGES]
     why = reason.strip()
@@ -220,29 +222,43 @@ class SentBack:
     now: dict[str, str | None]
 
 
-def sent_back(draft: Draft) -> SentBack | None:
-    """The last send back, while the draft has not been submitted again since (M4V.4)."""
-    last = draft.events.filter(kind__in=[Kind.SUBMITTED, Kind.SENT_BACK]).order_by("-id").first()
-    if last is None or last.kind != Kind.SENT_BACK:
-        return None
-    decided = Review.objects.filter(decision=last).first()
+def sent_back(of: Sequence[Draft]) -> dict[int, SentBack]:
+    """Each draft's last send back, while it has not been submitted again since (M4V.4), by the
+    draft's key: a few queries for any number of drafts."""
+    lasts = drafts.last_events(of, Kind.SUBMITTED, Kind.SENT_BACK)
+    backs = {key: event for key, event in lasts.items() if event.kind == Kind.SENT_BACK}
+    decided = {
+        found.decision_id: found
+        for found in Review.objects.filter(decision__in=backs.values()).prefetch_related("verdicts")
+    }
+    seen = drafts.looks([draft for draft in of if draft.pk in backs])
+    return {
+        draft.pk: _sent_back(look, backs[draft.pk], decided.get(backs[draft.pk].pk))
+        for draft, look in seen.items()
+    }
+
+
+def _sent_back(look: drafts.Look, last: DraftEvent, decided: Review | None) -> SentBack:
     if decided is None:
         return SentBack(last, [], {})
-    asks = list(decided.verdicts.filter(verdict=Verdict.Given.CHANGES).order_by("id"))
+    asks = sorted(
+        (v for v in decided.verdicts.all() if v.verdict == Verdict.Given.CHANGES),
+        key=lambda verdict: verdict.pk,
+    )
     # Placed by the revision that was sent back, not the draft's latest, which the author may
     # have edited since; a revision that no longer reads keeps the order the requests were made.
-    sent = None if last.revision is None else draft.revisions.filter(number=last.revision).first()
-    node = None if sent is None else drafts.node_of(draft, sent)[0]
+    sent = None if last.revision is None else look.at(last.revision)
+    node = None if sent is None else drafts.node_of(look.draft, sent)[0]
     if node is not None:
         shas = {} if sent is None else sent.images
         place = {key.key: at for at, key in enumerate(review_keys(node, shas))}
         asks.sort(key=lambda verdict: place.get(verdict.key, len(place)))
-    latest, _ = drafts.node_of(draft)
+    latest = look.node
     if node is None or latest is None:
         now: dict[str, str | None] = {verdict.key: None for verdict in asks}
     else:
         sent_keys = review_keys(node, {} if sent is None else sent.images)
-        latest_keys = review_keys(latest, drafts.latest(draft).images)
+        latest_keys = review_keys(latest, look.revision.images)
         onward = {b: a for a, b in align(sent_keys, latest_keys).items() if b}
         now = {verdict.key: onward.get(verdict.key) for verdict in asks}
     return SentBack(last, asks, now)
@@ -269,12 +285,16 @@ class Answered:
     right: bool | None
 
 
-def _reading(draft: Draft) -> Reading:
-    """The draft read once, refused when its files no longer read."""
-    found = Reading(draft)
+def _readable(found: Reading) -> Reading:
+    """The reading, refused when the draft's files no longer read."""
     if found.node is None:
         raise drafts.Unreadable(found.problems)
     return found
+
+
+def _reading(draft: Draft) -> Reading:
+    """The draft read once, refused when its files no longer read."""
+    return _readable(Reading.of(draft))
 
 
 def question_of(key: Key) -> Asked | None:
@@ -300,9 +320,7 @@ def _reviewer(by: User) -> None:
 def _submission(draft: Draft) -> DraftEvent:
     """The submission under review: the draft's latest `submitted` event. A review belongs to
     it, so a revision submitted again is reviewed afresh (#188)."""
-    found = draft.events.filter(kind=Kind.SUBMITTED).order_by("-id").first()
-    assert found is not None, "a submitted draft has a submitted event"
-    return found
+    return drafts.last_events([draft], Kind.SUBMITTED)[draft.pk]
 
 
 def _review(draft: Draft, by: User) -> Review | None:
@@ -430,6 +448,7 @@ class QueuedKey:
 @dataclass(frozen=True)
 class Queued:
     draft: Draft
+    contributors: list[User]
     title: str
     revision: int
     submitted_at: datetime
@@ -442,19 +461,29 @@ def queue(by: User) -> list[Queued]:
     """Every submitted draft `by` may judge, oldest submission first, with its keys and `by`'s
     verdicts (M4RS.1). No content: a draft's review is read when one of its blocks is opened."""
     _reviewer(by)
+    submitted = list(drafts.in_state(State.SUBMITTED))
+    seen = drafts.looks(submitted)
+    judged = [d for d in submitted if judging(by, wrote=by in seen[d].contributors).allowed]
+    submissions = drafts.last_events(judged, Kind.SUBMITTED)
+    mine_by = {
+        found.submission_id: found
+        for found in Review.objects.filter(
+            submission__in=submissions.values(), reviewer=by
+        ).prefetch_related("verdicts")
+    }
+    scored = assist.scores(judged)
     found = []
-    for draft in Draft.objects.filter(state=State.SUBMITTED):
-        if by in drafts.contributors(draft) and not by.can_act_as(Role.OPERATOR):
-            continue
-        submission = _submission(draft)
-        mine = Review.objects.filter(submission=submission, reviewer=by).first()
+    for draft in judged:
+        submission = submissions[draft.pk]
+        mine = mine_by.get(submission.pk)
         verdicts = _verdicts(mine)
         given = {} if mine is None else dict(mine.answers)
-        reading = Reading(draft)
+        reading = Reading(seen[draft], scored[draft.pk])
         node = reading.node
         found.append(
             Queued(
                 draft=draft,
+                contributors=seen[draft].contributors,
                 title=draft.node_id if node is None else node.title,
                 revision=reading.revision.number,
                 submitted_at=submission.at,
@@ -508,9 +537,10 @@ def set_verdicts(draft: Draft, *, revision: int, verdicts: Sequence[Given], by: 
     with transaction.atomic():
         locked = _locked(draft)
         drafts.need(locked, State.SUBMITTED)
-        _judge(locked, by)
-        _submitted(locked, revision)
-        reading = _reading(locked)
+        look = drafts.Look(locked)
+        _judge(look, by)
+        _submitted(look, revision)
+        reading = _readable(Reading(look))
         keys = {key.key: key for key in reading.keys}
         scores = reading.scores
         _refuse(NoSuchKey, [g.key for g in verdicts if g.key not in keys])
@@ -565,11 +595,11 @@ def approve(draft: Draft, *, revision: int, reason: str, by: User) -> Draft:
     self-approved."""
     with drafts.moving(draft, "approve") as move:
         locked = move.draft
-        own = _judge(locked, by)
-        current = _submitted(locked, revision)
+        own = _judge(move.look, by)
+        current = _submitted(move.look, revision)
         why = _reason(reason) if own else reason.strip()
         _passes(move.look)
-        keys = _reading(locked).keys
+        keys = _readable(Reading(move.look)).keys
         found = _review(locked, by)
         verdicts = _verdicts(found)
         _refuse(

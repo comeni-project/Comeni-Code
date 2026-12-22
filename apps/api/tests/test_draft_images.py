@@ -141,7 +141,7 @@ def test_removing_an_image_takes_its_block_record_and_file(client: Client) -> No
 
 
 def test_an_image_is_a_review_key_and_a_new_file_changes_it(client: Client) -> None:
-    from code_api.studio.keys import review_keys, same
+    from code_api.review._keys import review_keys, same
 
     draft = opened(client)
     add(client, draft)
@@ -259,8 +259,8 @@ def test_a_draft_without_that_image_is_404(client: Client) -> None:
 
 def test_review_shows_every_block_kind_and_an_images_record(client: Client) -> None:
     # #350: math and example blocks reached review with nothing to read; an image brings its record.
-    from code_api.studio.keys import review_keys
-    from code_api.studio.schemas import _content
+    from code_api.review._keys import review_keys
+    from code_api.review.schemas import _content
 
     answer = client.post(
         "/api/studio/drafts", {"node_id": "de-bruijn-graphs"}, content_type="application/json"
@@ -291,7 +291,7 @@ def test_a_second_image_of_the_same_name_gets_a_free_name(client: Client) -> Non
 def test_a_landed_image_is_the_same_in_review(client: Client) -> None:
     # #354: the live node's keys carry the landed files' sha256, so an untouched image is same.
     from code_api.content import live
-    from code_api.studio.keys import review_keys, same
+    from code_api.review._keys import review_keys, same
 
     answer = client.post(
         "/api/studio/drafts", {"node_id": "de-bruijn-graphs"}, content_type="application/json"

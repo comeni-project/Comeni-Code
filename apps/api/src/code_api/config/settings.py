@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "code_api.drafts",
     "code_api.landing",
     "code_api.assist",
+    "code_api.review",
     "code_api.studio",
     "code_api.ai",
     "code_api.learning",

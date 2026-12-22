@@ -33,7 +33,7 @@ NEEDS: Mapping[str, frozenset[str]] = {
 }
 
 # The apps the guard holds so far: each joins as it is built (part 10 plan); at the end, all.
-MOVED: frozenset[str] = frozenset({"drafts", "landing", "assist"})
+MOVED: frozenset[str] = frozenset({"drafts", "landing", "assist", "review"})
 
 # Modules any app may import: the shared ground under every app (A3).
 SHARED = frozenset({"errors", "codec", "rates", "redis", "vocabulary", "config", "celery"})

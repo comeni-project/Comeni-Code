@@ -126,3 +126,21 @@ def test_the_landings_list(
         "/api/studio/landings",
         lambda: landing.start([approved_draft(next(ids), otto)], by=otto),
     )
+
+
+def test_the_review_queue(client: Client, ada: Any, grace: Any) -> None:
+    """Each submitted draft's look, submission, review, verdicts and scores, asked once for all."""
+    from logged import record
+
+    from code_api.drafts.services import DraftEvent
+
+    rebuild_index(SALMON, commit="budgets")
+    client.force_login(grace)
+    ids = iter(["tpm", "salmon", "gene-expression", "dna-and-genes"])
+
+    def add() -> None:
+        draft = drafts.open_existing(next(ids), by=ada)
+        Draft.objects.filter(pk=draft.pk).update(state=Draft.State.SUBMITTED)
+        record(draft, DraftEvent.Kind.SUBMITTED, by=ada, revision=1)
+
+    flat(client, "/api/studio/review", add)

@@ -12,8 +12,8 @@ from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent
-from code_api.studio import review
-from code_api.studio.keys import Key, review_keys
+from code_api.review import services as review
+from code_api.review._keys import Key, review_keys
 
 TPM_KEYS: dict[str, object] = {
     "tpm-sums-to": 1000000,
@@ -85,7 +85,7 @@ def test_a_review_holds_the_draft_while_it_reads(
         time.sleep(0.5)
         return review_keys(*args)  # type: ignore[arg-type]
 
-    monkeypatch.setattr("code_api.studio.reading.review_keys", slow_keys)
+    monkeypatch.setattr("code_api.review._reading.review_keys", slow_keys)
 
     def read() -> None:
         try:

@@ -12,7 +12,7 @@ from logged import record
 from code_api.accounts.models import User
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent
-from code_api.studio import review
+from code_api.review import services as review
 from code_schema import CalloutBlock, Level, TextBlock
 from code_schema.edits import InsertBlock, UpdateBlock, UpdateExamQuestion
 

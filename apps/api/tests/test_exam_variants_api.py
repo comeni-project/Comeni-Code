@@ -13,7 +13,7 @@ from code_api.assist._context import build_messages
 from code_api.assist._edits import candidate_edit, payload
 from code_api.assist._refusals import DraftingError
 from code_api.drafts import services as drafts
-from code_api.studio import review
+from code_api.review import services as review
 
 PARAMS = {"length": [10, 40], "k": [3, 8]}
 

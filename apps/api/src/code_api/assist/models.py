@@ -81,10 +81,10 @@ class DraftProposal(models.Model):
 class DraftScore(models.Model):
     """A final private judge score attached to the accepted revision and exact target value."""
 
-    proposal = models.OneToOneField(DraftProposal, on_delete=models.PROTECT, related_name="score")
-    draft = models.ForeignKey(Draft, on_delete=models.CASCADE, related_name="scores")
-    revision = models.ForeignKey(Revision, on_delete=models.PROTECT, related_name="scores")
-    call = models.ForeignKey("ai.AICall", on_delete=models.PROTECT, related_name="scores")
+    proposal = models.OneToOneField(DraftProposal, on_delete=models.PROTECT, related_name="+")
+    draft = models.ForeignKey(Draft, on_delete=models.CASCADE, related_name="+")
+    revision = models.ForeignKey(Revision, on_delete=models.PROTECT, related_name="+")
+    call = models.ForeignKey("ai.AICall", on_delete=models.PROTECT, related_name="+")
     target = models.TextField()
     content_digest = models.CharField(max_length=64)
     rubric_version = models.TextField()

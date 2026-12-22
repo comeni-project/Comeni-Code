@@ -8,8 +8,8 @@ from logged import record
 
 from code_api.accounts.models import User
 from code_api.drafts.services import Draft, DraftEvent
-from code_api.studio import review
-from code_api.studio.models import Review, Verdict
+from code_api.review import services as review
+from code_api.review.services import Review, Verdict
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 

@@ -209,8 +209,8 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     from dataclasses import replace
 
     from code_api.drafts import services as drafts
-    from code_api.studio import review
-    from code_api.studio.keys import review_keys
+    from code_api.review import services as review
+    from code_api.review._keys import review_keys
     from code_schema import Resource
     from code_schema.content import read_content
     from code_schema.edits import SetResources

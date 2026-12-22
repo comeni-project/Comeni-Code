@@ -10,7 +10,7 @@ from code_api.assist import services as assist
 from code_api.assist.services import DraftScore
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, Revision
-from code_api.studio.keys import Key, review_keys
+from code_api.review._keys import Key, review_keys
 from code_schema import FigureBlock, Node
 from code_schema.problems import Problem
 from code_schema.refs import FigureRef
@@ -23,15 +23,28 @@ def _target(key: Key) -> str:
 
 @dataclass(frozen=True)
 class Reading:
-    draft: Draft
+    """A draft's `Look` with what review adds: the keys a reviewer judges and the judge's scores
+    (composition, not a subclass: drafts knows nothing of review). `scored` is the draft's scores
+    when a list asked assist for many drafts at once."""
 
-    @cached_property
+    look: drafts.Look
+    scored: list[DraftScore] | None = None
+
+    @classmethod
+    def of(cls, draft: Draft) -> Reading:
+        return cls(drafts.Look(draft))
+
+    @property
+    def draft(self) -> Draft:
+        return self.look.draft
+
+    @property
     def revision(self) -> Revision:
-        return drafts.latest(self.draft)
+        return self.look.revision
 
-    @cached_property
+    @property
     def _read(self) -> tuple[Node | None, list[Problem]]:
-        return drafts.node_of(self.draft, self.revision)
+        return self.look.read
 
     @property
     def node(self) -> Node | None:
@@ -53,7 +66,9 @@ class Reading:
         if self.node is None:
             return {}
         latest: dict[str, DraftScore] = {}
-        held = assist.scores([self.draft])[self.draft.pk]
+        held = (
+            self.scored if self.scored is not None else assist.scores([self.draft])[self.draft.pk]
+        )
         for made in sorted(held, key=lambda score: (score.revision.number, score.pk)):
             if made.revision.number <= self.revision.number:
                 latest[made.target] = made

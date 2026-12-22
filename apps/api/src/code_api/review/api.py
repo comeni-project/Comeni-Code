@@ -1,6 +1,6 @@
-"""The review API (M4.5 spec, M4R.6): submit, withdraw, approve, send back, and the review. Who may
-take a step is `studio.review`'s to say; too low a role is CA0102, as M4.3's gate says. Mounted at
-/studio/drafts beside the drafts API (part 10 moves it into `review`)."""
+"""The review API (M4.5 spec, M4R.6): submit, withdraw, approve, send back, the review, and the
+queue. Who may take a step is `review.services`' to say; too low a role is CA0102. The draft steps
+are mounted at /studio/drafts beside the drafts API, the queue at /studio/review."""
 
 from typing import Any, Literal
 from uuid import UUID
@@ -9,12 +9,21 @@ from django.http import HttpRequest
 from ninja import Router, Schema
 
 from code_api.accounts.access import member, studio
+from code_api.accounts.api import MemberOut
 from code_api.accounts.roles import Role
 from code_api.drafts import services as drafts
 from code_api.drafts.schemas import DraftOut
 from code_api.errors import Message
-from code_api.studio import review
-from code_api.studio.schemas import ReviewOut, ReviewQuestionOut, review_out, review_question_out
+from code_api.review import services as review
+from code_api.review.schemas import (
+    QueuedDraftOut,
+    QueueKeyOut,
+    ReviewOut,
+    ReviewQuestionOut,
+    review_out,
+    review_question_out,
+)
+from code_api.review.services import label
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -114,3 +123,34 @@ def answer(
 ) -> ReviewQuestionOut:
     draft = drafts.get(public_id)
     return review_question_out(review.answer(draft, question_id, body.given, by=member(request)))
+
+
+queue_router = Router(tags=["studio"], auth=studio(Role.REVIEWER))
+
+
+@queue_router.get("", response=list[QueuedDraftOut], summary="The drafts to review, and their keys")
+def queue(request: HttpRequest) -> list[QueuedDraftOut]:
+    return [
+        QueuedDraftOut(
+            public_id=queued.draft.public_id,
+            node_id=queued.draft.node_id,
+            title=queued.title,
+            revision=queued.revision,
+            submitted_at=queued.submitted_at,
+            contributors=[MemberOut.of(user) for user in queued.contributors],
+            reads=queued.reads,
+            keys=[
+                QueueKeyOut(
+                    key=k.key.key,
+                    kind=k.key.kind,
+                    label=label(k.key),
+                    verdict=k.verdict,
+                    answered=k.answered,
+                    score=None if k.score is None else int(k.score["overall"]),
+                    score_agreement=k.score_agreement,
+                )
+                for k in queued.keys
+            ],
+        )
+        for queued in review.queue(member(request))
+    ]

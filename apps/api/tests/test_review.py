@@ -12,7 +12,7 @@ from code_api.assist.services import DraftProposal, DraftScore
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, history, replay
 from code_api.jobs import lifecycle
-from code_api.studio import review
+from code_api.review import services as review
 from code_schema.edits import SetFields
 from code_schema.provenance import digest
 
@@ -145,7 +145,7 @@ def test_a_send_back_carries_the_requests(ada: User, grace: User, ready: Ready) 
         by=grace,
     )
     review.send_back(draft, revision=2, reason="", by=grace)
-    back = review.sent_back(draft)
+    back = review.sent_back([draft]).get(draft.pk)
     assert back is not None
     assert (back.event.by, back.event.reason) == (grace, "")
     assert [(v.key, v.kind, v.note) for v in back.requests] == [
@@ -163,7 +163,7 @@ def test_requests_come_in_reading_order(ada: User, grace: User, ready: Ready) ->
         )
     review.send_back(draft, revision=2, reason="", by=grace)
     drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=ada)
-    back = review.sent_back(draft)
+    back = review.sent_back([draft]).get(draft.pk)
     assert back is not None
     assert [v.key for v in back.requests] == ["block/1", "exam/tpm-of-a"]
 
@@ -173,11 +173,11 @@ def test_requests_go_once_the_draft_is_submitted_again(
 ) -> None:
     # Review Focus 4.
     draft = review.submit(ready(ada), revision=2, by=ada)
-    assert review.sent_back(draft) is None
+    assert review.sent_back([draft]).get(draft.pk) is None
     review.send_back(draft, revision=2, reason="Shorter, please.", by=grace)
-    assert review.sent_back(draft) is not None
+    assert review.sent_back([draft]).get(draft.pk) is not None
     review.submit(draft, revision=2, by=ada)
-    assert review.sent_back(draft) is None
+    assert review.sent_back([draft]).get(draft.pk) is None
 
 
 def test_an_approved_draft_sent_back_has_a_reason_and_no_requests(
@@ -186,7 +186,7 @@ def test_an_approved_draft_sent_back_has_a_reason_and_no_requests(
     draft = review.submit(ready(ada), revision=2, by=ada)
     Draft.objects.filter(pk=draft.pk).update(state="approved")
     review.send_back(draft, reason="A typo in the claim.", by=otto)
-    back = review.sent_back(draft)
+    back = review.sent_back([draft]).get(draft.pk)
     assert back is not None
     assert (back.event.reason, back.requests) == ("A typo in the claim.", [])
 
@@ -249,11 +249,11 @@ def test_a_request_follows_its_block_through_the_authors_edits(
         callout="caveat", title="Mind the length", markdown="Short ones vary more.\n"
     )
     drafts.save(draft, based_on=2, edit=InsertBlock(at=1, block=caveat), by=ada)
-    back = review.sent_back(draft)
+    back = review.sent_back([draft]).get(draft.pk)
     assert back is not None
     assert back.now == {"block/1": "block/2", "block/2": "block/3"}
     drafts.save(draft, based_on=3, edit=DeleteBlock(at=3), by=ada)
-    back = review.sent_back(draft)
+    back = review.sent_back([draft]).get(draft.pk)
     assert back is not None
     # Review Focus 5: a deleted block's request stays, pointing nowhere.
     assert back.now == {"block/1": "block/2", "block/2": None}
