@@ -31,13 +31,17 @@ def need_contributor(draft: Draft, by: User) -> None:
         raise NotAllowed()
 
 
-def read(node_id: str, folder: str, files: NodeFiles) -> tuple[Node | None, list[Problem]]:
-    """The draft's files read as CI reads a node folder, against the index's registries."""
+def read(
+    node_id: str, folder: str, files: NodeFiles, build: live.LiveIndex | None = None
+) -> tuple[Node | None, list[Problem]]:
+    """The draft's files read as CI reads a node folder, against the index's registries: those of
+    `build`, a request's view of the index, or the live one now."""
+    index = build or live.current()
     return parse_node_files(
         files,
         node_id=node_id,
-        regions=set(live.current().regions),
-        providers=dict(live.current().providers),
+        regions=set(index.regions),
+        providers=dict(index.providers),
         where=f"{folder}/",
     )
 

@@ -17,6 +17,17 @@ def events(draft: Draft, *kinds: str) -> list[DraftEvent]:
     return list(draft.events.filter(kind__in=kinds).order_by("-id"))
 
 
+def last_events(drafts: Iterable[Draft], kind: str) -> dict[int, DraftEvent]:
+    """Each draft's latest event of `kind`, by the draft's key, in one query."""
+    found = (
+        DraftEvent.objects.filter(draft__in=list(drafts), kind=kind)
+        .order_by("draft", "-id")
+        .distinct("draft")
+        .select_related("by")
+    )
+    return {event.draft_id: event for event in found}
+
+
 def replay(log: Iterable[DraftEvent]) -> str | None:
     state = None
     for event in log:

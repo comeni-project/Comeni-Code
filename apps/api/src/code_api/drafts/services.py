@@ -16,7 +16,7 @@ from code_api.drafts._checks import (
     live_nodes,
     unlanded_links,
 )
-from code_api.drafts._log import events, history, replay
+from code_api.drafts._log import events, history, last_events, replay
 from code_api.drafts._look import Look, looks
 from code_api.drafts._moves import AFTER, MOVES, Approval, Move, MoveRule, moving, moving_all
 from code_api.drafts._parts import DraftPart, parts
@@ -100,6 +100,7 @@ __all__ = [
     "in_place",
     "in_state",
     "indexed_ids",
+    "last_events",
     "latest",
     "link_lines",
     "live_nodes",

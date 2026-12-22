@@ -24,14 +24,18 @@ class Overlay:
     a request checks (part 10 spec, A4)."""
 
     @cached_property
+    def build(self) -> live.LiveIndex:
+        """The live index, asked for once per request."""
+        return live.current()
+
+    @cached_property
     def index(self) -> tuple[dict[str, Node], dict[str, str]]:
         """Every indexed node and its folder, of one build (#174)."""
-        index = live.current()
-        return dict(index.nodes), dict(index.folders)
+        return dict(self.build.nodes), dict(self.build.folders)
 
     @cached_property
     def live(self) -> dict[str, tuple[Draft, Node]]:
-        return live_nodes()
+        return live_nodes(self.build)
 
 
 def _index_nodes() -> tuple[dict[str, Node], dict[str, str]]:
@@ -68,7 +72,7 @@ def in_place(standing: list[Draft]) -> list[Problem]:
     )
 
 
-def live_nodes() -> dict[str, tuple[Draft, Node]]:
+def live_nodes(build: live.LiveIndex | None = None) -> dict[str, tuple[Draft, Node]]:
     """Each live draft that reads, with its node, by its node's id (one per node, M4W.1). A draft
     that no longer reads is no link target: a link to it is a missing node, never also CA0224
     (#341)."""
@@ -79,7 +83,7 @@ def live_nodes() -> dict[str, tuple[Draft, Node]]:
     for draft in standing:
         revision = latest[draft.pk]
         files = NodeFiles(revision.texts, images[revision.pk])
-        node, _ = read(draft.node_id, draft.folder, files)  # its own problems are its own (M6LD.2)
+        node, _ = read(draft.node_id, draft.folder, files, build)  # its own problems (M6LD.2)
         if node is not None:
             found[draft.node_id] = (draft, node)
     return found

@@ -10,8 +10,8 @@ from fake_github import FakeGitHub
 from places import SALMON
 
 from code_api.accounts.models import User
-from code_api.studio import follow
-from code_api.studio.follow import GitHubSource
+from code_api.landing import services as follow
+from code_api.landing.services import GitHubSource
 
 pytestmark = pytest.mark.django_db
 

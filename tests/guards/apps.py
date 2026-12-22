@@ -33,7 +33,7 @@ NEEDS: Mapping[str, frozenset[str]] = {
 }
 
 # The apps the guard holds so far: each joins as it is built (part 10 plan); at the end, all.
-MOVED: frozenset[str] = frozenset({"drafts"})
+MOVED: frozenset[str] = frozenset({"drafts", "landing"})
 
 # Modules any app may import: the shared ground under every app (A3).
 SHARED = frozenset({"errors", "codec", "rates", "redis", "vocabulary", "config", "celery"})
@@ -179,7 +179,12 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
                     continue  # its interface is held once it is moved (part 10 plan)
                 public = PUBLIC | (TOP_ONLY.get(other, frozenset()) if top else frozenset())
                 target = parts[2] if len(parts) > 2 else None
-                if target is None or target not in public:
+                if target is None:  # `from code_api.x import services`: the modules themselves
+                    named = [alias.name for alias in node.names if alias.name not in public]
+                    if named:
+                        found.private.append(f"{where}:{node.lineno}: {node.module}.{named[0]}")
+                    continue
+                if target not in public:
                     found.private.append(f"{where}:{node.lineno}: {node.module}")
                     continue
                 listed = exported(root, other, target)

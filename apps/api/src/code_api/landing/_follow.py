@@ -6,23 +6,28 @@ varies: `GitHubSource` reads main through the app, `FolderSource` a local folder
 `configured_source()` picks one from the settings. Each round is safe to repeat.
 """
 
+import logging
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Protocol
 
+from celery import shared_task
 from django.conf import settings
 from django.core.cache import cache
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 
 from code_api.content.index import rebuild_index
 from code_api.content.models import IndexBuild
-from code_api.studio import github, landing
-from code_api.studio.github import GitHub
+from code_api.drafts import services as drafts
+from code_api.landing import _github
+from code_api.landing._github import GitHub, GitHubError
+from code_api.landing.models import Landing
 
+log = logging.getLogger(__name__)
 FOLLOW_LOCK = 5_172_032
 MAIN_KEY = "studio:follow:main"
 
@@ -81,7 +86,7 @@ class GitHubSource:
 
 def configured_source() -> Source | None:
     """The GitHub App when it is configured (M4.6), else CODE_CONTENT_ROOT, else none."""
-    client = github.from_settings()
+    client = _github.from_settings()
     if client is not None:
         return GitHubSource(client)
     root: Path | None = settings.CODE_CONTENT_ROOT
@@ -150,5 +155,42 @@ def _round(source: Source) -> Followed:
     live = _live()
     landed = 0
     if live is not None and live.commit and live.source == source.kind:
-        landed = landing.mark_landed(live.commit, source.contains)
+        landed = mark_landed(live.commit, source.contains)
     return Followed(build=built, landed=landed)
+
+
+def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
+    """Every merged landing whose merge commit `commit` contains: its held drafts become landed,
+    and it lets them go (M4F.3). Safe to repeat: a landed draft is no longer held."""
+    count = 0
+    held = Landing.objects.filter(state=Landing.State.MERGED, entries__live=True).exclude(
+        merge_commit=""
+    )
+    for made in held.distinct().order_by("id"):
+        try:
+            if not contains(made.merge_commit, commit):
+                continue
+        except GitHubError as error:
+            # One landing GitHub cannot check never stops the others; the next round asks again.
+            log.warning("landing %s: cannot check its merge: %s", made.public_id, error)
+            continue
+        with transaction.atomic():
+            entries = list(made.entries.filter(live=True).select_related("draft"))
+            revisions = {entry.draft_id: entry.revision for entry in entries}
+            with drafts.moving_all([entry.draft for entry in entries], "landed") as moves:
+                for move in moves:
+                    move.done(
+                        by=None,
+                        revision=revisions[move.draft.pk],
+                        reason=f"in the index at {commit[:12]}",
+                    )
+                    count += 1
+            made.entries.filter(live=True).update(live=False)
+    return count
+
+
+@shared_task(name="code_api.landing._follow.follow_main")
+def follow_main() -> None:
+    source = configured_source()
+    if source is not None:
+        follow(source)

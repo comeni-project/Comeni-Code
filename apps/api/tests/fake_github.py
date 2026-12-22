@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from code_api.studio.github import GitHubError, Pull, PullState
+from code_api.landing.services import GitHubError, Pull, PullState
 
 
 @dataclass

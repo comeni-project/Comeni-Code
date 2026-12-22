@@ -343,10 +343,10 @@ def test_private_source_evidence_is_not_in_landing_files_or_pr_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from fake_github import FakeGitHub
-    from logged import record
+    from logged import fresh, record
 
     from code_api.drafts.services import DraftEvent
-    from code_api.studio import landing
+    from code_api.landing import services as landing
     from code_api.studio.ai_schemas import SourceIn
 
     body = request(draft)
@@ -366,9 +366,9 @@ def test_private_source_evidence_is_not_in_landing_files_or_pr_text(
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=grace, revision=2, answered=0, wrong=0)
     settings.CODE_GITHUB_APP = object()
-    monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda identity: None)
+    monkeypatch.setattr("code_api.landing._batch.land.delay", lambda identity: None)
     fake = FakeGitHub()
-    made = landing.start([draft.public_id], by=otto)
+    made = landing.start(fresh(draft), by=otto)
     landing.run(made, fake)
     made.refresh_from_db()
     assert "commit-1" in fake.commits, (

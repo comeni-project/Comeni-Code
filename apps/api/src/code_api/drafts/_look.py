@@ -23,7 +23,7 @@ class Look:
         self._revisions = revisions
 
     @cached_property
-    def revisions(self) -> list[Revision]:
+    def saves(self) -> list[Revision]:
         """Every revision, oldest first: given by `looks`, or read here in one query."""
         if self._revisions is not None:
             return self._revisions
@@ -31,13 +31,18 @@ class Look:
 
     @property
     def revision(self) -> Revision:
-        return self.revisions[-1]
+        return self.saves[-1]
+
+    def at(self, number: int) -> Revision:
+        """The revision of that number."""
+        return next(revision for revision in self.saves if revision.number == number)
 
     @cached_property
     def read(self) -> tuple[Node | None, list[Problem]]:
         """The latest revision's node and its own problems, read against today's registries."""
         shown = self.revision
-        return read(self.draft.node_id, self.draft.folder, NodeFiles(shown.texts, images_of(shown)))
+        files = NodeFiles(shown.texts, images_of(shown))
+        return read(self.draft.node_id, self.draft.folder, files, self.overlay.build)
 
     @property
     def node(self) -> Node | None:
@@ -47,7 +52,7 @@ class Look:
     def contributors(self) -> list[User]:
         """Everyone who saved a revision, in the order they first saved."""
         seen: dict[int, User] = {}
-        for revision in self.revisions:
+        for revision in self.saves:
             if revision.saved_by is not None and revision.saved_by.pk not in seen:
                 seen[revision.saved_by.pk] = revision.saved_by
         return list(seen.values())

@@ -88,3 +88,40 @@ def test_the_drafts_list(signed: Client, ada: Any) -> None:
         drafts.open_existing(next(ids), by=ada)
 
     flat(signed, "/api/studio/drafts", add)
+
+
+def approved_draft(node_id: str, by: Any) -> Draft:
+    from logged import record
+
+    from code_api.drafts.services import DraftEvent
+
+    draft = drafts.open_existing(node_id, by=by)
+    Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
+    record(draft, DraftEvent.Kind.APPROVED, by=by, revision=1, reason="r", self_approved=True)
+    return Draft.objects.get(pk=draft.pk)
+
+
+def test_the_drafts_ready_to_land(client: Client, otto: Any) -> None:
+    """Each approved draft's revisions, node, links and approval, asked once for all."""
+    rebuild_index(SALMON, commit="budgets")
+    client.force_login(otto)
+    ids = iter(["tpm", "salmon", "gene-expression", "dna-and-genes"])
+    flat(client, "/api/studio/landings/ready", lambda: approved_draft(next(ids), otto))
+
+
+def test_the_landings_list(
+    client: Client, otto: Any, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each landing's entries, their drafts and whether it landed, asked once for all."""
+    from code_api.landing import services as landing
+
+    monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
+    settings.CODE_GITHUB_APP = object()
+    rebuild_index(SALMON, commit="budgets")
+    client.force_login(otto)
+    ids = iter(["tpm", "salmon", "gene-expression", "dna-and-genes"])
+    flat(
+        client,
+        "/api/studio/landings",
+        lambda: landing.start([approved_draft(next(ids), otto)], by=otto),
+    )

@@ -11,8 +11,8 @@ from fake_github import FakeGitHub
 from places import SALMON
 
 from code_api.content.models import IndexBuild, Node
-from code_api.studio import follow
-from code_api.studio.follow import FolderSource, GitHubSource
+from code_api.landing import services as follow
+from code_api.landing.services import FolderSource, GitHubSource
 
 pytestmark = pytest.mark.django_db
 
@@ -78,7 +78,7 @@ def test_a_folder_source_builds_every_round() -> None:
 def test_a_github_error_mid_build_keeps_the_index_and_leaves_no_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from code_api.studio.github import GitHubError
+    from code_api.landing.services import GitHubError
 
     fake = FakeGitHub(main="c1", trees={"c1": SALMON})
     follow.follow(GitHubSource(fake))
@@ -102,7 +102,7 @@ def test_the_configured_source_follows_the_settings(settings: Any, tmp_path: Pat
 
 def test_beat_follows_main_every_five_minutes(settings: Any) -> None:
     entry = settings.CELERY_BEAT_SCHEDULE["studio-follow-main"]
-    assert (entry["task"], entry["schedule"]) == ("code_api.studio.tasks.follow_main", 300)
+    assert (entry["task"], entry["schedule"]) == ("code_api.landing._follow.follow_main", 300)
 
 
 def test_a_folder_build_is_put_back_even_while_mains_head_is_refused(broken: Path) -> None:

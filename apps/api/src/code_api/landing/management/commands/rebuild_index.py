@@ -12,8 +12,7 @@ from typing import Any
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from code_api.content.models import IndexBuild
-from code_api.studio.follow import FolderSource, configured_source, follow
-from code_api.studio.github import GitHubError
+from code_api.landing.services import FolderSource, GitHubError, configured_source, follow
 
 
 class Command(BaseCommand):

@@ -12,7 +12,7 @@ from places import SALMON
 from code_api.accounts.models import User
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
-from code_api.studio import landing
+from code_api.landing import _batch
 from code_api.studio.keys import review_keys
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -139,7 +139,7 @@ def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User
         content_type="application/json",
     )
     entry = SimpleNamespace(draft=draft, revision=2)
-    files = landing._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
+    files = _batch._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] == changed
     client.post(
         f"/api/studio/drafts/{draft_id}/edits",
@@ -147,5 +147,5 @@ def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User
         content_type="application/json",
     )
     entry = SimpleNamespace(draft=draft, revision=3)
-    files = landing._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
+    files = _batch._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] is None

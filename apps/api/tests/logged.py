@@ -28,3 +28,8 @@ def record(
         wrong=wrong,
         blocks=blocks,
     )
+
+
+def fresh(*drafts: Draft) -> list[Draft]:
+    """The drafts as the database holds them now, as a route reads them by id."""
+    return [Draft.objects.get(pk=draft.pk) for draft in drafts]

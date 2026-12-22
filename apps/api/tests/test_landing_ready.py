@@ -7,7 +7,7 @@ import pytest
 from changed import NOTHING, Changed
 from django.test import Client
 from fake_github import FakeGitHub
-from logged import record
+from logged import fresh, record
 from places import SALMON
 
 from code_api.accounts.models import User
@@ -15,8 +15,9 @@ from code_api.content.index import rebuild_index
 from code_api.content.models import Region
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent
-from code_api.studio import github, landing
-from code_api.studio.models import Landing
+from code_api.landing import services as github
+from code_api.landing import services as landing
+from code_api.landing.services import Landing
 from code_schema import Level, TextBlock
 from code_schema.edits import DeleteExamQuestion, SetFields, UpdateBlock
 
@@ -29,7 +30,7 @@ READY = "/api/studio/landings/ready"
 def _indexed(settings: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
-    monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
+    monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
 
 
 def approve(draft: Draft, judge: User) -> Draft:
@@ -60,7 +61,7 @@ def test_approved_drafts_no_landing_holds_in_node_order(ada: User, grace: User, 
         edited("salmon", lambda n: SetFields(minutes=n.minutes + 1).run(n), ada), grace
     )
     drafts.open_existing("k-mers", by=ada)  # open: not ready
-    landing.start([salmon.public_id], by=otto)  # held: not ready
+    landing.start(fresh(salmon), by=otto)  # held: not ready
     rows = listed(otto)
     assert list(rows) == ["tpm"]
     row = rows["tpm"]

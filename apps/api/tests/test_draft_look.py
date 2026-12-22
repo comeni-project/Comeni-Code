@@ -63,9 +63,9 @@ def test_looks_share_one_view_of_the_live_drafts(
     calls: list[int] = []
     real = _checks.live_nodes
 
-    def counted() -> Any:
+    def counted(*args: Any) -> Any:
         calls.append(1)
-        return real()
+        return real(*args)
 
     monkeypatch.setattr(_checks, "live_nodes", counted)
     for look in drafts.looks([one, two]).values():

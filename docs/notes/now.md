@@ -116,7 +116,7 @@ form is in [the archive](journal/archive/).
   or **sends it back** with requests per block or a reason; reject is gone. Each transition takes the row
   lock; `DraftEvent`, the append-only log, replays to `Draft.state`. (2026-10-06, 10-14)
 
-## Landing (`code_api/studio/landing.py`)
+## Landing (`code_api/landing/_batch.py`)
 
 - **An operator lands approved drafts as one commit and one pull request**, opened by the GitHub App
   through the Git Data API with **no checkout anywhere**: checked in place against the index, landed
@@ -127,7 +127,7 @@ form is in [the archive](journal/archive/).
 - **A batch carries every draft its links need**, else CA0312; Ready rows name what they `needs`.
   **The App is `comeni-code-studio`**; the content repository holds its login (*studio-app*). (10-16)
 
-## Following `main` (`code_api/studio/follow.py`)
+## Following `main` (`code_api/landing/_follow.py`)
 
 - **One reconciler, `follow(source)`**: if `main`'s head differs from the live build, build from its
   tarball; merged landings in the live build mark their drafts **`landed`**. One try-lock. Sources:

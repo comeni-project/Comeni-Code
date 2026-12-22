@@ -12275,7 +12275,7 @@
     },
     "/api/studio/index": {
       "get": {
-        "operationId": "code_api_studio_index_api_index",
+        "operationId": "code_api_landing_api_index",
         "parameters": [],
         "responses": {
           "200": {
@@ -12303,7 +12303,7 @@
     "/api/studio/index/nodes": {
       "get": {
         "description": "Every indexed node, and each live draft of a node the index does not have that still\nreads, its title from its latest revision; by id (M6.1 spec, M6LD.4).",
-        "operationId": "code_api_studio_index_api_link_targets",
+        "operationId": "code_api_landing_api_link_targets",
         "parameters": [],
         "responses": {
           "200": {
@@ -12334,7 +12334,7 @@
     },
     "/api/studio/landings": {
       "get": {
-        "operationId": "code_api_studio_landing_api_landings",
+        "operationId": "code_api_landing_api_landings",
         "parameters": [],
         "responses": {
           "200": {
@@ -12363,7 +12363,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_landing_api_start",
+        "operationId": "code_api_landing_api_start",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -12440,7 +12440,7 @@
     },
     "/api/studio/landings/ready": {
       "get": {
-        "operationId": "code_api_studio_landing_api_ready_drafts",
+        "operationId": "code_api_landing_api_ready_drafts",
         "parameters": [],
         "responses": {
           "200": {
@@ -12471,7 +12471,7 @@
     },
     "/api/studio/landings/{public_id}": {
       "get": {
-        "operationId": "code_api_studio_landing_api_read",
+        "operationId": "code_api_landing_api_read",
         "parameters": [
           {
             "in": "path",
@@ -12519,7 +12519,7 @@
     },
     "/api/studio/landings/{public_id}/close": {
       "post": {
-        "operationId": "code_api_studio_landing_api_close",
+        "operationId": "code_api_landing_api_close",
         "parameters": [
           {
             "in": "path",

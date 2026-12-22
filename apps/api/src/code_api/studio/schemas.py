@@ -18,7 +18,6 @@ from code_api.drafts.schemas import (
     problem_out,
 )
 from code_api.studio.keys import Key, Pictured
-from code_api.studio.models import LandingState
 from code_api.studio.review import Answered, Reviewed, SentBack, Sheet, question_of
 from code_schema import (
     Block,
@@ -322,84 +321,3 @@ def review_out(sheet: Sheet) -> ReviewOut:
         items=[_review_item_out(i) for i in sheet.items],
         provenance=None if node is None else node.provenance,
     )
-
-
-# ── Landing (M4.6 spec, M4L.5) ──────────────────────────────────────────────────────────────────
-
-
-class LandingEntryOut(Schema):
-    draft: UUID
-    node_id: str
-    revision: int
-    live: bool
-    dropped_code: str
-    dropped_reason: str
-
-
-class LandingOut(Schema):
-    public_id: UUID
-    state: LandingState
-    started_by: MemberOut | None
-    started_at: datetime
-    main_head: str
-    branch: str
-    pull_number: int | None
-    pull_url: str
-    reason: str
-    landed: bool  # merged, and every draft it kept is in the index (M4.9c, M4LS.1)
-    entries: list[LandingEntryOut]
-
-
-class FileChangeOut(Schema):
-    file: str  # node, body or exam
-    change: str  # new, changed or removed
-
-
-class ReadyDraftOut(Schema):
-    """An approved draft no landing holds, as Land lists it (M4.9c spec, M4LS.1)."""
-
-    public_id: UUID
-    node_id: str
-    folder: str
-    revision: int
-    region: str  # its name; empty when the draft no longer reads against the index
-    approved_by: MemberOut | None
-    self_approved: bool
-    files: list[FileChangeOut]  # only the files that change, in node, body, exam order
-    needs: list[str]  # live drafts of new nodes its links name: land them with it (M6LD.3)
-
-
-class LinkTargetOut(Schema):
-    """A node a link may name: a landed node, or a live draft of a new one (M6.1 spec, M6LD.4)."""
-
-    id: str
-    title: str
-    draft: bool
-
-
-# ── The index (M4.7 spec, M4F.5) ────────────────────────────────────────────────────────────────
-
-
-class BuildOut(Schema):
-    commit: str
-    digest: str
-    outcome: str
-    node_count: int
-    created_at: datetime
-    problems: list[str]
-
-
-class RegionChoiceOut(Schema):
-    id: str
-    name: str
-
-
-class IndexOut(Schema):
-    live: BuildOut | None
-    latest: BuildOut | None
-    main_head: str | None
-    checked_at: datetime | None
-    behind: bool
-    follow_seconds: int  # how often the worker follows main (FOLLOW_SECONDS)
-    # The regions a node can be in, in regions.yaml's order, for the workbench (M4K.6).
-    regions: list[RegionChoiceOut]

@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "code_api.accounts",
     "code_api.content",
     "code_api.drafts",
+    "code_api.landing",
     "code_api.studio",
     "code_api.ai",
     "code_api.learning",
@@ -169,7 +170,7 @@ CELERY_TASK_IGNORE_RESULT = True
 CELERY_TIMEZONE = TIME_ZONE
 # Autodiscovery searches INSTALLED_APPS only; task modules outside a Django app are named here, or a
 # worker rejects their tasks as unregistered (found by hand in the part 4 scratch build).
-CELERY_IMPORTS = ("code_api.health.tasks", "code_api.jobs.tasks")
+CELERY_IMPORTS = ("code_api.health.tasks", "code_api.jobs.tasks", "code_api.landing.services")
 # Seconds between looks at open and failed landings' pull requests (M4L.4).
 WATCH_LANDINGS_SECONDS = 120
 # Seconds between looks at the content repository's main (M4F.4).
@@ -183,11 +184,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": HEARTBEAT_INTERVAL_SECONDS,
     },
     "studio-watch-landings": {
-        "task": "code_api.studio.tasks.watch_landings",
+        "task": "code_api.landing._batch.watch_landings",
         "schedule": WATCH_LANDINGS_SECONDS,
     },
     "studio-follow-main": {
-        "task": "code_api.studio.tasks.follow_main",
+        "task": "code_api.landing._follow.follow_main",
         "schedule": FOLLOW_SECONDS,
     },
     # Accounts unverified for seven days are deleted, once a day (M8.1 D1).

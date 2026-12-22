@@ -21,9 +21,10 @@ from code_api.content import live
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, Revision
 from code_api.errors import DomainError, sentence
+from code_api.landing import services as landing
+from code_api.landing.services import AlreadyLanding
 from code_api.studio.keys import Key, align, review_keys, same
-from code_api.studio.landing import AlreadyLanding
-from code_api.studio.models import LandingDraft, Review, Verdict
+from code_api.studio.models import Review, Verdict
 from code_api.studio.reading import Reading
 from code_schema import ExamQuestion, FigureFile, TryQuestion, Varied
 from code_schema.answers import NotAnAnswer
@@ -188,10 +189,9 @@ def _unapprove(move: drafts.Move, *, reason: str, by: User) -> None:
     """An operator takes back an approval, with a reason, while no landing holds the draft."""
     if not by.can_act_as(Role.OPERATOR):
         raise RoleTooLow()
-    entry = LandingDraft.objects.filter(draft=move.draft, live=True).select_related("landing")
-    held = entry.first()
+    held = landing.live([move.draft]).get(move.draft.pk)
     if held is not None:
-        raise AlreadyLanding(move.draft, held.landing)
+        raise AlreadyLanding(move.draft, held)
     move.done(by=by, reason=_reason(reason))
 
 

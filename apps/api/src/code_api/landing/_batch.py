@@ -7,14 +7,15 @@ landing, which Postgres holds, so landings need no lock and run on any worker.
 """
 
 import logging
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
 from allauth.socialaccount.models import SocialAccount
+from celery import shared_task
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Prefetch
 from django.utils import timezone
 
 from code_api.accounts.models import User
@@ -22,8 +23,10 @@ from code_api.content.models import IndexBuild, Region
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, Revision
 from code_api.errors import DomainError
-from code_api.studio.github import GitHub, GitHubError, Pull
-from code_api.studio.models import Landing, LandingDraft
+from code_api.landing import _github
+from code_api.landing._follow import follow_main
+from code_api.landing._github import GitHub, GitHubError, Pull
+from code_api.landing.models import Landing, LandingDraft
 from code_schema import Problem
 from code_schema.files import IMAGE_FOLDER, NODE_FILE, PROVENANCE_FILE, TEXTS
 
@@ -65,7 +68,7 @@ class NotFailed(DomainError):
 
     def __init__(self, state: str) -> None:
         super().__init__(f"This landing is {state}; only a failed landing is closed.")
-        self.state = state
+        self.was = state  # the state it was in
 
 
 class NoSuchLanding(DomainError):
@@ -93,20 +96,21 @@ _VERBS = {"needs": "needs", "goes-deeper": "goes deeper to", "related": "is rela
 def _missing(batch: list[Draft]) -> list[Problem]:
     """One CA0312 per link from a batch draft to a live draft of a new node left out of the batch,
     worded by where that draft is: in a landing, approved, or not yet approved."""
-    indexed, live = drafts.indexed_ids(), drafts.live_nodes()
+    indexed, standing = drafts.indexed_ids(), drafts.live_nodes()
     carried = {draft.node_id for draft in batch}
+    holding = live([draft for draft, _ in standing.values()])
     found: list[Problem] = []
     for draft in batch:
         node, _ = drafts.node_of(draft)
         if node is None:
             continue  # its own problems refuse it in the in-place check
         lines = drafts.link_lines(node, draft.folder)
-        for kind, target in drafts.unlanded_links(node, indexed, live):
+        for kind, target in drafts.unlanded_links(node, indexed, standing):
             if target in carried:
                 continue
-            needed = live[target][0]
+            needed = standing[target][0]
             said = f"{draft.node_id} {_VERBS[kind]} {target}"
-            held = live_landing(needed)
+            held = holding.get(needed.pk)
             if held is not None:
                 message = (
                     f"{said}, which is landing in {held.public_id}: land this after it merges."
@@ -127,25 +131,18 @@ def _missing(batch: list[Draft]) -> list[Problem]:
     return found
 
 
-def live_landing(draft: Draft) -> Landing | None:
-    entry = LandingDraft.objects.filter(draft=draft, live=True).select_related("landing").first()
-    return None if entry is None else entry.landing
-
-
-def start(public_ids: list[UUID], *, by: User) -> Landing:
+def start(batch: list[Draft], *, by: User) -> Landing:
+    """A landing of `batch`, the drafts once each in order (the route resolves their ids)."""
     if settings.CODE_GITHUB_APP is None:
         raise NotConfigured()
-    if not public_ids:
+    if not batch:
         raise EmptyBatch()
-    batch = [
-        drafts.get(public_id) for public_id in dict.fromkeys(public_ids)
-    ]  # once each, in order
+    holding = live(batch)
     for draft in batch:
         if draft.state != Draft.State.APPROVED:
             raise NotApproved(draft)
-        held = live_landing(draft)
-        if held is not None:
-            raise AlreadyLanding(draft, held)
+        if draft.pk in holding:
+            raise AlreadyLanding(draft, holding[draft.pk])
     if missing := _missing(batch):
         raise NeedsDrafts(problems=missing)
     errors = [problem for problem in drafts.in_place(batch) if problem.refuses]
@@ -155,7 +152,7 @@ def start(public_ids: list[UUID], *, by: User) -> Landing:
         with transaction.atomic():
             made = Landing.objects.create(started_by=by)
             for draft in batch:
-                locked = Draft.objects.select_for_update().get(pk=draft.pk)
+                locked = drafts.lock(draft)
                 if locked.state != Draft.State.APPROVED:  # sent back since it was read
                     raise NotApproved(locked)
                 LandingDraft.objects.create(
@@ -164,18 +161,16 @@ def start(public_ids: list[UUID], *, by: User) -> Landing:
             transaction.on_commit(lambda: _queue(made), robust=True)  # beat runs a lost one
     except IntegrityError:
         # Another landing took one of these drafts between the check and the insert.
+        holding = live(batch)
         for draft in batch:
-            held = live_landing(draft)
-            if held is not None:
-                raise AlreadyLanding(draft, held) from None
+            if draft.pk in holding:
+                raise AlreadyLanding(draft, holding[draft.pk]) from None
         raise
     return made
 
 
 def _queue(made: Landing) -> None:
-    from code_api.studio import tasks  # the tasks module imports this one
-
-    tasks.land.delay(str(made.public_id))
+    land.delay(str(made.public_id))
 
 
 DROPPED_CHANGED = "CA0306"
@@ -232,7 +227,8 @@ def _files(entry: LandingDraft) -> dict[str, str | bytes | None]:
     """The folder as it lands, by path; None for a file to remove. Revision 1 holds the node as the
     draft began, which is what main still has: a folder that changed since is dropped."""
     draft = entry.draft
-    began, now = draft.revisions.get(number=1), draft.revisions.get(number=entry.revision)
+    look = drafts.Look(draft)
+    began, now = look.at(1), look.at(entry.revision)
     images = drafts.images_of(now)
     files: dict[str, str | bytes | None] = dict(now.texts)
     files |= dict.fromkeys(began.texts.keys() - now.texts.keys())
@@ -240,12 +236,6 @@ def _files(entry: LandingDraft) -> dict[str, str | bytes | None]:
         if began.images.get(name) != now.images.get(name):
             files[f"{IMAGE_FOLDER}/{name}"] = images.get(name)
     return {f"{draft.folder}/{path}": data for path, data in files.items()}
-
-
-def _approval(draft: Draft) -> DraftEvent:
-    found = draft.events.filter(kind=DraftEvent.Kind.APPROVED).order_by("-id").first()
-    assert found is not None  # only approved drafts enter a landing
-    return found
 
 
 def changes(first: Revision | None, last: Revision) -> list[tuple[str, str]]:
@@ -285,34 +275,53 @@ class Ready:
 
 
 def ready() -> list[Ready]:
-    """Every approved draft no landing holds, in node order. Read from Postgres only."""
+    """Every approved draft no landing holds, in node order. Read from Postgres only, at the same
+    cost for one draft as for many (part 10 spec, A4)."""
     held = LandingDraft.objects.filter(live=True).values("draft")
     names = dict(Region.objects.values_list("id", "name"))
+    approved = list(drafts.in_state(Draft.State.APPROVED).exclude(pk__in=held).order_by("node_id"))
+    seen = drafts.looks(approved)
+    approvals = drafts.last_events(approved, DraftEvent.Kind.APPROVED)
+    indexed = drafts.indexed_ids()
     found: list[Ready] = []
-    approved = Draft.objects.filter(state=Draft.State.APPROVED).exclude(pk__in=held)
-    indexed, live = drafts.indexed_ids(), drafts.live_nodes()
-    for draft in approved.order_by("node_id"):
-        last = drafts.latest(draft)
-        first = draft.revisions.get(number=1) if draft.base_digest else None
-        node, _ = drafts.node_of(draft, last)
+    for draft in approved:
+        look = seen[draft]
+        last, node = look.revision, look.node
+        first = look.saves[0] if draft.base_digest else None
         region = "" if node is None else names.get(node.region, node.region)
-        needs = (
-            []
-            if node is None
-            else list(dict.fromkeys(t for _, t in drafts.unlanded_links(node, indexed, live)))
-        )
+        links = [] if node is None else drafts.unlanded_links(node, indexed, look.overlay.live)
+        needs = list(dict.fromkeys(target for _, target in links))
         found.append(
-            Ready(draft, last.number, region, _approval(draft), changes(first, last), needs)
+            Ready(draft, last.number, region, approvals[draft.pk], changes(first, last), needs)
         )
     return found
 
 
 def landed(made: Landing) -> bool:
-    """Merged, and every draft it kept is in the index (M4.9c spec, M4LS.1)."""
+    """Merged, and every draft it kept is in the index (M4.9c spec, M4LS.1). Reads its entries,
+    which a list prefetches once (`listed`)."""
     if made.state != Landing.State.MERGED:
         return False
-    kept = made.entries.filter(dropped_code="")
-    return not kept.exclude(draft__state=Draft.State.LANDED).exists()
+    kept = [entry for entry in made.entries.all() if not entry.dropped_code]
+    return all(entry.draft.state == Draft.State.LANDED for entry in kept)
+
+
+def listed() -> list[Landing]:
+    """Every landing, newest first, with its entries and their drafts in two queries."""
+    entries = Prefetch(
+        "entries", queryset=LandingDraft.objects.select_related("draft").order_by("draft__node_id")
+    )
+    return list(
+        Landing.objects.select_related("started_by")
+        .prefetch_related(entries)
+        .order_by("-started_at", "-id")
+    )
+
+
+def live(of: list[Draft]) -> dict[int, Landing]:
+    """The live landing each draft is in, by the draft's key: one query for all."""
+    held = LandingDraft.objects.filter(draft__in=of, live=True).select_related("landing")
+    return {entry.draft_id: entry.landing for entry in held}
 
 
 def provenance(made: Landing, entries: list[LandingDraft]) -> str:
@@ -322,19 +331,21 @@ def provenance(made: Landing, entries: list[LandingDraft]) -> str:
         "Each node below was drafted and reviewed in Studio (W9).",
         "",
     ]
+    seen = drafts.looks([entry.draft for entry in entries])
+    approvals = drafts.last_events(list(seen), DraftEvent.Kind.APPROVED)
     for entry in entries:
-        draft = entry.draft
-        node, _ = drafts.node_of(draft, draft.revisions.get(number=entry.revision))
+        draft, look = entry.draft, seen[entry.draft]
+        revision = look.at(entry.revision)
+        node, _ = drafts.node_of(draft, revision)
         title = draft.node_id if node is None else node.title
-        approval = _approval(draft)
-        drafted = ", ".join(person(user) for user in drafts.contributors(draft)) or "nobody"
+        approval = approvals[draft.pk]
+        drafted = ", ".join(person(user) for user in look.contributors) or "nobody"
         lines += [
             f"### {draft.node_id} — {title} ({'new' if not draft.base_digest else 'changed'})",
             "",
             f"- Drafted by {drafted}",
             f"- Approved by {person(approval.by)}, at revision {approval.revision}",
         ]
-        revision = draft.revisions.get(number=entry.revision)
         if revision.provenance:
             lines.append(
                 f"- AI provenance: {len(revision.provenance.items)} items; "
@@ -354,11 +365,25 @@ def provenance(made: Landing, entries: list[LandingDraft]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _set(made: Landing, state: str, reason: str = "", **fields: object) -> None:
+    """The one writer of a landing's state (part 10 spec, A4): its state, why, and the row fields
+    that go with it (`pull_number`, `pull_url`, `merge_commit`, `main_head`)."""
+    made.state, made.reason = state, reason
+    for name, value in fields.items():
+        setattr(made, name, value)
+    made.save(update_fields=["state", "reason", *fields])
+
+
+def may(made: Landing, *states: str) -> bool:
+    """Whether the landing is in one of `states`: a worker's step that finds it is not does
+    nothing, and says nothing."""
+    return made.state in states
+
+
 def _end(made: Landing, state: str, reason: str) -> Landing:
     """A landing that will not land: its drafts are free."""
     with transaction.atomic():
-        made.state, made.reason = state, reason
-        made.save(update_fields=["state", "reason", "main_head"])
+        _set(made, state, reason, main_head=made.main_head)
         made.entries.filter(live=True).update(live=False)
     return made
 
@@ -379,9 +404,7 @@ def _opened(made: Landing, pull: Pull, state: str, reason: str = "") -> Landing 
     with transaction.atomic():
         if _ours(made) is None:
             return None
-        made.pull_number, made.pull_url = pull.number, pull.url
-        made.state, made.reason = state, reason
-        made.save()
+        _set(made, state, reason, pull_number=pull.number, pull_url=pull.url)
         entries = list(made.entries.filter(live=True).select_related("draft"))
         with drafts.moving_all([entry.draft for entry in entries], "land") as moves:
             revisions = {entry.draft_id: entry.revision for entry in entries}
@@ -498,8 +521,7 @@ def _land(made: Landing, client: GitHub) -> Landing:
         client.auto_merge(pull)
     except GitHubError as error:
         # The pull request exists without auto-merge: failed, holding its drafts, until closed.
-        made.state, made.reason = Landing.State.FAILED, str(error)
-        made.save(update_fields=["state", "reason"])
+        _set(made, Landing.State.FAILED, str(error))
         return made
     made.auto_merge = True
     made.save(update_fields=["auto_merge"])
@@ -508,52 +530,19 @@ def _land(made: Landing, client: GitHub) -> Landing:
 
 def _merged(locked: Landing, merge_commit: str) -> None:
     """Record a merge and ask the follower to look at main now (M4F.4)."""
-    locked.state, locked.reason, locked.merge_commit = Landing.State.MERGED, "", merge_commit
-    locked.save(update_fields=["state", "reason", "merge_commit"])
+    _set(locked, Landing.State.MERGED, merge_commit=merge_commit)
     transaction.on_commit(_follow_now, robust=True)  # a broker down is caught up by beat
 
 
 def _follow_now() -> None:
-    from code_api.studio import tasks  # the tasks module imports this one
-
-    tasks.follow_main.delay()
-
-
-def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
-    """Every merged landing whose merge commit `commit` contains: its held drafts become landed,
-    and it lets them go (M4F.3). Safe to repeat: a landed draft is no longer held."""
-    count = 0
-    held = Landing.objects.filter(state=Landing.State.MERGED, entries__live=True).exclude(
-        merge_commit=""
-    )
-    for made in held.distinct().order_by("id"):
-        try:
-            if not contains(made.merge_commit, commit):
-                continue
-        except GitHubError as error:
-            # One landing GitHub cannot check never stops the others; the next round asks again.
-            log.warning("landing %s: cannot check its merge: %s", made.public_id, error)
-            continue
-        with transaction.atomic():
-            entries = list(made.entries.filter(live=True).select_related("draft"))
-            revisions = {entry.draft_id: entry.revision for entry in entries}
-            with drafts.moving_all([entry.draft for entry in entries], "landed") as moves:
-                for move in moves:
-                    move.done(
-                        by=None,
-                        revision=revisions[move.draft.pk],
-                        reason=f"in the index at {commit[:12]}",
-                    )
-                    count += 1
-            made.entries.filter(live=True).update(live=False)
-    return count
+    follow_main.delay()
 
 
 def watch(made: Landing, client: GitHub) -> Landing:
     """The poller's step for one landing (M4L.4): merged, failed, open again, or closed."""
     with transaction.atomic():
         locked = Landing.objects.select_for_update().get(pk=made.pk)
-        if locked.state not in (Landing.State.OPEN, Landing.State.FAILED):
+        if not may(locked, Landing.State.OPEN, Landing.State.FAILED):
             return locked
         assert locked.pull_number is not None
         try:
@@ -566,22 +555,17 @@ def watch(made: Landing, client: GitHub) -> Landing:
         elif found.closed:
             return _end(locked, Landing.State.CLOSED, "The pull request was closed on GitHub.")
         elif found.conflict:
-            locked.state, locked.reason = (
-                Landing.State.FAILED,
-                "The pull request conflicts with main.",
-            )
+            _set(locked, Landing.State.FAILED, "The pull request conflicts with main.")
         elif found.failed:
             name, link = found.failed[0]
-            locked.state, locked.reason = Landing.State.FAILED, f"{name} failed: {link}"
+            _set(locked, Landing.State.FAILED, f"{name} failed: {link}")
         elif locked.auto_merge:
-            locked.state, locked.reason = Landing.State.OPEN, ""
+            _set(locked, Landing.State.OPEN)
         elif locked.state == Landing.State.FAILED:
             return locked  # no auto-merge: it stays failed until an operator closes it (#203)
         else:
             # Open without auto-merge (a worker stopped between the two): it would never merge.
-            reason = "Auto-merge is not on for this pull request."
-            locked.state, locked.reason = Landing.State.FAILED, reason
-        locked.save(update_fields=["state", "reason"])
+            _set(locked, Landing.State.FAILED, "Auto-merge is not on for this pull request.")
         return locked
 
 
@@ -611,3 +595,37 @@ def close(made: Landing, client: GitHub) -> Landing:
     if merged:
         raise NotFailed(Landing.State.MERGED)
     return locked
+
+
+# ── Its worker tasks, beside the steps they run (part 10 spec, A3.4) ──
+
+
+@shared_task(name="code_api.landing._batch.land")
+def land(public_id: str) -> None:
+    found = Landing.objects.filter(public_id=public_id).first()
+    if found is None:
+        return
+    client = _github.from_settings()
+    if client is None:
+        refuse_unconfigured(found)
+        return
+    run(found, client)
+
+
+@shared_task(name="code_api.landing._batch.watch_landings")
+def watch_landings() -> None:
+    client = _github.from_settings()
+    if client is None:
+        return
+    for each in Landing.objects.filter(state__in=[Landing.State.OPEN, Landing.State.FAILED]):
+        try:
+            watch(each, client)
+        except Exception:  # one landing's trouble never stops the round (the final review)
+            log.exception("watching landing %s", each.public_id)
+    # A landing lost in the queue (Celery acknowledges on delivery), or interrupted mid-run (#203).
+    stuck = timezone.now() - STUCK_AFTER
+    for each in Landing.objects.filter(state=Landing.State.PENDING, started_at__lt=stuck):
+        try:
+            run(each, client)
+        except Exception:
+            log.exception("running landing %s", each.public_id)

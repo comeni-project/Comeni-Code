@@ -9,7 +9,7 @@ from allauth.socialaccount.models import SocialAccount
 from changed import NOTHING, Changed
 from django.utils import timezone
 from fake_github import FakeGitHub
-from logged import record
+from logged import fresh, record
 from places import SALMON
 
 from code_api.accounts.models import User
@@ -17,8 +17,8 @@ from code_api.content.index import rebuild_index
 from code_api.content.models import IndexBuild
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, history
-from code_api.studio import landing
-from code_api.studio.models import Landing
+from code_api.landing import services as landing
+from code_api.landing.services import Landing
 from code_schema.edits import SetFields
 
 pytestmark = pytest.mark.django_db
@@ -32,7 +32,7 @@ def _indexed(settings: Any) -> None:
 
 @pytest.fixture
 def queued(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
+    monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
 
 
 def approved(node_id: str, author: User, judge: User, *, reason: str = "") -> Draft:
@@ -64,7 +64,7 @@ Ready = Callable[..., Landing]
 def batch(otto: User, ada: User, grace: User, queued: None) -> Ready:
     def make(*node_ids: str) -> Landing:
         made = [approved(node_id, ada, grace) for node_id in node_ids]
-        return landing.start([draft.public_id for draft in made], by=otto)
+        return landing.start(made, by=otto)
 
     return make
 
@@ -121,7 +121,7 @@ def test_the_provenance_names_people_never_their_email(
 def test_a_self_approval_is_said_with_its_reason(otto: User, queued: None) -> None:
     draft = approved("salmon", otto, otto, reason="Alone on the team this week.")
     fake = FakeGitHub()
-    landing.run(landing.start([draft.public_id], by=otto), fake)
+    landing.run(landing.start(fresh(draft), by=otto), fake)
     body = fake.pulls[1][2]
     assert "**Self-approved**: Alone on the team this week." in body
 
@@ -162,7 +162,7 @@ def test_a_new_nodes_folder_that_exists_on_main_is_dropped(otto: User, queued: N
     )
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=otto, revision=1, reason="r", self_approved=True)
-    made = landing.start([draft.public_id], by=otto)
+    made = landing.start(fresh(draft), by=otto)
     fake = FakeGitHub(files={"transcriptomics/rpkm/node.yaml": "id: rpkm\n"})
     landed = landing.run(made, fake)
     assert landed.entries.get().dropped_code == "CA0307"
@@ -260,11 +260,10 @@ def test_an_interrupted_landing_without_one_is_refused_and_its_branch_deleted(ba
 def test_a_worker_without_the_app_refuses_the_landing(
     batch: Ready, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from code_api.studio import tasks
 
     made = batch("salmon")
-    monkeypatch.setattr("code_api.studio.github.from_settings", lambda: None)
-    tasks.land(str(made.public_id))
+    monkeypatch.setattr("code_api.landing._github.from_settings", lambda: None)
+    landing.land(str(made.public_id))
     refused = Landing.objects.get(pk=made.pk)
     assert refused.state == "refused"
     assert "not configured on the worker" in refused.reason
@@ -342,6 +341,6 @@ def test_a_replaced_image_lands_as_its_bytes(
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=grace, revision=2, answered=0, wrong=0)
     fake = FakeGitHub()
-    landing.run(landing.start([draft.public_id], by=otto), fake)
+    landing.run(landing.start(fresh(draft), by=otto), fake)
     _, files, _ = fake.commits["commit-1"]
     assert files[IMAGE] == redrawn
