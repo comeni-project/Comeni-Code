@@ -2,10 +2,10 @@
 and the 20-seed check, watched failing on kits that are wrong on purpose."""
 
 from collections.abc import Callable
-from dataclasses import replace
 from typing import Any
 
 import pytest
+from altered import altered
 from code_problems.kit import Params
 from code_problems.questions import QUESTION_KITS, Draw, DrawnOption, QuestionKit
 from code_problems.questions.self_test import params_findings, question_self_test
@@ -155,7 +155,7 @@ def test_the_check_catches_a_wrong_kit(
     code: str,
     said: str,
 ) -> None:
-    broken = replace(COUNT, draw=draw, proves=proves)
+    broken = altered(COUNT, draw=draw, proves=proves)
     (finding,) = question_self_test(broken, COUNT.example, "a-question")
     assert (finding.code, finding.message) == (code, said)
 

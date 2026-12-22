@@ -99,47 +99,42 @@ def _figure(rng: Rng, shape: str, length: int, k: int) -> DrawnFigure:
     raise ValueError(f"no {shape} of {length} letters with k = {k}")
 
 
-def rules(params: Params) -> list[tuple[str, str]]:
-    found = span_rules(params, "length")
-    k = whole(params, "k")
-    if not found and span(params, "length")[0] < 2 * k + 1:
-        found.append(("params.length", f"must be at least {2 * k + 1} for an error mid-read"))
-    return found
-
-
-def draw(params: Params, rng: Rng) -> Draw:
-    k, length = whole(params, "k"), within(rng, *span(params, "length"))
-    shapes = list(SHAPES)
-    for at in range(len(shapes) - 1, 0, -1):
-        other = rng.below(at + 1)
-        shapes[at], shapes[other] = shapes[other], shapes[at]
-    options = tuple(
-        DrawnOption(shape == params["asks"], figure=_figure(rng, shape, length, k))
-        for shape in shapes
+class GraphArtifactQuestion(QuestionKit):
+    name = NAME
+    kind = "choice"
+    about = (
+        "Four graphs: an error mid-read (bubble), an error near an end (tip), no error (clean), "
     )
-    return Draw({"k": str(k)}, options)
+    "and a repeat, which holds no error either."
+    slots = ("k",)
+    needs = ()
+    schema = schema_of(NAME)
+    example = {"asks": "bubble", "k": 3, "length": [7, 10]}
 
+    def rules(self, params: Params) -> list[tuple[str, str]]:
+        found = span_rules(params, "length")
+        k = whole(params, "k")
+        if not found and span(params, "length")[0] < 2 * k + 1:
+            found.append(("params.length", f"must be at least {2 * k + 1} for an error mid-read"))
+        return found
 
-def proves(params: Params, drawn: Draw) -> str | None:
-    assert isinstance(drawn.answer, tuple)
-    for at, option in enumerate(drawn.answer, start=1):
-        assert option.figure is not None
-        found = shown(option.figure.data)
-        if (found == params["asks"]) != option.right:
-            return f"option {at} shows {found or 'no one thing'}"
-    return None
+    def draw(self, params: Params, rng: Rng) -> Draw:
+        k, length = whole(params, "k"), within(rng, *span(params, "length"))
+        shapes = list(SHAPES)
+        for at in range(len(shapes) - 1, 0, -1):
+            other = rng.below(at + 1)
+            shapes[at], shapes[other] = shapes[other], shapes[at]
+        options = tuple(
+            DrawnOption(shape == params["asks"], figure=_figure(rng, shape, length, k))
+            for shape in shapes
+        )
+        return Draw({"k": str(k)}, options)
 
-
-KIT = QuestionKit(
-    name=NAME,
-    kind="choice",
-    about="Four graphs: an error mid-read (bubble), an error near an end (tip), no error (clean), "
-    "and a repeat, which holds no error either.",
-    slots=("k",),
-    needs=(),  # its graphs are the options, drawn whatever the stem says
-    schema=schema_of(NAME),
-    example={"asks": "bubble", "k": 3, "length": [7, 10]},
-    rules=rules,
-    draw=draw,
-    proves=proves,
-)
+    def proves(self, params: Params, drawn: Draw) -> str | None:
+        assert isinstance(drawn.answer, tuple)
+        for at, option in enumerate(drawn.answer, start=1):
+            assert option.figure is not None
+            found = shown(option.figure.data)
+            if (found == params["asks"]) != option.right:
+                return f"option {at} shows {found or 'no one thing'}"
+        return None

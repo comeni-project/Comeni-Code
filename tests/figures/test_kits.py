@@ -36,7 +36,22 @@ def test_a_kit_holds_its_schema_and_a_starter_that_reads(name: str) -> None:
 
 def test_the_codes_are_each_kits_and_the_shared_ones() -> None:
     assert {
-        *(f"CS10{n:02d}" for n in range(1, 17)),
+        "CS1001",
+        "CS1002",
+        "CS1003",
+        "CS1004",
+        "CS1005",
+        "CS1006",
+        "CS1007",
+        "CS1008",
+        "CS1009",
+        "CS1010",
+        "CS1011",
+        "CS1012",
+        "CS1013",
+        "CS1014",
+        "CS1015",
+        "CS1016",
         "CS1028",
         "CS1030",
         "CS1031",

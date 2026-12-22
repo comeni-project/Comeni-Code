@@ -1,10 +1,10 @@
 """The learner's problem (M6.8a spec, M6LP.2–M6LP.4): what the node's page is sent, its version,
 a seed's dataset and the answer checked by the kit. Needs Compose's Postgres."""
 
-from dataclasses import replace
 from typing import Any
 
 import pytest
+from altered import altered
 from code_problems import KITS, Case, Dataset, registry
 from django.test import Client
 from places import SALMON
@@ -69,7 +69,7 @@ def test_version_follows_the_kit(page: dict[str, Any], monkeypatch: pytest.Monke
         made = original(params, rng)
         return type(made)(made.text + "ACGTACGT\n", made.name, made.size + 1)
 
-    monkeypatch.setitem(registry.KITS, kit.name, replace(kit, generate=shifted))
+    monkeypatch.setitem(registry.KITS, kit.name, altered(kit, generate=shifted))
     problems.forget()
     after = Client().get(f"/api/nodes/{NODE}").json()["problem"]["version"]
     assert after != before

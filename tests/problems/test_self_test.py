@@ -1,10 +1,10 @@
 """The 20-seed self-test (M6.7 spec, M6PR.4): params fit, cost before running, the answer
 accepted, each mapped mistake caught, and answers that differ between learners."""
 
-from dataclasses import replace
 from typing import Any
 
 import pytest
+from altered import altered
 from code_problems import KITS, registry, self_test
 from code_problems.self_test import SAMPLE_BYTES
 
@@ -39,7 +39,7 @@ def test_cost_is_checked_before_generating(monkeypatch: pytest.MonkeyPatch) -> N
     def never(*_: object) -> object:
         raise AssertionError("generated")
 
-    monkeypatch.setitem(registry.KITS, kit.name, replace(kit, generate=never))  # type: ignore[arg-type]
+    monkeypatch.setitem(registry.KITS, kit.name, altered(kit, generate=never))
     big = {"k": 12, "genome": 5000, "read": 150, "coverage": 30, "errors": 0}
     assert codes(self_test(kit.name, big, SAMPLE, [])) == ["CS1102"]
 
@@ -48,7 +48,7 @@ def test_an_answer_the_checker_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
     kit = KITS["de-bruijn-edges"]
     from code_problems.kit import Verdict
 
-    refusing = replace(kit, check=lambda case, given: Verdict(False, (), "no"))
+    refusing = altered(kit, check=lambda case, given: Verdict(False, (), "no"))
     monkeypatch.setitem(registry.KITS, kit.name, refusing)
     found = self_test(kit.name, PARAMS, SAMPLE, [])
     assert codes(found)[0] == "CS1103" and "seed" in found.findings[0].message
@@ -56,7 +56,7 @@ def test_an_answer_the_checker_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_a_mapped_mistake_not_caught(monkeypatch: pytest.MonkeyPatch) -> None:
     kit = KITS["de-bruijn-edges"]
-    blind = replace(kit, mistakes={**kit.mistakes, "duplicates": lambda case: case.answer})
+    blind = altered(kit, mistakes={**kit.mistakes, "duplicates": lambda case: case.answer})
     monkeypatch.setitem(registry.KITS, kit.name, blind)
     assert "CS1104" in codes(self_test(kit.name, PARAMS, SAMPLE, ["duplicates"]))
 
@@ -88,7 +88,7 @@ def test_a_kit_that_raises_is_a_finding(monkeypatch: pytest.MonkeyPatch) -> None
     def broken(case: object) -> str:
         raise ValueError("a kit's bug")
 
-    monkeypatch.setitem(registry.KITS, kit.name, replace(kit, solve=broken))
+    monkeypatch.setitem(registry.KITS, kit.name, altered(kit, solve=broken))
     found = self_test(kit.name, PARAMS, SAMPLE, [])
     assert codes(found)[0] == "CS1103" and "a kit's bug" in found.findings[0].message
 
@@ -109,7 +109,7 @@ def test_the_fixtures_sample_fits() -> None:
 def test_cs1104_once_per_mistake(monkeypatch: pytest.MonkeyPatch) -> None:
     """M6PB.5: a mapping the checker never catches is one problem, naming its first seed."""
     kit = KITS["de-bruijn-edges"]
-    blind = replace(kit, mistakes={**kit.mistakes, "duplicates": lambda case: case.answer})
+    blind = altered(kit, mistakes={**kit.mistakes, "duplicates": lambda case: case.answer})
     monkeypatch.setitem(registry.KITS, kit.name, blind)
     found = [
         f

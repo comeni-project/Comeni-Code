@@ -21,12 +21,15 @@ PACKAGES = REPO / "packages"
 # Closed allowlists: a package may import exactly these modules, plus its own submodules.
 # Adding one is a reviewed change to this file.
 ALLOWED: Mapping[str, frozenset[str]] = {
-    # M6.4: figure components. `json` reads the schemas kept as data beside the code (M6FG.2).
+    # M6.4: figure components. `json` reads the schemas kept as data beside the code (M6FG.2);
+    # part 8: a kit is a class (`abc`), its schema read once (`functools.cached_property`).
     "code-figures": frozenset(
         {
             "__future__",
+            "abc",
             "collections.abc",
             "dataclasses",
+            "functools",
             "json",
             "math",
             "pathlib",
@@ -38,9 +41,10 @@ ALLOWED: Mapping[str, frozenset[str]] = {
     "code-problems": frozenset(
         {
             "__future__",
-            "code_figures.findings",
+            "abc",  # part 8: a kit is a class
             # M8.6: a question kit draws graphs, and its check asks code-figures what they show.
-            "code_figures.graph_artifacts",
+            "code_figures",
+            "code_figures.findings",
             "code_figures.registry",
             "code_figures.schema",
             "collections.abc",

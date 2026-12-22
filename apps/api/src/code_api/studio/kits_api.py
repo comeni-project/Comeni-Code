@@ -36,7 +36,7 @@ def _kit_out(kit: Kit) -> ProblemKitOut:
     "", response=list[ProblemKitOut], summary="The problem kits, as the builder offers them"
 )
 def problem_kits(request: HttpRequest) -> list[ProblemKitOut]:
-    return [_kit_out(kit) for kit in registry.KITS.values()]
+    return [_kit_out(kit) for kit in sorted(registry.KITS.values(), key=lambda kit: kit.name)]
 
 
 @questions.get(
@@ -52,5 +52,5 @@ def question_kits(request: HttpRequest) -> list[QuestionKitOut]:
             params_schema=dict(kit.schema),
             example=dict(kit.example),
         )
-        for kit in QUESTION_KITS.values()
+        for kit in sorted(QUESTION_KITS.values(), key=lambda kit: kit.name)
     ]

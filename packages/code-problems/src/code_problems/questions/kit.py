@@ -3,9 +3,11 @@ seed and computes its answer. The author writes the words around the values; the
 but a drawn figure's alt text."""
 
 import json
-from collections.abc import Callable, Mapping
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, ClassVar
 
 from code_problems.kit import Params
 from code_problems.rng import Rng
@@ -31,19 +33,34 @@ class Draw:
     answer: int | str | tuple[DrawnOption, ...]
 
 
-@dataclass(frozen=True)
-class QuestionKit:
-    name: str
-    kind: str  # the kind of question it answers
-    about: str  # one line, for the builder
-    slots: tuple[str, ...]
-    needs: tuple[str, ...]  # the slots a stem must say, or every seed would ask the same
-    schema: Mapping[str, object]
-    example: Mapping[str, object]  # params a new question starts from, which pass the self-test
-    rules: Callable[[Params], list[tuple[str, str]]]  # (path, message) beyond the schema
-    draw: Callable[[Params, Rng], Draw]
-    # Why a draw's answer is wrong, worked out again from what the learner is shown; None if right.
-    proves: Callable[[Params, Draw], str | None]
+class QuestionKit(ABC):
+    """One kit: what an exam question's `variants` names, registered as it is defined."""
+
+    KITS: ClassVar[dict[str, QuestionKit]] = {}
+
+    name: ClassVar[str]
+    kind: ClassVar[str]  # the kind of question it answers
+    about: ClassVar[str]  # one line, for the builder
+    slots: ClassVar[tuple[str, ...]]
+    needs: ClassVar[tuple[str, ...]]  # the slots a stem must say, or every seed would ask the same
+    schema: ClassVar[Mapping[str, object]]
+    example: ClassVar[Mapping[str, object]]  # params a new question starts from
+
+    def __init_subclass__(cls, **rest: Any) -> None:
+        super().__init_subclass__(**rest)
+        QuestionKit.KITS[cls.name] = cls()
+
+    @abstractmethod
+    def rules(self, params: Params) -> list[tuple[str, str]]:
+        """(path, message) beyond the schema."""
+
+    @abstractmethod
+    def draw(self, params: Params, rng: Rng) -> Draw: ...
+
+    @abstractmethod
+    def proves(self, params: Params, drawn: Draw) -> str | None:
+        """Why a draw's answer is wrong, worked out again from what the learner is shown; None if
+        right."""
 
 
 def schema_of(name: str) -> Mapping[str, object]:
