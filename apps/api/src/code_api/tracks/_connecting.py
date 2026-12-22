@@ -7,6 +7,7 @@ from importlib.resources import files
 from typing import Any
 from uuid import UUID
 
+from celery import shared_task
 from django.db import transaction
 from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,7 +19,8 @@ from code_api.content.schemas import RouteOut
 from code_api.errors import DomainError
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
-from code_api.studio.models import ConnectingText, RouteBundle
+from code_api.tracks._writing import _generated
+from code_api.tracks.models import ConnectingText, RouteBundle
 from code_weaver.weave import UnknownGoal
 
 MAX_STOPS = 40
@@ -109,9 +111,12 @@ def contexts(value: dict[str, Any]) -> list[dict[str, Any]]:
     return items
 
 
-def enqueue(identity: str) -> None:
-    from code_api.studio.tasks import connect_route
+@shared_task(name="code_api.tracks._connecting.connect_route", soft_time_limit=90, time_limit=100)
+def connect_route(identity: str) -> None:
+    generate(identity)
 
+
+def enqueue(identity: str) -> None:
     connect_route.delay(identity)
 
 
@@ -135,7 +140,7 @@ def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
         bundle = RouteBundle.objects.select_for_update().select_related("job").get(pk=found.pk)
         due = retry or bundle.job.created_at < timezone.now() - RETRY
         # A route refused for its size has no texts and is never asked again.
-        if due and bundle.state in {"refused", "failed"} and bundle.texts.exists():
+        if due and bundle.state in {"refused", "failed"} and bundle.connecting_texts.exists():
             # A retry is a new job; the last is kept (part 9 spec, J4).
             bundle.job = lifecycle.start("connecting-text", by=None, attempt=bundle.job.attempt + 1)
             bundle.save(update_fields=["job"])
@@ -169,7 +174,10 @@ def generate(identity: str) -> None:
         "connecting-text",
         [
             {"role": "system", "content": prompt},
-            {"role": "user", "content": json.dumps([item.context for item in bundle.texts.all()])},
+            {
+                "role": "user",
+                "content": json.dumps([item.context for item in bundle.connecting_texts.all()]),
+            },
         ],
         by=None,
         prompt_id="connecting-text@1",
@@ -181,7 +189,7 @@ def generate(identity: str) -> None:
         lifecycle.finish(bundle.job, Job.State.REFUSED, code)
         return
     values = {item.key: item.text.strip() for item in result.value.texts}
-    expected = set(bundle.texts.values_list("key", flat=True))
+    expected = set(bundle.connecting_texts.values_list("key", flat=True))
     if (
         set(values) != expected
         or len(values) != len(result.value.texts)
@@ -192,8 +200,4 @@ def generate(identity: str) -> None:
     with transaction.atomic():
         if not lifecycle.finish_if_running(bundle.job, Job.State.SUCCEEDED):
             return  # stuck meanwhile: a later generation writes the texts
-        for item in bundle.texts.all():
-            item.text, item.origin = values[item.key], "model"
-            item.state = "ready"
-            item.flags = ["Contains an external link"] if "http" in item.text.lower() else []
-            item.save(update_fields=["text", "state", "flags", "origin"])
+        _generated(bundle, values)

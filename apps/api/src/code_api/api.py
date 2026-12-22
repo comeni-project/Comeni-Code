@@ -14,6 +14,9 @@ from code_api.assist.api import router as drafting_router
 from code_api.content.api import pools as pools_router
 from code_api.content.api import router as content_router
 from code_api.content.goals import router as goals_router
+from code_api.content.kits_api import figures as figure_kits_router
+from code_api.content.kits_api import questions as question_kits_router
+from code_api.content.kits_api import router as kits_router
 from code_api.content.routes import router as routes_router
 from code_api.content.search import router as search_router
 from code_api.content.search import topics_router
@@ -29,12 +32,9 @@ from code_api.requests.api import staff as request_staff
 from code_api.requests.api import work as implementing_router
 from code_api.review.api import queue_router as review_router
 from code_api.review.api import router as studio_router
-from code_api.studio.connecting_api import router as connecting_router
-from code_api.studio.kits_api import figures as figure_kits_router
-from code_api.studio.kits_api import questions as question_kits_router
-from code_api.studio.kits_api import router as kits_router
-from code_api.studio.tracks_api import public as explore
-from code_api.studio.tracks_api import staff as tracks_staff
+from code_api.tracks.api import public as explore
+from code_api.tracks.api import router as connecting_router
+from code_api.tracks.api import staff as tracks_staff
 from code_api.vocabulary import OPENAPI
 
 api = NinjaAPI(title="Comeni Code API", version="0.1.0", openapi_extra=OPENAPI)

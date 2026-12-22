@@ -44,7 +44,7 @@ INSTALLED_APPS = [
     "code_api.assist",
     "code_api.review",
     "code_api.requests",
-    "code_api.studio",
+    "code_api.tracks",
     "code_api.ai",
     "code_api.learning",
     "code_api.jobs",

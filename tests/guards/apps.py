@@ -33,7 +33,7 @@ NEEDS: Mapping[str, frozenset[str]] = {
 }
 
 # The apps the guard holds so far: each joins as it is built (part 10 plan); at the end, all.
-MOVED: frozenset[str] = frozenset({"drafts", "landing", "assist", "review", "requests"})
+MOVED: frozenset[str] = frozenset({"drafts", "landing", "assist", "review", "requests", "tracks"})
 
 # Modules any app may import: the shared ground under every app (A3).
 SHARED = frozenset({"errors", "codec", "rates", "redis", "vocabulary", "config", "celery"})
@@ -124,6 +124,22 @@ def related_names(root: Path, apps: frozenset[str]) -> dict[str, set[str]]:
     return found
 
 
+def own_fields(root: Path, apps: frozenset[str]) -> dict[str, set[str]]:
+    """Each app's model field names: an attribute of that name in the app is its own field."""
+    found: dict[str, set[str]] = {}
+    for app, path in files(root, apps):
+        if path.name != "models.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ClassDef):
+                for item in node.body:
+                    if isinstance(item, ast.Assign):
+                        for target in item.targets:
+                            if isinstance(target, ast.Name):
+                                found.setdefault(app, set()).add(target.id)
+    return found
+
+
 def _ready_methods(tree: ast.Module) -> set[ast.AST]:
     return {
         item
@@ -156,6 +172,7 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
 def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
     found = Findings()
     names = related_names(root, apps)
+    fields = own_fields(root, apps)
     for app, path in files(root, apps):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         where = path.relative_to(root.parent)
@@ -224,7 +241,7 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
                 if node.attr == "objects" and theirs:
                     found.tables.append(f"{where}:{node.lineno}: {ast.unparse(value)}.objects")
                 owners = names.get(node.attr)
-                if owners and app not in owners:
+                if owners and app not in owners and node.attr not in fields.get(app, set()):
                     found.tables.append(
                         f"{where}:{node.lineno}: .{node.attr} ({', '.join(sorted(owners))})"
                     )

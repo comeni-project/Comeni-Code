@@ -8516,7 +8516,7 @@
     "/api/explore": {
       "get": {
         "description": "What there is to learn (M8.9 spec, X5); what is known of it is added in the browser.",
-        "operationId": "code_api_studio_tracks_api_explore",
+        "operationId": "code_api_tracks_api_explore",
         "parameters": [],
         "responses": {
           "200": {
@@ -9337,7 +9337,7 @@
     },
     "/api/routes/text": {
       "post": {
-        "operationId": "code_api_studio_connecting_api_create",
+        "operationId": "code_api_tracks_api_create",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9389,7 +9389,7 @@
     },
     "/api/routes/text/{identity}": {
       "get": {
-        "operationId": "code_api_studio_connecting_api_read",
+        "operationId": "code_api_tracks_api_read",
         "parameters": [
           {
             "in": "path",
@@ -12062,7 +12062,7 @@
     },
     "/api/studio/figure-kits": {
       "get": {
-        "operationId": "code_api_studio_kits_api_figure_kits",
+        "operationId": "code_api_content_kits_api_figure_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -12597,7 +12597,7 @@
     },
     "/api/studio/problem-kits": {
       "get": {
-        "operationId": "code_api_studio_kits_api_problem_kits",
+        "operationId": "code_api_content_kits_api_problem_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -12628,7 +12628,7 @@
     },
     "/api/studio/question-kits": {
       "get": {
-        "operationId": "code_api_studio_kits_api_question_kits",
+        "operationId": "code_api_content_kits_api_question_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -13161,7 +13161,7 @@
     },
     "/api/studio/tracks": {
       "get": {
-        "operationId": "code_api_studio_tracks_api_queue",
+        "operationId": "code_api_tracks_api_queue",
         "parameters": [],
         "responses": {
           "200": {
@@ -13192,7 +13192,7 @@
     },
     "/api/studio/tracks/{identity}": {
       "get": {
-        "operationId": "code_api_studio_tracks_api_read",
+        "operationId": "code_api_tracks_api_read_weave",
         "parameters": [
           {
             "in": "path",
@@ -13240,7 +13240,7 @@
     },
     "/api/studio/tracks/{identity}/publish": {
       "post": {
-        "operationId": "code_api_studio_tracks_api_publish",
+        "operationId": "code_api_tracks_api_publish",
         "parameters": [
           {
             "in": "path",
@@ -13308,7 +13308,7 @@
     },
     "/api/studio/tracks/{identity}/refresh": {
       "post": {
-        "operationId": "code_api_studio_tracks_api_refresh",
+        "operationId": "code_api_tracks_api_refresh",
         "parameters": [
           {
             "in": "path",
@@ -13356,7 +13356,7 @@
     },
     "/api/studio/tracks/{identity}/review": {
       "post": {
-        "operationId": "code_api_studio_tracks_api_review",
+        "operationId": "code_api_tracks_api_review",
         "parameters": [
           {
             "in": "path",

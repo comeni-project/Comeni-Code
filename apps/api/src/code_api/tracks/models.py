@@ -1,4 +1,4 @@
-"""Studio's models not yet in their own apps (part 10 moves each)."""
+"""Connecting text over a route, and named tracks (M7)."""
 
 import uuid
 from typing import ClassVar
@@ -34,7 +34,9 @@ class RouteBundle(models.Model):
 
 
 class ConnectingText(models.Model):
-    bundle = models.ForeignKey(RouteBundle, on_delete=models.CASCADE, related_name="texts")
+    bundle = models.ForeignKey(
+        RouteBundle, on_delete=models.CASCADE, related_name="connecting_texts"
+    )
     key = models.CharField(max_length=240)
     kind = models.CharField(max_length=16)
     context = models.JSONField()
@@ -48,7 +50,7 @@ class ConnectingText(models.Model):
     class Meta:
         ordering = ["pk"]
         constraints: ClassVar = [
-            models.UniqueConstraint(fields=["bundle", "key"], name="studio_route_text_key")
+            models.UniqueConstraint(fields=["bundle", "key"], name="tracks_route_text_key")
         ]
 
 

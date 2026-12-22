@@ -15,9 +15,9 @@ from code_api.ai.gateway import Completion
 from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
 from code_api.jobs.models import Job
-from code_api.studio import connecting
-from code_api.studio.connecting_api import out
-from code_api.studio.models import RouteBundle
+from code_api.tracks import _connecting as connecting
+from code_api.tracks.api import out
+from code_api.tracks.models import RouteBundle
 
 pytestmark = pytest.mark.django_db
 
@@ -37,7 +37,7 @@ def test_same_route_shares_one_bundle_and_refusal_keeps_route_usable(indexed: No
     connecting.generate(str(first.public_id))
     first.refresh_from_db()
     assert first.state == "refused" and first.code == "CA0400"
-    assert all(not item.text for item in first.texts.all())
+    assert all(not item.text for item in first.connecting_texts.all())
 
 
 def test_unknown_or_duplicate_text_keys_refuse_the_entire_reply(
@@ -60,12 +60,12 @@ def test_unknown_or_duplicate_text_keys_refuse_the_entire_reply(
     connecting.generate(str(bundle.public_id))
     bundle.refresh_from_db()
     assert bundle.state == "refused" and bundle.code == "CA0602"
-    assert all(not item.text for item in bundle.texts.all())
+    assert all(not item.text for item in bundle.connecting_texts.all())
 
 
 def test_claim_changes_flag_old_text_and_create_a_fresh_bundle(indexed: None) -> None:
     bundle = connecting.request(["dna-and-genes"])
-    bundle.texts.update(text="Old explanation.", state="approved")
+    bundle.connecting_texts.update(text="Old explanation.", state="approved")
     reindexed.changed("dna-and-genes", claim="A changed claim.")
     assert not connecting.current(bundle)
     assert out(bundle, *connecting.woven([bundle])).state == "flagged"
@@ -108,7 +108,7 @@ def test_a_successful_worker_runs_once_and_marks_every_text_unreviewed(
     connecting.generate(str(bundle.public_id))
     bundle.refresh_from_db()
     assert bundle.state == "ready" and len(calls) == 1
-    assert all(item.state == "ready" for item in bundle.texts.all())
+    assert all(item.state == "ready" for item in bundle.connecting_texts.all())
     # Its one call is the job's, with no person: connecting text holds no learner (part 9, J3).
     [call] = bundle.job.calls.all()
     assert call.user_id is None

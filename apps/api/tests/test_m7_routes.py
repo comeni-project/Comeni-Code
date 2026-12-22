@@ -12,8 +12,8 @@ from code_api.jobs.models import Job
 from code_api.requests import _skeletons as skeletons
 from code_api.requests import services as requests
 from code_api.requests.services import ContentRequest, SkeletonImport
-from code_api.studio import connecting
-from code_api.studio.models import RouteBundle
+from code_api.tracks import _connecting as connecting
+from code_api.tracks.models import RouteBundle
 
 
 def _made(title: str, description: str, **kwargs: object) -> ContentRequest:  # noqa: D103
@@ -139,7 +139,7 @@ def test_what_implementing_refuses(ada: User, accepted: ContentRequest) -> None:
 @pytest.fixture
 def bundle() -> RouteBundle:
     made = connecting.request(["dna-and-genes"])
-    made.texts.update(text="What comes next, and why.", state="ready")
+    made.connecting_texts.update(text="What comes next, and why.", state="ready")
     ran(made.job_id, Job.State.SUCCEEDED)
     return RouteBundle.objects.get(pk=made.pk)
 

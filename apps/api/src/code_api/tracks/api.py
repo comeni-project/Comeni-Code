@@ -1,20 +1,104 @@
-"""S9 reviewer controls, and Explore: every topic and the currently eligible named tracks."""
+"""Connecting text over a route, and named tracks (M7): a learner reads a track's text; a reviewer
+writes, rewrites and approves it, and publishes a track."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from django.http import HttpRequest
 from ninja import Router, Schema
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
+from code_api import rates
 from code_api.accounts.access import member, studio
 from code_api.accounts.roles import Role
+from code_api.config.limits import MAX_GOALS
 from code_api.content import reads
 from code_api.content.schemas import ExploreTopicOut, RouteOut
 from code_api.errors import Message
-from code_api.studio import connecting, tracks
-from code_api.studio.connecting_api import RouteBundleOut, out
-from code_api.studio.models import NamedTrack, RouteBundle
+from code_api.tracks import services as connecting
+from code_api.tracks import services as tracks
+from code_api.tracks.services import NamedTrack, RouteBundle
+
+router = Router(tags=["content"])
+
+
+class ConnectIn(Schema):
+    """Goals only: a learner's known nodes are never sent (decisions spec D1)."""
+
+    model_config = ConfigDict(extra="forbid")
+    goals: list[Annotated[str, Field(max_length=200)]] = Field(min_length=1, max_length=MAX_GOALS)
+
+
+class RouteClaimOut(Schema):
+    id: str
+    title: str
+    claim: str
+
+
+class TextContextOut(Schema):
+    key: str
+    kind: str
+    claims: list[RouteClaimOut]
+    goals: list[RouteClaimOut]
+
+
+class RouteTextOut(Schema):
+    key: str
+    kind: str
+    text: str
+    state: str
+    version: int
+    flags: list[str]
+    origin: str
+    context: TextContextOut
+
+
+class RouteBundleOut(Schema):
+    public_id: UUID
+    state: str
+    code: str
+    goals: list[str]
+    texts: list[RouteTextOut]
+
+
+def out(bundle: RouteBundle, route: RouteOut | None) -> RouteBundleOut:
+    """The bundle as served; `route` is its route as woven now (`connecting.woven`)."""
+    valid = connecting.matches(bundle, route)
+    return RouteBundleOut(
+        public_id=bundle.public_id,
+        state=bundle.state if valid else "flagged",
+        code=bundle.code,
+        goals=bundle.snapshot["goals"],
+        texts=[
+            RouteTextOut(
+                key=item.key,
+                kind=item.kind,
+                text=item.text if valid else "",
+                state=item.state if valid else "flagged",
+                version=item.version,
+                flags=item.flags,
+                origin=item.origin,
+                context=item.context,
+            )
+            for item in bundle.connecting_texts.all()
+        ],
+    )
+
+
+@router.post("", response={200: RouteBundleOut, 404: Message, 429: Message})
+def create(request: HttpRequest, body: ConnectIn) -> RouteBundleOut:
+    rates.limit(request, "route-text")
+    bundle = connecting.request(body.goals)
+    return out(bundle, *connecting.woven([bundle]))
+
+
+@router.get("/{identity}", response={200: RouteBundleOut, 404: Message})
+def read(request: HttpRequest, identity: UUID) -> RouteBundleOut:
+    bundle = connecting.get(identity)
+    return out(bundle, *connecting.woven([bundle]))
+
+
+# ── Tracks ──
 
 public = Router(tags=["content"])
 CATALOGUE = 100  # the most named tracks the catalogue reads at once
@@ -66,7 +150,7 @@ def review_out(bundle: RouteBundle) -> WeaveReviewOut:
     (route,) = connecting.woven([bundle])
     data = out(bundle, route)
     # Staff can inspect the old snapshot and prose; learners never receive stale prose.
-    items = {item.key: item for item in bundle.texts.all()}
+    items = {item.key: item for item in bundle.connecting_texts.all()}
     for item in data.texts:
         item.text = items[item.key].text
     return WeaveReviewOut(
@@ -83,7 +167,7 @@ def review_out(bundle: RouteBundle) -> WeaveReviewOut:
                 "note": event.note,
                 "text": event.body,
             }
-            for item in bundle.texts.all()
+            for item in bundle.connecting_texts.all()
             for event in item.events.select_related("actor")
         ],
     )
@@ -101,7 +185,7 @@ def explore(request: HttpRequest) -> Any:
 def catalogue() -> list[NamedTrackOut]:
     shelf = list(
         NamedTrack.objects.select_related("bundle__job")
-        .prefetch_related("bundle__texts")
+        .prefetch_related("bundle__connecting_texts")
         .order_by("name")[:CATALOGUE]
     )
     if not shelf:
@@ -117,14 +201,16 @@ def catalogue() -> list[NamedTrackOut]:
 @staff.get("", response=list[RouteBundleOut])
 def queue(request: HttpRequest) -> Any:
     bundles = list(
-        RouteBundle.objects.select_related("job").prefetch_related("texts").order_by("-pk")[:100]
+        RouteBundle.objects.select_related("job")
+        .prefetch_related("connecting_texts")
+        .order_by("-pk")[:100]
     )
     routes = connecting.woven(bundles)
     return [out(bundle, route) for bundle, route in zip(bundles, routes, strict=True)]
 
 
-@staff.get("/{identity}", response={200: WeaveReviewOut, 404: Message})
-def read(request: HttpRequest, identity: UUID) -> WeaveReviewOut:
+@staff.get("/{identity}", response={200: WeaveReviewOut, 404: Message}, summary="Read")
+def read_weave(request: HttpRequest, identity: UUID) -> WeaveReviewOut:
     return review_out(connecting.get(identity))
 
 
@@ -134,7 +220,7 @@ def review(request: HttpRequest, identity: UUID, body: TextDecisionIn) -> WeaveR
     if body.action == "rewrite":
         tracks.rewrite(identity, body.key, body.version, by=by, note=body.note)
     else:
-        tracks.review(
+        tracks.review_text(
             identity, body.key, body.version, body.action, by=by, text=body.text, note=body.note
         )
     return review_out(connecting.get(identity))

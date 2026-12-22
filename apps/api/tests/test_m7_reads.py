@@ -18,8 +18,9 @@ from code_api.content.index import rebuild_index
 from code_api.jobs.models import Job
 from code_api.requests import services as requests
 from code_api.requests.services import ContentRequest, RequestSubmission
-from code_api.studio import connecting, tracks
-from code_api.studio.models import NamedTrack, RouteBundle
+from code_api.tracks import _connecting as connecting
+from code_api.tracks import services as tracks
+from code_api.tracks.models import NamedTrack, RouteBundle
 
 
 def _made(title: str, description: str, **kwargs: object) -> ContentRequest:  # noqa: D103
@@ -153,8 +154,8 @@ def test_the_track_catalogue_loads_the_index_once(
         bundle = connecting.request([goal])
         ran(bundle.job_id, Job.State.REFUSED)
         bundle.refresh_from_db()
-        for item in bundle.texts.all():
-            edited = tracks.review(
+        for item in bundle.connecting_texts.all():
+            edited = tracks.review_text(
                 bundle.public_id,
                 item.key,
                 item.version,
@@ -162,7 +163,7 @@ def test_the_track_catalogue_loads_the_index_once(
                 by=grace,
                 text="Connect the permitted claims to this learning goal.",
             )
-            tracks.review(bundle.public_id, item.key, edited.version, "approve", by=otto)
+            tracks.review_text(bundle.public_id, item.key, edited.version, "approve", by=otto)
         tracks.publish(bundle.public_id, goal, by=grace)
     # As a model-written bundle reads: its word from its job, not by hand.
     for bundle in RouteBundle.objects.all():
