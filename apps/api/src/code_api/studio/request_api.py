@@ -109,17 +109,6 @@ class RequestFacetsOut(Schema):
     total: int
 
 
-def grouping(item: ContentRequest) -> str:
-    """The grouping state as a reader sees it: one no worker finished in two minutes is
-    unavailable. Reads never write it (#509)."""
-    since = item.grouping_started_at or item.created_at
-    if item.grouping_state in {"pending", "running"} and since < timezone.now() - timedelta(
-        minutes=2
-    ):
-        return "unavailable"
-    return item.grouping_state
-
-
 def loaded(items: QuerySet[ContentRequest]) -> QuerySet[ContentRequest]:
     """Requests with everything `out` reads, in a fixed number of queries."""
     return items.select_related("merged_request", "earlier").prefetch_related(
@@ -169,7 +158,7 @@ def out(item: ContentRequest) -> ContentRequestOut:
         region=item.region,
         request_type=item.request_type,
         suggestions=item.suggestions,
-        grouping_state=grouping(item),
+        grouping_state=item.grouping_state,
         merged_request=None if item.merged_request is None else item.merged_request.public_id,
         blocked_routes=[
             list(goals)
@@ -256,7 +245,7 @@ def submit(request: HttpRequest, body: RequestIn) -> Any:
         if created:
             from code_api.studio.request_grouping import schedule
 
-            schedule(str(item.public_id))
+            schedule(item)
         chain_ids = [item.pk]
         walker = item
         while walker.merged_request is not None:
@@ -378,11 +367,8 @@ def group(request: HttpRequest, identity: UUID) -> Any:
         )
         if item is None:
             raise requests.RequestError("Choose a request still awaiting triage.")
-        if grouping(item) != "running":
-            item.grouping_state = "pending"
-            item.grouping_started_at = timezone.now()
-            item.save(update_fields=["grouping_state", "grouping_started_at"])
-            schedule(str(item.public_id))
+        if item.grouping_state != "running":
+            schedule(item)
     return out(item)
 
 

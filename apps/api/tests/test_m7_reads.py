@@ -11,7 +11,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from places import SALMON
-from runs import ran
+from runs import ran, stored
 
 from code_api.content import live
 from code_api.content.index import rebuild_index
@@ -68,14 +68,17 @@ def test_the_request_queue_takes_the_same_queries_for_more_rows(client: Client, 
 
 
 def test_a_staff_read_writes_no_grouping_state(client: Client, ada: Any) -> None:
+    from code_api.studio import request_grouping
+
     item = asked("Topic", 0)
-    ContentRequest.objects.filter(pk=item.pk).update(
-        grouping_state="running", grouping_started_at=timezone.now() - timedelta(minutes=3)
-    )
+    request_grouping.schedule(item)
+    # Part 9 spec, J4: a grouping past its job's deadline reads unavailable, writing nothing.
+    assert item.grouping_job_id is not None
+    ran(item.grouping_job_id, Job.State.RUNNING, stuck=True)
     client.force_login(ada)
     (row,) = client.get("/api/studio/requests").json()
     assert row["grouping_state"] == "unavailable"
-    assert ContentRequest.objects.get(pk=item.pk).grouping_state == "running"
+    assert stored(item.grouping_job_id) == "running"
 
 
 def test_a_stuck_grouping_can_be_asked_again(
@@ -89,13 +92,17 @@ def test_a_stuck_grouping_can_be_asked_again(
     sent: list[str] = []
     monkeypatch.setattr(request_grouping, "enqueue", sent.append)
     item = asked("Topic", 0)
-    ContentRequest.objects.filter(pk=item.pk).update(
-        grouping_state="running", grouping_started_at=timezone.now() - timedelta(minutes=3)
-    )
+    request_grouping.schedule(item)
+    assert item.grouping_job_id is not None
+    stuck = item.grouping_job_id
+    ran(stuck, Job.State.RUNNING, stuck=True)
     client.force_login(ada)
     with django_capture_on_commit_callbacks(execute=True):
         answer = client.post(f"/api/studio/requests/{item.public_id}/grouping")
-    assert answer.json()["grouping_state"] == "pending" and sent == [str(item.public_id)]
+    assert answer.json()["grouping_state"] == "pending" and str(item.public_id) in sent
+    item.refresh_from_db()
+    assert item.grouping_job_id != stuck and item.grouping_job is not None
+    assert item.grouping_job.attempt == 2
 
 
 def accepted(title: str, times: int, ada: Any, goals: list[str] | None = None) -> None:

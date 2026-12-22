@@ -181,6 +181,18 @@ class DraftScore(models.Model):
     judge_settings = models.JSONField(default=dict)
 
 
+# How Studio words a request's grouping, unchanged by part 9.
+GROUPING_WORDS = {
+    "queued": "pending",
+    "running": "running",
+    "succeeded": "ready",
+    "refused": "unavailable",
+    "failed": "unavailable",
+    "stuck": "unavailable",
+    "cancelled": "unavailable",
+}
+
+
 class ContentRequest(models.Model):
     """A proposed topic, independent of the index; people decide whether it proceeds."""
 
@@ -194,8 +206,10 @@ class ContentRequest(models.Model):
     region = models.TextField(blank=True)
     request_type = models.CharField(max_length=16, default="goal")
     suggestions = models.JSONField(default=list)
-    grouping_state = models.CharField(max_length=16, default="pending")
-    grouping_started_at = models.DateTimeField(null=True)
+    # Its latest look for duplicates (part 9 spec, J5); none for a request never grouped.
+    grouping_job = models.ForeignKey(
+        "jobs.Job", null=True, on_delete=models.PROTECT, related_name="groupings"
+    )
     description = models.TextField()
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
@@ -234,6 +248,14 @@ class ContentRequest(models.Model):
                 name="studio_request_live_title",
             )
         ]
+
+    @property
+    def grouping_state(self) -> str:
+        """The word Studio shows (unchanged by part 9): pending, running, ready, or unavailable
+        when it could not be grouped (refused, failed, stuck) or never was."""
+        if self.grouping_job is None:
+            return "unavailable"
+        return GROUPING_WORDS[lifecycle.state_now(self.grouping_job)]
 
 
 class RequestSubmission(models.Model):

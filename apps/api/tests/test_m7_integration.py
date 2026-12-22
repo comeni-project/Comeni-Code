@@ -140,9 +140,11 @@ def test_grouping_ignores_invented_targets_and_never_decides(
             None,
         ),
     )
+    request_grouping.schedule(source)
     request_grouping.generate(str(source.public_id))
     source.refresh_from_db()
     assert source.state == "requested" and not source.decisions.exists()
+    assert source.grouping_state == "ready"
     assert len(source.suggestions) == 1 and source.suggestions[0]["target"] == str(target.public_id)
 
 
