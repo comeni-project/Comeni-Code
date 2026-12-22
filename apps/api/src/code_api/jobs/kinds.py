@@ -44,6 +44,15 @@ KINDS: dict[str, Kind] = {
             runs=2 * MINUTES,
             interrupted=("CA0602", "The connecting text was interrupted."),
         ),
+        # A reviewer's rewrite of one text, answered inside their request.
+        Kind(
+            "connecting-rewrite",
+            "connecting-text",
+            waits=2 * MINUTES,
+            runs=2 * MINUTES,
+            interrupted=("CA0602", "The rewrite was interrupted."),
+            background=False,
+        ),
         # Answered inside the author's request: claimed and finished there.
         Kind(
             "assistant-turn",

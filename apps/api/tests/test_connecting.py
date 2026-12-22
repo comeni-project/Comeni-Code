@@ -8,11 +8,13 @@ import pytest
 import reindexed
 from django.utils import timezone
 from places import SALMON
+from runs import ran, stored
 
 from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
+from code_api.jobs.models import Job
 from code_api.studio import connecting
 from code_api.studio.connecting_api import out
 from code_api.studio.models import RouteBundle
@@ -107,7 +109,9 @@ def test_a_successful_worker_runs_once_and_marks_every_text_unreviewed(
     bundle.refresh_from_db()
     assert bundle.state == "ready" and len(calls) == 1
     assert all(item.state == "ready" for item in bundle.texts.all())
-    assert bundle.call is not None and bundle.call.user_id is None
+    # Its one call is the job's, with no person: connecting text holds no learner (part 9, J3).
+    [call] = bundle.job.calls.all()
+    assert call.user_id is None
 
 
 def ago(minutes: int) -> Any:
@@ -126,7 +130,7 @@ def test_a_refused_bundle_is_asked_again_after_a_wait_and_at_once_on_refresh(
     with django_capture_on_commit_callbacks(execute=True):
         again = connecting.request(["dna-and-genes"])
     assert again.pk == bundle.pk and again.state == "refused" and len(sent) == 1
-    RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(16))
+    ran(bundle.job_id, created_at=ago(16))
     with django_capture_on_commit_callbacks(execute=True):
         later = connecting.request(["dna-and-genes"])
     assert later.pk == bundle.pk and later.state == "queued" and later.code == ""
@@ -139,14 +143,15 @@ def test_a_refused_bundle_is_asked_again_after_a_wait_and_at_once_on_refresh(
 
 def test_a_stuck_bundle_reads_as_failed_and_the_read_writes_nothing(indexed: None) -> None:
     bundle = connecting.request(["dna-and-genes"])
-    RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(3))
+    # Part 9 spec, J4: past its job's deadline, queued or running, it reads failed, writing nothing.
+    ran(bundle.job_id, stuck=True)
     bundle.refresh_from_db()
     assert out(bundle, *connecting.woven([bundle])).state == "failed"
-    assert RouteBundle.objects.get(pk=bundle.pk).state == "queued"
-    RouteBundle.objects.filter(pk=bundle.pk).update(state="running", started_at=ago(3))
+    assert stored(bundle.job_id) == "queued"
+    ran(bundle.job_id, Job.State.RUNNING, stuck=True)
     bundle.refresh_from_db()
     assert out(bundle, *connecting.woven([bundle])).state == "failed"
-    assert RouteBundle.objects.get(pk=bundle.pk).state == "running"
+    assert stored(bundle.job_id) == "running"
 
 
 def test_a_stuck_bundle_is_asked_again_after_the_wait(
@@ -155,10 +160,13 @@ def test_a_stuck_bundle_is_asked_again_after_the_wait(
     sent: list[str] = []
     monkeypatch.setattr(connecting, "enqueue", sent.append)
     bundle = connecting.request(["dna-and-genes"])
-    RouteBundle.objects.filter(pk=bundle.pk).update(queued_at=ago(16))
+    ran(bundle.job_id, stuck=True, created_at=ago(16))
     with django_capture_on_commit_callbacks(execute=True):
         again = connecting.request(["dna-and-genes"])
-    assert again.state == "queued" and again.queued_at > ago(1) and sent == [str(bundle.public_id)]
+    # A retry is a new job, its attempt counted; the stuck one is kept (Review Focus 3).
+    assert again.state == "queued" and again.job.created_at > ago(1)
+    assert (again.job.attempt, again.job_id != bundle.job_id) == (2, True)
+    assert Job.objects.filter(pk=bundle.job_id).exists() and sent == [str(bundle.public_id)]
 
 
 def test_a_bundle_is_keyed_on_goals_alone_and_holds_no_learner_state(

@@ -280,13 +280,21 @@ class RouteBundle(models.Model):
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     fingerprint = models.CharField(max_length=64, unique=True)
     snapshot = models.JSONField()
-    state = models.CharField(max_length=16, default="queued")
-    code = models.TextField(blank=True)
-    call = models.ForeignKey("ai.AICall", null=True, on_delete=models.PROTECT)
+    # Its latest generation (part 9 spec, J5); a retry is a new job, its attempt counted.
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="bundles")
+    # A reviewer wrote its texts by hand, whatever the model did (a refused model blocks no one).
+    by_hand = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
-    # When the latest generation was asked for; a retry starts a new one (#502, #503).
-    queued_at = models.DateTimeField(default=timezone.now)
-    started_at = models.DateTimeField(null=True)
+
+    @property
+    def state(self) -> str:
+        """The word Studio shows (unchanged by part 9): ready once written by hand, else its
+        generation's, a stuck one reading as failed."""
+        return "ready" if self.by_hand else lifecycle.word(self.job)
+
+    @property
+    def code(self) -> str:
+        return "" if self.by_hand else lifecycle.said(self.job)[0]
 
 
 class ConnectingText(models.Model):

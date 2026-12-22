@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from runs import ran
 
 from code_api.accounts.models import User
 from code_api.jobs.models import Job
@@ -129,7 +130,7 @@ def test_what_implementing_refuses(ada: User, accepted: ContentRequest) -> None:
 def bundle() -> RouteBundle:
     made = connecting.request(["dna-and-genes"])
     made.texts.update(text="What comes next, and why.", state="ready")
-    RouteBundle.objects.filter(pk=made.pk).update(state="ready")
+    ran(made.job_id, Job.State.SUCCEEDED)
     return RouteBundle.objects.get(pk=made.pk)
 
 

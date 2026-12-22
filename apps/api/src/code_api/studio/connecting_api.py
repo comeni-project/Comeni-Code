@@ -59,11 +59,10 @@ class RouteBundleOut(Schema):
 def out(bundle: RouteBundle, route: RouteOut | None) -> RouteBundleOut:
     """The bundle as served; `route` is its route as woven now (`connecting.woven`)."""
     valid = connecting.matches(bundle, route)
-    state = connecting.state(bundle)
     return RouteBundleOut(
         public_id=bundle.public_id,
-        state=state if valid else "flagged",
-        code="CA0602" if state != bundle.state else bundle.code,
+        state=bundle.state if valid else "flagged",
+        code=bundle.code,
         goals=bundle.snapshot["goals"],
         texts=[
             RouteTextOut(

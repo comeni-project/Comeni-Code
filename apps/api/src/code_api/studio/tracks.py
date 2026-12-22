@@ -15,6 +15,8 @@ from code_api.accounts.roles import Role, can_act_as
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
 from code_api.content.schemas import RouteOut
+from code_api.jobs import lifecycle
+from code_api.jobs.models import Job
 from code_api.studio import connecting
 from code_api.studio.models import ConnectingText, NamedTrack, RouteBundle, TextReviewEvent
 from code_api.studio.requests import RequestError
@@ -50,7 +52,7 @@ def review(
     bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
     if bundle is None or not connecting.current(bundle):
         raise RequestError("This route changed; generate a fresh bundle before reviewing.")
-    if connecting.state(bundle) in {"queued", "running"}:
+    if bundle.state in {"queued", "running"}:
         raise RequestError("Wait for generation before editing or approving.")
     item = bundle.texts.select_for_update().filter(key=key).first()
     if item is None or item.version != version:
@@ -91,8 +93,8 @@ def review(
     )
     # A refused model does not prevent a reviewer from writing every item by hand.
     if bundle.state != "ready":
-        bundle.state = "ready"
-        bundle.save(update_fields=["state"])
+        bundle.by_hand = True
+        bundle.save(update_fields=["by_hand"])
     return item
 
 
@@ -106,7 +108,7 @@ def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> C
             or item is None
             or not connecting.current(bundle)
             or item.version != version
-            or connecting.state(bundle) in {"queued", "running"}
+            or bundle.state in {"queued", "running"}
         ):
             raise RequestError("This route or text changed; reload first.")
         item.version += 1
@@ -116,51 +118,61 @@ def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> C
         TextReviewEvent.objects.create(
             text=item, actor=user, action="rewrite", version=reserved, note=note, body=item.text
         )
-    prompt = files("code_api.ai.prompts").joinpath("connecting-text.v1.txt").read_text()
-    result = gateway.call(
-        "connecting-text",
-        [
-            {"role": "system", "content": prompt},
-            {
-                "role": "user",
-                "content": json.dumps({"items": [item.context], "reviewer_note": note}),
-            },
-        ],
-        by=user,
-        prompt_id="connecting-text@1",
-        reply=connecting.BundleReply,
-    )
-    with transaction.atomic():
-        RouteBundle.objects.select_for_update().get(pk=bundle.pk)
-        item.refresh_from_db()
-        if item.version != reserved:
-            raise RequestError("A newer edit replaced this rewrite.")
-        failed = (
-            isinstance(result, Refused)
-            or not isinstance(result.value, connecting.BundleReply)
-            or len(result.value.texts) != 1
-            or result.value.texts[0].key != key
+    # The rewrite is one model run, answered inside the reviewer's request (part 9 spec, J5).
+    job = lifecycle.start("connecting-rewrite", by=user)
+    lifecycle.claim(job)
+    try:
+        prompt = files("code_api.ai.prompts").joinpath("connecting-text.v1.txt").read_text()
+        result = gateway.call(
+            "connecting-text",
+            [
+                {"role": "system", "content": prompt},
+                {
+                    "role": "user",
+                    "content": json.dumps({"items": [item.context], "reviewer_note": note}),
+                },
+            ],
+            by=user,
+            prompt_id="connecting-text@1",
+            reply=connecting.BundleReply,
+            job=job,
         )
-        if failed:
-            item.state = "ready" if item.text else "pending"
-            item.save(update_fields=["state"])
-        else:
-            assert not isinstance(result, Refused) and isinstance(
-                result.value, connecting.BundleReply
+        with transaction.atomic():
+            RouteBundle.objects.select_for_update().get(pk=bundle.pk)
+            item.refresh_from_db()
+            if item.version != reserved:
+                raise RequestError("A newer edit replaced this rewrite.")
+            failed = (
+                isinstance(result, Refused)
+                or not isinstance(result.value, connecting.BundleReply)
+                or len(result.value.texts) != 1
+                or result.value.texts[0].key != key
             )
-            item.text, item.state = result.value.texts[0].text.strip(), "ready"
-            item.origin = "model"
-            item.flags = flags(item.text, item.context)
-            item.version += 1
-            item.save(update_fields=["text", "state", "version", "flags", "origin"])
-            TextReviewEvent.objects.create(
-                text=item,
-                actor=user,
-                action="rewritten",
-                version=item.version,
-                note=note,
-                body=item.text,
-            )
+            if failed:
+                item.state = "ready" if item.text else "pending"
+                item.save(update_fields=["state"])
+            else:
+                assert not isinstance(result, Refused) and isinstance(
+                    result.value, connecting.BundleReply
+                )
+                item.text, item.state = result.value.texts[0].text.strip(), "ready"
+                item.origin = "model"
+                item.flags = flags(item.text, item.context)
+                item.version += 1
+                item.save(update_fields=["text", "state", "version", "flags", "origin"])
+                TextReviewEvent.objects.create(
+                    text=item,
+                    actor=user,
+                    action="rewritten",
+                    version=item.version,
+                    note=note,
+                    body=item.text,
+                )
+    except BaseException:
+        lifecycle.finish_if_running(job, Job.State.FAILED, "CA0602")
+        raise
+    ending = Job.State.REFUSED if failed else Job.State.SUCCEEDED
+    lifecycle.finish_if_running(job, ending, "CA0602" if failed else "")
     if failed:
         raise RequestError("The rewrite was unavailable; the previous text is preserved.")
     return item

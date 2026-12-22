@@ -11,9 +11,11 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from places import SALMON
+from runs import ran
 
 from code_api.content import live
 from code_api.content.index import rebuild_index
+from code_api.jobs.models import Job
 from code_api.studio import connecting, requests, tracks
 from code_api.studio.models import ContentRequest, NamedTrack, RequestSubmission
 
@@ -136,8 +138,8 @@ def test_the_track_catalogue_loads_the_index_once(
     monkeypatch.setattr(connecting, "enqueue", lambda identity: None)
     for goal in ["dna-and-genes", "gene-expression"]:
         bundle = connecting.request([goal])
-        bundle.state = "refused"
-        bundle.save(update_fields=["state"])
+        ran(bundle.job_id, Job.State.REFUSED)
+        bundle.refresh_from_db()
         for item in bundle.texts.all():
             edited = tracks.review(
                 bundle.public_id,
