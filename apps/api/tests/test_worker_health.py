@@ -9,21 +9,20 @@ from typing import cast
 
 import pytest
 from celery.contrib.testing.worker import start_worker
-from django.conf import settings
 from django.test import Client
 from redis import Redis
 
 from code_api import redis as redis_client
-from code_api.celery import app
+from code_api.celery import app, beat
 from code_api.health import checks
 from code_api.health.heartbeat import (
     HEARTBEAT_INTERVAL_SECONDS,
     HEARTBEAT_KEY,
     HEARTBEAT_STALE_AFTER_SECONDS,
+    heartbeat,
     last_heartbeat,
     write_heartbeat,
 )
-from code_api.health.tasks import heartbeat
 
 
 @pytest.fixture
@@ -77,7 +76,7 @@ def test_health_lists_database_redis_and_worker_in_order(
 
 
 def test_beat_schedules_the_heartbeat() -> None:
-    entry = settings.CELERY_BEAT_SCHEDULE["health-heartbeat"]
+    entry = beat()["health-heartbeat"]
     assert entry["schedule"] == HEARTBEAT_INTERVAL_SECONDS == 10.0
 
 
@@ -97,7 +96,7 @@ def test_a_fresh_worker_process_knows_every_scheduled_task() -> None:
         [sys.executable, "-c", probe], capture_output=True, text=True, check=True, timeout=60
     )
     registered = json.loads(result.stdout.strip().splitlines()[-1])
-    for entry in settings.CELERY_BEAT_SCHEDULE.values():
+    for entry in beat().values():
         assert entry["task"] in registered, f"a worker would reject {entry['task']}"
 
 

@@ -10,6 +10,7 @@ from django.core.cache import cache
 from fake_github import FakeGitHub
 from places import SALMON
 
+from code_api.celery import beat
 from code_api.content.models import IndexBuild, Node
 from code_api.landing import services as follow
 from code_api.landing.services import FolderSource, GitHubSource
@@ -101,7 +102,7 @@ def test_the_configured_source_follows_the_settings(settings: Any, tmp_path: Pat
 
 
 def test_beat_follows_main_every_five_minutes(settings: Any) -> None:
-    entry = settings.CELERY_BEAT_SCHEDULE["studio-follow-main"]
+    entry = beat()["studio-follow-main"]
     assert (entry["task"], entry["schedule"]) == ("code_api.landing._follow.follow_main", 300)
 
 

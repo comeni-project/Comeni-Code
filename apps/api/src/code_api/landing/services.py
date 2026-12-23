@@ -45,10 +45,12 @@ from code_api.landing._follow import (
     mark_landed,
 )
 from code_api.landing._github import GitHub, GitHubError, Pull, PullState, forget_tokens
+from code_api.landing.apps import FOLLOW_SECONDS
 from code_api.landing.models import Landing, LandingDraft, LandingState
 
 __all__ = [
     "FOLLOW_LOCK",
+    "FOLLOW_SECONDS",
     "MAIN_KEY",
     "STUCK_AFTER",
     "AlreadyLanding",

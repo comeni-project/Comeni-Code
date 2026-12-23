@@ -4,7 +4,6 @@ what the team sees of the index (M4.7 spec, M4F.5)."""
 from datetime import datetime
 from uuid import UUID
 
-from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpRequest
 from ninja import Router, Schema, Status
@@ -145,7 +144,7 @@ def index(request: HttpRequest) -> IndexOut:
         main_head=head,
         checked_at=None if checked is None else datetime.fromisoformat(checked),
         behind=head is not None and (live is None or live.commit != head),
-        follow_seconds=settings.FOLLOW_SECONDS,
+        follow_seconds=landing.FOLLOW_SECONDS,
         regions=[RegionChoiceOut(id=region.id, name=region.name) for region in content.regions()],
     )
 

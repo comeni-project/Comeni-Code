@@ -5,12 +5,13 @@ from typing import Any
 
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
+from celery import shared_task
 from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
+from code_api.accounts._personal import personal
 from code_api.accounts.models import Invite, User
-from code_api.accounts.services import personal
 
 UNVERIFIED_FOR = timedelta(days=7)
 
@@ -76,3 +77,14 @@ def anonymise(user: User) -> None:
     user.deleted_at = timezone.now()
     user.set_unusable_password()
     user.save()
+
+
+@shared_task(name="code_api.accounts.account.prune_unverified")
+def prune_unverified() -> int:
+    """Delete accounts left unverified for seven days, so an address someone claimed and never
+    proved is free again (D1). Returns how many were deleted."""
+    deleted = 0
+    for user in unverified():
+        user.delete()
+        deleted += 1
+    return deleted

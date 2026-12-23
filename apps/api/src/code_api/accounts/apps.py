@@ -1,9 +1,25 @@
+"""The app's config: what it adds to the API, to beat and to lower apps' hooks (part 10
+spec, A3.5). `code_api/api.py` and `celery.py` read these and name no app."""
+
+from typing import ClassVar
+
 from django.apps import AppConfig
 
 
 class AccountsConfig(AppConfig):
     name = "code_api.accounts"
     label = "accounts"
+    routes: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("", "code_api.accounts.api.router"),
+        ("/account", "code_api.accounts.account_api.router"),
+    )
+    beat: ClassVar[dict[str, dict[str, object]]] = {
+        # Accounts unverified for seven days are deleted, once a day (M8.1 D1).
+        "accounts-prune-unverified": {
+            "task": "code_api.accounts.account.prune_unverified",
+            "schedule": 24 * 60 * 60,
+        },
+    }
 
     def ready(self) -> None:
         from code_api.accounts import signals  # noqa: F401 — connects the receivers

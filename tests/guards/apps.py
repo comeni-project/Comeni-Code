@@ -36,7 +36,7 @@ NEEDS: Mapping[str, frozenset[str]] = {
 MOVED: frozenset[str] = frozenset(NEEDS)
 
 # Whether `code_api/api.py` and `celery.py` mount what each app registers (part 10, the last task).
-SHELL_HELD = False
+SHELL_HELD = True
 
 # Modules any app may import: the shared ground under every app (A3).
 SHARED = frozenset({"errors", "codec", "rates", "redis", "vocabulary", "config", "celery"})

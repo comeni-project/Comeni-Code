@@ -1,16 +1,12 @@
 """Members, their roles and what is theirs (M4.3, M8.2 D4; part 10 spec, A3). Other apps use only
 the names in `__all__`."""
 
-from abc import ABC, abstractmethod
 from enum import StrEnum
-from functools import cache
-from typing import ClassVar
 from uuid import UUID
 
-from django.apps import apps
-from django.utils.module_loading import import_string
-
+from code_api.accounts._personal import Personal, personal
 from code_api.accounts.access import RoleTooLow, active
+from code_api.accounts.account import anonymise, export, prune_unverified
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role, can_act_as
 
@@ -21,6 +17,9 @@ __all__ = [
     "RoleTooLow",
     "User",
     "active",
+    "anonymise",
+    "export",
+    "prune_unverified",
     "active_member",
     "active_members",
     "can_act_as",
@@ -54,30 +53,6 @@ def judging(by: User, *, wrote: bool) -> Judging:
     if not wrote:
         return Judging.OTHER
     return Judging.OWN if by.can_act_as(Role.OPERATOR) else Judging.WROTE_IT
-
-
-class Personal(ABC):
-    """What an app above holds of a person (part 10 spec, A3.6): what their export holds, and what
-    forgetting them deletes. An app implements it and names the class in its `AppConfig`
-    (`personal`), so `accounts` names no app."""
-
-    key: ClassVar[str]  # its entry in the export
-
-    @abstractmethod
-    def export(self, user: User) -> list[dict[str, object]]: ...
-
-    @abstractmethod
-    def forget(self, user: User) -> None: ...
-
-
-@cache
-def personal() -> tuple[Personal, ...]:
-    """Every installed app's `Personal`, in the order the apps are installed."""
-    return tuple(
-        import_string(path)()
-        for config in apps.get_app_configs()
-        for path in getattr(config, "personal", ())
-    )
 
 
 def active_member(public_id: UUID) -> User | None:
