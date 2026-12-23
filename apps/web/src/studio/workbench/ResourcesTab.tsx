@@ -8,13 +8,13 @@ import type { DraftNodeOut, Level, Resource } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { DraftAI } from "../drafting/DraftAI";
 import { Origin } from "../drafting/Origin";
-import { refText, resourceRef } from "../refs";
-import { NOTE } from "./bench";
-import { resources } from "./edits";
-import { RefusalNotice } from "./RefusalNotice";
+import { NOTE } from "../editing/bench";
+import { resources } from "../editing/edits";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { reloadDraft, useAfterSaves, useDraftEdit } from "../editing/useDraftEdit";
+import { refText, resourceRef } from "../shared/refs";
 import { RequestNote } from "./Requests";
 import { ResourceCard, titleOf } from "./ResourceCard";
-import { reloadDraft, useAfterSaves, useDraftEdit } from "./useDraftEdit";
 
 const toIn = (r: Resource): Resource => ({ ...r, level: r.level as Level });
 

@@ -3,7 +3,7 @@
 // composer's SchemaForm, made for figures' data, is not used.
 import type { Finding, Schema } from "../../figures/types";
 import type { Path, Value } from "../../yaml/document";
-import { TypedInput } from "../composer/TypedInput";
+import { TypedInput } from "./TypedInput";
 
 const CONTROL =
   "h-9 w-full min-w-0 rounded-[8px] border border-border-2 bg-surface px-2.5 font-mono text-[13px] text-ink outline-none focus:border-sel aria-[invalid=true]:border-open aria-[invalid=true]:bg-open-soft";

@@ -2,11 +2,11 @@
 // It is the same map the Route page draws; picking a stop opens the route with that stop chosen.
 import { Link, useNavigate } from "react-router";
 import type { RouteOut } from "../api/schema";
+import { shownLevel, shownStops, shownTime } from "../common/format";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { askable } from "../placement/next";
 import { SkipKnown } from "../placement/SkipKnown";
 import { RouteMap } from "../route/RouteMap";
-import { shownLevel, shownStops, shownTime } from "./format";
 
 export function RoutePreview({ route, href }: { route: RouteOut; href: string }) {
   const navigate = useNavigate();

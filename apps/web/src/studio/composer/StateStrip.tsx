@@ -3,8 +3,8 @@
 // throws or cannot be drawn is counted, so the composer's *Every state draws* check can fail.
 import { Component as ReactComponent, type ReactNode, useEffect, useRef } from "react";
 import type { FigureOut } from "../../api/schema";
+import { accepted } from "../../body/grading";
 import { FigureAnswer, type Outcome } from "../../figures/answer/FigureAnswer";
-import { accepted } from "../../node/grading";
 
 class Boundary extends ReactComponent<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };

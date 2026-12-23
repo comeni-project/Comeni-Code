@@ -2,7 +2,7 @@
 // An item's ref (`block/3`, `exam/tpm-or-count`) follows code_schema/refs.py, its kinds from
 // ITEM_REFS; a skeleton's score key (`need/s1/node/tpm`) follows studio/targets.py. Both are held
 // to Python's by the shared cases in tests/fixtures/.
-import { ITEM_REFS } from "../api/vocabulary";
+import { ITEM_REFS } from "../../api/vocabulary";
 
 type Kinds = typeof ITEM_REFS;
 type FieldOf<F> = F extends "place" ? number : string;

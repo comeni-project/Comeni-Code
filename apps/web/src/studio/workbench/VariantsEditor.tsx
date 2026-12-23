@@ -5,7 +5,7 @@ import type { QuestionKitOut, Varied } from "../../api/schema";
 import type { Schema } from "../../figures/types";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import type { Path, Value } from "../../yaml/document";
-import { ParamsForm } from "../problem/ParamsForm";
+import { ParamsForm } from "../editing/ParamsForm";
 
 /** `params` with one value changed, or one end of a range. */
 function changed(params: Varied["params"], [, name, at]: Path, value: Value) {

@@ -4,7 +4,7 @@
 // computed. One component for the try, the test question, Review and the composer's states.
 import { type ComponentType, useState } from "react";
 import type { FigureOut } from "../../api/schema";
-import { accepted } from "../../node/grading";
+import { accepted } from "../../body/grading";
 import { spells } from "../domain/kmers";
 import { type FigureView, type KitProps, RENDERERS } from "../registry";
 import type { Component } from "../schemas";

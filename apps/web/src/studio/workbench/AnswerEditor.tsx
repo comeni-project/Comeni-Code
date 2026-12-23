@@ -7,10 +7,10 @@ import { useId, useRef, useState } from "react";
 import { FormField } from "../../account/FormField";
 import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
-import { type Answer, type AnswerOf, accepted, type Kind } from "../../node/grading";
+import { type Answer, type AnswerOf, accepted, type Kind } from "../../body/grading";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
-import { BOX, LABEL } from "./bench";
+import { BOX, LABEL } from "../editing/bench";
 import { blankOptions } from "./question";
 
 /** The node's figures as a question may use them (M6FA.7): those with a task answer a figure

@@ -1,7 +1,7 @@
 import { Field, TextInput } from "../../ui/Field";
 import { linesKept } from "../../yaml/document";
-import { HINT, INPUT, LABEL } from "../workbench/bench";
-import { MarkdownField } from "../workbench/MarkdownField";
+import { HINT, INPUT, LABEL } from "../editing/bench";
+import { MarkdownField } from "../editing/MarkdownField";
 import type { WorkingCopy } from "./useWorkingCopy";
 
 const SMALL = "text-[12.5px] font-medium text-sel hover:text-ink";

@@ -4,6 +4,9 @@
 
 export type Source = "checks" | "own-word" | "placement" | "self-test";
 
+/** An answer as a learner gave it: an option's place, a number, text, or steps. */
+export type Given = number | string | string[];
+
 /** What a self-test showed of a topic (M8.7 spec, S4). */
 export type Result = "solid" | "shaky" | "not-yet";
 

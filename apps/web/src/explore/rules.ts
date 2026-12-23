@@ -2,8 +2,8 @@
 
 import type { ExploreTopicOut, NamedTrackOut } from "../api/schema";
 import { LEVELS } from "../api/vocabulary";
+import { rankOf } from "../common/levels";
 import { RouteGraph } from "../graph/RouteGraph";
-import { rankOf } from "../levels";
 
 type Topics = readonly ExploreTopicOut[];
 type Ids = ReadonlySet<string>;

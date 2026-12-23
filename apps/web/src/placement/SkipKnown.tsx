@@ -2,7 +2,7 @@
 // asked about.
 import { Link } from "react-router";
 import type { RouteOut } from "../api/schema";
-import { withRoute } from "../url";
+import { withRoute } from "../common/url";
 import { askable } from "./next";
 
 /** Where placement on this route starts; null when no stop can be asked about. */

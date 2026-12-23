@@ -3,11 +3,11 @@
 // the self-test (M8) asks it.
 import { useEffect, useMemo, useState } from "react";
 import type { AnswerKind, FigureOut } from "../api/schema";
+import type { Block } from "../body/body";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
 import { Field, TextInput } from "../ui/Field";
 import { Body } from "./Body";
-import type { Block } from "./body";
 import { OrderAnswer, shuffled } from "./OrderAnswer";
 import type { Pictures } from "./Picture";
 

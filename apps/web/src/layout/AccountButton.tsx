@@ -1,8 +1,8 @@
 // The top bar's account cell (M4S.1): Sign in when signed out, else the avatar and its menu.
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { safeNext } from "../account/next";
 import { useMe } from "../api/queries";
+import { safeNext } from "../common/next";
 import { AccountMenu } from "./AccountMenu";
 import { SECONDARY } from "./buttons";
 

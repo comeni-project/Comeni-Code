@@ -2,9 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { TryQuestion as Asked } from "../api/schema";
+import { accepted } from "../body/grading";
 import { ERROR_BUBBLE, OPTIONS, PATH, TRACE_PATH } from "../figures/answer/answers.fixture";
 import type { Event } from "../learner/log";
-import { accepted } from "./grading";
 import { TryQuestion } from "./TryQuestion";
 
 const COUNT: Asked = {

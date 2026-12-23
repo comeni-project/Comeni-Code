@@ -2,9 +2,9 @@
 // outline and the rows open the same one, after any save in flight.
 import { useState } from "react";
 import type { DraftNodeOut } from "../../api/schema";
+import { follow, useAfterSaves } from "../editing/useDraftEdit";
 import { BlockList, existing, type Opened } from "./BlockList";
 import { Outline } from "./Outline";
-import { follow, useAfterSaves } from "./useDraftEdit";
 
 export function ContentTab({
   draftId,

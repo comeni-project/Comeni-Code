@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { FormRefused, signIn } from "../api/auth";
 import { useAuthChange } from "../api/queries";
+import { safeNext, withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
 import { FormField } from "./FormField";
-import { safeNext, withNext } from "./next";
 import { ProviderButtons } from "./ProviderButtons";
 import { VerifyEmail } from "./VerifyEmail";
 

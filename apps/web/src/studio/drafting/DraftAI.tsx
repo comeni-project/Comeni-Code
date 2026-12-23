@@ -8,8 +8,8 @@ import type { CreateProposalIn, ProposalOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
-import { blockRef, readItemRef, refText } from "../refs";
-import { follow, useAfterSaves, useDraftEdit } from "../workbench/useDraftEdit";
+import { follow, useAfterSaves, useDraftEdit } from "../editing/useDraftEdit";
+import { blockRef, readItemRef, refText } from "../shared/refs";
 
 export type FigureUse = {
   proposal_id: string;

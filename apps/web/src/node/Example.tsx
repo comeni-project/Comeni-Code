@@ -1,7 +1,7 @@
 // A worked example (M6.2 spec, M6MX.2): a titled panel of Markdown, read step by step, its code in
 // the mono face, as the Node board draws it. It spends no colour of its own (invariant 11).
 import type { Components } from "react-markdown";
-import { componentsFor, Prose } from "./prose";
+import { componentsFor, Prose } from "../body/prose";
 import { Tag } from "./tags";
 
 export function Example({

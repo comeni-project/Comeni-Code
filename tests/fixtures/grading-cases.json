@@ -1,5 +1,5 @@
 {
-  "about": "How right an answer is, 0 to 1, by the one rule code_schema/grading.py and apps/web/src/node/grading.ts both hold. Both suites run every case.",
+  "about": "How right an answer is, 0 to 1, by the one rule code_schema/grading.py and apps/web/src/body/grading.ts both hold. Both suites run every case.",
   "cases": [
     {"name": "a number, exactly", "kind": "number", "answer": 1000000, "given": 1000000, "score": 1},
     {"name": "a number, off by one", "kind": "number", "answer": 1000000, "given": 1000001, "score": 0},

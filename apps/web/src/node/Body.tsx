@@ -5,15 +5,15 @@ import type { ReactNode } from "react";
 import type { Components } from "react-markdown";
 import type { TryQuestion as Asked, FigureOut } from "../api/schema";
 import type { BlockKind } from "../api/vocabulary";
+import { type Block, headingsOf } from "../body/body";
+import { Formula } from "../body/Formula";
+import { componentsFor, Prose, SectionNumbers } from "../body/prose";
 import { Figure } from "../figures/Figure";
 import type { Event } from "../learner/log";
-import { type Block, headingsOf } from "./body";
 import { Callout } from "./Callout";
 import { Example } from "./Example";
-import { Formula } from "./Formula";
 import { Picture, type Pictures } from "./Picture";
 import { type NamedCallout, Problem, type ProblemLive, type ProblemShown } from "./Problem";
-import { componentsFor, Prose, SectionNumbers } from "./prose";
 import { SequenceBlock } from "./SequenceBlock";
 import { TryQuestion } from "./TryQuestion";
 

@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import type { Components } from "react-markdown";
 import { describe, expect, it } from "vitest";
-import { componentsFor, Prose } from "./prose";
+import { componentsFor, Prose } from "../body/prose";
 
 const table = JSON.parse(
   // Tests run from apps/web; the table sits with the repository's fixtures.

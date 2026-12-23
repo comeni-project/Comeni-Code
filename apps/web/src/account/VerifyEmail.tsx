@@ -5,10 +5,10 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { FormRefused, resendCode, verifyEmail } from "../api/auth";
 import { sentenceOf } from "../api/client";
+import { withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
 import { Field, TextInput } from "../ui/Field";
 import { AuthCard } from "./AuthCard";
-import { withNext } from "./next";
 
 const WRONG = "That code doesn’t match, or it has expired. Try again or send a new one.";
 const ENDED = "This code has expired. Sign in again to get a new one.";

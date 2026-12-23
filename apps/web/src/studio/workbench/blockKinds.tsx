@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { FormField } from "../../account/FormField";
 import type { DraftNodeOut } from "../../api/schema";
 import type { BlockKind } from "../../api/vocabulary";
-import type { Block } from "../../node/body";
+import type { Block } from "../../body/body";
+import { deleteBlock, type Edit, removeFigure, removeImage } from "../editing/edits";
+import { MarkdownField } from "../editing/MarkdownField";
 import { CalloutFields } from "./CalloutFields";
-import { deleteBlock, type Edit, removeFigure, removeImage } from "./edits";
 import { LettersField } from "./LettersField";
-import { MarkdownField } from "./MarkdownField";
 import { MathField } from "./MathField";
 
 type Of<K extends BlockKind> = Extract<Block, { kind: K }>;

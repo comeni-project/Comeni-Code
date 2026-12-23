@@ -5,9 +5,9 @@
 
 import type { RouteOut, StopOut } from "../api/schema";
 import { LEVELS } from "../api/vocabulary";
+import { rankOf } from "../common/levels";
 import type { Answer } from "../exam/grade";
 import { RouteGraph } from "../graph/RouteGraph";
-import { rankOf } from "../levels";
 
 /** The fewest questions that always settle a topic, best of three. */
 export const ASKS = 3;

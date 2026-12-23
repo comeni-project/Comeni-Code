@@ -8,6 +8,9 @@ import { useDraft } from "../../api/queries";
 import type { DraftNodeOut, DraftOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { TabPanel, Tabs } from "../../ui/Tabs";
+import { TabHoldProvider, useTabAsk } from "../editing/tabHold";
+import { useAfterSaves } from "../editing/useDraftEdit";
+import { useLeaveWarning } from "../editing/useLeaveWarning";
 import { ProblemTab } from "../problem/ProblemTab";
 import { ChecksPanel } from "./ChecksPanel";
 import { ContentTab } from "./ContentTab";
@@ -19,9 +22,6 @@ import { RequestsBanner } from "./Requests";
 import { ResourcesTab } from "./ResourcesTab";
 import { SettingsTab } from "./SettingsTab";
 import { StateLine } from "./StateLine";
-import { TabHoldProvider, useTabAsk } from "./tabHold";
-import { useAfterSaves } from "./useDraftEdit";
-import { useLeaveWarning } from "./useLeaveWarning";
 
 /** A draft takes edits only while open and while its files read (M4K.1). */
 export const editable = (draft: DraftOut): boolean => draft.state === "open" && draft.node !== null;

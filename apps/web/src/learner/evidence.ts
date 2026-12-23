@@ -1,9 +1,10 @@
 // The account's evidence log (M8.2 D4): send a batch, fetch what is newer than a seq.
-import type { Entry } from "../learner/log";
-import { type EvidenceApi, RefusedEntry } from "../learner/sync";
-import { getJson, sendJson } from "./client";
-import { refusalOf } from "./refusal";
-import type { PageOut, StoredOut } from "./schema";
+
+import { getJson, sendJson } from "../api/client";
+import { refusalOf } from "../api/refusal";
+import type { PageOut, StoredOut } from "../api/schema";
+import type { Entry } from "./log";
+import { type EvidenceApi, RefusedEntry } from "./sync";
 
 const URL = "/api/account/evidence";
 

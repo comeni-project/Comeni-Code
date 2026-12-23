@@ -9,9 +9,9 @@ import { ApiUnreachable, sentenceOf } from "../api/client";
 import { ANSWER_BYTES, browserSeed, fetchDataset, sendAnswer, tooLong } from "../api/problem";
 import { queryKeys } from "../api/queries";
 import type { AnswerOut, CalloutBlock, LearnerProblemOut } from "../api/schema";
+import { componentsFor, Prose } from "../body/prose";
 import { type Event, PROBLEM } from "../learner/log";
 import { Field, TextArea } from "../ui/Field";
-import { componentsFor, Prose } from "./prose";
 import { RUNGS } from "./rungs";
 import { Tag } from "./tags";
 

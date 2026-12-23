@@ -4,7 +4,7 @@
 import type { ComponentType } from "react";
 import type { Components } from "react-markdown";
 import type { FigureOut } from "../api/schema";
-import { componentsFor, Prose } from "../node/prose";
+import { componentsFor, Prose } from "../body/prose";
 import { type KitProps, RENDERERS } from "./registry";
 import type { Component } from "./schemas";
 

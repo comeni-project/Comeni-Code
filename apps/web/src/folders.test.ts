@@ -1,0 +1,109 @@
+// @vitest-environment node
+// The folders import downward only (part 11 spec, W4). The layers are written once, here, lowest
+// first: a folder imports only folders of a lower layer, so there is no cycle between folders, and
+// a new folder is placed on purpose. A folder is a top-level one, or one of studio/'s; a file at
+// either root is its own. Tests and the test kit are not the app, and are left out.
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, normalize, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const LAYERS: readonly (readonly string[])[] = [
+  ["api", "styles", "ui"], // the server's words, the tokens, the shared controls
+  ["common", "learner", "graph", "body"], // url, levels, words; the evidence; the needs graph; a body's blocks
+  ["figures", "layout"],
+  ["account", "node", "yaml", "health", "identity", "requests"],
+  ["exam"],
+  ["selftest", "placement"],
+  ["route", "knowledge"],
+  ["start", "explore"],
+  // Studio: its pages' shared parts, then its pages, then the shell that names them.
+  ["studio/pages"],
+  ["studio/Rail", "studio/StudioHome"],
+  ["studio/StudioBar", "studio/shared", "studio/ai", "studio/land"],
+  ["studio/StudioShell", "studio/editing", "studio/drafts", "studio/implementing"],
+  ["studio/requests", "studio/skeletons", "studio/team"],
+  ["studio/drafting"],
+  ["studio/composer", "studio/assistant"],
+  ["studio/problem", "studio/tracks"],
+  ["studio/workbench"],
+  ["studio/review"],
+  // The tops: only they import pages, and only a top imports a top.
+  ["studio/StudioRoutes"],
+  ["App"],
+  ["main"],
+];
+
+const SRC = import.meta.dirname;
+const NOT_APP = /\.test\.tsx?$|\.fixture\.tsx?$|\.d\.ts$|^test-kit\.tsx$|^test-setup\.ts$/;
+const IMPORT =
+  /(?:import|export)\s[^'"]*?from\s+["'](\.[^"']+)["']|import\(\s*["'](\.[^"']+)["']\s*\)/g;
+
+/** The folder a file is in, as the layers name it. */
+function folderOf(path: string): string {
+  const parts = path.split("/");
+  const name = (part: string) => part.replace(/\.tsx?$/, "");
+  if (parts.length === 1) return name(parts[0] as string);
+  if (parts[0] === "studio") return `studio/${name(parts[1] as string)}`;
+  return parts[0] as string;
+}
+
+function appFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return appFiles(path);
+    return /\.tsx?$/.test(entry.name) && !NOT_APP.test(entry.name) ? [path] : [];
+  });
+}
+
+/** Every import from one folder to another: [from, to, the file and what it imports]. */
+function crossings(root: string): [string, string, string][] {
+  const found: [string, string, string][] = [];
+  for (const file of appFiles(root)) {
+    const path = relative(root, file);
+    for (const match of readFileSync(file, "utf8").matchAll(IMPORT)) {
+      const target = normalize(join(dirname(path), (match[1] ?? match[2]) as string));
+      if (target.startsWith("..")) continue;
+      const [from, to] = [folderOf(path), folderOf(target)];
+      if (from !== to) found.push([from, to, `${path} imports ${target}`]);
+    }
+  }
+  return found;
+}
+
+/** What breaks the layers: a folder no layer names, and an import that is not downward. */
+function problems(root: string, layers = LAYERS): string[] {
+  const layer = new Map(layers.flatMap((names, at) => names.map((name) => [name, at] as const)));
+  const folders = new Set(appFiles(root).map((file) => folderOf(relative(root, file))));
+  const unplaced = [...folders]
+    .filter((name) => !layer.has(name))
+    .map((name) => `${name} is in no layer`);
+  const gone = [...layer.keys()]
+    .filter((name) => !folders.has(name))
+    .map((name) => `${name} is not a folder`);
+  const upward = crossings(root)
+    .filter(
+      ([from, to]) =>
+        layer.has(from) &&
+        layer.has(to) &&
+        (layer.get(to) as number) >= (layer.get(from) as number),
+    )
+    .map(([from, to, how]) => `${from} → ${to}, not downward: ${how}`);
+  return [...unplaced, ...gone, ...upward];
+}
+
+describe("the folders", () => {
+  it("import downward only, through the one list of layers", () => {
+    expect(problems(SRC)).toEqual([]);
+  });
+
+  it("are each in one layer", () => {
+    const names = LAYERS.flat();
+    expect(names.length).toBe(new Set(names).size);
+  });
+
+  it("name a file at a root as its own folder, and studio's folders by their name", () => {
+    expect(
+      ["App.tsx", "node/Body.tsx", "studio/pages.ts", "studio/editing/edits.ts"].map(folderOf),
+    ).toEqual(["App", "node", "studio/pages", "studio/editing"]);
+  });
+});

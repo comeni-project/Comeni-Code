@@ -1,5 +1,5 @@
 import { Field, TextArea } from "../../ui/Field";
-import { BOX, LABEL } from "./bench";
+import { BOX, LABEL } from "../editing/bench";
 
 /** A sequence block's letters (M4Q.2), on a page or in a stem. */
 export function LettersField({

@@ -1,9 +1,9 @@
 // A value edited here and saved when you leave it (M4K.3): what you typed is held until the save
 // lands, then the draft's own value shows again. Unchanged, nothing is sent; refused, it stays.
 import { useState } from "react";
-import type { Edit } from "./edits";
-import { useDraftEdit } from "./useDraftEdit";
-import { useLeaveWarning } from "./useLeaveWarning";
+import type { Edit } from "../editing/edits";
+import { useDraftEdit } from "../editing/useDraftEdit";
+import { useLeaveWarning } from "../editing/useLeaveWarning";
 
 export function useLeaveEdit<T>(draftId: string, saved: T, toEdit: (value: T) => Edit | null) {
   const edit = useDraftEdit(draftId);

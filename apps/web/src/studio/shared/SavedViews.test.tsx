@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, useSearchParams } from "react-router";
 import { expect, it } from "vitest";
-import { renderAt, Where } from "../test-kit";
+import { renderAt, Where } from "../../test-kit";
 import { SavedViews } from "./SavedViews";
 
 function Page() {

@@ -1,7 +1,7 @@
 // What each kind of block carries as text, for whatever reads or changes a block without caring
 // which kind it is.
 import { BLOCK_TEXT } from "../api/vocabulary";
-import type { Block } from "./body";
+import type { Block } from "../body/body";
 
 /** What it carries: null for one that only places something. */
 export function textOf(block: Block): string | null {

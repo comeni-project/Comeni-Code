@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useDrawnQuestion } from "../../api/queries";
 import type { ExamQuestion } from "../../api/schema";
+import { rightAnswer } from "../../body/grading";
 import { testAsk } from "../../exam/grade";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { rightAnswer } from "../../node/grading";
 import { TestQuestion } from "../../node/TestQuestion";
 
 const LETTERS = "ABCDE";

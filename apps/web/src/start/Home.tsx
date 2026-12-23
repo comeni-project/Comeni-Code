@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
+import { withRoute } from "../common/url";
 import { TopBar } from "../layout/TopBar";
 import { routesOf } from "../learner/routes";
 import { useEvidence, useForgotten, useKnown, useSynced } from "../learner/useEvidence";
-import { withRoute } from "../url";
 import { StartPage } from "./StartPage";
 
 const NONE: string[] = [];

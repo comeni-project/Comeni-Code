@@ -3,7 +3,7 @@
 import { useSearchParams } from "react-router";
 import { useDraft } from "../../api/queries";
 import type { DraftOut } from "../../api/schema";
-import { type ItemRef, readItemRef } from "../refs";
+import { type ItemRef, readItemRef } from "../shared/refs";
 
 /** The tab each kind of item is edited in: a kind left out does not compile. */
 const TABS: Record<ItemRef["kind"], string> = {

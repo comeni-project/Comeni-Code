@@ -7,11 +7,11 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import type { NodeOut, Resource, StopOut } from "../api/schema";
+import { splitReading } from "../body/body";
+import { withRoute } from "../common/url";
 import { useEvidence } from "../learner/useEvidence";
 import { Segmented } from "../ui/Segmented";
-import { withRoute } from "../url";
 import { Body } from "./Body";
-import { splitReading } from "./body";
 import { playerSrc } from "./embed";
 import { Known } from "./Known";
 import { providerName } from "./LearnIt";

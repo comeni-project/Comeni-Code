@@ -10,13 +10,13 @@ import { continueWith, reauthenticate } from "../api/auth";
 import { queryKeys, useAccount, useAuthChange, useMe } from "../api/queries";
 import { refusalOf } from "../api/refusal";
 import type { Role } from "../api/schema";
+import { withNext } from "../common/next";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { leave } from "../layout/leave";
 import { TopBar } from "../layout/TopBar";
 import { forgetAccount } from "../learner/useEvidence";
 import { FormField } from "./FormField";
-import { withNext } from "./next";
 
 const METHODS: Record<string, string> = { password: "Password", github: "GitHub" };
 const DANGER =

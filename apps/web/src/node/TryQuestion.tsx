@@ -4,11 +4,18 @@
 // so the board's "Answered · back in review in 3 days" waits for learner records (T7).
 import { useEffect, useRef, useState } from "react";
 import type { TryQuestion as Asked, FigureOut } from "../api/schema";
+import {
+  type Given,
+  isRight,
+  NOT_A_NUMBER,
+  pairsInOrder,
+  readings,
+  rightAnswer,
+} from "../body/grading";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
 import type { Event } from "../learner/log";
 import { Field, TextInput } from "../ui/Field";
-import { type Given, isRight, NOT_A_NUMBER, pairsInOrder, readings, rightAnswer } from "./grading";
 import { OrderAnswer, shuffled } from "./OrderAnswer";
 import { SequenceAnswer } from "./SequenceAnswer";
 

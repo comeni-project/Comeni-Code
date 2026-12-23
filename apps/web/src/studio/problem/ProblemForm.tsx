@@ -8,9 +8,9 @@ import type { Finding } from "../../figures/types";
 import { RUNGS } from "../../node/rungs";
 import { Field, Select, TextArea } from "../../ui/Field";
 import { apply, insertAt, type Op, removeAt, setAt, type YamlDocument } from "../../yaml/document";
-import { TypedInput } from "../composer/TypedInput";
-import { MarkdownField } from "../workbench/MarkdownField";
-import { ParamsForm, typedNumber } from "./ParamsForm";
+import { MarkdownField } from "../editing/MarkdownField";
+import { ParamsForm, typedNumber } from "../editing/ParamsForm";
+import { TypedInput } from "../editing/TypedInput";
 
 const CARD = "flex flex-col gap-3.5 rounded-panel border border-border bg-surface px-5 py-4";
 const LABEL = "flex flex-col gap-1.5 text-[13px] font-medium";

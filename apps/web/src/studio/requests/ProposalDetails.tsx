@@ -1,5 +1,5 @@
 import type { ContentRequestOut, SkeletonScoreOut, StubProposal } from "../../api/schema";
-import { readScoreKey } from "../refs";
+import { readScoreKey } from "../shared/refs";
 export function ProposalDetails({ proposal }: { proposal: ContentRequestOut["proposal"] }) {
   const stub = proposal?.stub as StubProposal | undefined;
   if (!stub) return null;

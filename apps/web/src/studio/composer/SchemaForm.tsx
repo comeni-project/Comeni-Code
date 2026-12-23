@@ -8,9 +8,9 @@
 import type { Component } from "../../figures/schemas";
 import type { Finding, Schema } from "../../figures/types";
 import { type Op, type Path, pathText, type Value } from "../../yaml/document";
+import { TypedInput } from "../editing/TypedInput";
 import { fastaLetters } from "./fasta";
 import { isPair, resolve, sheetPaths } from "./sheets";
-import { TypedInput } from "./TypedInput";
 
 type Record_ = Record<string, unknown>;
 

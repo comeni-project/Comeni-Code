@@ -6,17 +6,17 @@ import { FormField } from "../../account/FormField";
 import { useDraft } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { TryQuestion } from "../../api/schema";
+import type { Block } from "../../body/body";
 import { SECONDARY } from "../../layout/buttons";
 import { ended, isEmpty } from "../../node/blockText";
-import type { Block } from "../../node/body";
-import { composerPath, useOpenComposer } from "../composer/open";
+import { type Edit, editImageRecord, insertBlock, updateBlock } from "../editing/edits";
+import { composerPath, useOpenComposer } from "../editing/open";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { reloadDraft, useDraftEdit } from "../editing/useDraftEdit";
+import { useLeaveWarning } from "../editing/useLeaveWarning";
 import { kindOf } from "./blockKinds";
-import { type Edit, editImageRecord, insertBlock, updateBlock } from "./edits";
 import { LeaveToSave } from "./LeaveToSave";
-import { RefusalNotice } from "./RefusalNotice";
 import { TryEditor } from "./TryEditor";
-import { reloadDraft, useDraftEdit } from "./useDraftEdit";
-import { useLeaveWarning } from "./useLeaveWarning";
 
 export interface BlockEditorProps {
   draftId: string;

@@ -1,7 +1,7 @@
 import type { FigureOut, TryQuestion } from "../../api/schema";
 import { Field, Select, TextArea } from "../../ui/Field";
+import { BOX, LABEL } from "../editing/bench";
 import { AnswerEditor } from "./AnswerEditor";
-import { BOX, LABEL } from "./bench";
 
 export function TryEditor({
   question,

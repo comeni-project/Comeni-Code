@@ -13,10 +13,10 @@ import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextInput } from "../../ui/Field";
 import { TabPanel, Tabs } from "../../ui/Tabs";
-import { addImageFromCommons, addImageUpload } from "./edits";
-import { MarkdownField } from "./MarkdownField";
-import { RefusalNotice } from "./RefusalNotice";
-import { reloadDraft, useDraftEdit } from "./useDraftEdit";
+import { addImageFromCommons, addImageUpload } from "../editing/edits";
+import { MarkdownField } from "../editing/MarkdownField";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { reloadDraft, useDraftEdit } from "../editing/useDraftEdit";
 
 /** A name the images/ folder takes, from what the file was called. */
 export function nameFor(original: string, type: string): string {

@@ -4,8 +4,8 @@
 
 import type { Finding } from "../../figures/types";
 import { type Op, pathText } from "../../yaml/document";
+import { TypedInput } from "../editing/TypedInput";
 import { type Column, cellValue, pasteOps, type SheetSpec } from "./sheets";
-import { TypedInput } from "./TypedInput";
 
 const CELL =
   "h-8 w-full min-w-0 border-0 bg-transparent px-2 font-mono text-[12.5px] text-ink outline-none focus:bg-sel-soft aria-[invalid=true]:bg-open-soft aria-[invalid=true]:outline-2 aria-[invalid=true]:-outline-offset-2 aria-[invalid=true]:outline-open";

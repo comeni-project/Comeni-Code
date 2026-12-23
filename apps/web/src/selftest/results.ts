@@ -1,14 +1,6 @@
 // What a self-test showed of each topic (M8.7 spec, S4). Pure.
-import type { Given } from "../exam/grade";
 import type { Result } from "../learner/log";
-
-/** One answer of a test; `given` is null for *I don't know*. */
-export interface Answered {
-  node: string;
-  check: string;
-  right: boolean;
-  given: Given | null;
-}
+import type { Answered } from "../learner/sitting";
 
 /** All right is solid, a third or fewer not yet, anything between shaky; null under two answers,
  * since one never decides. */

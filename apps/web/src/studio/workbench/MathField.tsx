@@ -1,4 +1,4 @@
-import { Formula } from "../../node/Formula";
+import { Formula } from "../../body/Formula";
 import { Field, TextArea } from "../../ui/Field";
 
 export function MathField({

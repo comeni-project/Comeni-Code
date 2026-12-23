@@ -14,8 +14,8 @@ import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
-import { mergeText, readMergeTarget } from "../refs";
-import { SavedViews } from "../SavedViews";
+import { mergeText, readMergeTarget } from "../shared/refs";
+import { SavedViews } from "../shared/SavedViews";
 import { ProposalDetails } from "./ProposalDetails";
 
 const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";

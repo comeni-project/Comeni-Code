@@ -9,7 +9,7 @@ import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
-import { SavedViews } from "../SavedViews";
+import { SavedViews } from "../shared/SavedViews";
 
 const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
 const STAGES = ["accepted", "writing", "waiting for review", "approved", "live", "discarded"];

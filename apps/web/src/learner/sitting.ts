@@ -1,7 +1,20 @@
 // A self-test's place, kept in this browser as it goes (M8.7 spec, S3): one per account and goals.
 // When storage is blocked it holds for the tab, silently, as the log does (M8.2).
-import type { Pick } from "./assemble";
-import type { Answered } from "./results";
+import type { Given } from "./log";
+
+/** One question a test asks: a topic and one of its exam questions. */
+export interface Pick {
+  node: string;
+  check: string;
+}
+
+/** One answer of a test; `given` is null for *I don't know*. */
+export interface Answered {
+  node: string;
+  check: string;
+  right: boolean;
+  given: Given | null;
+}
 
 export interface Sitting {
   v: 1;

@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
+import type { Answer } from "../../body/grading";
 import { OPTIONS, TRACE_PATH } from "../../figures/answer/answers.fixture";
-import type { Answer } from "../../node/grading";
 import { AnswerEditor, blankAnswer } from "./AnswerEditor";
 
 function Harness({ start, exam = false, seen }: { start: Answer; exam?: boolean; seen: Answer[] }) {

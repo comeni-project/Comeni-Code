@@ -3,8 +3,8 @@
 // deed and the source its page. Invariant 6: no image is drawn without its record.
 import type { Components } from "react-markdown";
 import type { ImageRecord } from "../api/schema";
+import { componentsFor, Prose } from "../body/prose";
 import { deedOf, siteOf } from "./licence";
-import { componentsFor, Prose } from "./prose";
 
 export interface Pictures {
   records: ImageRecord[];

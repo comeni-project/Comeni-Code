@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { SECONDARY } from "../layout/buttons";
-import { Field, TextInput } from "../ui/Field";
+import { SECONDARY } from "../../layout/buttons";
+import { Field, TextInput } from "../../ui/Field";
 
 type Saved = { name: string; query: string };
 export function SavedViews({

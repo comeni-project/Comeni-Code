@@ -1,7 +1,7 @@
 // A callout (M4.1.2): a misconception, caveat or convention, boxed in the page's panel style. It
 // spends no colour of its own (invariant 11); its kind is a grey tag, as a resource's kind is.
 import type { Components } from "react-markdown";
-import { componentsFor, Prose } from "./prose";
+import { componentsFor, Prose } from "../body/prose";
 import { Tag } from "./tags";
 
 export function Callout({

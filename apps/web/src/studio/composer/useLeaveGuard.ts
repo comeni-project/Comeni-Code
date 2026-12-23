@@ -3,7 +3,7 @@
 // The composer's own moves (Cancel, and back after a save) are let through with `allow`.
 import { useEffect, useRef } from "react";
 import { useBlocker } from "react-router";
-import { useLeaveWarning } from "../workbench/useLeaveWarning";
+import { useLeaveWarning } from "../editing/useLeaveWarning";
 
 export const LEAVE = "Leave the composer? What you changed here is not saved.";
 

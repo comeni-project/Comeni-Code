@@ -2,7 +2,7 @@
 // holds is saved first, and the page moves once the saves land; a refused save stays put, with
 // the editor open and its problem.
 import { useNavigate } from "react-router";
-import { useAfterSaves } from "../workbench/useDraftEdit";
+import { useAfterSaves } from "./useDraftEdit";
 
 export function composerPath(
   draftId: string,

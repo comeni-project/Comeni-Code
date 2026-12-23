@@ -1,8 +1,8 @@
 // The route as it began, behind its stop count (M8.3 P6): what is known, what went with it, and
 // what is being asked.
 import type { RouteOut } from "../api/schema";
+import { shownStops } from "../common/format";
 import { useMenu } from "../layout/useMenu";
-import { shownStops } from "../start/format";
 
 export function StopsMenu({
   began,

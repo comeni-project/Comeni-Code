@@ -7,7 +7,7 @@ import type { SkeletonOut, SkeletonScoreOut, StubMapping } from "../../api/schem
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
-import { scoreText } from "../refs";
+import { scoreText } from "../shared/refs";
 
 const FIELD = "w-full rounded-control border border-border-2 bg-bg p-2 text-sm";
 function ScoreDetails({ score }: { score: SkeletonScoreOut }) {

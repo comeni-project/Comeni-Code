@@ -4,7 +4,7 @@ import { FormField } from "../../account/FormField";
 import type { CalloutBlock } from "../../api/schema";
 import { CALLOUT_KINDS } from "../../api/vocabulary";
 import { Field, Select } from "../../ui/Field";
-import { MarkdownField } from "./MarkdownField";
+import { MarkdownField } from "../editing/MarkdownField";
 
 export function CalloutFields({
   block,

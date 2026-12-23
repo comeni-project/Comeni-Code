@@ -5,8 +5,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { openDraft } from "../../api/drafts";
 import { draftMoved, useSearch } from "../../api/queries";
+import { shownLevel } from "../../common/format";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { shownLevel } from "../../start/format";
 import { Field, TextInput } from "../../ui/Field";
 
 export function OpenExisting() {

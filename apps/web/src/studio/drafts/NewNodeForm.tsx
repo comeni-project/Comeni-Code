@@ -9,9 +9,9 @@ import { draftMoved, useRegions } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { Level } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
+import { shownLevel } from "../../common/format";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { shownLevel } from "../../start/format";
 import { Field, Select, TextInput } from "../../ui/Field";
 
 const SELECT =

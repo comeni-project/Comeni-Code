@@ -4,10 +4,10 @@ import { Link, useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
+import { withRoute } from "../common/url";
 import { useMenu } from "../layout/useMenu";
 import { routeKey, tabsOf } from "../learner/routes";
 import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
-import { withRoute } from "../url";
 import { Bar } from "./Bar";
 
 const NONE: string[] = [];

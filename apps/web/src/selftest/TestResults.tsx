@@ -3,17 +3,17 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import type { ExamQuestion, FigureOut, TopicPoolOut } from "../api/schema";
-import type { Given } from "../exam/grade";
+import { rightAnswer } from "../body/grading";
+import { componentsFor, Prose } from "../body/prose";
 import { Figure } from "../figures/Figure";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { useFocusHere } from "../layout/Failed";
-import type { Result } from "../learner/log";
+import type { Given, Result } from "../learner/log";
+import type { Answered } from "../learner/sitting";
 import { Body } from "../node/Body";
-import { rightAnswer } from "../node/grading";
 import { imageUrl } from "../node/Picture";
-import { componentsFor, Prose } from "../node/prose";
 import { NAMED, ResultTag } from "./ResultTag";
-import { type Answered, byTopic } from "./results";
+import { byTopic } from "./results";
 
 const SAID_IN: Result[] = ["solid", "shaky", "not-yet"];
 

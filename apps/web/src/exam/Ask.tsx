@@ -2,12 +2,12 @@
 // of whether the answer was right; the route gets shorter, or it does not.
 import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import type { ExamPoolOut, ExamQuestion } from "../api/schema";
+import { NOT_A_NUMBER, readings } from "../body/grading";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
-import type { Event } from "../learner/log";
-import { NOT_A_NUMBER, readings } from "../node/grading";
+import type { Event, Given } from "../learner/log";
 import { imageUrl } from "../node/Picture";
 import { TestQuestion } from "../node/TestQuestion";
-import { type Answer, type Given, grade, testAsk } from "./grade";
+import { type Answer, grade, testAsk } from "./grade";
 
 export function Ask({
   node,

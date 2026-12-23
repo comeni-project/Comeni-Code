@@ -5,15 +5,15 @@ import { useState } from "react";
 import { refusalOf } from "../../api/refusal";
 import type { Level, Resource } from "../../api/schema";
 import { DISPLAYS, LEVELS, RESOURCE_KINDS } from "../../api/vocabulary";
+import { shownLevel } from "../../common/format";
 import { SECONDARY } from "../../layout/buttons";
-import { shownLevel } from "../../start/format";
 import { Field, Select, TextInput } from "../../ui/Field";
-import { CARD, HINT, INPUT } from "./bench";
-import { resources } from "./edits";
+import { CARD, HINT, INPUT } from "../editing/bench";
+import { resources } from "../editing/edits";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { useDraftEdit } from "../editing/useDraftEdit";
+import { useLeaveWarning } from "../editing/useLeaveWarning";
 import { LeaveToSave } from "./LeaveToSave";
-import { RefusalNotice } from "./RefusalNotice";
-import { useDraftEdit } from "./useDraftEdit";
-import { useLeaveWarning } from "./useLeaveWarning";
 
 export const BLANK: Resource = {
   kind: "video",
