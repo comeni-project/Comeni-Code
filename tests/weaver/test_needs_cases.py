@@ -2,6 +2,7 @@
 RouteGraph. Both run these cases (`tests/fixtures/needs-cases.json`), so they cannot drift."""
 
 import json
+from typing import Any
 
 import pytest
 from places import FIXTURES
@@ -12,7 +13,7 @@ from code_weaver.weave import weave
 CASES = json.loads((FIXTURES / "needs-cases.json").read_text(encoding="utf-8"))
 
 
-def graph_of(case: dict[str, object]) -> Graph:
+def graph_of(case: dict[str, Any]) -> Graph:
     topics = [
         Topic(
             id=topic["id"],
@@ -20,19 +21,18 @@ def graph_of(case: dict[str, object]) -> Graph:
             level=topic["level"],
             needs=tuple(Need(node=need["node"], reason=need["reason"]) for need in topic["needs"]),
         )
-        for topic in case["topics"]  # type: ignore[attr-defined]
+        for topic in case["topics"]
     ]
     return Graph(topics, CASES["regions"], CASES["levels"])
 
 
 @pytest.mark.parametrize("case", CASES["cases"], ids=[case["name"] for case in CASES["cases"]])
-def test_the_weaver_answers_each_case(case: dict[str, object]) -> None:
-    route = weave(graph_of(case), case["goals"], case["known"], case["forgotten"])  # type: ignore[arg-type]
-    assert set(route.stops) == set(case["stops"])  # type: ignore[arg-type]
+def test_the_weaver_answers_each_case(case: dict[str, Any]) -> None:
+    route = weave(graph_of(case), case["goals"], case["known"], case["forgotten"])
+    assert set(route.stops) == set(case["stops"])
     needed_by = {stop: [need.node for need in route.needed_by[stop]] for stop in route.stops}
     assert {stop: sorted(ids) for stop, ids in needed_by.items()} == {
-        stop: sorted(ids)
-        for stop, ids in case["needed_by"].items()  # type: ignore[attr-defined]
+        stop: sorted(ids) for stop, ids in case["needed_by"].items()
     }
 
 
