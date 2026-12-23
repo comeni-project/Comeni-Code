@@ -6,7 +6,7 @@ import type { ProblemKitOut } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
 import type { Finding } from "../../figures/types";
 import { RUNGS } from "../../node/rungs";
-import { Field, TextArea } from "../../ui/Field";
+import { Field, Select, TextArea } from "../../ui/Field";
 import { apply, insertAt, type Op, removeAt, setAt, type YamlDocument } from "../../yaml/document";
 import { TypedInput } from "../composer/TypedInput";
 import { MarkdownField } from "../workbench/MarkdownField";
@@ -88,9 +88,8 @@ export function ProblemForm({
       <div className={CARD}>
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[minmax(0,1fr)_260px]">
           {field("title", "Title")}
-          <label className={LABEL}>
-            Rung
-            <select
+          <Field label="Rung" className={LABEL}>
+            <Select
               aria-label="Rung"
               value={String(file.rung ?? kit.rung)}
               onChange={(e) => set(["rung"], Number(e.target.value))}
@@ -100,10 +99,10 @@ export function ProblemForm({
               {[1, 2, 3, 4].map((rung) => (
                 <option key={rung} value={rung}>{`${rung} · ${RUNGS[rung]}`}</option>
               ))}
-            </select>
+            </Select>
             <span className={HINT}>the kit’s rung; change it only with a reason</span>
             <Said findings={findings} path="rung" />
-          </label>
+          </Field>
         </div>
         {disabled ? (
           <Field label="Statement" className={LABEL}>
@@ -135,9 +134,8 @@ export function ProblemForm({
             each learner’s file is made from these, with a seed of their own
           </span>
         </div>
-        <label className={LABEL}>
-          Kit
-          <select
+        <Field label="Kit" className={LABEL}>
+          <Select
             aria-label="Kit"
             value={kit.name}
             onChange={(e) => setNextKit(kits.find((k) => k.name === e.target.value) ?? null)}
@@ -149,9 +147,9 @@ export function ProblemForm({
                 {k.name}
               </option>
             ))}
-          </select>
+          </Select>
           <span className={HINT}>{kit.about}</span>
-        </label>
+        </Field>
         {nextKit !== null && nextKit.name !== kit.name && (
           <div
             role="status"
@@ -329,9 +327,8 @@ export function ProblemForm({
       </div>
 
       <div className={CARD}>
-        <label className={LABEL}>
-          Rationale
-          <textarea
+        <Field label="Rationale" className={LABEL}>
+          <TextArea
             aria-label="Rationale"
             value={text("rationale")}
             onChange={(e) => set(["rationale"], e.target.value)}
@@ -341,7 +338,7 @@ export function ProblemForm({
           />
           <span className={HINT}>shown to a learner only once they are right</span>
           <Said findings={findings} path="rationale" />
-        </label>
+        </Field>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import type { Level, Resource } from "../../api/schema";
 import { DISPLAYS, LEVELS, RESOURCE_KINDS } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { shownLevel } from "../../start/format";
+import { Field, TextInput } from "../../ui/Field";
 import { CARD, HINT, INPUT } from "./bench";
 import { resources } from "./edits";
 import { LeaveToSave } from "./LeaveToSave";
@@ -149,20 +150,20 @@ function Text(props: {
   hint?: string;
   mono?: boolean;
 }) {
-  const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
-        {props.label}
-      </label>
-      <input
-        id={id}
+    <Field
+      label={props.label}
+      className="flex flex-col gap-1.5"
+      labelClassName="text-[13px] font-medium"
+      hint={props.hint}
+      hintClassName={HINT}
+    >
+      <TextInput
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         className={`${INPUT} ${props.mono ? "font-mono text-[13px]" : ""}`}
       />
-      {props.hint !== undefined && <span className={HINT}>{props.hint}</span>}
-    </div>
+    </Field>
   );
 }
 

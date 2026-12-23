@@ -192,9 +192,8 @@ export function RequestsPage() {
             ))}
           </Select>
         </Field>
-        <label className="text-sm">
-          Waiting at least{" "}
-          <input
+        <Field label={<>Waiting at least </>} className="text-sm">
+          <TextInput
             type="number"
             className={`${FIELD} w-20`}
             min={0}
@@ -203,7 +202,7 @@ export function RequestsPage() {
             onChange={(event) => filter("older_days", event.target.value)}
           />{" "}
           days
-        </label>
+        </Field>
         <Field label={<>Asked at least </>} className="text-sm">
           <TextInput
             type="number"

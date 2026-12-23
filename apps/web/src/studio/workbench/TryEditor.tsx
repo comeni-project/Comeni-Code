@@ -1,8 +1,3 @@
-// A try block's question (M4K.3): the ask, its answer through the editor both pools share
-// (M4P.6; a try option has no misconception, #257), the hints and the rationale. It edits the
-// question BlockEditor holds, which sends it with the block. It may show one of the node's figures
-// above its ask (M6FG.1).
-import { useId } from "react";
 import type { FigureOut, TryQuestion } from "../../api/schema";
 import { Field, Select, TextArea } from "../../ui/Field";
 import { AnswerEditor } from "./AnswerEditor";
@@ -24,7 +19,6 @@ export function TryEditor({
   /** Makes a figure for this question in the composer (M6FA.7); absent for an unsaved one. */
   onNewFigure?: () => void;
 }) {
-  const id = useId();
   // A figure with a task answers a figure question and nothing else (CS1029, M6FA.1).
   const tasked = figures.filter((f) => f.interact);
   const plain = figures.filter((f) => !f.interact).map((f) => f.stem);
@@ -90,20 +84,19 @@ export function TryEditor({
           ...(onCompose ? { onOpen: onCompose } : {}),
         }}
       />
-      <div className={LABEL}>
-        <label htmlFor={`${id}-hints`}>Hints</label>
-        <textarea
-          id={`${id}-hints`}
-          aria-describedby={`${id}-hints-hint`}
+      <Field
+        label="Hints"
+        className={LABEL}
+        hint="One per line, gentlest first."
+        hintClassName="text-[12.5px] font-normal text-ink-3"
+      >
+        <TextArea
           value={question.hints.join("\n")}
           rows={2}
           onChange={(e) => onChange({ ...question, hints: e.target.value.split("\n") })}
           className={BOX}
         />
-        <span id={`${id}-hints-hint`} className="text-[12.5px] font-normal text-ink-3">
-          One per line, gentlest first.
-        </span>
-      </div>
+      </Field>
       <Field label="Rationale" className={LABEL}>
         <TextArea
           value={question.rationale}

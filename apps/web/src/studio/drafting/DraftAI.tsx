@@ -7,7 +7,7 @@ import { refusalOf } from "../../api/refusal";
 import type { CreateProposalIn, ProposalOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { Field, Select, TextArea } from "../../ui/Field";
+import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { blockRef, readItemRef, refText } from "../refs";
 import { follow, useAfterSaves, useDraftEdit } from "../workbench/useDraftEdit";
 
@@ -292,14 +292,13 @@ function Panel({
         </summary>
         <div className="mt-2 grid gap-2">
           {(["title", "url", "licence", "excerpt"] as const).map((key) => (
-            <label key={key} className="text-[12px]">
-              Source {key}
-              <textarea
+            <Field key={key} label={<>Source {key}</>} className="text-[12px]">
+              <TextArea
                 className={FIELD}
                 value={source[key]}
                 onChange={(e) => setSource({ ...source, [key]: e.target.value })}
               />
-            </label>
+            </Field>
           ))}
           <label className="text-[12px]">
             <input
@@ -320,14 +319,13 @@ function Panel({
             Leave blank to choose from indexed resources. Only declared candidates can be selected.
           </p>
           {(["url", "provider", "covers", "licence"] as const).map((key) => (
-            <label key={key} className="text-[12px]">
-              Candidate {key}
-              <input
+            <Field key={key} label={<>Candidate {key}</>} className="text-[12px]">
+              <TextInput
                 className={FIELD}
                 value={candidate[key]}
                 onChange={(e) => setCandidate({ ...candidate, [key]: e.target.value })}
               />
-            </label>
+            </Field>
           ))}
         </details>
       )}

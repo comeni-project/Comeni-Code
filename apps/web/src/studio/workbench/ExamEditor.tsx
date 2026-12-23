@@ -11,6 +11,7 @@ import { useDraft, useQuestionKits } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { ExamQuestion, Level, QuestionKitOut } from "../../api/schema";
 import { type Answer, asks } from "../../node/grading";
+import { Field, TextArea } from "../../ui/Field";
 import { composerPath, useOpenComposer } from "../composer/open";
 import { examRef, refText } from "../refs";
 import { AnswerEditor, blankAnswer, KindSwitch } from "./AnswerEditor";
@@ -375,18 +376,22 @@ export function ExamEditor({
         </section>
 
         <section className={`${PANEL} gap-1.5 p-3`}>
-          <label className={LABEL}>
-            <span>
-              Rationale <span className="font-normal text-ink-3">· shown only in results</span>
-            </span>
-            <textarea
+          <Field
+            className={LABEL}
+            label={
+              <>
+                Rationale <span className="font-normal text-ink-3">· shown only in results</span>
+              </>
+            }
+          >
+            <TextArea
               aria-label="Rationale"
               value={question.rationale}
               rows={2}
               onChange={(e) => set({ rationale: e.target.value })}
               className={BOX}
             />
-          </label>
+          </Field>
         </section>
       </fieldset>
 

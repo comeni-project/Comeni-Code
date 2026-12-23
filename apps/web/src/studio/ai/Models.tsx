@@ -307,9 +307,11 @@ function AddConnection({
               />
             </Field>
           ) : (
-            <label className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium">
-              Key
-              <input
+            <Field
+              label="Key"
+              className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium"
+            >
+              <TextInput
                 type="password"
                 autoComplete="off"
                 value={key}
@@ -322,7 +324,7 @@ function AddConnection({
                   Keeping a key needs CODE_SETTINGS_KEY in .env.
                 </span>
               )}
-            </label>
+            </Field>
           )}
           <button type="button" className={BUTTON} onClick={add} disabled={name.trim() === ""}>
             Add

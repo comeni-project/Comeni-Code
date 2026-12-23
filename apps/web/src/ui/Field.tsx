@@ -24,6 +24,8 @@ export function Field({
   errors = [],
   className,
   labelClassName,
+  hintClassName = "text-[12.5px] text-ink-3",
+  errorClassName = "text-[12.5px] text-open",
   children,
 }: {
   label: ReactNode;
@@ -32,6 +34,8 @@ export function Field({
   /** The field's layout, as the label that wrapped it had: inline unless it says otherwise. */
   className?: string | undefined;
   labelClassName?: string | undefined;
+  hintClassName?: string | undefined;
+  errorClassName?: string | undefined;
   children: ReactNode;
 }) {
   const id = useId();
@@ -46,12 +50,12 @@ export function Field({
         </label>
         {children}
         {hint !== undefined && (
-          <span id={hintId} className="text-[12.5px] text-ink-3">
+          <span id={hintId} className={hintClassName}>
             {hint}
           </span>
         )}
         {errors.map((error, at) => (
-          <span key={error} id={errorIds[at]} className="text-[12.5px] text-open">
+          <span key={error} id={errorIds[at]} className={errorClassName}>
             {error}
           </span>
         ))}

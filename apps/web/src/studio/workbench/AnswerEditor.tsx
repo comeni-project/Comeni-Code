@@ -8,7 +8,7 @@ import { FormField } from "../../account/FormField";
 import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
 import { type Answer, type AnswerOf, accepted, type Kind } from "../../node/grading";
-import { Field, TextInput } from "../../ui/Field";
+import { Field, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { BOX, LABEL } from "./bench";
 import { blankOptions } from "./question";
@@ -336,7 +336,6 @@ function SequenceFields({
   value: AnswerOf<"sequence">;
   onChange: (value: Answer) => void;
 }) {
-  const id = useId();
   return (
     <div className="flex flex-col gap-2.5">
       <Field label="Answer" className={LABEL}>
@@ -348,21 +347,20 @@ function SequenceFields({
           className={`${BOX} h-10 font-mono`}
         />
       </Field>
-      <div className={LABEL}>
-        <label htmlFor={`${id}-accept`}>Also accepted</label>
-        <textarea
-          id={`${id}-accept`}
-          aria-describedby={`${id}-accept-hint`}
+      <Field
+        label="Also accepted"
+        className={LABEL}
+        hint="One per line."
+        hintClassName="text-[12.5px] font-normal text-ink-3"
+      >
+        <TextArea
           value={(value.accept ?? []).join("\n")}
           rows={2}
           spellCheck={false}
           onChange={(e) => onChange({ ...value, accept: e.target.value.split("\n") })}
           className={`${BOX} font-mono`}
         />
-        <span id={`${id}-accept-hint`} className="text-[12.5px] font-normal text-ink-3">
-          One per line.
-        </span>
-      </div>
+      </Field>
       <label className="flex items-center gap-2 text-[13px]">
         <input
           type="checkbox"
