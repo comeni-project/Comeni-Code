@@ -2,7 +2,7 @@
 // and left empty, it closes with no request; refused, it stays open with what you typed.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Field } from "../../account/Field";
+import { FormField } from "../../account/FormField";
 import { useDraft } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { TryQuestion } from "../../api/schema";
@@ -96,7 +96,7 @@ export function BlockEditor({ draftId, at, insert, initial, question, onClose }:
       <span className="font-mono text-[11px] text-ink-3">
         {insert ? `new ${block.kind}` : `${block.kind} · block ${at + 1}`}
       </span>
-      {block.kind === "image" && <Field label="Alt text" value={alt} onChange={setAlt} />}
+      {block.kind === "image" && <FormField label="Alt text" value={alt} onChange={setAlt} />}
       {kindOf(block).fields?.(block, setBlock)}
       {block.kind === "try" && asked !== undefined && (
         <TryEditor

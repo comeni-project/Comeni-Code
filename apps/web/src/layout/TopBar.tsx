@@ -2,6 +2,7 @@
 // account cell (M4.8a spec, M4S.1), beside whatever a page puts there.
 import { type ReactNode, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
+import { Field, TextInput } from "../ui/Field";
 import { AccountButton } from "./AccountButton";
 import { Mark } from "./Mark";
 
@@ -63,13 +64,13 @@ export function TopBar({ children, search = true }: { children?: ReactNode; sear
             <Glass />
           </Link>
           <form onSubmit={onSubmit} className="hidden w-full sm:block">
-            <label htmlFor="top-search" className="sr-only">
-              {SEARCH_LABEL}
-            </label>
-            <div className="flex h-[38px] w-full items-center gap-2.5 rounded-control border border-border-2 bg-surface px-3.5 text-ink-3 focus-within:border-sel">
+            <Field
+              label={SEARCH_LABEL}
+              labelClassName="sr-only"
+              className="flex h-[38px] w-full items-center gap-2.5 rounded-control border border-border-2 bg-surface px-3.5 text-ink-3 focus-within:border-sel"
+            >
               <Glass />
-              <input
-                id="top-search"
+              <TextInput
                 ref={field}
                 type="search"
                 name="q"
@@ -79,7 +80,7 @@ export function TopBar({ children, search = true }: { children?: ReactNode; sear
               <kbd className="rounded-[5px] border border-border px-1.5 py-px font-mono text-[11px] text-ink-3">
                 /
               </kbd>
-            </div>
+            </Field>
           </form>
         </search>
       ) : (

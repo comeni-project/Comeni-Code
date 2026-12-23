@@ -15,7 +15,7 @@ import { ErrorNotice } from "../layout/ErrorNotice";
 import { leave } from "../layout/leave";
 import { TopBar } from "../layout/TopBar";
 import { forgetAccount } from "../learner/useEvidence";
-import { Field } from "./Field";
+import { FormField } from "./FormField";
 import { withNext } from "./next";
 
 const METHODS: Record<string, string> = { password: "Password", github: "GitHub" };
@@ -94,7 +94,7 @@ function Details() {
               }}
             >
               <div className="flex-1">
-                <Field label="Name" value={editing} onChange={setEditing} autoComplete="name" />
+                <FormField label="Name" value={editing} onChange={setEditing} autoComplete="name" />
               </div>
               <button type="submit" className={PRIMARY} disabled={rename.isPending}>
                 Save
@@ -164,7 +164,7 @@ function DeleteSection({ usesPassword }: { usesPassword: boolean }) {
           }}
         >
           {usesPassword && (
-            <Field
+            <FormField
               label="Password"
               type="password"
               value={password}

@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Field } from "../../account/Field";
+import { FormField } from "../../account/FormField";
 import { sendInvite } from "../../api/accounts";
 import { useTeamChange } from "../../api/queries";
 import type { Role } from "../../api/schema";
@@ -31,7 +31,7 @@ export function InviteForm() {
     >
       <h2 className="text-[14.5px] font-semibold">Invite someone</h2>
       <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto]">
-        <Field label="Email" type="email" value={email} onChange={setEmail} />
+        <FormField label="Email" type="email" value={email} onChange={setEmail} />
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium">Role</span>
           <RoleSwitch label="Role for the invite" value={role} onChange={setRole} />

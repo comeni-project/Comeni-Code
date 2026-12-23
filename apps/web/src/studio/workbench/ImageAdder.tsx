@@ -4,7 +4,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Field } from "../../account/Field";
+import { FormField } from "../../account/FormField";
 import { lookUpCommons } from "../../api/drafts";
 import { refusalOf } from "../../api/refusal";
 import type { CreditOut } from "../../api/schema";
@@ -108,7 +108,7 @@ export function ImageAdder({
           <div className="flex flex-col gap-2">
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1">
-                <Field label="Commons file link" value={link} onChange={setLink} />
+                <FormField label="Commons file link" value={link} onChange={setLink} />
               </div>
               <button type="button" className={SECONDARY} onClick={() => void find()}>
                 Look up
@@ -148,8 +148,8 @@ export function ImageAdder({
               <span className="text-[11.5px] text-ink-3">PNG, JPEG or WebP, at most 2 MB.</span>
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <Field label="Author" value={author} onChange={setAuthor} />
-              <Field label="Source (optional)" value={source} onChange={setSource} />
+              <FormField label="Author" value={author} onChange={setAuthor} />
+              <FormField label="Source (optional)" value={source} onChange={setSource} />
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor={licenceId} className="text-[13px] font-medium">
@@ -171,7 +171,7 @@ export function ImageAdder({
           </div>
         )}
       </TabPanel>
-      <Field label="Alt text" value={alt} onChange={setAlt} />
+      <FormField label="Alt text" value={alt} onChange={setAlt} />
       <MarkdownField label="Caption" value={caption} onChange={setCaption} />
       {refusal !== null && (
         <RefusalNotice

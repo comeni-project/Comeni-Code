@@ -4,6 +4,7 @@
 // above its ask (M6FG.1).
 import { useId } from "react";
 import type { FigureOut, TryQuestion } from "../../api/schema";
+import { Field, Select, TextArea } from "../../ui/Field";
 import { AnswerEditor } from "./AnswerEditor";
 import { BOX, LABEL } from "./bench";
 
@@ -33,19 +34,17 @@ export function TryEditor({
     onChange({ ...question, figure: stem, answer: { kind: "figure", figure: stem ?? "" } });
   return (
     <>
-      <label className={LABEL}>
-        Question
-        <textarea
+      <Field label="Question" className={LABEL}>
+        <TextArea
           value={question.ask}
           rows={2}
           onChange={(e) => onChange({ ...question, ask: e.target.value })}
           className={BOX}
         />
-      </label>
+      </Field>
       {kind !== "figure" && (
-        <label className={LABEL}>
-          Figure
-          <select
+        <Field label="Figure" className={LABEL}>
+          <Select
             value={question.figure ?? ""}
             onChange={(e) => onChange({ ...question, figure: e.target.value || null })}
             className={`${BOX} h-10 font-mono text-[13px]`}
@@ -56,8 +55,8 @@ export function TryEditor({
                 {stem}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
       {question.figure && kind !== "figure" && onCompose && (
         <button
@@ -105,15 +104,14 @@ export function TryEditor({
           One per line, gentlest first.
         </span>
       </div>
-      <label className={LABEL}>
-        Rationale
-        <textarea
+      <Field label="Rationale" className={LABEL}>
+        <TextArea
           value={question.rationale}
           rows={2}
           onChange={(e) => onChange({ ...question, rationale: e.target.value })}
           className={BOX}
         />
-      </label>
+      </Field>
     </>
   );
 }

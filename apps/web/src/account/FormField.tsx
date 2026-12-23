@@ -1,7 +1,8 @@
-// One labelled input, its hint, and allauth's sentences about it (M4S.3).
-import { useId } from "react";
+// The account forms' one look of a labelled input (M4S.3): ui/Field with its input styled, its hint
+// and allauth's sentences about it. A preset of the one field, not a second one.
+import { Field, TextInput } from "../ui/Field";
 
-interface FieldProps {
+interface FormFieldProps {
   label: string;
   type?: "email" | "password" | "text";
   value: string;
@@ -12,33 +13,27 @@ interface FieldProps {
   autoComplete?: string | undefined;
 }
 
-export function Field(props: FieldProps) {
+export function FormField(props: FormFieldProps) {
   const { label, type = "text", value, onChange, hint, errors = [], locked = false } = props;
-  const id = useId();
   const wrong = errors.length > 0;
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
-        {label}
-      </label>
-      <input
-        id={id}
+    <Field
+      label={label}
+      hint={hint}
+      errors={errors}
+      className="flex flex-col gap-1.5"
+      labelClassName="text-[13px] font-medium"
+    >
+      <TextInput
         type={type}
         value={value}
         readOnly={locked}
         autoComplete={props.autoComplete}
-        aria-invalid={wrong}
         onChange={(event) => onChange?.(event.target.value)}
         className={`h-10 rounded-control border px-3 text-[14px] outline-none focus:border-sel ${
           locked ? "bg-bg text-ink-2" : "bg-surface"
         } ${wrong ? "border-open" : "border-border-2"}`}
       />
-      {hint !== undefined && <span className="text-[12.5px] text-ink-3">{hint}</span>}
-      {errors.map((error) => (
-        <span key={error} className="text-[12.5px] text-open">
-          {error}
-        </span>
-      ))}
-    </div>
+    </Field>
   );
 }

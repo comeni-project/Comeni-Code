@@ -12,6 +12,7 @@ import {
 import type { DecisionIn } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { mergeText, readMergeTarget } from "../refs";
 import { SavedViews } from "../SavedViews";
@@ -159,17 +160,15 @@ export function RequestsPage() {
         }}
       />
       <div className="flex flex-wrap gap-3">
-        <label className="text-sm">
-          Find a request{" "}
-          <input
+        <Field label={<>Find a request </>} className="text-sm">
+          <TextInput
             className={FIELD}
             value={q}
             onChange={(event) => filter("q", event.target.value)}
           />
-        </label>
-        <label className="text-sm">
-          Type{" "}
-          <select
+        </Field>
+        <Field label={<>Type </>} className="text-sm">
+          <Select
             className={FIELD}
             value={params.get("kind") ?? ""}
             onChange={(event) => filter("kind", event.target.value)}
@@ -177,11 +176,10 @@ export function RequestsPage() {
             <option value="">All</option>
             <option value="goal">Goals</option>
             <option value="node">Nodes</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          Region{" "}
-          <select
+          </Select>
+        </Field>
+        <Field label={<>Region </>} className="text-sm">
+          <Select
             className={FIELD}
             value={params.get("region") ?? ""}
             onChange={(event) => filter("region", event.target.value)}
@@ -192,8 +190,8 @@ export function RequestsPage() {
                 {item.name}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
         <label className="text-sm">
           Waiting at least{" "}
           <input
@@ -206,9 +204,8 @@ export function RequestsPage() {
           />{" "}
           days
         </label>
-        <label className="text-sm">
-          Asked at least{" "}
-          <input
+        <Field label={<>Asked at least </>} className="text-sm">
+          <TextInput
             type="number"
             className={`${FIELD} w-20`}
             min={0}
@@ -216,7 +213,7 @@ export function RequestsPage() {
             value={params.get("min_asked") ?? 0}
             onChange={(event) => filter("min_asked", event.target.value)}
           />
-        </label>
+        </Field>
       </div>
       {data.isPending && <p>Loading requests…</p>}
       {data.isError && <ErrorNotice error={data.error} />}
@@ -401,18 +398,16 @@ export function RequestsPage() {
           {picked.length > 0 && ["requested", "snoozed"].includes(state) && (
             <>
               <h3 className="font-medium">Decide {picked.length} selected</h3>
-              <label className="text-sm">
-                Reason
-                <textarea
+              <Field label="Reason" className="text-sm">
+                <TextArea
                   className={`${FIELD} block w-full`}
                   maxLength={4000}
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
                 />
-              </label>
-              <label className="text-sm">
-                Merge into
-                <select
+              </Field>
+              <Field label="Merge into" className="text-sm">
+                <Select
                   className={`${FIELD} block w-full`}
                   value={target}
                   onChange={(event) => setTarget(event.target.value)}
@@ -457,17 +452,16 @@ export function RequestsPage() {
                         </option>
                       ))}
                   </optgroup>
-                </select>
-              </label>
-              <label className="text-sm">
-                Snooze until
-                <input
+                </Select>
+              </Field>
+              <Field label="Snooze until" className="text-sm">
+                <TextInput
                   className={`${FIELD} block w-full`}
                   type="datetime-local"
                   value={until}
                   onChange={(event) => setUntil(event.target.value)}
                 />
-              </label>
+              </Field>
               <div className="flex flex-wrap gap-2">
                 <button
                   id="request-accept"
@@ -519,9 +513,8 @@ export function RequestsPage() {
               <p className="text-xs text-ink-3">
                 Shortcuts: 1 accept · 2 merge · 3 decline · H snooze. Required fields still apply.
               </p>
-              <label className="text-sm">
-                Assign region
-                <select
+              <Field label="Assign region" className="text-sm">
+                <Select
                   className={`${FIELD} block w-full`}
                   value={region}
                   onChange={(event) => setRegion(event.target.value)}
@@ -532,8 +525,8 @@ export function RequestsPage() {
                       {item.name}
                     </option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </Field>
               <button
                 type="button"
                 className={SECONDARY}

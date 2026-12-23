@@ -12,6 +12,7 @@ import { routeKey, routesOf } from "../learner/routes";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
 import { rankOf } from "../levels";
 import { shownLevel } from "../start/format";
+import { Field, TextInput } from "../ui/Field";
 import { withRoute } from "../url";
 import { columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
 import { rowId, Topic } from "./Topic";
@@ -280,10 +281,13 @@ export function ExplorePage() {
         <div className="flex flex-wrap items-center gap-x-[22px] gap-y-3">
           <h1 className="text-[32px] font-semibold tracking-[-0.02em]">Explore</h1>
           <search className="flex min-w-0 flex-1 basis-72">
-            <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control border-[1.5px] border-border-2 bg-surface px-4 text-ink-3 focus-within:border-sel">
+            <Field
+              label="Find a track or a topic"
+              labelClassName="sr-only"
+              className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control border-[1.5px] border-border-2 bg-surface px-4 text-ink-3 focus-within:border-sel"
+            >
               <Glass />
-              <span className="sr-only">Find a track or a topic</span>
-              <input
+              <TextInput
                 ref={field}
                 type="search"
                 value={typed}
@@ -295,7 +299,7 @@ export function ExplorePage() {
                 }}
                 className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
               />
-            </label>
+            </Field>
           </search>
         </div>
         {explore.isPending ? (

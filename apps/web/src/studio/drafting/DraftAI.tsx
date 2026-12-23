@@ -7,6 +7,7 @@ import { refusalOf } from "../../api/refusal";
 import type { CreateProposalIn, ProposalOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Field, Select, TextArea } from "../../ui/Field";
 import { blockRef, readItemRef, refText } from "../refs";
 import { follow, useAfterSaves, useDraftEdit } from "../workbench/useDraftEdit";
 
@@ -278,14 +279,13 @@ function Panel({
           </button>
         </p>
       )}
-      <label className="text-[13px]">
-        What should change?
-        <textarea
+      <Field label="What should change?" className="text-[13px]">
+        <TextArea
           className={FIELD}
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
         />
-      </label>
+      </Field>
       <details>
         <summary className="cursor-pointer text-[13px] text-sel">
           Supply a source or teaching note
@@ -348,9 +348,8 @@ function Panel({
       </div>
       {history.isError && <ErrorNotice error={history.error} />}
       {(history.data?.length ?? 0) > 0 && (
-        <label className="text-[12px]">
-          Previous proposals
-          <select
+        <Field label="Previous proposals" className="text-[12px]">
+          <Select
             className={FIELD}
             value={identity ?? ""}
             onChange={(e) => {
@@ -365,8 +364,8 @@ function Panel({
                 {p.state} · {p.instruction}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
       {copyStale && (
         <p role="alert" className="text-open">
@@ -487,9 +486,8 @@ function Panel({
                       </pre>
                     </label>
                   ))}
-                  <label className="text-[12px]">
-                    Custom value (JSON)
-                    <textarea
+                  <Field label="Custom value (JSON)" className="text-[12px]">
+                    <TextArea
                       className={FIELD}
                       value={custom[String(c.path)] ?? ""}
                       onChange={(e) => {
@@ -501,7 +499,7 @@ function Panel({
                         );
                       }}
                     />
-                  </label>
+                  </Field>
                 </fieldset>
               ))}
               <button

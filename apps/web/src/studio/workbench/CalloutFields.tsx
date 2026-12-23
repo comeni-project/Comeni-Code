@@ -1,7 +1,7 @@
 // A callout's kind, title and Markdown (M4K.3), the three kinds the body format knows.
 
 import { useId } from "react";
-import { Field } from "../../account/Field";
+import { FormField } from "../../account/FormField";
 import type { CalloutBlock } from "../../api/schema";
 import { CALLOUT_KINDS } from "../../api/vocabulary";
 import { MarkdownField } from "./MarkdownField";
@@ -36,7 +36,7 @@ export function CalloutFields({
             ))}
           </select>
         </div>
-        <Field
+        <FormField
           label="Title"
           value={block.title}
           onChange={(title) => onChange({ ...block, title })}

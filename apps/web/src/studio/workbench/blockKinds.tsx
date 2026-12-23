@@ -1,7 +1,7 @@
 // What Studio does with each kind of block: its line in KINDS says how it is added, named, edited and
 // deleted. A kind left out does not compile. How a page draws it is node/Body.tsx's table.
 import type { ReactNode } from "react";
-import { Field } from "../../account/Field";
+import { FormField } from "../../account/FormField";
 import type { DraftNodeOut } from "../../api/schema";
 import type { BlockKind } from "../../api/vocabulary";
 import type { Block } from "../../node/body";
@@ -108,7 +108,7 @@ const KINDS: { [K in BlockKind]: Kind<Of<K>> } = {
     name: (block) => block.title,
     fields: (block, onChange) => (
       <>
-        <Field
+        <FormField
           label="Title"
           value={block.title}
           onChange={(title) => onChange({ ...block, title })}

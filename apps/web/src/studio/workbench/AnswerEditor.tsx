@@ -4,10 +4,11 @@
 // says it is plain on purpose; a try option has neither (#257).
 
 import { useId, useRef, useState } from "react";
-import { Field } from "../../account/Field";
+import { FormField } from "../../account/FormField";
 import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
 import { type Answer, type AnswerOf, accepted, type Kind } from "../../node/grading";
+import { Field, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { BOX, LABEL } from "./bench";
 import { blankOptions } from "./question";
@@ -80,7 +81,7 @@ export function AnswerEditor({
             value={Number.isNaN(value.value) ? null : value.value}
             onChange={(read) => onChange({ ...value, value: read ?? Number.NaN })}
           />
-          <Field
+          <FormField
             label="Unit"
             value={value.unit ?? ""}
             onChange={(unit) => onChange({ ...value, unit })}
@@ -338,16 +339,15 @@ function SequenceFields({
   const id = useId();
   return (
     <div className="flex flex-col gap-2.5">
-      <label className={LABEL}>
-        Answer
-        <input
+      <Field label="Answer" className={LABEL}>
+        <TextInput
           value={value.value}
           spellCheck={false}
           autoComplete="off"
           onChange={(e) => onChange({ ...value, value: e.target.value })}
           className={`${BOX} h-10 font-mono`}
         />
-      </label>
+      </Field>
       <div className={LABEL}>
         <label htmlFor={`${id}-accept`}>Also accepted</label>
         <textarea
@@ -434,9 +434,8 @@ function NumberField({
 }) {
   const [text, setText] = useState(value === null ? "" : String(value));
   return (
-    <label className={LABEL}>
-      {label}
-      <input
+    <Field label={<>{label}</>} className={LABEL}>
+      <TextInput
         inputMode="decimal"
         value={text}
         onChange={(e) => {
@@ -446,6 +445,6 @@ function NumberField({
         }}
         className={`${BOX} h-10`}
       />
-    </label>
+    </Field>
   );
 }

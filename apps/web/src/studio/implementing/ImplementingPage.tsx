@@ -7,6 +7,7 @@ import type { WorkItemOut } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { SavedViews } from "../SavedViews";
 
@@ -97,9 +98,8 @@ export function ImplementingPage() {
         }}
       />
       <div className="flex flex-wrap gap-3">
-        <label>
-          Find work{" "}
-          <input
+        <Field label={<>Find work </>}>
+          <TextInput
             className={FIELD}
             value={params.get("q") ?? ""}
             onChange={(event) => {
@@ -109,10 +109,9 @@ export function ImplementingPage() {
               setSelected([]);
             }}
           />
-        </label>
-        <label>
-          Region{" "}
-          <select
+        </Field>
+        <Field label={<>Region </>}>
+          <Select
             className={FIELD}
             value={params.get("region") ?? ""}
             onChange={(event) => {
@@ -128,11 +127,10 @@ export function ImplementingPage() {
                 {region.name}
               </option>
             ))}
-          </select>
-        </label>
-        <label>
-          Routes blocked at least{" "}
-          <input
+          </Select>
+        </Field>
+        <Field label={<>Routes blocked at least </>}>
+          <TextInput
             className={`${FIELD} w-20`}
             type="number"
             min={0}
@@ -144,7 +142,7 @@ export function ImplementingPage() {
               setSelected([]);
             }}
           />
-        </label>
+        </Field>
       </div>
       {work.isPending && <p>Loading work…</p>}
       {work.isError && <ErrorNotice error={work.error} />}
@@ -234,9 +232,8 @@ export function ImplementingPage() {
               </li>
             ))}
           </ul>
-          <label className="text-sm">
-            Assignment role
-            <select
+          <Field label="Assignment role" className="text-sm">
+            <Select
               className={`${FIELD} block w-full`}
               value={assignRole}
               onChange={(event) => {
@@ -246,11 +243,10 @@ export function ImplementingPage() {
             >
               <option value="writer">Writer</option>
               <option value="reviewer">Reviewer</option>
-            </select>
-          </label>
-          <label className="text-sm">
-            Assign selected
-            <select
+            </Select>
+          </Field>
+          <Field label="Assign selected" className="text-sm">
+            <Select
               className={`${FIELD} block w-full`}
               value={assignee}
               onChange={(e) => setAssignee(e.target.value)}
@@ -263,8 +259,8 @@ export function ImplementingPage() {
                     {person.name}
                   </option>
                 ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
           <button
             type="button"
             className={SECONDARY}
@@ -300,9 +296,8 @@ export function ImplementingPage() {
           }}
         >
           <h2 className="font-semibold">Start writing · {opening.title}</h2>
-          <label>
-            Node id
-            <input
+          <Field label="Node id">
+            <TextInput
               className={`${FIELD} block w-full`}
               required
               pattern="[a-z0-9]+(-[a-z0-9]+)*"
@@ -310,20 +305,18 @@ export function ImplementingPage() {
               value={nodeId}
               onChange={(e) => setNodeId(e.target.value)}
             />
-          </label>
-          <label>
-            Claim
-            <textarea
+          </Field>
+          <Field label="Claim">
+            <TextArea
               className={`${FIELD} block w-full`}
               required
               maxLength={1000}
               value={claim}
               onChange={(e) => setClaim(e.target.value)}
             />
-          </label>
-          <label>
-            Region
-            <select
+          </Field>
+          <Field label="Region">
+            <Select
               className={`${FIELD} block w-full`}
               required
               value={region}
@@ -335,12 +328,11 @@ export function ImplementingPage() {
                   {r.name}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
           {regions.isError && <ErrorNotice error={regions.error} />}
-          <label>
-            Level
-            <select
+          <Field label="Level">
+            <Select
               className={`${FIELD} block w-full`}
               value={level}
               onChange={(e) => setLevel(e.target.value)}
@@ -348,11 +340,10 @@ export function ImplementingPage() {
               {LEVELS.map((value) => (
                 <option key={value}>{value}</option>
               ))}
-            </select>
-          </label>
-          <label>
-            Minutes
-            <input
+            </Select>
+          </Field>
+          <Field label="Minutes">
+            <TextInput
               className={`${FIELD} block w-full`}
               type="number"
               min={1}
@@ -360,7 +351,7 @@ export function ImplementingPage() {
               value={minutes}
               onChange={(e) => setMinutes(Number(e.target.value))}
             />
-          </label>
+          </Field>
           <div className="flex gap-3">
             <button type="submit" className={PRIMARY} disabled={busy}>
               Create draft

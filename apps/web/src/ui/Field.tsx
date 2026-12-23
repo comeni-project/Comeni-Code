@@ -1,15 +1,7 @@
 // Code's one labelled field (part 11 spec, W2): a label, its control, a hint and errors, their ids
 // wired. The control is a child and reads its id from context, so a text input, a textarea, a select
 // and a custom editor are each a small control and a field never needs a variant.
-import {
-  createContext,
-  type InputHTMLAttributes,
-  type ReactNode,
-  type SelectHTMLAttributes,
-  type TextareaHTMLAttributes,
-  useContext,
-  useId,
-} from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useId } from "react";
 
 export interface FieldIds {
   id: string;
@@ -30,15 +22,16 @@ export function Field({
   label,
   hint,
   errors = [],
-  className = "flex flex-col gap-1.5",
-  labelClassName = "text-[13px] font-medium",
+  className,
+  labelClassName,
   children,
 }: {
   label: ReactNode;
   hint?: ReactNode | undefined;
   errors?: readonly string[] | undefined;
-  className?: string;
-  labelClassName?: string;
+  /** The field's layout, as the label that wrapped it had: inline unless it says otherwise. */
+  className?: string | undefined;
+  labelClassName?: string | undefined;
   children: ReactNode;
 }) {
   const id = useId();
@@ -47,7 +40,7 @@ export function Field({
   const describedBy = [hintId, ...errorIds].filter(Boolean).join(" ") || undefined;
   return (
     <FieldContext.Provider value={{ id, describedBy, invalid: errors.length > 0 }}>
-      <div className={className}>
+      <span className={className}>
         <label htmlFor={id} className={labelClassName}>
           {label}
         </label>
@@ -62,7 +55,7 @@ export function Field({
             {error}
           </span>
         ))}
-      </div>
+      </span>
     </FieldContext.Provider>
   );
 }
@@ -76,14 +69,14 @@ function useWired(): {
   return { id, "aria-describedby": describedBy, "aria-invalid": invalid };
 }
 
-export function TextInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, "id">) {
+export function TextInput(props: Omit<ComponentProps<"input">, "id">) {
   return <input {...useWired()} {...props} />;
 }
 
-export function TextArea(props: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id">) {
+export function TextArea(props: Omit<ComponentProps<"textarea">, "id">) {
   return <textarea {...useWired()} {...props} />;
 }
 
-export function Select(props: Omit<SelectHTMLAttributes<HTMLSelectElement>, "id">) {
+export function Select(props: Omit<ComponentProps<"select">, "id">) {
   return <select {...useWired()} {...props} />;
 }

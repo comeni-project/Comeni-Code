@@ -6,6 +6,7 @@ import type { ProblemKitOut } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
 import type { Finding } from "../../figures/types";
 import { RUNGS } from "../../node/rungs";
+import { Field, TextArea } from "../../ui/Field";
 import { apply, insertAt, type Op, removeAt, setAt, type YamlDocument } from "../../yaml/document";
 import { TypedInput } from "../composer/TypedInput";
 import { MarkdownField } from "../workbench/MarkdownField";
@@ -105,15 +106,14 @@ export function ProblemForm({
           </label>
         </div>
         {disabled ? (
-          <label className={LABEL}>
-            Statement
-            <textarea
+          <Field label="Statement" className={LABEL}>
+            <TextArea
               value={text("statement")}
               disabled
               rows={3}
               className={`${INPUT} h-auto py-2`}
             />
-          </label>
+          </Field>
         ) : (
           <MarkdownField
             label="Statement"

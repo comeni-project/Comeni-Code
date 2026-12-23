@@ -7,7 +7,7 @@ import { useAuthChange } from "../api/queries";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
-import { Field } from "./Field";
+import { FormField } from "./FormField";
 import { safeNext, withNext } from "./next";
 import { ProviderButtons } from "./ProviderButtons";
 import { VerifyEmail } from "./VerifyEmail";
@@ -52,7 +52,7 @@ export function SignInPage() {
             submit.mutate();
           }}
         >
-          <Field
+          <FormField
             label="Email"
             type="email"
             value={email}
@@ -60,7 +60,7 @@ export function SignInPage() {
             errors={refused.email}
             autoComplete="email"
           />
-          <Field
+          <FormField
             label="Password"
             type="password"
             value={password}
