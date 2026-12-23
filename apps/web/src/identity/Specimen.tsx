@@ -1,6 +1,7 @@
 // The identity specimen: every token in use, beside the Identity boards (M0 part 6 spec, P6.3).
 import { useState } from "react";
 import { TopBar } from "../layout/TopBar";
+import { Segmented } from "../ui/Segmented";
 
 type Theme = "system" | "light" | "dark";
 
@@ -46,22 +47,16 @@ export function Specimen() {
   return (
     <div className="min-h-screen">
       <TopBar>
-        <fieldset className="flex gap-0.5 rounded-control border border-border bg-bg p-[3px]">
-          <legend className="sr-only">Theme</legend>
-          {(["system", "light", "dark"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={theme === option}
-              onClick={() => choose(option)}
-              className={`rounded-[7px] px-3 py-1 text-[12.5px] capitalize ${
-                theme === option ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
-              }`}
-            >
-              {option}
-            </button>
-          ))}
-        </fieldset>
+        <Segmented
+          label="Theme"
+          className="capitalize"
+          value={theme}
+          onChange={choose}
+          options={(["system", "light", "dark"] as const).map((option) => ({
+            key: option,
+            label: option,
+          }))}
+        />
       </TopBar>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-7 py-8">

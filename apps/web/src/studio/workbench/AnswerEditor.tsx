@@ -8,6 +8,7 @@ import { Field } from "../../account/Field";
 import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
 import { type Answer, type AnswerOf, accepted, type Kind } from "../../node/grading";
+import { Segmented } from "../../ui/Segmented";
 import { BOX, LABEL } from "./bench";
 import { blankOptions } from "./question";
 
@@ -110,28 +111,16 @@ export function KindSwitch({
   onChange: (value: Answer) => void;
   exam?: boolean;
 }) {
-  const kindName = useId();
   return (
-    <fieldset className="m-0 flex w-fit rounded-control border border-border bg-bg p-[3px]">
-      <legend className="sr-only">Answer kind</legend>
-      {(Object.keys(KINDS) as Kind[]).map((kind) => (
-        <label
-          key={kind}
-          className={`cursor-pointer rounded-[7px] px-3 py-1 text-[12.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sel ${
-            value.kind === kind ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
-          }`}
-        >
-          <input
-            type="radio"
-            name={kindName}
-            className="sr-only"
-            checked={value.kind === kind}
-            onChange={() => onChange(blankAnswer(kind, exam))}
-          />
-          {KINDS[kind].label}
-        </label>
-      ))}
-    </fieldset>
+    <Segmented
+      label="Answer kind"
+      value={value.kind}
+      onChange={(kind) => onChange(blankAnswer(kind, exam))}
+      options={(Object.keys(KINDS) as Kind[]).map((kind) => ({
+        key: kind,
+        label: KINDS[kind].label,
+      }))}
+    />
   );
 }
 

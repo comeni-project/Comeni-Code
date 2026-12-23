@@ -7,7 +7,7 @@ import type { WorkItemOut } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-
+import { Segmented } from "../../ui/Segmented";
 import { SavedViews } from "../SavedViews";
 
 const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
@@ -73,22 +73,20 @@ export function ImplementingPage() {
         <p className="text-sm text-ink-2">Accepted requests, from writing to review.</p>
       </header>
       <nav aria-label="Work views" className="flex flex-wrap gap-2 border-b border-border pb-3">
-        {["all", "unassigned", "mine", "waiting", "stalled"].map((value) => (
-          <button
-            type="button"
-            key={value}
-            className={SECONDARY}
-            aria-pressed={view === value}
-            onClick={() => {
-              const next = new URLSearchParams(params);
-              next.set("view", value);
-              setParams(next);
-              setSelected([]);
-            }}
-          >
-            {value}
-          </button>
-        ))}
+        <Segmented
+          label="Work view"
+          value={view}
+          onChange={(value) => {
+            const next = new URLSearchParams(params);
+            next.set("view", value);
+            setParams(next);
+            setSelected([]);
+          }}
+          options={["all", "unassigned", "mine", "waiting", "stalled"].map((value) => ({
+            key: value,
+            label: value,
+          }))}
+        />
       </nav>
       <SavedViews
         scope="implementing"

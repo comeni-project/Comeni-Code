@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { StopOut } from "../api/schema";
 import { PRIMARY } from "../layout/buttons";
 import { useFocusHere } from "../layout/Failed";
+import { Segmented } from "../ui/Segmented";
 import { lengths, testable } from "./assemble";
 
 const shownTopics = (count: number) => `${count} ${count === 1 ? "topic" : "topics"}`;
@@ -70,27 +71,17 @@ export function TestStart({
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <fieldset className="m-0 flex rounded-control border border-border bg-bg p-[3px]">
-          <legend className="sr-only">How many questions</legend>
-          {offered.map((count) => (
-            <label
-              key={count}
-              className={`cursor-pointer rounded-[7px] px-3.5 py-1.5 text-[13px] has-focus-visible:outline-2 has-focus-visible:outline-sel ${
-                count === length ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
-              }`}
-            >
-              <input
-                type="radio"
-                name="length"
-                aria-label={shownQuestions(count)}
-                checked={count === length}
-                onChange={() => setWanted(count)}
-                className="sr-only"
-              />
-              {count === length ? shownQuestions(count) : count}
-            </label>
-          ))}
-        </fieldset>
+        <Segmented
+          label="How many questions"
+          size="md"
+          value={length}
+          onChange={setWanted}
+          options={offered.map((count) => ({
+            key: count,
+            label: (chosen: boolean) => (chosen ? shownQuestions(count) : count),
+            name: shownQuestions(count),
+          }))}
+        />
         <button type="submit" className={PRIMARY}>
           Start
         </button>

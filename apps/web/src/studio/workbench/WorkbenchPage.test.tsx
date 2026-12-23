@@ -116,7 +116,7 @@ describe("WorkbenchPage", () => {
 
   it("switches the preview to phone width", async () => {
     bench();
-    await userEvent.click(await screen.findByRole("button", { name: "Phone" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Phone" }));
     expect(screen.getByTestId("preview")).toHaveClass("max-w-[390px]");
   });
 });

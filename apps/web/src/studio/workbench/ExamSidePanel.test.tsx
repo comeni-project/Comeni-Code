@@ -73,9 +73,9 @@ describe("ExamSidePanel", () => {
   it("Phone narrows the preview and Dark marks its box dark", async () => {
     renderPool([examQuestion("a", "draft")], checked);
     const preview = await screen.findByRole("tabpanel", { name: "Preview as in a test" });
-    await userEvent.click(screen.getByRole("button", { name: "Phone" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Phone" }));
     expect(preview.querySelector(".max-w-\\[390px\\]")).not.toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(preview.querySelector('[data-theme="dark"]')).not.toBeNull();
     expect(document.documentElement).not.toHaveAttribute("data-theme", "dark");
   });

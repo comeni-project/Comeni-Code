@@ -6,6 +6,7 @@ import { useDraft, useDraftChecks } from "../../api/queries";
 import type { ExamQuestion } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { TestQuestion } from "../../node/TestQuestion";
+import { Segmented } from "../../ui/Segmented";
 import { TabPanel, Tabs } from "../../ui/Tabs";
 import { CheckItems } from "./CheckItems";
 import { DrawnQuestion } from "./DrawnQuestion";
@@ -86,21 +87,13 @@ export function ExamSidePanel({
         </TabPanel>
       ) : (
         <TabPanel tabsId="question-side" tab="preview" className="flex flex-col gap-3 p-3.5">
-          <div className="flex self-start rounded-control border border-border bg-bg p-[3px]">
-            {LOOKS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={look === name}
-                onClick={() => setLook(name)}
-                className={`rounded-[7px] px-[13px] py-[5px] text-[12.5px] ${
-                  look === name ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
-                }`}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Look"
+            className="self-start"
+            value={look}
+            onChange={setLook}
+            options={LOOKS.map((name) => ({ key: name, label: name }))}
+          />
           <div
             data-theme={look === "Dark" ? "dark" : undefined}
             className={`mx-auto w-full rounded-[10px] border border-border bg-bg p-3.5 ${

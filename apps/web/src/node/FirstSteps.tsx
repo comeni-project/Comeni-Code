@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { NodeOut, Resource, StopOut } from "../api/schema";
 import { useEvidence } from "../learner/useEvidence";
+import { Segmented } from "../ui/Segmented";
 import { withRoute } from "../url";
 import { Body } from "./Body";
 import { splitReading } from "./body";
@@ -38,26 +39,16 @@ function Watch({ resource, src, provider }: { resource: Resource; src: string; p
         <span className="text-[16px] text-ink-2">
           Prefer to watch? A short video explains the same idea.
         </span>
-        <div className="flex gap-0.5 rounded-control border border-border bg-bg p-[3px]">
-          {[
+        <Segmented
+          label="Read or watch"
+          size="md"
+          value={watching}
+          onChange={setWatching}
+          options={[
             { key: false, label: "Read" },
             { key: true, label: long === null ? "Watch" : `Watch · ${long} min` },
-          ].map((choice) => (
-            <button
-              key={choice.label}
-              type="button"
-              aria-pressed={watching === choice.key}
-              onClick={() => setWatching(choice.key)}
-              className={`rounded-[7px] px-3.5 py-1.5 text-[13px] ${
-                watching === choice.key
-                  ? "bg-surface font-semibold text-ink shadow-sm"
-                  : "text-ink-2"
-              }`}
-            >
-              {choice.label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
       </div>
       {watching ? (
         <div className="aspect-video overflow-hidden rounded-[16px] border border-border bg-ink">

@@ -37,7 +37,7 @@ export function Segmented<T extends string | number | boolean>({
   const name = useId();
   return (
     <fieldset
-      className={`flex w-fit rounded-control border border-border bg-bg p-[3px] ${className}`.trim()}
+      className={`flex w-fit gap-0.5 rounded-control border border-border bg-bg p-[3px] ${className}`.trim()}
     >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => {

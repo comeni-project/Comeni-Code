@@ -22,7 +22,7 @@ describe("ReviewPage — a question's changes (#297)", () => {
   it("draws the question before and now, options and all, without their keys", async () => {
     renderReview({ "GET /api/studio/drafts/d-1/review": { body: review } });
     await userEvent.click(await screen.findByRole("button", { name: /^What does TPM tell you\?/ }));
-    await userEvent.click(await screen.findByRole("tab", { name: "Changes" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Changes" }));
     expect(screen.getByText("C · A transcript's length")).toBeInTheDocument();
     expect(screen.getByText("C · A length")).toBeInTheDocument();
     expect(screen.queryByText(/Right answer/)).toBeNull();

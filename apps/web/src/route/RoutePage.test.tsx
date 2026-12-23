@@ -229,7 +229,7 @@ describe("the list", () => {
     answering();
     open();
     expect(await screen.findByRole("region", { name: "Molecular biology" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Map" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Map" }));
     expect(screen.queryByRole("region", { name: "Molecular biology" })).toBeNull();
   });
 

@@ -12,6 +12,7 @@ import {
 import type { DecisionIn } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Segmented } from "../../ui/Segmented";
 import { mergeText, readMergeTarget } from "../refs";
 import { SavedViews } from "../SavedViews";
 import { ProposalDetails } from "./ProposalDetails";
@@ -119,44 +120,35 @@ export function RequestsPage() {
         <p className="text-sm text-ink-2">Nothing moves to Implementing until a person decides.</p>
       </header>
       <nav aria-label="Request views" className="flex flex-wrap gap-2 border-b border-border pb-3">
-        {STATES.map((value) => (
-          <button
-            key={value}
-            type="button"
-            className={SECONDARY}
-            aria-pressed={state === value && !params.get("view")}
-            onClick={() => {
+        <Segmented
+          label="Request view"
+          className="flex-wrap"
+          value={params.get("view") || state}
+          onChange={(value) => {
+            if ((STATES as readonly string[]).includes(value)) {
               const next = new URLSearchParams(params);
               next.delete("view");
               next.set("state", value);
               next.delete("offset");
               next.delete("id");
               setParams(next);
-              setSelected([]);
-            }}
-          >
-            {value === "requested" ? "Needs triage" : value}
-            {facets.data?.states[value] !== undefined && ` (${facets.data.states[value]})`}
-          </button>
-        ))}
-        {[
-          ["blocking", "Blocking routes"],
-          ["duplicates", "Duplicates to merge"],
-          ["decided", "Decided this week"],
-        ].map(([value, label]) => (
-          <button
-            type="button"
-            key={value}
-            className={SECONDARY}
-            aria-pressed={params.get("view") === value}
-            onClick={() => {
-              setParams({ state: value === "decided" ? "" : "requested", view: value ?? "" });
-              setSelected([]);
-            }}
-          >
-            {label}
-          </button>
-        ))}
+            } else {
+              setParams({ state: value === "decided" ? "" : "requested", view: value });
+            }
+            setSelected([]);
+          }}
+          options={[
+            ...STATES.map((value) => ({
+              key: value as string,
+              label: `${value === "requested" ? "Needs triage" : value}${
+                facets.data?.states[value] !== undefined ? ` (${facets.data.states[value]})` : ""
+              }`,
+            })),
+            { key: "blocking", label: "Blocking routes" },
+            { key: "duplicates", label: "Duplicates to merge" },
+            { key: "decided", label: "Decided this week" },
+          ]}
+        />
       </nav>
       <SavedViews
         scope="requests"
