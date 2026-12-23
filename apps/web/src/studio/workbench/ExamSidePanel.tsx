@@ -6,13 +6,13 @@ import { useDraft, useDraftChecks } from "../../api/queries";
 import type { ExamQuestion } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { TestQuestion } from "../../node/TestQuestion";
+import { TabPanel, Tabs } from "../../ui/Tabs";
 import { CheckItems } from "./CheckItems";
 import { DrawnQuestion } from "./DrawnQuestion";
 import { testAskOf } from "./exam";
 
 type Look = "Desktop" | "Phone" | "Dark";
 const LOOKS: readonly Look[] = ["Desktop", "Phone", "Dark"];
-const TAB = "flex items-center gap-1.5 px-3 py-2.5 text-[13px]";
 
 export function ExamSidePanel({
   draftId,
@@ -54,38 +54,38 @@ export function ExamSidePanel({
       <CheckItems items={items} />
     </>
   );
-  const tab = (on: boolean) =>
-    `${TAB} ${on ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--ink)]" : "text-ink-2"}`;
   return (
     <aside className="flex min-w-0 flex-col rounded-panel border border-border bg-surface">
-      <div role="tablist" aria-label="Question side panel" className="flex border-b border-border">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!checks}
-          onClick={() => setChecks(false)}
-          className={tab(!checks)}
-        >
-          Preview as in a test
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={checks}
-          onClick={() => setChecks(true)}
-          className={tab(checks)}
-        >
-          Checks
-          {failed > 0 && " "}
-          {failed > 0 && (
-            <span className="rounded-full bg-open-soft px-1.5 text-[11px] text-open">{failed}</span>
-          )}
-        </button>
-      </div>
+      <Tabs
+        id="question-side"
+        label="Question side panel"
+        look="panel"
+        value={checks ? "checks" : "preview"}
+        onSelect={(key) => setChecks(key === "checks")}
+        tabs={[
+          { key: "preview", label: "Preview as in a test" },
+          {
+            key: "checks",
+            label: (
+              <>
+                Checks
+                {failed > 0 && " "}
+                {failed > 0 && (
+                  <span className="rounded-full bg-open-soft px-1.5 text-[11px] text-open">
+                    {failed}
+                  </span>
+                )}
+              </>
+            ),
+          },
+        ]}
+      />
       {checks ? (
-        <div className="flex flex-col gap-3 p-3.5">{list}</div>
+        <TabPanel tabsId="question-side" tab="checks" className="flex flex-col gap-3 p-3.5">
+          {list}
+        </TabPanel>
       ) : (
-        <section aria-label="Preview as in a test" className="flex flex-col gap-3 p-3.5">
+        <TabPanel tabsId="question-side" tab="preview" className="flex flex-col gap-3 p-3.5">
           <div className="flex self-start rounded-control border border-border bg-bg p-[3px]">
             {LOOKS.map((name) => (
               <button
@@ -140,7 +140,7 @@ export function ExamSidePanel({
               />
             )}
           </div>
-        </section>
+        </TabPanel>
       )}
       {!checks && (
         <div className="flex flex-col gap-2 px-3.5 pb-3.5">

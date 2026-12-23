@@ -13,8 +13,8 @@ import { sentenceOf } from "../../api/client";
 import { queryKeys, useAISettings } from "../../api/queries";
 import type { AISettingsOut, ConnectionOut, SiteOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { ChatGPTSignIn } from "./ChatGPTSignIn";
 import { Segmented } from "../../ui/Segmented";
+import { ChatGPTSignIn } from "./ChatGPTSignIn";
 
 const PANEL = "flex flex-col overflow-hidden rounded-panel border border-border bg-surface";
 const BUTTON =

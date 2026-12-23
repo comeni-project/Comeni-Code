@@ -5,6 +5,7 @@ import { moving } from "../../api/landing";
 import { useLanding, useLandings, useReadyDrafts } from "../../api/queries";
 import type { LandingOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { TabPanel, Tabs } from "../../ui/Tabs";
 import { FailedCard } from "./FailedCard";
 import { IndexCard } from "./IndexCard";
 import { LandingCard } from "./LandingCard";
@@ -31,66 +32,67 @@ export function LandPage() {
           pass.
         </span>
       </div>
-      <div role="tablist" aria-label="Land views" className="flex gap-0.5 border-b border-border">
-        {VIEWS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={view === name}
-            onClick={() => setView(name)}
-            className={`flex items-center gap-1.5 px-3.5 py-[9px] text-[13.5px] ${
-              view === name
-                ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--ink)]"
-                : "text-ink-2"
-            }`}
-          >
-            {name}{" "}
-            {count(name) !== undefined && (
-              <span className="text-[12px] font-normal text-ink-3 tabular-nums">{count(name)}</span>
+      <Tabs
+        id="land"
+        label="Land views"
+        look="page"
+        value={view}
+        onSelect={setView}
+        tabs={VIEWS.map((name) => ({
+          key: name,
+          label: (
+            <>
+              {name}{" "}
+              {count(name) !== undefined && (
+                <span className="text-[12px] font-normal text-ink-3 tabular-nums">
+                  {count(name)}
+                </span>
+              )}
+            </>
+          ),
+        }))}
+      />
+      <TabPanel tabsId="land" tab={view} className="contents">
+        {ready.isError && <ErrorNotice error={ready.error} />}
+        {landings.isError && <ErrorNotice error={landings.error} />}
+        <div className="grid min-h-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <section className="flex min-w-0 flex-col gap-3">
+            {view === "Ready to land" && (
+              <ReadyTable
+                rows={ready.data ?? []}
+                loaded={ready.data !== undefined}
+                onLanded={(made) => {
+                  setPicked(made.public_id);
+                  setView("Landing");
+                }}
+              />
             )}
-          </button>
-        ))}
-      </div>
-      {ready.isError && <ErrorNotice error={ready.error} />}
-      {landings.isError && <ErrorNotice error={landings.error} />}
-      <div className="grid min-h-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <section className="flex min-w-0 flex-col gap-3">
-          {view === "Ready to land" && (
-            <ReadyTable
-              rows={ready.data ?? []}
-              loaded={ready.data !== undefined}
-              onLanded={(made) => {
-                setPicked(made.public_id);
-                setView("Landing");
-              }}
-            />
-          )}
-          {view !== "Ready to land" && (
-            <LandingRows
-              landings={landingsIn(view, all)}
-              picked={shown?.public_id ?? null}
-              onPick={setPicked}
-            />
-          )}
-        </section>
-        <aside className="flex flex-col gap-4">
-          {shown !== undefined && shown.state !== "failed" && (
-            <LandingCard key={shown.public_id} landing={shown} />
-          )}
-          {all
-            .filter((l) => l.state === "failed")
-            .map((l) => (
-              <FailedCard key={l.public_id} landing={l} />
-            ))}
-          <IndexCard />
-          {all
-            .filter((l) => moving(l) && l.public_id !== shown?.public_id)
-            .map((l) => (
-              <Watch key={l.public_id} landing={l} />
-            ))}
-        </aside>
-      </div>
+            {view !== "Ready to land" && (
+              <LandingRows
+                landings={landingsIn(view, all)}
+                picked={shown?.public_id ?? null}
+                onPick={setPicked}
+              />
+            )}
+          </section>
+          <aside className="flex flex-col gap-4">
+            {shown !== undefined && shown.state !== "failed" && (
+              <LandingCard key={shown.public_id} landing={shown} />
+            )}
+            {all
+              .filter((l) => l.state === "failed")
+              .map((l) => (
+                <FailedCard key={l.public_id} landing={l} />
+              ))}
+            <IndexCard />
+            {all
+              .filter((l) => moving(l) && l.public_id !== shown?.public_id)
+              .map((l) => (
+                <Watch key={l.public_id} landing={l} />
+              ))}
+          </aside>
+        </div>
+      </TabPanel>
     </>
   );
 }

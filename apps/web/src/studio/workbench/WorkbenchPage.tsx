@@ -7,6 +7,7 @@ import { useParams, useSearchParams } from "react-router";
 import { useDraft } from "../../api/queries";
 import type { DraftNodeOut, DraftOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { TabPanel, Tabs } from "../../ui/Tabs";
 import { ProblemTab } from "../problem/ProblemTab";
 import { ChecksPanel } from "./ChecksPanel";
 import { ContentTab } from "./ContentTab";
@@ -118,40 +119,30 @@ function Bench({ draft, node }: { draft: DraftOut; node: DraftNodeOut }) {
       <Header draft={draft} node={node} />
       <StateLine draft={draft} />
       <RequestsBanner draft={draft} />
-      <div role="tablist" aria-label="Workbench" className="flex gap-0.5 border-b border-border">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={t === tab}
-            // Another tab waits for a save in flight, and stays here if it is refused (#255).
-            // A tab with unsaved work asks first (M6PB.5).
-            onClick={() =>
-              ask(() =>
-                after(() =>
-                  setParams(t.key === "content" ? {} : { tab: t.key }, { replace: true }),
-                ),
-              )
-            }
-            className={`px-4 py-2 text-[13.5px] ${
-              t === tab ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--ink)]" : "text-ink-2"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        id="workbench"
+        label="Workbench"
+        look="page"
+        value={tab.key}
+        // Another tab waits for a save in flight, and stays here if it is refused (#255).
+        // A tab with unsaved work asks first (M6PB.5).
+        onSelect={(key) =>
+          ask(() =>
+            after(() => setParams(key === "content" ? {} : { tab: key }, { replace: true })),
+          )
+        }
+        tabs={TABS}
+      />
       {confirm}
       {tab.aside === false ? (
-        <section role="tabpanel" aria-label={tab.label} className="flex min-w-0 flex-col gap-3">
+        <TabPanel tabsId="workbench" tab={tab.key} className="flex min-w-0 flex-col gap-3">
           {tab.body(draft, node)}
-        </section>
+        </TabPanel>
       ) : (
         <div className="grid gap-[18px] xl:grid-cols-[minmax(0,1fr)_520px]">
-          <section role="tabpanel" aria-label={tab.label} className="flex min-w-0 flex-col gap-3">
+          <TabPanel tabsId="workbench" tab={tab.key} className="flex min-w-0 flex-col gap-3">
             {tab.body(draft, node)}
-          </section>
+          </TabPanel>
           <SidePanel
             draftId={draft.public_id}
             node={node}
@@ -176,32 +167,24 @@ function SidePanel({
   const [checks, setChecks] = useState(false);
   return (
     <aside className="flex flex-col rounded-panel border border-border bg-surface">
-      <div role="tablist" aria-label="Side panel" className="flex border-b border-border">
-        {(["Preview", "Checks"] as const).map((name) => {
-          const on = (name === "Checks") === checks;
-          return (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => setChecks(name === "Checks")}
-              className={`px-3.5 py-2.5 text-[13px] ${
-                on ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--ink)]" : "text-ink-2"
-              }`}
-            >
-              {name}
-            </button>
-          );
-        })}
-      </div>
-      <div className="p-3.5">
+      <Tabs
+        id="side"
+        label="Side panel"
+        look="panel"
+        value={checks ? "Checks" : "Preview"}
+        onSelect={(key) => setChecks(key === "Checks")}
+        tabs={[
+          { key: "Preview", label: "Preview" },
+          { key: "Checks", label: "Checks" },
+        ]}
+      />
+      <TabPanel tabsId="side" tab={checks ? "Checks" : "Preview"} className="p-3.5">
         {checks ? (
           <ChecksPanel draftId={draftId} />
         ) : (
           <PreviewPanel node={node} draftId={draftId} reviewed={reviewed} />
         )}
-      </div>
+      </TabPanel>
     </aside>
   );
 }

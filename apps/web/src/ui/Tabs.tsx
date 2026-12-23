@@ -26,8 +26,10 @@ const LOOKS: Record<TabsLook, { list: string; tab: string; on: string; off: stri
   },
 };
 
-export const tabId = (id: string, key: string) => `${id}-tab-${key}`;
-export const panelId = (id: string, key: string) => `${id}-panel-${key}`;
+// An id may hold no space (aria-controls is a list of ids), and a key may ("All open").
+const slug = (key: string) => key.replace(/[^A-Za-z0-9_-]+/g, "-");
+export const tabId = (id: string, key: string) => `${id}-tab-${slug(key)}`;
+export const panelId = (id: string, key: string) => `${id}-panel-${slug(key)}`;
 
 export function Tabs<T extends string>({
   id,
