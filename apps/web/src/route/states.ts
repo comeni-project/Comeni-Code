@@ -1,5 +1,6 @@
 // What each stop of a route is to its learner, and which comes next (M8.8 spec, H2). Pure.
 import type { RouteOut, StopOut } from "../api/schema";
+import { RouteGraph } from "../graph/RouteGraph";
 import type { Entry } from "../learner/log";
 
 /** `behind` is off the route with nobody having shown it known: only known topics needed it. */
@@ -7,12 +8,10 @@ export type State = "known" | "behind" | "next" | "ready" | "later";
 
 /** The stops that nothing left on the route comes before, in route order. */
 function startable(left: RouteOut, known: ReadonlySet<string>): StopOut[] {
-  const needing = new Set(
-    left.stops
-      .filter((stop) => !known.has(stop.id))
-      .flatMap((stop) => stop.needed_by.map((by) => by.id)),
+  const graph = RouteGraph.ofRoute(left);
+  return left.stops.filter(
+    (stop) => !known.has(stop.id) && graph.needs(stop.id).every((need) => known.has(need)),
   );
-  return left.stops.filter((stop) => !known.has(stop.id) && !needing.has(stop.id));
 }
 
 /** The topic last worked on when it can go on, else the first that can start; null when done. */

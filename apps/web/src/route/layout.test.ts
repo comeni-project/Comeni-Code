@@ -15,6 +15,10 @@ import {
 import { SALMON, SALMON_KNOWN } from "./salmon.fixture";
 import { SHAPES } from "./shapes.fixture";
 
+/** What each drawn stop needs, as the map's graph says. */
+const needsOf = (drawn: Layout): [string, readonly string[]][] =>
+  drawn.stops.map((stop) => [stop.id, drawn.graph.needs(stop.id)]);
+
 const at = (drawn: Layout) => new Map(drawn.stops.map((stop) => [stop.id, stop]));
 const laneOf = (drawn: Layout) => new Map(drawn.lines.map((line) => [line.region.id, line.lane]));
 
@@ -66,7 +70,7 @@ describe("where the stops go", () => {
   it("never draws a stop left of something it needs", () => {
     const drawn = layout(SALMON);
     const placed = at(drawn);
-    for (const [id, needed] of drawn.needs) {
+    for (const [id, needed] of needsOf(drawn)) {
       for (const need of needed) {
         expect(placed.get(need)?.x).toBeLessThan(placed.get(id)?.x ?? 0);
       }
@@ -76,7 +80,7 @@ describe("where the stops go", () => {
   it("puts a stop one column past the deepest thing it needs", () => {
     const drawn = layout(SALMON);
     const placed = at(drawn);
-    for (const [id, needed] of drawn.needs) {
+    for (const [id, needed] of needsOf(drawn)) {
       if (needed.length === 0) continue;
       const deepest = Math.max(...needed.map((need) => placed.get(need)?.depth ?? 0));
       expect(placed.get(id)?.depth).toBe(deepest + 1);
@@ -118,7 +122,7 @@ describe("where the stops go", () => {
     // No other order does better.
     const region = new Map(SALMON.stops.map((stop) => [stop.id, stop.region.id]));
     const crossings: [string, string][] = [];
-    for (const [id, needed] of drawn.needs) {
+    for (const [id, needed] of needsOf(drawn)) {
       if (id === "salmon") continue;
       for (const need of needed) {
         const [from, to] = [region.get(need) ?? "", region.get(id) ?? ""];
@@ -201,8 +205,8 @@ describe("where the stops go", () => {
 
   it("knows what each stop unlocks", () => {
     const drawn = layout(SALMON);
-    expect(drawn.unlocks.get("read-mapping")).toContain("multi-mapping-reads");
-    expect(drawn.unlocks.get("salmon")).toEqual([]);
+    expect(drawn.graph.neededBy("read-mapping")).toContain("multi-mapping-reads");
+    expect(drawn.graph.neededBy("salmon")).toEqual([]);
   });
 });
 
@@ -248,7 +252,7 @@ describe("the thin connectors", () => {
       const points = corners(link);
       const from = byPoint.get(`${points[0]?.x} ${points[0]?.y}`) ?? "";
       const to = byPoint.get(`${points.at(-1)?.x} ${points.at(-1)?.y}`) ?? "";
-      expect(drawn.needs.get(to), link).toContain(from);
+      expect(drawn.graph.needs(to), link).toContain(from);
     }
   });
 
