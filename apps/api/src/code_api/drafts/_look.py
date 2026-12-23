@@ -1,14 +1,24 @@
 """One draft, as one request sees it (part 10 spec, A4): each thing worked out on first use and
 kept, so a page, a check or a move asks for none of it twice."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from functools import cached_property
 
-from code_api.accounts.services import User
-from code_api.drafts._checks import Item, Overlay, by_question_of, checked, checklist_of
-from code_api.drafts._reading import images_of, read
+from code_api.accounts.services import Role, User
+from code_api.drafts._checks import (
+    Item,
+    Overlay,
+    _index_nodes,
+    _lines,
+    by_question_of,
+    checked,
+    checklist_of,
+)
+from code_api.drafts._reading import node_of
+from code_api.drafts._refusals import NotAllowed
 from code_api.drafts.models import Draft, Revision
-from code_schema import Node, NodeFiles, Problem
+from code_schema import Node, Problem
+from code_schema.graph import graph_problems
 
 
 class Look:
@@ -40,9 +50,11 @@ class Look:
     @cached_property
     def read(self) -> tuple[Node | None, list[Problem]]:
         """The latest revision's node and its own problems, read against today's registries."""
-        shown = self.revision
-        files = NodeFiles(shown.texts, images_of(shown))
-        return read(self.draft.node_id, self.draft.folder, files, self.overlay.build)
+        return node_of(self.draft, self.revision, self.overlay.build)
+
+    def node_at(self, number: int) -> Node | None:
+        """The node an earlier revision held, read against the same build."""
+        return node_of(self.draft, self.at(number), self.overlay.build)[0]
 
     @property
     def node(self) -> Node | None:
@@ -72,6 +84,11 @@ class Look:
         return by_question_of(self.node, self.problems)
 
 
+def contributors(draft: Draft) -> list[User]:
+    """Everyone who saved a revision of `draft`, in the order they first saved."""
+    return Look(draft).contributors
+
+
 def looks(drafts: Iterable[Draft]) -> dict[Draft, Look]:
     """A look at each draft, sharing one view of the index and the live drafts, their revisions
     read in one query for all."""
@@ -83,3 +100,26 @@ def looks(drafts: Iterable[Draft]) -> dict[Draft, Look]:
     ):
         by_draft[revision.draft_id].append(revision)
     return {draft: Look(draft, overlay, by_draft[draft.pk]) for draft in held}
+
+
+def need_contributor(draft: Draft, by: User) -> None:
+    if not by.can_act_as(Role.OPERATOR) and by not in contributors(draft):
+        raise NotAllowed()
+
+
+def in_place(standing: Sequence[Look]) -> list[Problem]:
+    """Every problem of `standing` together (M4W.5, M4L.3): `code-schema`'s graph rules, as
+    `validate` runs them, with each draft's latest revision in place of its indexed node, against
+    every other node in the index, plus each draft's own problems. A draft that no longer reads
+    adds its problems and stays out of the graph. Landing's check: the index and the batch."""
+    nodes, folders = _index_nodes()
+    problems: list[Problem] = []
+    for look in standing:
+        node, own = look.read
+        draft = look.draft
+        problems.extend(own)
+        if node is not None:
+            nodes[draft.node_id], folders[draft.node_id] = node, draft.folder
+    return sorted(
+        [*problems, *graph_problems(nodes, folders, _lines(nodes, folders))], key=Problem.sort_key
+    )

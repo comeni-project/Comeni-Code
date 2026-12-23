@@ -93,15 +93,15 @@ def get(public_id: UUID) -> Landing:
 _VERBS = {"needs": "needs", "goes-deeper": "goes deeper to", "related": "is related to"}
 
 
-def _missing(batch: list[Draft]) -> list[Problem]:
+def _missing(seen: list[drafts.Look]) -> list[Problem]:
     """One CA0312 per link from a batch draft to a live draft of a new node left out of the batch,
     worded by where that draft is: in a landing, approved, or not yet approved."""
-    indexed, standing = drafts.indexed_ids(), drafts.live_nodes()
-    carried = {draft.node_id for draft in batch}
+    indexed, standing = drafts.indexed_ids(), seen[0].overlay.live
+    carried = {look.draft.node_id for look in seen}
     holding = live([draft for draft, _ in standing.values()])
     found: list[Problem] = []
-    for draft in batch:
-        node, _ = drafts.node_of(draft)
+    for look in seen:
+        draft, node = look.draft, look.node
         if node is None:
             continue  # its own problems refuse it in the in-place check
         lines = drafts.link_lines(node, draft.folder)
@@ -143,9 +143,10 @@ def start(batch: list[Draft], *, by: User) -> Landing:
             raise NotApproved(draft)
         if draft.pk in holding:
             raise AlreadyLanding(draft, holding[draft.pk])
-    if missing := _missing(batch):
+    seen = list(drafts.looks(batch).values())  # each draft read once, for both checks
+    if missing := _missing(seen):
         raise NeedsDrafts(problems=missing)
-    errors = [problem for problem in drafts.in_place(batch) if problem.refuses]
+    errors = [problem for problem in drafts.in_place(seen) if problem.refuses]
     if errors:
         raise BatchFails(problems=errors)
     try:
@@ -332,7 +333,7 @@ def provenance(made: Landing, entries: list[LandingDraft]) -> str:
     for entry in entries:
         draft, look = entry.draft, seen[entry.draft]
         revision = look.at(entry.revision)
-        node, _ = drafts.node_of(draft, revision)
+        node = look.node_at(entry.revision)
         title = draft.node_id if node is None else node.title
         approval = approvals[draft.pk]
         drafted = ", ".join(person(user) for user in look.contributors) or "nobody"

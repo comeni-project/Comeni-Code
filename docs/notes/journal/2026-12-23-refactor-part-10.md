@@ -41,10 +41,31 @@ The rulings are in the spec's A4–A10 and the plan's ledger; the ones a reader 
 - Generic related names were renamed (`connecting_texts`, `batch_entries`, assist's score keys hidden), since the
   static guard matches managers by name.
 
+## The final review, and what it fixed
+
+- **The run-time guard checked nothing**: its own frame sits under `tests/`, which made every write a test's. It
+  skips its own frames now, and was watched failing again on a planted write.
+- **Deletes were never checked**: every ORM delete runs through Django's collector, which was exempt. A delete is
+  now judged by the model it was asked of (a cascade beneath it passes), held by a test of a real cross-app delete.
+- **The static guard**: a table read through a module alias (`drafts.Draft.objects`) is seen; writers are keyed by
+  app and field and named by function; `setattr` with a field's name counts; a log (`DraftEvent`,
+  `RequestDecision`, `TextReviewEvent`) is made only by its writer. Each watched failing on planted code
+  (`tests/guards/test_app_directions_plants.py`).
+- **Intake left its route**: `requests.services.submit` (a learner's ask, once per id) and `regroup`.
+- **One reader of a draft**: `contributors` and `Look.read` share one implementation; `Look.node_at`; a landing's
+  start reads each draft once for both its checks; its provenance reads through its looks.
+- A worker is checked to register every task an app declares, not only the scheduled ones.
+
 ## Left for later
 
-- `requests.services.decide` and `set_region` still take an id and a version (they lock two rows in order); the
-  assistant's functions still return its response schemas. Both were noted for the final review.
-- The journal holds seven entries: compact it (docs/notes/compaction.md).
+Services that still take an id where the spec says a row: `requests.services.decide` and `set_region` (they lock two
+rows in order), `tracks.review_text`, `rewrite` and `publish`, `requests.send_skeleton`, the assistant's
+`get_session`, `create_session` and `send_turn` (which also return their response schemas), and
+`assign_author`/`assign_reviewer`'s assignee. Smaller: `mark_landed` is safe to repeat under the follow lock, not
+against a concurrent caller; `moving_all` refreshes each draft with a query of its own and drops a row that is gone
+without saying; a move reads the whole revision history to log one number; `_proposal(lock=)` and
+`_reviewed(logs=)` switch on a boolean; `learning.services` exports a schema; the run-time guard does not see a
+plain `select_for_update()` (only `FOR UPDATE OF`) or writes made in threads. The journal holds seven entries:
+compact it (docs/notes/compaction.md).
 
 Next: part 11, the web.

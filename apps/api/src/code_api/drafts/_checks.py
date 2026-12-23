@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import cached_property
 
 from code_api.content import services as live
-from code_api.drafts._reading import images_by, latest_of, node_of, read
+from code_api.drafts._reading import images_by, latest_of, read
 from code_api.drafts.models import LIVE_STATES, Draft
 from code_api.errors import ItemOut
 from code_schema import Node, NodeFiles, Problem
@@ -53,23 +53,6 @@ Lines = dict[str, dict[tuple[str, str], int]]
 def _lines(nodes: dict[str, Node], folders: dict[str, str]) -> Lines:
     """Where each node's links are written: found by writing and reading every node.yaml."""
     return {node_id: link_lines(each, folders[node_id]) for node_id, each in nodes.items()}
-
-
-def in_place(standing: list[Draft]) -> list[Problem]:
-    """Every problem of `standing` together (M4W.5, M4L.3): `code-schema`'s graph rules, as
-    `validate` runs them, with each draft's latest revision in place of its indexed node, against
-    every other node in the index, plus each draft's own problems. A draft that no longer reads
-    adds its problems and stays out of the graph. Landing's check: the index and the batch."""
-    nodes, folders = _index_nodes()
-    problems: list[Problem] = []
-    for draft in standing:
-        node, own = node_of(draft)
-        problems.extend(own)
-        if node is not None:
-            nodes[draft.node_id], folders[draft.node_id] = node, draft.folder
-    return sorted(
-        [*problems, *graph_problems(nodes, folders, _lines(nodes, folders))], key=Problem.sort_key
-    )
 
 
 def live_nodes(build: live.LiveIndex | None = None) -> dict[str, tuple[Draft, Node]]:

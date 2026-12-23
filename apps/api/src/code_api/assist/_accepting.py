@@ -149,8 +149,9 @@ def _accepted_figure(
     at, question = (None, None) if isinstance(edit, SetFigure) else (edit.at, edit.question)
     if held is None or held.kind != "figure" or held.target != target:
         raise ProposalClosed("This figure proposal belongs to another target.")
-    if drafts.latest(draft).pk != held.base_revision_id or based_on != held.base_revision.number:
-        raise drafts.Stale(drafts.latest(draft))
+    current = drafts.latest(draft)
+    if current.pk != held.base_revision_id or based_on != held.base_revision.number:
+        raise drafts.Stale(current)
     if association.get("copy_digest") != held.copy_digest:
         raise CopyChanged("The figure working copy changed before Use.")
     if target == NEW_FIGURE and (

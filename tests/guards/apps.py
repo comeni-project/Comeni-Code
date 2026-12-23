@@ -48,18 +48,36 @@ TOP_ONLY = {"accounts": frozenset({"access"})}
 # Files that are the top layer (A3.3): routes, and allauth calling in.
 TOP = frozenset({"api.py", "adapter.py", "forms.py"})
 
-# The one writer of each state field (A4): the functions, by module, that may write it.
-WRITERS: Mapping[str, frozenset[str]] = {
-    "state": frozenset(
-        {
-            "code_api.jobs.lifecycle",
-            "code_api.drafts._moves",
-            "code_api.landing._batch._set",
-            "code_api.tracks._writing",
-            "code_api.requests._decisions._decided",
-        }
+# The one writer of each state (A4): by the app whose code writes the field, the functions that may.
+# A field of these apps written anywhere else (an attribute, a tuple target, `setattr` with the
+# field's name, `state=` in `create` or `update`) is a finding.
+WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
+    ("drafts", "state"): frozenset({"code_api.drafts._moves.done"}),
+    ("landing", "state"): frozenset({"code_api.landing._batch._set"}),
+    ("tracks", "state"): frozenset({"code_api.tracks._writing._reviewed"}),
+    ("requests", "state"): frozenset({"code_api.requests._decisions._decided"}),
+    ("assist", "outcome"): frozenset(
+        {"code_api.assist._accepting._accepted", "code_api.assist._accepting._discarded"}
     ),
-    "outcome": frozenset({"code_api.assist._accepting"}),
+    ("jobs", "state"): frozenset(
+        f"code_api.jobs.lifecycle.{name}"
+        for name in (
+            "claim",
+            "finish_if_running",
+            "finish",
+            "fail_unclaimed",
+            "cancel",
+            "mark_stuck",
+        )
+    ),
+}
+FIELDS = frozenset(field for _, field in WRITERS)
+
+# Each log is made only by its state's writer (A4): the event a move writes with its state.
+LOGS: Mapping[str, frozenset[str]] = {
+    "DraftEvent": frozenset({"code_api.drafts._moves.done", "code_api.drafts._moves.opened"}),
+    "RequestDecision": frozenset({"code_api.requests._decisions._decided"}),
+    "TextReviewEvent": frozenset({"code_api.tracks._writing._reviewed"}),
 }
 
 # The apps whose models hold those fields. Elsewhere `state` and `outcome` are other things (a
@@ -162,6 +180,10 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
             for elt in elts:
                 if isinstance(elt, ast.Attribute) and elt.attr in fields:
                     yield elt.attr
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "setattr":
+        named = node.args[1] if len(node.args) > 1 else None
+        if isinstance(named, ast.Constant) and named.value in fields:
+            yield str(named.value)
     makers = {"create", "update", "get_or_create", "update_or_create"}
     if (
         isinstance(node, ast.Call)
@@ -171,6 +193,18 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
         for keyword in node.keywords:
             if keyword.arg in fields:
                 yield keyword.arg
+
+
+def _made_log(node: ast.AST) -> str | None:
+    """The log a `<Log>.objects.create(...)` makes, if it is one of `LOGS`."""
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return None
+    manager = node.func.value
+    if node.func.attr != "create" or not isinstance(manager, ast.Attribute):
+        return None
+    if manager.attr != "objects" or not isinstance(manager.value, ast.Name):
+        return None
+    return manager.value.id if manager.value.id in LOGS else None
 
 
 def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
@@ -183,6 +217,7 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
         top = path.name in TOP or "api" in path.relative_to(root / app).parts[:-1]
         ready = _ready_methods(tree)
         imported_models: dict[str, str] = {}
+        aliases: dict[str, str] = {}  # `from code_api.x import services as x`: x is app x's
         module = dotted(path, root)
         for node in ast.walk(tree):
             if (
@@ -201,6 +236,8 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
                 public = PUBLIC | (TOP_ONLY.get(other, frozenset()) if top else frozenset())
                 target = parts[2] if len(parts) > 2 else None
                 if target is None:  # `from code_api.x import services`: the modules themselves
+                    for alias in node.names:
+                        aliases[alias.asname or alias.name] = other
                     named = [alias.name for alias in node.names if alias.name not in public]
                     if named:
                         found.private.append(f"{where}:{node.lineno}: {node.module}.{named[0]}")
@@ -230,18 +267,23 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
                         found.inside.append(f"{where}:{node.lineno}")
             writer = f"{module}.{function.name}"
             for node in ast.walk(function) if app in WRITTEN_IN else ():
-                for written in _writes(node, frozenset(WRITERS)):
-                    allowed = WRITERS[written]
-                    if not any(
-                        writer == w or writer.startswith(w + ".") or module == w for w in allowed
-                    ):
-                        found.writes.append(
-                            f"{where}:{getattr(node, 'lineno', 0)}: {written} in {function.name}"
-                        )
+                line = getattr(node, "lineno", 0)
+                for written in _writes(node, FIELDS):
+                    if writer not in WRITERS.get((app, written), frozenset()):
+                        found.writes.append(f"{where}:{line}: {written} in {function.name}")
+                made = _made_log(node)
+                if made is not None and writer not in LOGS[made]:
+                    found.writes.append(f"{where}:{line}: a {made} in {function.name}")
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute):
                 value = node.value
-                theirs = isinstance(value, ast.Name) and imported_models.get(value.id, app) != app
+                theirs = (
+                    isinstance(value, ast.Name) and imported_models.get(value.id, app) != app
+                ) or (
+                    isinstance(value, ast.Attribute)
+                    and isinstance(value.value, ast.Name)
+                    and aliases.get(value.value.id, app) != app
+                )
                 if node.attr == "objects" and theirs:
                     found.tables.append(f"{where}:{node.lineno}: {ast.unparse(value)}.objects")
                 owners = names.get(node.attr)

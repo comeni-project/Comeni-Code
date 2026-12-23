@@ -11,7 +11,7 @@ from code_api.requests._decisions import (
     lock_once,
     set_region,
 )
-from code_api.requests._grouping import group_request, schedule
+from code_api.requests._grouping import group_request, regroup, schedule
 from code_api.requests._implementing import (
     assign_author,
     assign_reviewer,
@@ -20,7 +20,7 @@ from code_api.requests._implementing import (
     stalled,
 )
 from code_api.requests._implementing import start as start_implementing
-from code_api.requests._intake import open_request
+from code_api.requests._intake import open_request, submit
 from code_api.requests._skeletons import (
     SOURCES,
     NoSuchImport,
@@ -65,10 +65,12 @@ __all__ = [
     "import_skeleton",
     "lock_once",
     "open_request",
+    "regroup",
     "schedule",
     "send_skeleton",
     "set_region",
     "stage",
     "stalled",
+    "submit",
     "start_implementing",
 ]

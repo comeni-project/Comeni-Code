@@ -1,10 +1,12 @@
 """Redis and worker health, the heartbeat, and a real worker (M0 part 4 spec, P4.3–P4.4)."""
 
 import json
+import re
 import subprocess
 import sys
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -12,6 +14,7 @@ from celery.contrib.testing.worker import start_worker
 from django.test import Client
 from redis import Redis
 
+import code_api
 from code_api import redis as redis_client
 from code_api.celery import app, beat
 from code_api.health import checks
@@ -98,6 +101,13 @@ def test_a_fresh_worker_process_knows_every_scheduled_task() -> None:
     registered = json.loads(result.stdout.strip().splitlines()[-1])
     for entry in beat().values():
         assert entry["task"] in registered, f"a worker would reject {entry['task']}"
+    # And every task an app queues: each is found through its app's services (part 10 spec, A3.4).
+    declared = {
+        name
+        for path in Path(code_api.__file__).parent.rglob("*.py")
+        for name in re.findall(r'@shared_task\(\s*name="([^"]+)"', path.read_text(encoding="utf-8"))
+    }
+    assert declared and declared <= set(registered), declared - set(registered)
 
 
 @pytest.mark.django_db

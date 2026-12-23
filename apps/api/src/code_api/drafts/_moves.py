@@ -131,4 +131,4 @@ def moving_all(drafts: Sequence[Draft], *names: str) -> Iterator[list[Move]]:
 
 def opened(draft: Draft, *, by: User) -> DraftEvent:
     """A new draft's first event: the one move that starts from nothing."""
-    return DraftEvent.objects.create(draft=draft, kind=Kind.OPENED, by=by, revision=1)
+    return DraftEvent.objects.create(draft=draft, kind=MOVES["open"].logs, by=by, revision=1)

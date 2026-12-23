@@ -3,6 +3,7 @@
 import json
 from importlib.resources import files
 from typing import Literal
+from uuid import UUID
 
 from celery import shared_task
 from django.db import transaction
@@ -12,6 +13,7 @@ from code_api.ai import services as ai
 from code_api.ai import services as gateway
 from code_api.ai.services import Refused
 from code_api.content import services as live
+from code_api.errors import RequestError
 from code_api.jobs import services as lifecycle
 from code_api.jobs.services import Job
 from code_api.requests.models import ContentRequest
@@ -134,3 +136,19 @@ def generate(identity: str) -> None:
                 ending, code = Job.State.FAILED, "CA0600"
         if not lifecycle.finish_if_running(job, ending, code):
             transaction.set_rollback(True)  # past its deadline or cancelled: nothing it found stays
+
+
+def regroup(identity: UUID) -> ContentRequest:
+    """Look for duplicates again, for a request still awaiting triage; one already running goes
+    on."""
+    with transaction.atomic():
+        item = (
+            ContentRequest.objects.select_for_update()
+            .filter(public_id=identity, state__in=["requested", "snoozed"])
+            .first()
+        )
+        if item is None:
+            raise RequestError("Choose a request still awaiting triage.")
+        if item.grouping_state != "running":
+            schedule(item)
+    return item

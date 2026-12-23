@@ -24,7 +24,10 @@ LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemC
 @pytest.fixture(autouse=True)
 def _each_table_written_by_its_app(request: pytest.FixtureRequest) -> Iterator[None]:
     """Part 10 spec, A6: a write to another app's table fails the test that made it."""
-    if "db" not in request.fixturenames and not request.node.get_closest_marker("django_db"):
+    planted = request.node.get_closest_marker("plants_a_foreign_write")
+    if planted or (
+        "db" not in request.fixturenames and not request.node.get_closest_marker("django_db")
+    ):
         yield
         return
     guard = Guard()

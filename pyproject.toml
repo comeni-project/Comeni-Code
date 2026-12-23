@@ -21,6 +21,9 @@ DJANGO_SETTINGS_MODULE = "code_api.config.settings"
 # tests directory so its helpers (`fake_github`) do.
 pythonpath = ["tests", "apps/api/tests"]
 addopts = ["--import-mode=importlib", "--strict-markers"]
+markers = [
+    "plants_a_foreign_write: the test makes a write from the wrong app on purpose, to watch the write guard fail",
+]
 filterwarnings = [
     # WhiteNoise notes a missing STATIC_ROOT; tests run without collectstatic except where they call it.
     "ignore:No directory at:UserWarning",

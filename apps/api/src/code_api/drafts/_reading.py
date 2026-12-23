@@ -3,9 +3,8 @@
 from collections.abc import Iterable
 from uuid import UUID
 
-from code_api.accounts.services import Role, User
 from code_api.content import services as live
-from code_api.drafts._refusals import Discarded, NoSuchDraft, NotAllowed, Unreadable, WrongState
+from code_api.drafts._refusals import Discarded, NoSuchDraft, Unreadable, WrongState
 from code_api.drafts.models import Asset, Draft, Revision
 from code_schema import Node, NodeFiles, Problem, parse_node_files
 
@@ -23,11 +22,6 @@ def need(draft: Draft, *states: str) -> None:
         raise Discarded()
     if draft.state not in states:
         raise WrongState(draft.state, states)
-
-
-def need_contributor(draft: Draft, by: User) -> None:
-    if not by.can_act_as(Role.OPERATOR) and by not in contributors(draft):
-        raise NotAllowed()
 
 
 def read(
@@ -77,7 +71,9 @@ def latest(draft: Draft) -> Revision:
     return draft.revisions.order_by("-number").first()  # type: ignore[return-value]
 
 
-def node_of(draft: Draft, revision: Revision | None = None) -> tuple[Node | None, list[Problem]]:
+def node_of(
+    draft: Draft, revision: Revision | None = None, build: live.LiveIndex | None = None
+) -> tuple[Node | None, list[Problem]]:
     """The node a revision holds (the latest by default), and its problems.
 
     A revision parsed when it was saved, but it is read against the index's registries as they
@@ -86,7 +82,7 @@ def node_of(draft: Draft, revision: Revision | None = None) -> tuple[Node | None
     """
     shown = revision or latest(draft)
     files = NodeFiles(shown.texts, images_of(shown))
-    return read(draft.node_id, draft.folder, files)
+    return read(draft.node_id, draft.folder, files, build)
 
 
 def readable(draft: Draft, revision: Revision | None = None) -> Node:
@@ -95,12 +91,3 @@ def readable(draft: Draft, revision: Revision | None = None) -> Node:
     if node is None:
         raise Unreadable(problems)
     return node
-
-
-def contributors(draft: Draft) -> list[User]:
-    """Everyone who saved a revision, in the order they first saved."""
-    seen: dict[int, User] = {}
-    for revision in draft.revisions.order_by("number").select_related("saved_by"):
-        if revision.saved_by is not None and revision.saved_by.pk not in seen:
-            seen[revision.saved_by.pk] = revision.saved_by
-    return list(seen.values())

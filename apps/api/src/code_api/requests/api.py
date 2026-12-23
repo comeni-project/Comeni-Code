@@ -19,7 +19,6 @@ from code_api.accounts.services import Role, can_act_as
 from code_api.ai.services import PartScore
 from code_api.config.limits import MAX_GOALS
 from code_api.content import services as content
-from code_api.content import services as live
 from code_api.errors import Message
 from code_api.requests import services as requests
 from code_api.requests.services import (
@@ -32,7 +31,6 @@ from code_api.requests.services import (
 from code_schema import Level
 from code_schema.node import MAX_MINUTES
 
-CHANGED = "The request queue changed while sending; try again."
 public = Router(tags=["requests"])
 staff = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -210,55 +208,15 @@ def receipt_out(submission: RequestSubmission) -> ReceiptOut:
 @public.post("", response={200: ReceiptOut, 409: Message, 422: Message, 429: Message})
 def submit(request: HttpRequest, body: RequestIn) -> Any:
     rates.limit(request, "requests")
-    title, description = body.title.strip(), body.description.strip()
-    if not title or not description:
-        raise requests.BadRequest("Write a title and description.")
-    if body.missing_node_id and (
-        body.missing_node_id not in body.route_goals or body.missing_node_id in live.current().nodes
-    ):
-        raise requests.BadRequest("Name a missing node from the attempted route.")
-    if any(len(goal) > 200 for goal in body.route_goals):
-        raise requests.BadRequest("Route goal IDs must fit within 200 characters.")
-    with transaction.atomic():
-        prior = RequestSubmission.objects.filter(idempotency_key=body.request_id).first()
-        if prior is not None:
-            if prior.title != title or prior.description != description:
-                raise requests.BadRequest("Use a new id for a new request.")
-            return receipt_out(prior)
-        item, created = requests.open_request(
-            title, description, kind="node" if body.missing_node_id else "goal"
+    return receipt_out(
+        requests.submit(
+            body.request_id,
+            body.title,
+            body.description,
+            missing_node_id=body.missing_node_id,
+            route_goals=body.route_goals,
         )
-        chain_ids = [item.pk]
-        walker = item
-        while walker.merged_request is not None:
-            walker = walker.merged_request
-            chain_ids.append(walker.pk)
-        locked = {
-            row.pk: row
-            for row in ContentRequest.objects.select_for_update()
-            .filter(pk__in=chain_ids)
-            .order_by("pk")
-        }
-        item = locked[item.pk]
-        while item.merged_request_id is not None:
-            if item.merged_request_id not in locked:
-                raise requests.RequestError(CHANGED)
-            item = locked[item.merged_request_id]
-        if item.state == "declined":
-            # Declined between the lookup and the lock: the next try opens a fresh request.
-            raise requests.RequestError(CHANGED)
-        submission, made = RequestSubmission.objects.get_or_create(
-            idempotency_key=body.request_id,
-            defaults={
-                "request": item,
-                "title": title,
-                "description": description,
-                "route_goals": sorted(set(body.route_goals)) if body.missing_node_id else [],
-            },
-        )
-        if not made and (submission.title != title or submission.description != description):
-            raise requests.BadRequest("Use a new id for a new request.")
-        return receipt_out(submission)
+    )
 
 
 @public.get("/{identity}", response={200: ReceiptOut, 404: Message})
@@ -337,17 +295,7 @@ def assign_region(request: HttpRequest, body: RequestRegionIn) -> Any:
 
 @staff.post("/{identity}/grouping", response={200: ContentRequestOut, 409: Message})
 def group(request: HttpRequest, identity: UUID) -> Any:
-    with transaction.atomic():
-        item = (
-            ContentRequest.objects.select_for_update()
-            .filter(public_id=identity, state__in=["requested", "snoozed"])
-            .first()
-        )
-        if item is None:
-            raise requests.RequestError("Choose a request still awaiting triage.")
-        if item.grouping_state != "running":
-            requests.schedule(item)
-    return out(item)
+    return out(requests.regroup(identity))
 
 
 @staff.post("/decisions", response={200: list[ContentRequestOut], 409: Message})
