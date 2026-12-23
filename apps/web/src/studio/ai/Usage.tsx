@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { UsageRange } from "../../api/ai";
 import { useAIUsage } from "../../api/queries";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { Segmented } from "./Segmented";
+import { Segmented } from "../../ui/Segmented";
 
 const RANGES: { key: UsageRange; label: string }[] = [
   { key: "today", label: "Today" },

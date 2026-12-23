@@ -14,7 +14,7 @@ import { queryKeys, useAISettings } from "../../api/queries";
 import type { AISettingsOut, ConnectionOut, SiteOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { ChatGPTSignIn } from "./ChatGPTSignIn";
-import { Segmented } from "./Segmented";
+import { Segmented } from "../../ui/Segmented";
 
 const PANEL = "flex flex-col overflow-hidden rounded-panel border border-border bg-surface";
 const BUTTON =
