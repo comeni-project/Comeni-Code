@@ -3,13 +3,14 @@
 // Save that the server's 20-seed self-test accepts or refuses. The working text lives here until
 // it is saved; a refused save keeps it, with each problem under the field it names.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { queryKeys, useProblemKits } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { DraftNodeOut, ProblemKitOut, ProblemOut } from "../../api/schema";
 import type { Finding } from "../../figures/types";
 import { findingsOf } from "../../figures/types";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Field, TextArea } from "../../ui/Field";
 import { openFile, writeFile } from "../../yaml/document";
 import { type Checkable, useDryRun } from "../composer/useDryRun";
 import { useLeaveGuard } from "../composer/useLeaveGuard";
@@ -90,7 +91,6 @@ function Builder({
 }) {
   const client = useQueryClient();
   const edit = useDraftEdit(draftId);
-  const yamlId = useId();
   const saved = node.problem?.text ?? null;
   const [text, setText] = useState<string | null>(saved);
   // The saved text this text began from: a save made elsewhere is taken when nothing was changed
@@ -234,18 +234,16 @@ function Builder({
       ) : (
         <div className="flex flex-col gap-2 rounded-panel border border-border bg-surface px-5 py-4">
           {why !== null && <p className="m-0 text-[13px] text-open">{why}</p>}
-          <label htmlFor={yamlId} className="text-[13px] font-medium">
-            problem.yaml
-          </label>
-          <textarea
-            id={yamlId}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            disabled={!editable}
-            rows={22}
-            spellCheck={false}
-            className="rounded-control border border-border-2 bg-surface px-3 py-2 font-mono text-[12.5px] leading-[1.6] outline-none focus:border-sel"
-          />
+          <Field label="problem.yaml" labelClassName="text-[13px] font-medium" className="contents">
+            <TextArea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              disabled={!editable}
+              rows={22}
+              spellCheck={false}
+              className="rounded-control border border-border-2 bg-surface px-3 py-2 font-mono text-[12.5px] leading-[1.6] outline-none focus:border-sel"
+            />
+          </Field>
           {why === null && (
             <button
               type="button"

@@ -141,11 +141,9 @@ export function VerdictPanel({ draft, item }: { draft: QueuedDraftOut; item: Rev
         </span>
         <Field
           label={
-            <>
-              {own
-                ? "Why you approve your own draft, or a note for the author"
-                : "A note for the author"}
-            </>
+            own
+              ? "Why you approve your own draft, or a note for the author"
+              : "A note for the author"
           }
           className="flex flex-col gap-1 text-[12.5px] font-medium"
         >

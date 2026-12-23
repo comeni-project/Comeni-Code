@@ -3,7 +3,7 @@
 // alt text and the caption, and the file, its record and its block are one save.
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { FormField } from "../../account/FormField";
 import { lookUpCommons } from "../../api/drafts";
 import { refusalOf } from "../../api/refusal";
@@ -11,6 +11,7 @@ import type { CreditOut } from "../../api/schema";
 import { LICENCES } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Field, Select, TextInput } from "../../ui/Field";
 import { TabPanel, Tabs } from "../../ui/Tabs";
 import { addImageFromCommons, addImageUpload } from "./edits";
 import { MarkdownField } from "./MarkdownField";
@@ -49,8 +50,6 @@ export function ImageAdder({
   const [author, setAuthor] = useState("");
   const [source, setSource] = useState("");
   const [licence, setLicence] = useState<string>(LICENCES[0]);
-  const licenceId = useId();
-  const fileId = useId();
   const refusal = refusalOf(edit.error);
 
   const find = async () => {
@@ -135,16 +134,18 @@ export function ImageAdder({
         ) : (
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor={fileId} className="text-[13px] font-medium">
-                Image file
-              </label>
-              <input
-                id={fileId}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={(event) => setUpload(event.target.files?.[0] ?? null)}
-                className="text-[13px]"
-              />
+              <Field
+                label="Image file"
+                labelClassName="text-[13px] font-medium"
+                className="contents"
+              >
+                <TextInput
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(event) => setUpload(event.target.files?.[0] ?? null)}
+                  className="text-[13px]"
+                />
+              </Field>
               <span className="text-[11.5px] text-ink-3">PNG, JPEG or WebP, at most 2 MB.</span>
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -152,21 +153,19 @@ export function ImageAdder({
               <FormField label="Source (optional)" value={source} onChange={setSource} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor={licenceId} className="text-[13px] font-medium">
-                Licence
-              </label>
-              <select
-                id={licenceId}
-                value={licence}
-                onChange={(event) => setLicence(event.target.value)}
-                className="h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px]"
-              >
-                {LICENCES.map((each) => (
-                  <option key={each} value={each}>
-                    {each}
-                  </option>
-                ))}
-              </select>
+              <Field label="Licence" labelClassName="text-[13px] font-medium" className="contents">
+                <Select
+                  value={licence}
+                  onChange={(event) => setLicence(event.target.value)}
+                  className="h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px]"
+                >
+                  {LICENCES.map((each) => (
+                    <option key={each} value={each}>
+                      {each}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
             </div>
           </div>
         )}

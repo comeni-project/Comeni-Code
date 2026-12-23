@@ -8,7 +8,7 @@ import { FormField } from "../../account/FormField";
 import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
 import { type Answer, type AnswerOf, accepted, type Kind } from "../../node/grading";
-import { Field, TextArea, TextInput } from "../../ui/Field";
+import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { BOX, LABEL } from "./bench";
 import { blankOptions } from "./question";
@@ -128,27 +128,24 @@ export function KindSwitch({
 /** A figure question's answer: the figure with a task it is answered by, and what that figure
  * computes as right, named (M6FA.7). */
 function FigureKind({ figures }: { figures: FigureChoices }) {
-  const id = useId();
   const chosen = figures.tasked.find((f) => f.stem === figures.chosen);
   const right = accepted(chosen).map((selection) => selection.join(" → "));
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className={LABEL}>
-        Answered by
-      </label>
-      <select
-        id={id}
-        value={figures.chosen ?? ""}
-        onChange={(e) => figures.onChoose(e.target.value)}
-        className={`${BOX} h-10 font-mono text-[13px]`}
-      >
-        <option value="">Choose a figure with a task</option>
-        {figures.tasked.map((f) => (
-          <option key={f.stem} value={f.stem}>
-            {f.stem}
-          </option>
-        ))}
-      </select>
+      <Field label="Answered by" labelClassName={LABEL} className="contents">
+        <Select
+          value={figures.chosen ?? ""}
+          onChange={(e) => figures.onChoose(e.target.value)}
+          className={`${BOX} h-10 font-mono text-[13px]`}
+        >
+          <option value="">Choose a figure with a task</option>
+          {figures.tasked.map((f) => (
+            <option key={f.stem} value={f.stem}>
+              {f.stem}
+            </option>
+          ))}
+        </Select>
+      </Field>
       {chosen !== undefined && (
         <p data-testid="figure-answer-computed" className="font-mono text-[12.5px] text-ink-2">
           {`right: ${right.join(" or ")}`}
@@ -432,7 +429,7 @@ function NumberField({
 }) {
   const [text, setText] = useState(value === null ? "" : String(value));
   return (
-    <Field label={<>{label}</>} className={LABEL}>
+    <Field label={label} className={LABEL}>
       <TextInput
         inputMode="decimal"
         value={text}

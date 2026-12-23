@@ -10,6 +10,7 @@ import type { ResultOut } from "../api/schema";
 import { LIMITS } from "../api/vocabulary";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { Field, TextInput } from "../ui/Field";
 import { EXAMPLES } from "./examples";
 import { RoutePreview } from "./RoutePreview";
 
@@ -138,17 +139,15 @@ export function StartPage() {
               ask(typed);
             }}
           >
-            <label htmlFor="goal-words" className="sr-only">
-              What do you want to learn?
-            </label>
-            <input
-              id="goal-words"
-              maxLength={240}
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder="salmon"
-              className="min-w-0 flex-1 bg-transparent text-[19px] outline-none placeholder:text-ink-3"
-            />
+            <Field label="What do you want to learn?" labelClassName="sr-only" className="contents">
+              <TextInput
+                maxLength={240}
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+                placeholder="salmon"
+                className="min-w-0 flex-1 bg-transparent text-[19px] outline-none placeholder:text-ink-3"
+              />
+            </Field>
             <button
               type="submit"
               className="shrink-0 rounded-control bg-btn px-[26px] py-2.5 text-[14.5px] font-semibold text-btn-ink shadow-[0_3px_0_0_var(--btn-sh)] hover:brightness-110"

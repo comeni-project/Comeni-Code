@@ -2,7 +2,8 @@
 // windows for the current k, the count as L − k + 1, and a k slider over the range. The slider is
 // the learner's: its value lives in the page, is never saved and answers nothing. The current
 // window is blue (selected, W10); nothing here is teal, which is a route's.
-import { useId, useState } from "react";
+import { useState } from "react";
+import { Field, TextInput } from "../../ui/Field";
 import type { KitProps } from "../registry";
 import { legible, MONO, Undrawn } from "./parts";
 
@@ -23,7 +24,6 @@ export function KmerWindowFigure({ data, derived, alt }: KitProps<"kmer-window">
   const kept = moved.from === data.k && moved.k >= min && moved.k <= max;
   const k = kept ? moved.k : data.k;
   const setK = (next: number) => setMoved({ from: data.k, k: next });
-  const label = useId();
   const byK = (derived.by_k ?? {}) as Record<string, ForK | undefined>;
   const now = byK[String(k)];
   if (now === undefined) return <Undrawn alt={alt} />;
@@ -93,19 +93,17 @@ export function KmerWindowFigure({ data, derived, alt }: KitProps<"kmer-window">
       </svg>
       <div className="flex min-w-[220px] flex-[0_1_260px] flex-col gap-2 pt-1">
         <div className="flex items-center gap-3">
-          <label htmlFor={label} className="text-[13px] font-semibold">
-            k
-          </label>
-          <input
-            id={label}
-            type="range"
-            min={min}
-            max={max}
-            step={1}
-            value={k}
-            onChange={(e) => setK(Number(e.target.value))}
-            className="flex-1 accent-[var(--sel)]"
-          />
+          <Field label="k" labelClassName="text-[13px] font-semibold" className="contents">
+            <TextInput
+              type="range"
+              min={min}
+              max={max}
+              step={1}
+              value={k}
+              onChange={(e) => setK(Number(e.target.value))}
+              className="flex-1 accent-[var(--sel)]"
+            />
+          </Field>
         </div>
         <div className="flex justify-between pl-6 font-mono text-[11px] text-ink-3">
           {ks.map((v) => (

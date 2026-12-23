@@ -18,6 +18,76 @@ export function useFieldId(): FieldIds {
   return useContext(FieldContext) ?? { id: own, describedBy: undefined, invalid: false };
 }
 
+/** The ids of one field, for controls and a label laid out by their own page (a label beside a
+ * toolbar); `Field` is this with its usual layout. */
+export function FieldScope({
+  hint = false,
+  errors = 0,
+  children,
+}: {
+  hint?: boolean;
+  errors?: number;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const ids = [
+    ...(hint ? [`${id}-hint`] : []),
+    ...Array.from({ length: errors }, (_, at) => `${id}-error-${at}`),
+  ];
+  return (
+    <FieldContext.Provider
+      value={{ id, describedBy: ids.join(" ") || undefined, invalid: errors > 0 }}
+    >
+      {children}
+    </FieldContext.Provider>
+  );
+}
+
+/** The label of the field it is in. */
+export function FieldLabel({
+  className,
+  children,
+}: {
+  className?: string | undefined;
+  children: ReactNode;
+}) {
+  const { id } = useFieldId();
+  return (
+    <label htmlFor={id} className={className}>
+      {children}
+    </label>
+  );
+}
+
+/** The hint and the errors of the field they are in, with the ids its control names. */
+function Said({
+  hint,
+  errors,
+  hintClassName,
+  errorClassName,
+}: {
+  hint: ReactNode | undefined;
+  errors: readonly string[];
+  hintClassName: string;
+  errorClassName: string;
+}) {
+  const { id } = useFieldId();
+  return (
+    <>
+      {hint !== undefined && (
+        <span id={`${id}-hint`} className={hintClassName}>
+          {hint}
+        </span>
+      )}
+      {errors.map((error, at) => (
+        <span key={error} id={`${id}-error-${at}`} className={errorClassName}>
+          {error}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function Field({
   label,
   hint,
@@ -38,29 +108,19 @@ export function Field({
   errorClassName?: string | undefined;
   children: ReactNode;
 }) {
-  const id = useId();
-  const hintId = hint === undefined ? undefined : `${id}-hint`;
-  const errorIds = errors.map((_, at) => `${id}-error-${at}`);
-  const describedBy = [hintId, ...errorIds].filter(Boolean).join(" ") || undefined;
   return (
-    <FieldContext.Provider value={{ id, describedBy, invalid: errors.length > 0 }}>
+    <FieldScope hint={hint !== undefined} errors={errors.length}>
       <span className={className}>
-        <label htmlFor={id} className={labelClassName}>
-          {label}
-        </label>
+        <FieldLabel className={labelClassName}>{label}</FieldLabel>
         {children}
-        {hint !== undefined && (
-          <span id={hintId} className={hintClassName}>
-            {hint}
-          </span>
-        )}
-        {errors.map((error, at) => (
-          <span key={error} id={errorIds[at]} className={errorClassName}>
-            {error}
-          </span>
-        ))}
+        <Said
+          hint={hint}
+          errors={errors}
+          hintClassName={hintClassName}
+          errorClassName={errorClassName}
+        />
       </span>
-    </FieldContext.Provider>
+    </FieldScope>
   );
 }
 

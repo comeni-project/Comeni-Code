@@ -12,7 +12,7 @@ export function LettersField({
   label?: string;
 }) {
   return (
-    <Field label={<>{label}</>} className={LABEL}>
+    <Field label={label} className={LABEL}>
       <TextArea
         value={value}
         rows={3}
