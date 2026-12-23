@@ -4,7 +4,7 @@ answer, each logged as a review event; and a bundle's generated texts, logged as
 
 from collections.abc import Mapping
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 from code_api.tracks.models import ConnectingText, RouteBundle, TextReviewEvent
 
 

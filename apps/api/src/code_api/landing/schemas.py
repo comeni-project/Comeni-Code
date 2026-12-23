@@ -5,7 +5,7 @@ from uuid import UUID
 
 from ninja import Schema
 
-from code_api.accounts.api import MemberOut
+from code_api.accounts.schemas import MemberOut
 from code_api.landing.models import LandingState
 
 # ── Landing (M4.6 spec, M4L.5) ──────────────────────────────────────────────────────────────────

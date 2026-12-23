@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 from code_api.drafts.models import Draft, Revision
 from code_api.errors import DomainError
 from code_schema import Problem

@@ -14,12 +14,9 @@ from typing import Any, Literal
 from django.db import transaction
 from django.utils import timezone
 
-from code_api.accounts.access import RoleTooLow
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.accounts.services import Judging, judging
+from code_api.accounts.services import Judging, Role, RoleTooLow, User, judging
 from code_api.assist import services as assist
-from code_api.content import live
+from code_api.content import services as live
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, Revision
 from code_api.errors import DomainError, sentence

@@ -54,7 +54,7 @@ class Landing(models.Model):
 class LandingDraft(models.Model):
     """One draft in a landing, at the revision it lands at. `live` while the landing holds it."""
 
-    landing = models.ForeignKey(Landing, on_delete=models.CASCADE, related_name="entries")
+    landing = models.ForeignKey(Landing, on_delete=models.CASCADE, related_name="batch_entries")
     draft = models.ForeignKey(Draft, on_delete=models.PROTECT, related_name="landings")
     revision = models.PositiveIntegerField()
     live = models.BooleanField(default=True)

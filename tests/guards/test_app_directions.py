@@ -7,7 +7,7 @@ import ast
 import pytest
 
 from code_graph import rings
-from guards.apps import MOVED, NEEDS, ROOT, scan
+from guards.apps import NEEDS, ROOT, SHELL_HELD, scan
 
 FOUND = scan()
 
@@ -39,8 +39,8 @@ def test_a_state_is_written_only_by_its_writer() -> None:
 
 
 def test_the_shell_names_no_app() -> None:
-    if frozenset(NEEDS) != MOVED:
-        pytest.skip("until every app is held (part 10, the last task)")
+    if not SHELL_HELD:
+        pytest.skip("until each app registers what it adds (part 10, the last task)")
     for shell in ("api.py", "celery.py"):
         tree = ast.parse((ROOT / shell).read_text(encoding="utf-8"))
         named = [

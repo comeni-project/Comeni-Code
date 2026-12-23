@@ -12,13 +12,14 @@ from django.db import transaction
 from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field
 
-from code_api.ai import gateway
-from code_api.ai.resolve import Refused
-from code_api.content import reads
+from code_api.ai import services as ai
+from code_api.ai import services as gateway
+from code_api.ai.services import Refused
+from code_api.content import services as reads
 from code_api.content.schemas import RouteOut
 from code_api.errors import DomainError
-from code_api.jobs import lifecycle
-from code_api.jobs.models import Job
+from code_api.jobs import services as lifecycle
+from code_api.jobs.services import Job
 from code_api.tracks._writing import _generated
 from code_api.tracks.models import ConnectingText, RouteBundle
 from code_weaver.weave import UnknownGoal
@@ -151,7 +152,7 @@ def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
     )
     if len(value["stops"]) > MAX_STOPS or not value["stops"]:
         # Refused for its size without a call: its run ends before it starts.
-        lifecycle.claim(bundle.job)
+        ai.claim(bundle.job)
         lifecycle.finish(bundle.job, Job.State.REFUSED, "CA0602")
     else:
         ConnectingText.objects.bulk_create(
@@ -167,7 +168,7 @@ def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
 def generate(identity: str) -> None:
     """A worker's run: the bundle's latest job claimed once (part 9 spec, J4)."""
     bundle = RouteBundle.objects.select_related("job").filter(public_id=identity).first()
-    if bundle is None or not lifecycle.claim(bundle.job):
+    if bundle is None or not ai.claim(bundle.job):
         return
     prompt = files("code_api.ai.prompts").joinpath("connecting-text.v1.txt").read_text()
     result = gateway.call(

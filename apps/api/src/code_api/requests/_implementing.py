@@ -5,9 +5,8 @@ from uuid import UUID
 
 from django.utils import timezone
 
-from code_api.accounts.access import active
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role, can_act_as
+from code_api.accounts import services as accounts
+from code_api.accounts.services import Role, User, active, can_act_as
 from code_api.drafts import services as drafts
 from code_api.errors import RequestError
 from code_api.requests._decisions import NoSuchRequest, _decided
@@ -31,11 +30,7 @@ def _workable(item: ContentRequest, expected: int) -> None:
 
 
 def _assignee(assignee: UUID | None, role: Role) -> User | None:
-    owner = (
-        None
-        if assignee is None
-        else User.objects.filter(public_id=assignee, is_active=True).first()
-    )
+    owner = None if assignee is None else accounts.active_member(assignee)
     if assignee is not None and (owner is None or not can_act_as(owner.role, role)):
         noun = "reviewer" if role == Role.REVIEWER else "author"
         raise RequestError(f"Assign an active {noun}, or leave the request unassigned.")

@@ -7,11 +7,9 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
-from code_api.accounts.access import active
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.content import live
-from code_api.content.models import Region
+from code_api.accounts.services import Role, User, active
+from code_api.content import services as content
+from code_api.content import services as live
 from code_api.errors import RequestError
 from code_api.requests.models import ContentRequest, RequestDecision
 
@@ -155,7 +153,7 @@ def decide(
 def set_region(identity: UUID, version: int, region: str, *, by: User) -> ContentRequest:
     user = active(by, Role.AUTHOR, "decide a request")
     item = get(identity, version)
-    if region and not Region.objects.filter(id=region).exists():
+    if region and region not in {known.id for known in content.regions()}:
         raise RequestError("Choose a registered region.")
     _decided(
         item,

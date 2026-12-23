@@ -18,8 +18,8 @@ from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
 from django.utils import timezone
 
-from code_api.accounts.models import User
-from code_api.content.models import IndexBuild, Region
+from code_api.accounts.services import User
+from code_api.content import services as content
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, Revision
 from code_api.errors import DomainError
@@ -192,12 +192,7 @@ def person(user: User | None) -> str:
 
 
 def _starting_commit(draft: Draft) -> str:
-    build = (
-        IndexBuild.objects.filter(digest=draft.base_digest, outcome=IndexBuild.Outcome.APPLIED)
-        .exclude(commit="")
-        .order_by("-id")
-        .first()
-    )
+    build = content.applied_from(digest=draft.base_digest)
     return "" if build is None else build.commit
 
 
@@ -278,7 +273,7 @@ def ready() -> list[Ready]:
     """Every approved draft no landing holds, in node order. Read from Postgres only, at the same
     cost for one draft as for many (part 10 spec, A4)."""
     held = LandingDraft.objects.filter(live=True).values("draft")
-    names = dict(Region.objects.values_list("id", "name"))
+    names = {region.id: region.name for region in content.regions()}
     approved = list(drafts.in_state(Draft.State.APPROVED).exclude(pk__in=held).order_by("node_id"))
     seen = drafts.looks(approved)
     approvals = drafts.last_events(approved, DraftEvent.Kind.APPROVED)
@@ -302,14 +297,15 @@ def landed(made: Landing) -> bool:
     which a list prefetches once (`listed`)."""
     if made.state != Landing.State.MERGED:
         return False
-    kept = [entry for entry in made.entries.all() if not entry.dropped_code]
+    kept = [entry for entry in made.batch_entries.all() if not entry.dropped_code]
     return all(entry.draft.state == Draft.State.LANDED for entry in kept)
 
 
 def listed() -> list[Landing]:
     """Every landing, newest first, with its entries and their drafts in two queries."""
     entries = Prefetch(
-        "entries", queryset=LandingDraft.objects.select_related("draft").order_by("draft__node_id")
+        "batch_entries",
+        queryset=LandingDraft.objects.select_related("draft").order_by("draft__node_id"),
     )
     return list(
         Landing.objects.select_related("started_by")
@@ -384,7 +380,7 @@ def _end(made: Landing, state: str, reason: str) -> Landing:
     """A landing that will not land: its drafts are free."""
     with transaction.atomic():
         _set(made, state, reason, main_head=made.main_head)
-        made.entries.filter(live=True).update(live=False)
+        made.batch_entries.filter(live=True).update(live=False)
     return made
 
 
@@ -405,7 +401,7 @@ def _opened(made: Landing, pull: Pull, state: str, reason: str = "") -> Landing 
         if _ours(made) is None:
             return None
         _set(made, state, reason, pull_number=pull.number, pull_url=pull.url)
-        entries = list(made.entries.filter(live=True).select_related("draft"))
+        entries = list(made.batch_entries.filter(live=True).select_related("draft"))
         with drafts.moving_all([entry.draft for entry in entries], "land") as moves:
             revisions = {entry.draft_id: entry.revision for entry in entries}
             for move in moves:
@@ -489,7 +485,7 @@ def _land(made: Landing, client: GitHub) -> Landing:
     head = client.head()
     made.main_head = head
     made.save(update_fields=["main_head"])
-    entries = list(made.entries.select_related("draft").order_by("draft__node_id"))
+    entries = list(made.batch_entries.select_related("draft").order_by("draft__node_id"))
     for entry in entries:
         why = _stale(entry, head, client)
         if why is not None:

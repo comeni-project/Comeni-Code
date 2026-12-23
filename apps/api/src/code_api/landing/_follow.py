@@ -20,8 +20,8 @@ from django.core.cache import cache
 from django.db import connection, transaction
 from django.utils import timezone
 
-from code_api.content.index import rebuild_index
-from code_api.content.models import IndexBuild
+from code_api.content import services as content
+from code_api.content.services import IndexBuild, rebuild_index
 from code_api.drafts import services as drafts
 from code_api.landing import _github
 from code_api.landing._github import GitHub, GitHubError
@@ -101,23 +101,18 @@ class Followed:
 
 
 def _live() -> IndexBuild | None:
-    return IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED).order_by("-id").first()
+    return content.applied()
 
 
 def _last_good() -> str | None:
     """The commit of main's latest applied build: from the GitHub source only, never a folder
     build that was given a commit (the final review)."""
-    build = (
-        IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED, source=GitHubSource.kind)
-        .exclude(commit="")
-        .order_by("-id")
-        .first()
-    )
+    build = content.applied_from(source=GitHubSource.kind)
     return None if build is None else build.commit
 
 
 def _refused_before(head: str) -> bool:
-    last = IndexBuild.objects.filter(commit=head).order_by("-id").first()
+    last = content.built_from(head)
     return last is not None and last.outcome == IndexBuild.Outcome.REFUSED
 
 
@@ -163,7 +158,7 @@ def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
     """Every merged landing whose merge commit `commit` contains: its held drafts become landed,
     and it lets them go (M4F.3). Safe to repeat: a landed draft is no longer held."""
     count = 0
-    held = Landing.objects.filter(state=Landing.State.MERGED, entries__live=True).exclude(
+    held = Landing.objects.filter(state=Landing.State.MERGED, batch_entries__live=True).exclude(
         merge_commit=""
     )
     for made in held.distinct().order_by("id"):
@@ -175,7 +170,7 @@ def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
             log.warning("landing %s: cannot check its merge: %s", made.public_id, error)
             continue
         with transaction.atomic():
-            entries = list(made.entries.filter(live=True).select_related("draft"))
+            entries = list(made.batch_entries.filter(live=True).select_related("draft"))
             revisions = {entry.draft_id: entry.revision for entry in entries}
             with drafts.moving_all([entry.draft for entry in entries], "landed") as moves:
                 for move in moves:
@@ -185,7 +180,7 @@ def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
                         reason=f"in the index at {commit[:12]}",
                     )
                     count += 1
-            made.entries.filter(live=True).update(live=False)
+            made.batch_entries.filter(live=True).update(live=False)
     return count
 
 

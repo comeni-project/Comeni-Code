@@ -9,8 +9,8 @@ from django.http import HttpRequest
 from ninja import Router, Schema
 
 from code_api.accounts.access import member, studio
-from code_api.accounts.api import MemberOut
-from code_api.accounts.roles import Role
+from code_api.accounts.schemas import MemberOut
+from code_api.accounts.services import Role
 from code_api.drafts import services as drafts
 from code_api.drafts.schemas import DraftOut
 from code_api.errors import Message

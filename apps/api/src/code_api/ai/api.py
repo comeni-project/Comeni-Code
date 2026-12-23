@@ -15,7 +15,7 @@ from django.utils import timezone
 from ninja import Router
 
 from code_api.accounts.access import member, studio
-from code_api.accounts.roles import Role
+from code_api.accounts.services import Role
 from code_api.ai import chatgpt, gateway, secrets
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.ai.resolve import (

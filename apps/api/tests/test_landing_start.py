@@ -52,7 +52,7 @@ def test_a_batch_is_pending_with_its_drafts_at_their_revisions(
     with django_capture_on_commit_callbacks(execute=True):
         made = landing.start(fresh(tpm, salmon), by=otto)
     assert made.state == "pending"
-    assert sorted((e.draft.node_id, e.revision, e.live) for e in made.entries.all()) == [
+    assert sorted((e.draft.node_id, e.revision, e.live) for e in made.batch_entries.all()) == [
         ("salmon", 1, True),
         ("tpm", 1, True),
     ]

@@ -35,7 +35,7 @@ def test_a_merged_pull_request_makes_the_landing_merged(opened: tuple[Landing, F
     made, fake = opened
     fake.merged.add(made.pull_number or 0)
     assert landing.watch(made, fake).state == "merged"
-    assert made.entries.get().live is True  # held until M4.7 marks the draft landed
+    assert made.batch_entries.get().live is True  # held until M4.7 marks the draft landed
 
 
 def test_a_failed_check_makes_it_failed_with_the_checks_link(
@@ -46,7 +46,7 @@ def test_a_failed_check_makes_it_failed_with_the_checks_link(
     watched = landing.watch(made, fake)
     assert watched.state == "failed"
     assert watched.reason == "validate failed: https://ci.test/run/9"
-    assert watched.entries.get().live is True  # its pull request can still merge
+    assert watched.batch_entries.get().live is True  # its pull request can still merge
 
 
 def test_a_conflict_makes_it_failed(opened: tuple[Landing, FakeGitHub]) -> None:
@@ -71,7 +71,7 @@ def test_closing_a_failed_landing_frees_its_drafts(opened: tuple[Landing, FakeGi
     closed = landing.close(made, fake)
     assert closed.state == "closed"
     assert fake.closed == {made.pull_number} and made.branch not in fake.branches
-    assert not closed.entries.filter(live=True).exists()
+    assert not closed.batch_entries.filter(live=True).exists()
 
 
 def test_only_a_failed_landing_is_closed(opened: tuple[Landing, FakeGitHub]) -> None:
@@ -88,7 +88,7 @@ def test_a_pull_request_closed_on_github_closes_the_landing(
     fake.closed.add(made.pull_number or 0)
     watched = landing.watch(made, fake)
     assert watched.state == "closed"
-    assert not watched.entries.filter(live=True).exists()
+    assert not watched.batch_entries.filter(live=True).exists()
 
 
 def test_the_beat_task_watches_open_and_failed_landings(
@@ -181,7 +181,7 @@ def test_closing_a_landing_that_merged_meanwhile_records_the_merge(
         landing.close(Landing.objects.get(pk=made.pk), fake)
     assert raised.value.was == "merged"
     again = Landing.objects.get(pk=made.pk)
-    assert again.state == "merged" and again.entries.get().live is True
+    assert again.state == "merged" and again.batch_entries.get().live is True
     assert "close_pull" not in fake.calls
 
 

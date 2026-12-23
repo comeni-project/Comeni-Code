@@ -8,7 +8,7 @@ from uuid import UUID
 
 from ninja import Schema
 
-from code_api.accounts.api import MemberOut
+from code_api.accounts.schemas import MemberOut
 from code_api.drafts.schemas import (
     NodeProblemOut,
     RequestOut,

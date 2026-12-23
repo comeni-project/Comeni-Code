@@ -8,11 +8,9 @@ from uuid import UUID
 import yaml
 from django.db import transaction
 
-from code_api.accounts.access import active
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.ai.resolve import Refused
-from code_api.ai.resolve import resolve as route_for
+from code_api.accounts.services import Role, User, active
+from code_api.ai.services import Refused
+from code_api.ai.services import resolve as route_for
 from code_api.assist._context import build_messages
 from code_api.assist._edits import (
     add_candidate,
@@ -32,10 +30,10 @@ from code_api.assist._running import _send
 from code_api.assist._sites import NEW_FIGURE, PROMPTS, SITES, text_digest, validate
 from code_api.assist.models import DraftProposal
 from code_api.codec import as_json
-from code_api.content import live
+from code_api.content import services as live
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, Revision
-from code_api.jobs import lifecycle
+from code_api.jobs import services as lifecycle
 from code_schema import Node, Resource
 from code_schema.provenance import digest
 from code_schema.refs import FigureRef

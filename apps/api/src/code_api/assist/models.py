@@ -9,7 +9,7 @@ from django.db import models
 from django.utils import timezone
 
 from code_api.drafts.services import Draft, Revision
-from code_api.jobs import lifecycle
+from code_api.jobs import services as lifecycle
 
 
 class DraftProposal(models.Model):

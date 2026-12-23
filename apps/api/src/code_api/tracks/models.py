@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from code_api.jobs import lifecycle
+from code_api.jobs import services as lifecycle
 
 
 class RouteBundle(models.Model):

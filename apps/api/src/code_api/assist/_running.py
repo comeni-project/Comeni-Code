@@ -5,22 +5,16 @@ from typing import Any
 from celery import shared_task
 from django.db import transaction
 
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.ai import gateway
-from code_api.ai.evaluation import (
+from code_api.accounts.services import Role, User
+from code_api.ai import services as ai
+from code_api.ai import services as gateway
+from code_api.ai.services import (
     RUBRICS,
     EvaluationAnswer,
+    Refused,
+    checked_score,
+    evaluation_messages,
 )
-from code_api.ai.evaluation import (
-    checked as checked_score,
-)
-from code_api.ai.evaluation import (
-    messages as evaluation_messages,
-)
-from code_api.ai.models import AICall, SiteSetting
-from code_api.ai.resolve import Refused
-from code_api.ai.resolve import resolve as route_for
 from code_api.assist._edits import (
     add_candidate,
     candidate_edit,
@@ -40,8 +34,8 @@ from code_api.assist.schemas import DraftAnswer
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, Revision
 from code_api.errors import DomainError
-from code_api.jobs import lifecycle
-from code_api.jobs.models import Job
+from code_api.jobs import services as lifecycle
+from code_api.jobs.services import Job
 from code_schema import Node
 from code_schema.edits import Edit
 from code_schema.provenance import digest
@@ -204,9 +198,9 @@ def _save_score(proposal: DraftProposal, revision: Revision, target: str) -> Non
     if final is None:
         return
     call_id = final.get("judge_call_id")
-    call = AICall.objects.filter(pk=call_id).first()
-    if call is None:
+    if call_id is None:
         return
+    call = gateway.call_of(call_id)
     DraftScore.objects.update_or_create(
         proposal=proposal,
         defaults={
@@ -230,14 +224,11 @@ def run(identity: str) -> None:
     proposal = DraftProposal.objects.select_related("job").filter(public_id=identity).first()
     if proposal is None or proposal.outcome:
         return
-    route = route_for(SITES[proposal.kind])
-    runs = None
-    if not isinstance(route, Refused):
-        # A draft, a judge and up to `rounds` redrafts, each within the route's timeout.
-        setting = SiteSetting.objects.filter(site="block-evaluation").first()
-        rounds = 1 if setting is None else setting.max_redrafts
-        runs = gateway.time_for(SITES[proposal.kind], 2 * rounds + 2)
-    if not lifecycle.claim(proposal.job, runs=runs):
+    route = gateway.resolve(SITES[proposal.kind])
+    # A draft, a judge and up to `rounds` redrafts, each within the route's timeout.
+    setting = gateway.setting_of("block-evaluation")
+    rounds = 1 if setting is None else setting.max_redrafts
+    if not ai.claim(proposal.job, calls=2 * rounds + 2, key=SITES[proposal.kind]):
         return
     if (
         proposal.requested_by is None
@@ -281,7 +272,7 @@ def _propose(proposal: DraftProposal) -> None:
     proposal.call_id = reply.call_id
     allowed = {s["id"] for s in proposal.sources}
     attempts: list[dict[str, Any]] = []
-    setting = SiteSetting.objects.filter(site="block-evaluation").first()
+    setting = gateway.setting_of("block-evaluation")
     minimum = 3 if setting is None else setting.minimum_score
     max_redrafts = 1 if setting is None else setting.max_redrafts
     current_answer = reply.value
@@ -331,7 +322,7 @@ def _propose(proposal: DraftProposal) -> None:
             "detail": judge_detail,
         }
         if score is not None and judge_call_id is not None:
-            judge_call = AICall.objects.get(pk=judge_call_id)
+            judge_call = gateway.call_of(judge_call_id)
             attempt_record["judge_model"] = judge_call.model
             attempt_record["judge_settings"] = judge_call.call_settings
         attempts.append(attempt_record)

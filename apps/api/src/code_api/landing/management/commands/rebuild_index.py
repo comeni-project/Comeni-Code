@@ -11,7 +11,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
-from code_api.content.models import IndexBuild
+from code_api.content.services import IndexBuild
 from code_api.landing.services import FolderSource, GitHubError, configured_source, follow
 
 

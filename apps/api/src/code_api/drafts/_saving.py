@@ -13,9 +13,9 @@ from dataclasses import dataclass
 
 from django.db import IntegrityError, connection, transaction
 
-from code_api.accounts.models import User
-from code_api.content import live
-from code_api.content.index import INDEX_LOCK
+from code_api.accounts.services import User
+from code_api.content import services as live
+from code_api.content.services import INDEX_LOCK
 from code_api.drafts._moves import moving, opened
 from code_api.drafts._origins import snapshot as origin_snapshot
 from code_api.drafts._reading import (

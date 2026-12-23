@@ -4,7 +4,7 @@ kept, so a page, a check or a move asks for none of it twice."""
 from collections.abc import Iterable
 from functools import cached_property
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 from code_api.drafts._checks import Item, Overlay, by_question_of, checked, checklist_of
 from code_api.drafts._reading import images_of, read
 from code_api.drafts.models import Draft, Revision

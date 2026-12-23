@@ -9,16 +9,14 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
-from code_api.accounts.access import active
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.accounts.services import Judging, judging
-from code_api.ai import gateway
-from code_api.ai.resolve import Refused
+from code_api.accounts.services import Judging, Role, User, active, judging
+from code_api.ai import services as ai
+from code_api.ai import services as gateway
+from code_api.ai.services import Refused
 from code_api.content.schemas import RouteOut
 from code_api.errors import RequestError
-from code_api.jobs import lifecycle
-from code_api.jobs.models import Job
+from code_api.jobs import services as lifecycle
+from code_api.jobs.services import Job
 from code_api.tracks import _connecting as connecting
 from code_api.tracks._writing import _reviewed
 from code_api.tracks.models import ConnectingText, NamedTrack, RouteBundle
@@ -117,7 +115,7 @@ def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> C
         reserved = item.version
     # The rewrite is one model run, answered inside the reviewer's request (part 9 spec, J5).
     job = lifecycle.start("connecting-rewrite", by=user)
-    lifecycle.claim(job)
+    ai.claim(job)
     try:
         prompt = files("code_api.ai.prompts").joinpath("connecting-text.v1.txt").read_text()
         result = gateway.call(

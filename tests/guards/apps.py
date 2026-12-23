@@ -33,7 +33,10 @@ NEEDS: Mapping[str, frozenset[str]] = {
 }
 
 # The apps the guard holds so far: each joins as it is built (part 10 plan); at the end, all.
-MOVED: frozenset[str] = frozenset({"drafts", "landing", "assist", "review", "requests", "tracks"})
+MOVED: frozenset[str] = frozenset(NEEDS)
+
+# Whether `code_api/api.py` and `celery.py` mount what each app registers (part 10, the last task).
+SHELL_HELD = False
 
 # Modules any app may import: the shared ground under every app (A3).
 SHARED = frozenset({"errors", "codec", "rates", "redis", "vocabulary", "config", "celery"})
@@ -125,7 +128,8 @@ def related_names(root: Path, apps: frozenset[str]) -> dict[str, set[str]]:
 
 
 def own_fields(root: Path, apps: frozenset[str]) -> dict[str, set[str]]:
-    """Each app's model field names: an attribute of that name in the app is its own field."""
+    """Each app's model field names. A name that is some model's field is read as that field (a
+    row's, handed out by its app), never as another app's manager: partial, by name."""
     found: dict[str, set[str]] = {}
     for app, path in files(root, apps):
         if path.name != "models.py":
@@ -172,7 +176,7 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
 def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
     found = Findings()
     names = related_names(root, apps)
-    fields = own_fields(root, apps)
+    fields = own_fields(root, frozenset(NEEDS))
     for app, path in files(root, apps):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         where = path.relative_to(root.parent)
@@ -241,7 +245,8 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
                 if node.attr == "objects" and theirs:
                     found.tables.append(f"{where}:{node.lineno}: {ast.unparse(value)}.objects")
                 owners = names.get(node.attr)
-                if owners and app not in owners and node.attr not in fields.get(app, set()):
+                field = any(node.attr in names_ for names_ in fields.values())
+                if owners and app not in owners and not field:
                     found.tables.append(
                         f"{where}:{node.lineno}: .{node.attr} ({', '.join(sorted(owners))})"
                     )

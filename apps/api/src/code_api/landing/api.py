@@ -10,10 +10,11 @@ from django.http import HttpRequest
 from ninja import Router, Schema, Status
 
 from code_api.accounts.access import member, studio
-from code_api.accounts.api import MemberOut
-from code_api.accounts.roles import Role
-from code_api.content import live
-from code_api.content.models import IndexBuild, Region
+from code_api.accounts.schemas import MemberOut
+from code_api.accounts.services import Role
+from code_api.content import services as content
+from code_api.content import services as live
+from code_api.content.services import IndexBuild
 from code_api.drafts import services as drafts
 from code_api.errors import Message
 from code_api.landing import services as landing
@@ -57,7 +58,7 @@ def landing_out(made: Landing) -> LandingOut:
                 dropped_code=entry.dropped_code,
                 dropped_reason=entry.dropped_reason,
             )
-            for entry in made.entries.all()
+            for entry in made.batch_entries.all()
         ],
     )
 
@@ -134,8 +135,7 @@ def _out(build: IndexBuild | None) -> BuildOut | None:
 
 @index_router.get("", response=IndexOut, summary="The index and main")
 def index(request: HttpRequest) -> IndexOut:
-    live = IndexBuild.objects.filter(outcome=IndexBuild.Outcome.APPLIED).order_by("-id").first()
-    latest = IndexBuild.objects.order_by("-id").first()
+    live, latest = content.applied(), content.latest()
     seen = cache.get(MAIN_KEY) or {}
     head = seen.get("head")
     checked = seen.get("checked_at")
@@ -146,10 +146,7 @@ def index(request: HttpRequest) -> IndexOut:
         checked_at=None if checked is None else datetime.fromisoformat(checked),
         behind=head is not None and (live is None or live.commit != head),
         follow_seconds=settings.FOLLOW_SECONDS,
-        regions=[
-            RegionChoiceOut(id=region.id, name=region.name)
-            for region in Region.objects.order_by("position")
-        ],
+        regions=[RegionChoiceOut(id=region.id, name=region.name) for region in content.regions()],
     )
 
 

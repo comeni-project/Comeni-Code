@@ -5,9 +5,7 @@ from typing import Any
 
 from django.db import transaction
 
-from code_api.accounts.access import active
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
+from code_api.accounts.services import Role, User, active
 from code_api.assist._edits import (
     figure_text,
     target_of,
@@ -25,7 +23,7 @@ from code_api.assist._sites import NEW_FIGURE
 from code_api.assist.models import DraftProposal
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, Revision
-from code_api.jobs import lifecycle
+from code_api.jobs import services as lifecycle
 from code_schema.edits import Accepted, AddFigure, SetFigure
 from code_schema.provenance import Receipt, Source, digest
 from code_schema.refs import FigureRef, ResourceRef

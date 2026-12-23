@@ -13,13 +13,13 @@ from ninja import Router, Schema
 from pydantic import Field
 
 from code_api import rates
+from code_api.accounts import services as accounts
 from code_api.accounts.access import member, studio
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role, can_act_as
-from code_api.ai.evaluation import PartScore
+from code_api.accounts.services import Role, can_act_as
+from code_api.ai.services import PartScore
 from code_api.config.limits import MAX_GOALS
-from code_api.content import live
-from code_api.content.models import Region
+from code_api.content import services as content
+from code_api.content import services as live
 from code_api.errors import Message
 from code_api.requests import services as requests
 from code_api.requests.services import (
@@ -319,9 +319,7 @@ def facets(request: HttpRequest) -> Any:
             row["state"]: row["count"]
             for row in ContentRequest.objects.values("state").annotate(count=Count("pk"))
         },
-        regions=[
-            {"id": region.id, "name": region.name} for region in Region.objects.order_by("position")
-        ],
+        regions=[{"id": region.id, "name": region.name} for region in content.regions()],
         total=ContentRequest.objects.count(),
     )
 
@@ -487,7 +485,7 @@ def team(request: HttpRequest) -> Any:
         "draft"
     )
     rows = []
-    for user in User.objects.filter(is_active=True).order_by("name", "pk"):
+    for user in accounts.active_members():
         if can_act_as(user.role, Role.AUTHOR):
             assigned = [item for item in items if item.assignee_id == user.pk]
             rows.append(

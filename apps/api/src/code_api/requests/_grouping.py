@@ -8,11 +8,12 @@ from celery import shared_task
 from django.db import transaction
 from pydantic import BaseModel, ConfigDict, Field
 
-from code_api.ai import gateway
-from code_api.ai.resolve import Refused
-from code_api.content import live
-from code_api.jobs import lifecycle
-from code_api.jobs.models import Job
+from code_api.ai import services as ai
+from code_api.ai import services as gateway
+from code_api.ai.services import Refused
+from code_api.content import services as live
+from code_api.jobs import services as lifecycle
+from code_api.jobs.services import Job
 from code_api.requests.models import ContentRequest
 
 
@@ -63,7 +64,7 @@ def generate(identity: str) -> None:
         .filter(public_id=identity, state__in=["requested", "snoozed"])
         .first()
     )
-    if source is None or source.grouping_job is None or not lifecycle.claim(source.grouping_job):
+    if source is None or source.grouping_job is None or not ai.claim(source.grouping_job):
         return
     job = source.grouping_job
     other = {

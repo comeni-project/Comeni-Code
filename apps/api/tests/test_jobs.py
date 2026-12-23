@@ -8,6 +8,7 @@ from cryptography.fernet import Fernet
 from django.utils import timezone
 
 from code_api.ai import gateway
+from code_api.ai import services as ai
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.ai.resolve import Route
@@ -35,16 +36,16 @@ def test_a_job_starts_queued_with_a_deadline_for_a_worker() -> None:
 
 def test_a_worker_claims_it_once() -> None:
     job = lifecycle.start(KIND, by=None)
-    assert lifecycle.claim(job) is True
+    assert ai.claim(job) is True
     job.refresh_from_db()
     assert job.state == Job.State.RUNNING and job.started_at is not None
-    assert lifecycle.claim(job) is False
+    assert ai.claim(job) is False
 
 
 @pytest.mark.parametrize("ending", [Job.State.SUCCEEDED, Job.State.REFUSED, Job.State.FAILED])
 def test_a_running_job_finishes(ending: Job.State) -> None:
     job = lifecycle.start(KIND, by=None)
-    lifecycle.claim(job)
+    ai.claim(job)
     lifecycle.finish(job, ending, code="CA0500", detail="said")
     job.refresh_from_db()
     assert (job.state, job.code, job.detail) == (ending, "CA0500", "said")
@@ -62,7 +63,7 @@ def test_only_a_running_job_finishes() -> None:
 def test_a_cancelled_job_is_never_run() -> None:
     job = lifecycle.start(KIND, by=None)
     assert lifecycle.cancel(job) is True
-    assert lifecycle.claim(job) is False
+    assert ai.claim(job) is False
     job.refresh_from_db()
     assert job.state == Job.State.CANCELLED
     assert lifecycle.cancel(job) is False
@@ -70,7 +71,7 @@ def test_a_cancelled_job_is_never_run() -> None:
 
 def test_a_running_job_can_be_cancelled_and_its_answer_is_then_dropped() -> None:
     job = lifecycle.start(KIND, by=None)
-    lifecycle.claim(job)
+    ai.claim(job)
     assert lifecycle.cancel(job) is True
     assert lifecycle.finish_if_running(job, Job.State.SUCCEEDED) is False
     job.refresh_from_db()
@@ -83,18 +84,18 @@ def test_an_unfinished_job_past_its_deadline_is_stuck_on_read_and_then_written(
 ) -> None:
     job = lifecycle.start(KIND, by=None)
     if claimed:
-        lifecycle.claim(job)
+        ai.claim(job)
     job = past(job)
     assert lifecycle.state_now(job) == Job.State.STUCK
     assert Job.objects.get(pk=job.pk).state != Job.State.STUCK  # a read never writes
     assert lifecycle.mark_stuck() == 1
     assert Job.objects.get(pk=job.pk).state == Job.State.STUCK
-    assert lifecycle.claim(job) is False
+    assert ai.claim(job) is False
 
 
 def test_a_finished_job_is_never_stuck() -> None:
     job = lifecycle.start(KIND, by=None)
-    lifecycle.claim(job)
+    ai.claim(job)
     lifecycle.finish(job, Job.State.SUCCEEDED)
     job = past(job)
     assert lifecycle.state_now(job) == Job.State.SUCCEEDED
@@ -139,7 +140,7 @@ def test_a_late_answer_never_brings_back_a_job_past_its_deadline() -> None:
     """The final review: between the deadline and the next mark_stuck, a job reads stuck; an
     answer arriving then is dropped, so the word never flips back."""
     job = lifecycle.start(KIND, by=None)
-    lifecycle.claim(job)
+    ai.claim(job)
     job = past(job)
     assert lifecycle.finish_if_running(job, Job.State.SUCCEEDED) is False
     job.refresh_from_db()
@@ -159,7 +160,7 @@ def test_a_run_may_take_as_long_as_its_site_lets_its_calls_take() -> None:
         timeout=600,
     )
     job = lifecycle.start("skeleton", by=None)
-    lifecycle.claim(job)
+    ai.claim(job)
     assert job.started_at is not None
     # Two calls (the drafter and the judge), each within ten minutes.
     assert job.deadline_at - job.started_at >= timedelta(seconds=1200)

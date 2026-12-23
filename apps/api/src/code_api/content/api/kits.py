@@ -11,7 +11,7 @@ from django.http import HttpRequest
 from ninja import Router, Schema
 
 from code_api.accounts.access import studio
-from code_api.accounts.roles import Role
+from code_api.accounts.services import Role
 from code_api.content.schemas import KitMistakeOut, ProblemKitOut, QuestionKitOut
 from code_figures import FigureKit, derived
 

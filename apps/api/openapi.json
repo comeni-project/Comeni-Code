@@ -8330,7 +8330,7 @@
     },
     "/api/account/evidence": {
       "get": {
-        "operationId": "code_api_learning_evidence_api_fetch",
+        "operationId": "code_api_learning_api_fetch",
         "parameters": [
           {
             "in": "query",
@@ -8366,7 +8366,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_learning_evidence_api_send",
+        "operationId": "code_api_learning_api_send",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -8548,7 +8548,7 @@
     },
     "/api/goals/suggest": {
       "post": {
-        "operationId": "code_api_content_goals_goals_suggest",
+        "operationId": "code_api_content_api_goals_goals_suggest",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9244,7 +9244,7 @@
     },
     "/api/routes": {
       "get": {
-        "operationId": "code_api_content_routes_route",
+        "operationId": "code_api_content_api_routes_route",
         "parameters": [
           {
             "in": "query",
@@ -9432,7 +9432,7 @@
     },
     "/api/search": {
       "get": {
-        "operationId": "code_api_content_search_search",
+        "operationId": "code_api_content_api_search_search",
         "parameters": [
           {
             "in": "query",
@@ -9496,7 +9496,7 @@
     },
     "/api/studio/ai/chatgpt/sign-in": {
       "get": {
-        "operationId": "code_api_ai_settings_api_poll_sign_in",
+        "operationId": "code_api_ai_api_poll_sign_in",
         "parameters": [],
         "responses": {
           "200": {
@@ -9531,7 +9531,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_ai_settings_api_start_sign_in",
+        "operationId": "code_api_ai_api_start_sign_in",
         "parameters": [],
         "responses": {
           "200": {
@@ -9568,7 +9568,7 @@
     },
     "/api/studio/ai/connections": {
       "post": {
-        "operationId": "code_api_ai_settings_api_add_connection",
+        "operationId": "code_api_ai_api_add_connection",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9615,7 +9615,7 @@
     },
     "/api/studio/ai/connections/{connection_id}": {
       "delete": {
-        "operationId": "code_api_ai_settings_api_remove_connection",
+        "operationId": "code_api_ai_api_remove_connection",
         "parameters": [
           {
             "in": "path",
@@ -9650,7 +9650,7 @@
         ]
       },
       "put": {
-        "operationId": "code_api_ai_settings_api_change_connection",
+        "operationId": "code_api_ai_api_change_connection",
         "parameters": [
           {
             "in": "path",
@@ -9708,7 +9708,7 @@
     "/api/studio/ai/connections/{connection_id}/test": {
       "post": {
         "description": "One short call through the connection's first model, recorded (M5G.3).",
-        "operationId": "code_api_ai_settings_api_test_connection",
+        "operationId": "code_api_ai_api_test_connection",
         "parameters": [
           {
             "in": "path",
@@ -9745,7 +9745,7 @@
     },
     "/api/studio/ai/settings": {
       "get": {
-        "operationId": "code_api_ai_settings_api_read_settings",
+        "operationId": "code_api_ai_api_read_settings",
         "parameters": [],
         "responses": {
           "200": {
@@ -9772,7 +9772,7 @@
     },
     "/api/studio/ai/sites/{key}": {
       "put": {
-        "operationId": "code_api_ai_settings_api_set_site",
+        "operationId": "code_api_ai_api_set_site",
         "parameters": [
           {
             "in": "path",
@@ -9849,7 +9849,7 @@
     },
     "/api/studio/ai/usage": {
       "get": {
-        "operationId": "code_api_ai_settings_api_usage",
+        "operationId": "code_api_ai_api_usage",
         "parameters": [
           {
             "in": "query",
@@ -12062,7 +12062,7 @@
     },
     "/api/studio/figure-kits": {
       "get": {
-        "operationId": "code_api_content_kits_api_figure_kits",
+        "operationId": "code_api_content_api_kits_figure_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -12597,7 +12597,7 @@
     },
     "/api/studio/problem-kits": {
       "get": {
-        "operationId": "code_api_content_kits_api_problem_kits",
+        "operationId": "code_api_content_api_kits_problem_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -12628,7 +12628,7 @@
     },
     "/api/studio/question-kits": {
       "get": {
-        "operationId": "code_api_content_kits_api_question_kits",
+        "operationId": "code_api_content_api_kits_question_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -13700,7 +13700,7 @@
     "/api/topics": {
       "get": {
         "description": "What a learner knows, named, for the page that lists it (M8.8 spec, H5).",
-        "operationId": "code_api_content_search_topics",
+        "operationId": "code_api_content_api_search_topics",
         "parameters": [
           {
             "in": "query",

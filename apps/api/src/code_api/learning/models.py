@@ -2,7 +2,7 @@
 
 from django.db import models
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 
 
 class Evidence(models.Model):

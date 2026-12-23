@@ -8,7 +8,7 @@ from django.http import HttpRequest
 from ninja import Router, Schema
 
 from code_api.accounts.access import member, studio
-from code_api.accounts.roles import Role
+from code_api.accounts.services import Role
 from code_api.assist import services as ai_drafting
 from code_api.assist.schemas import (
     AcceptProposalIn,

@@ -8,11 +8,10 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
-from code_api.accounts.access import active
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.ai import gateway
-from code_api.ai.resolve import Refused
+from code_api.accounts.services import Role, User, active
+from code_api.ai import services as ai
+from code_api.ai import services as gateway
+from code_api.ai.services import Refused
 from code_api.assist._asking import Ask, ask
 from code_api.assist._edits import payload
 from code_api.assist._refusals import DraftingError
@@ -27,8 +26,8 @@ from code_api.assist.schemas import (
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
 from code_api.errors import DomainError
-from code_api.jobs import lifecycle
-from code_api.jobs.models import Job
+from code_api.jobs import services as lifecycle
+from code_api.jobs.services import Job
 from code_schema import BlockRef, Node
 
 PROMPT_ID = "author-assistant@1"
@@ -224,7 +223,7 @@ def _reserve_turn(
         context, allowed = _context(node, revision.number)
         # Answered inside this request: claimed now, finished before it returns.
         job = lifecycle.start("assistant-turn", by=by)
-        lifecycle.claim(job)
+        ai.claim(job)
         turn = AssistantTurn.objects.create(
             session=session, number=number, request_id=request_id, user_text=text, job=job
         )

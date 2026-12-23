@@ -8,10 +8,10 @@ from uuid import UUID
 
 from ninja import Schema
 
-from code_api.accounts.api import MemberOut
-from code_api.content import live
-from code_api.content.problems import shown
+from code_api.accounts.schemas import MemberOut
+from code_api.content import services as live
 from code_api.content.schemas import FigureOut, ProblemShownOut
+from code_api.content.services import shown
 from code_api.drafts.services import Draft, DraftState, Look, looks, parts
 from code_api.errors import ItemOut, ProblemOut
 from code_schema import (

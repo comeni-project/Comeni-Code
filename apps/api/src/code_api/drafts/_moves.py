@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 from code_api.drafts._look import Look
 from code_api.drafts._refusals import Discarded, MoveNotDone, WrongState
 from code_api.drafts.models import Draft, DraftEvent

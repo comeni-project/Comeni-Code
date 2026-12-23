@@ -5,7 +5,7 @@ from collections.abc import Container
 from dataclasses import dataclass
 from functools import cached_property
 
-from code_api.content import live
+from code_api.content import services as live
 from code_api.drafts._reading import images_by, latest_of, node_of, read
 from code_api.drafts.models import LIVE_STATES, Draft
 from code_api.errors import ItemOut

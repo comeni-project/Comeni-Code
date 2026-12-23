@@ -10,9 +10,9 @@ from pydantic import ConfigDict, Field
 
 from code_api import rates
 from code_api.accounts.access import member, studio
-from code_api.accounts.roles import Role
+from code_api.accounts.services import Role
 from code_api.config.limits import MAX_GOALS
-from code_api.content import reads
+from code_api.content import services as reads
 from code_api.content.schemas import ExploreTopicOut, RouteOut
 from code_api.errors import Message
 from code_api.tracks import services as connecting

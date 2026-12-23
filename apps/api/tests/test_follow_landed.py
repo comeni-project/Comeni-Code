@@ -77,7 +77,7 @@ def test_drafts_land_once_the_live_build_contains_the_merge(
     assert done.landed == 1
     draft = Draft.objects.get(node_id="salmon", state="landed")
     assert history(draft)[-1].kind == "landed"
-    assert not made.entries.filter(live=True).exists()
+    assert not made.batch_entries.filter(live=True).exists()
     assert drafts.open_existing("salmon", by=draft.created_by).state == "open"  # type: ignore[arg-type]
 
 
@@ -90,7 +90,7 @@ def test_a_refused_build_lands_nothing(merged: tuple[Landing, FakeGitHub], tmp_p
     fake.ancestry.add(("merge-1", "c1"))
     assert follow.follow(GitHubSource(fake)).landed == 0
     assert Draft.objects.get(node_id="salmon").state == "approved"
-    assert made.entries.filter(live=True).count() == 1
+    assert made.batch_entries.filter(live=True).count() == 1
 
 
 def test_landing_is_safe_to_repeat(merged: tuple[Landing, FakeGitHub]) -> None:

@@ -10,7 +10,7 @@ from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from code_api.accounts.models import Invite, User
-from code_api.learning import evidence
+from code_api.accounts.services import personal
 
 UNVERIFIED_FOR = timedelta(days=7)
 
@@ -56,7 +56,7 @@ def export(user: User) -> dict[str, Any]:
             for invite in accepted
             if invite.accepted_at is not None
         ],
-        "evidence": [evidence.as_entry(row) for row in user.evidence.order_by("seq")],
+        **{held.key: held.export(user) for held in personal()},
     }
 
 
@@ -67,7 +67,8 @@ def anonymise(user: User) -> None:
     end: the password hash changes and the account is inactive."""
     EmailAddress.objects.filter(user=user).delete()
     SocialAccount.objects.filter(user=user).delete()
-    user.evidence.all().delete()  # the learner's record goes with them (M8.2 D4)
+    for held in personal():  # the learner's record goes with them (M8.2 D4)
+        held.forget(user)
     user.email = f"deleted-{user.public_id}@invalid"
     user.name = ""
     user.role = ""

@@ -3,9 +3,8 @@
 from collections.abc import Iterable
 from uuid import UUID
 
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.content import live
+from code_api.accounts.services import Role, User
+from code_api.content import services as live
 from code_api.drafts._refusals import Discarded, NoSuchDraft, NotAllowed, Unreadable, WrongState
 from code_api.drafts.models import Asset, Draft, Revision
 from code_schema import Node, NodeFiles, Problem, parse_node_files

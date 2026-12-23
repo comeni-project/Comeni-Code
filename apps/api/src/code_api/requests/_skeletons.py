@@ -10,17 +10,15 @@ from celery import shared_task
 from django.db import transaction
 from pydantic import BaseModel, ConfigDict, Field
 
-from code_api.accounts.access import active
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
-from code_api.ai import gateway
-from code_api.ai.evaluation import PartScore
-from code_api.ai.resolve import Refused
-from code_api.content import live
-from code_api.content.models import Region
+from code_api.accounts.services import Role, User, active
+from code_api.ai import services as ai
+from code_api.ai import services as gateway
+from code_api.ai.services import PartScore, Refused
+from code_api.content import services as content
+from code_api.content import services as live
 from code_api.errors import DomainError
-from code_api.jobs import lifecycle
-from code_api.jobs.models import Job
+from code_api.jobs import services as lifecycle
+from code_api.jobs.services import Job
 from code_api.requests._intake import open_request
 from code_api.requests.models import SkeletonImport
 from code_api.requests.targets import (
@@ -144,7 +142,7 @@ def create(
             node.id: {"title": node.title, "claim": node.claim[:600]}
             for node in list(live.current().nodes.values())[:100]
         },
-        "regions": list(Region.objects.order_by("position").values_list("id", flat=True)),
+        "regions": [region.id for region in content.regions()],
     }
     made = SkeletonImport.objects.create(
         job=lifecycle.start("skeleton", by=user),
@@ -203,7 +201,7 @@ def score_keys(reply: SkeletonReply) -> set[str]:
 def generate(identity: str) -> None:
     """A worker's run: the import's job claimed once (part 9 spec, J4)."""
     made = SkeletonImport.objects.select_related("job").filter(public_id=identity).first()
-    if made is None or not lifecycle.claim(made.job):
+    if made is None or not ai.claim(made.job):
         return
     prompts = files("code_api.ai.prompts")
     draft_prompt = prompts.joinpath("skeleton-drafting.v1.txt").read_text()

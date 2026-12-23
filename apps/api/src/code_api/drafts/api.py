@@ -13,14 +13,12 @@ from ninja.files import UploadedFile
 from pydantic import BeforeValidator, Field
 
 from code_api.accounts.access import member, studio
-from code_api.accounts.api import MemberOut
-from code_api.accounts.models import User
-from code_api.accounts.roles import Role
+from code_api.accounts.schemas import MemberOut
+from code_api.accounts.services import Role, User
 from code_api.assist import services as ai_drafting
 from code_api.assist.schemas import FigureAssociationIn
-from code_api.content.problems import seed_of
-from code_api.content.reads import pool_out
 from code_api.content.schemas import ExamPoolOut
+from code_api.content.services import pool_out, seed_of
 from code_api.drafts import _commons as commons
 from code_api.drafts import services as drafts
 from code_api.drafts.schemas import (

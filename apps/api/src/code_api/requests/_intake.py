@@ -4,7 +4,7 @@ to the last declined one and is grouped."""
 
 from django.db import IntegrityError, transaction
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 from code_api.errors import RequestError
 from code_api.requests import _titles as titles
 from code_api.requests._grouping import schedule

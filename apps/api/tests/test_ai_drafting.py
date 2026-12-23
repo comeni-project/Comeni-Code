@@ -12,6 +12,7 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.ai import gateway
+from code_api.ai import services as ai
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.assist import services as ai_drafting
@@ -314,7 +315,7 @@ def test_a_proposal_reads_its_run_from_its_job(
 
     proposal = ai_drafting.ask(draft, request(draft), by=ada)
     assert proposal.state == "queued"
-    lifecycle.claim(proposal.job)
+    ai.claim(proposal.job)
     proposal.refresh_from_db()
     assert proposal.state == "running"
     lifecycle.finish(proposal.job, Job.State.REFUSED, "CA0501", "No.")
@@ -376,7 +377,7 @@ def test_private_source_evidence_is_not_in_landing_files_or_pr_text(
     made.refresh_from_db()
     assert "commit-1" in fake.commits, (
         made.reason,
-        list(made.entries.values("dropped_reason", "dropped_code")),
+        list(made.batch_entries.values("dropped_reason", "dropped_code")),
         fake.calls,
     )
     _, files, _ = fake.commits["commit-1"]

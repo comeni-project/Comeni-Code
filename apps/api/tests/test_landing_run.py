@@ -130,7 +130,7 @@ def test_a_draft_whose_node_changed_on_main_is_dropped_and_the_rest_land(batch: 
     fake = FakeGitHub(since={"base-1": {"transcriptomics/tpm/body.md"}})
     landed = landing.run(batch("tpm", "salmon"), fake)
     assert landed.state == "open"
-    dropped = landed.entries.get(draft__node_id="tpm")
+    dropped = landed.batch_entries.get(draft__node_id="tpm")
     assert (dropped.live, dropped.dropped_code) == (False, "CA0306")
     assert "changed on main" in dropped.dropped_reason
     assert set(fake.commits["commit-1"][1]) == {
@@ -144,7 +144,7 @@ def test_a_draft_without_a_starting_commit_is_dropped(batch: Ready) -> None:
     IndexBuild.objects.update(commit="")  # as a local rebuild records it, before M4.7
     landed = landing.run(made, FakeGitHub())
     assert landed.state == "refused"
-    assert landed.entries.get().dropped_code == "CA0308"
+    assert landed.batch_entries.get().dropped_code == "CA0308"
     assert "every draft was dropped" in landed.reason
 
 
@@ -165,7 +165,7 @@ def test_a_new_nodes_folder_that_exists_on_main_is_dropped(otto: User, queued: N
     made = landing.start(fresh(draft), by=otto)
     fake = FakeGitHub(files={"transcriptomics/rpkm/node.yaml": "id: rpkm\n"})
     landed = landing.run(made, fake)
-    assert landed.entries.get().dropped_code == "CA0307"
+    assert landed.batch_entries.get().dropped_code == "CA0307"
     assert landed.state == "refused"
     assert fake.commits == {}
 
@@ -182,7 +182,7 @@ def test_a_github_error_refuses_the_landing_in_words_and_frees_its_drafts(batch:
     landed = landing.run(made, fake)
     assert landed.state == "refused"
     assert landed.reason == "GitHub answered 422: Reference already exists."
-    assert not landed.entries.filter(live=True).exists()
+    assert not landed.batch_entries.filter(live=True).exists()
 
 
 def test_a_landing_run_twice_runs_once(batch: Ready) -> None:
@@ -200,7 +200,7 @@ def test_auto_merge_refused_leaves_the_landing_failed_holding_its_drafts(batch: 
     landed = landing.run(made, fake)
     assert (landed.state, landed.reason) == ("failed", "GitHub did not turn on auto-merge: off.")
     assert landed.pull_number == 1 and list(fake.pulls) == [1]
-    assert landed.entries.filter(live=True).count() == 1
+    assert landed.batch_entries.filter(live=True).count() == 1
 
 
 # ── #203: every failure ends the landing, and leaves nothing behind it cannot close ─────────────
@@ -213,7 +213,7 @@ def test_a_crash_after_the_branch_deletes_it_and_refuses(batch: Ready) -> None:
     assert landed.state == "refused"
     assert "RuntimeError" in landed.reason
     assert fake.branches == {}
-    assert not landed.entries.filter(live=True).exists()
+    assert not landed.batch_entries.filter(live=True).exists()
 
 
 def test_a_pull_request_made_despite_an_error_leaves_the_landing_failed(batch: Ready) -> None:
@@ -224,7 +224,7 @@ def test_a_pull_request_made_despite_an_error_leaves_the_landing_failed(batch: R
     landed = landing.run(made, fake)
     assert (landed.state, landed.pull_number) == ("failed", 1)
     assert landed.reason == "GitHub did not answer within 10 seconds."
-    assert landed.entries.filter(live=True).count() == 1
+    assert landed.batch_entries.filter(live=True).count() == 1
     assert history(Draft.objects.get(node_id="salmon", state="approved"))[-1].kind == "landing"
 
 
@@ -254,7 +254,7 @@ def test_an_interrupted_landing_without_one_is_refused_and_its_branch_deleted(ba
     landed = landing.run(Landing.objects.get(pk=made.pk), fake)
     assert landed.state == "refused"
     assert fake.branches == {}
-    assert not landed.entries.filter(live=True).exists()
+    assert not landed.batch_entries.filter(live=True).exists()
 
 
 def test_a_worker_without_the_app_refuses_the_landing(
@@ -279,7 +279,7 @@ def _taken_over(made: Landing) -> Callable[[], None]:
         Landing.objects.filter(pk=made.pk).update(
             claimed_at=timezone.now() + timedelta(seconds=1), state="refused", reason="recovered"
         )
-        made.entries.update(live=False)
+        made.batch_entries.update(live=False)
 
     return happen
 

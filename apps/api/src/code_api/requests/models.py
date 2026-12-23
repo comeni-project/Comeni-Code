@@ -8,7 +8,7 @@ from django.db import models
 from django.utils import timezone
 
 from code_api.drafts.services import Draft
-from code_api.jobs import lifecycle
+from code_api.jobs import services as lifecycle
 
 # How Studio words a request's grouping, unchanged by part 9.
 GROUPING_WORDS = {
