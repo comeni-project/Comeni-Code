@@ -3,7 +3,7 @@
 # Build from the repository root: docker build -f apps/api/Dockerfile .
 # Base images are pinned by digest; Dependabot bumps them (.github/dependabot.yml).
 
-FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:768543c09cfe47d3d08c3cbfffadead2029a96d19c3c05285c8b6c6f637aa3a8 AS build
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:e77ac878fd4efce2e1def4c187ce5c96b81ad57ef7a744adb29e668650479e02 AS build
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 # Whole folders, never a list of packages: a new workspace member can't be forgotten here.
