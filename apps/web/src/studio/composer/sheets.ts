@@ -6,6 +6,7 @@ import type { Component } from "../../figures/schemas";
 import type { Schema } from "../../figures/types";
 import { type Op, type Path, pathText, type Value } from "../../yaml/document";
 import { isFasta, parseFasta } from "./fasta";
+import { STUDIO_KITS } from "./kits";
 import { parsePaste } from "./paste";
 
 export type Cell = "text" | "number" | "select";
@@ -31,28 +32,9 @@ export interface SheetSpec {
 
 type Item = Record<string, unknown>;
 
-const SHEETS: { [C in Component]: { title: string; path: Path }[] } = {
-  table: [
-    { title: "Columns", path: ["data", "columns"] },
-    { title: "Rows", path: ["data", "rows"] },
-  ],
-  chart: [{ title: "Values", path: ["data", "data", "values"] }],
-  flow: [
-    { title: "Nodes", path: ["data", "nodes"] },
-    { title: "Edges", path: ["data", "edges"] },
-    { title: "Groups", path: ["data", "groups"] },
-  ],
-  "sequence-track": [{ title: "Features", path: ["data", "features"] }],
-  "read-tiling": [{ title: "Reads", path: ["data", "reads"] }],
-  "kmer-window": [],
-  "kmer-graph": [{ title: "Reads", path: ["data", "reads"] }],
-  "compare-graphs": [{ title: "Reads", path: ["data", "reads"] }],
-  "graph-artifacts": [{ title: "Reads", path: ["data", "reads"] }],
-};
-
 /** Where each kit's sheets are, as paths: the form leaves these out. */
 export const sheetPaths = (component: Component) =>
-  SHEETS[component].map((sheet) => pathText(sheet.path));
+  STUDIO_KITS[component].sheets.map((sheet) => pathText(sheet.path));
 
 /** A short list of a fixed length, every item a number (a path's first and last read, a range):
  * the form shows it as that many inputs side by side, never as a sheet (M6DC.5). */
@@ -104,7 +86,7 @@ function blankOf(columns: Column[]): Item {
 
 /** `root`: the kit's data schema, as the server serves it (part 8 spec, K5). */
 export function sheetsOf(component: Component, data: unknown, root: Schema): SheetSpec[] {
-  return SHEETS[component].flatMap(({ title, path }): SheetSpec[] => {
+  return STUDIO_KITS[component].sheets.flatMap(({ title, path }): SheetSpec[] => {
     const found = at(data, path);
     const rows = Array.isArray(found) ? found : [];
     if (component === "table" && title === "Rows") {
