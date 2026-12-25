@@ -4,13 +4,13 @@ import json
 from typing import Any
 
 import pytest
+import work
 from django.test import Client
 from runs import ran
 
 from code_api.accounts.models import User
 from code_api.jobs.models import Job
 from code_api.requests import _skeletons as skeletons
-from code_api.requests import services as requests
 from code_api.requests.services import ContentRequest, SkeletonImport
 from code_api.tracks import _connecting as connecting
 from code_api.tracks.models import RouteBundle
@@ -68,7 +68,7 @@ def refused(answer: Any, code: str, says: str, status: int = 409) -> None:
 @pytest.fixture
 def accepted(ada: User) -> ContentRequest:
     item = _made("Base pairing", "Which base pairs with which?")
-    return requests.decide(item.public_id, "accept", expected_version=1, by=ada)
+    return work.decide(item.public_id, "accept", expected_version=1, by=ada)
 
 
 START = {
@@ -237,4 +237,8 @@ def test_what_skeletons_refuse(ada: User) -> None:
     refused(ask(ada, "GET", f"/skeletons/{NO_ONE}"), "CA0603", "No skeleton", status=404)
     many = {f"stub-{n}": {"action": "new", "target": ""} for n in range(21)}
     body = {"version": 1, "mappings": many, "note": "x"}
-    refused(ask(ada, "POST", f"/skeletons/{NO_ONE}/send", body), "CA0603", "at most 20")
+    refused(
+        ask(ada, "POST", f"/skeletons/{NO_ONE}/send", body), "CA0603", "No skeleton", status=404
+    )
+    made = ok(ask(ada, "POST", "/skeletons", SOURCE))
+    refused(ask(ada, "POST", f"/skeletons/{made['public_id']}/send", body), "CA0603", "at most 20")

@@ -15,11 +15,12 @@ from code_api.assist._asking import Ask, Passage, ask
 from code_api.assist._assistant import (
     BadMessage,
     CannotTurn,
+    Listed,
     NoSuchSession,
     create_session,
-    get_session,
     list_sessions,
     send_turn,
+    session_of,
 )
 from code_api.assist._edits import payload, target_of
 from code_api.assist._refusals import (
@@ -66,6 +67,7 @@ __all__ = [
     "ModelRefused",
     "NoSuchPrompt",
     "NoSuchProposal",
+    "Listed",
     "NoSuchSession",
     "Passage",
     "ProposalClosed",
@@ -78,13 +80,13 @@ __all__ = [
     "create_session",
     "discard",
     "draft_with_ai",
-    "get_session",
     "list_sessions",
     "public_receipt",
     "run",
     "save_figure",
     "scores",
     "send_turn",
+    "session_of",
     "still_judged",
     "target_of",
     "text_digest",

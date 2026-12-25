@@ -12,14 +12,23 @@ from code_api.accounts.services import Role
 from code_api.assist import services as ai_drafting
 from code_api.assist.schemas import (
     AcceptProposalIn,
+    AssistantActionOut,
     AssistantSessionCreateIn,
     AssistantSessionListOut,
     AssistantSessionOut,
     AssistantTurnIn,
+    AssistantTurnOut,
     CreateProposalIn,
     ProposalOut,
 )
-from code_api.assist.services import Ask, DraftProposal, NoSuchProposal, Passage
+from code_api.assist.services import (
+    Ask,
+    AssistantSession,
+    AssistantTurn,
+    DraftProposal,
+    NoSuchProposal,
+    Passage,
+)
 from code_api.drafts import services as drafts
 from code_api.drafts.schemas import DraftOut
 from code_api.errors import Message, ProblemOut
@@ -171,21 +180,81 @@ def discard_proposal(request: HttpRequest, draft_id: UUID, identity: UUID) -> Pr
 assistant = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
 
+def _turn_out(turn: AssistantTurn) -> AssistantTurnOut:
+    return AssistantTurnOut(
+        number=turn.number,
+        request_id=turn.request_id,
+        user_text=turn.user_text,
+        answer=turn.answer,
+        state=turn.state,  # type: ignore[arg-type]
+        code=turn.code,
+        created_at=turn.created_at,
+        actions=[
+            AssistantActionOut(
+                number=action.number,
+                target=action.target,
+                instruction=action.instruction,
+                proposal_id=None if action.proposal is None else action.proposal.public_id,
+                proposal_state=(
+                    action.proposal.state
+                    if action.proposal is not None
+                    else "failed"
+                    if action.code
+                    else None
+                ),
+                code=action.code,
+                detail=action.detail,
+            )
+            for action in turn.actions.all()
+        ],
+    )
+
+
+def session_out(session: AssistantSession) -> AssistantSessionOut:
+    """A conversation as the page shows it: its turns and their actions, fetched once."""
+    return AssistantSessionOut(
+        public_id=session.public_id,
+        draft_id=session.draft.public_id,
+        node_id=session.draft.node_id,
+        revision=drafts.latest(session.draft).number,
+        created_at=session.created_at,
+        turns=[
+            _turn_out(turn)
+            for turn in session.turns.select_related("job").prefetch_related(
+                "actions__proposal__job"
+            )
+        ],
+    )
+
+
 @assistant.get("/sessions", response=list[AssistantSessionListOut])
 def sessions(request: HttpRequest) -> list[AssistantSessionListOut]:
-    return ai_drafting.list_sessions(by=member(request))
+    return [
+        AssistantSessionListOut(
+            public_id=listed.session.public_id,
+            draft_id=listed.session.draft.public_id,
+            node_id=listed.session.draft.node_id,
+            created_at=listed.session.created_at,
+            updated_at=listed.session.updated_at,
+            turn_count=listed.turns,
+        )
+        for listed in ai_drafting.list_sessions(by=member(request))
+    ]
 
 
 @assistant.post("/sessions", response={200: AssistantSessionOut, **ERRORS})
 def create_session(request: HttpRequest, body: AssistantSessionCreateIn) -> AssistantSessionOut:
-    return ai_drafting.create_session(body.draft_id, by=member(request))
+    draft = drafts.get(body.draft_id)
+    return session_out(ai_drafting.create_session(draft, by=member(request)))
 
 
 @assistant.get("/sessions/{identity}", response={200: AssistantSessionOut, 404: Message})
 def read_session(request: HttpRequest, identity: UUID) -> AssistantSessionOut:
-    return ai_drafting.get_session(identity, by=member(request))
+    return session_out(ai_drafting.session_of(identity, by=member(request)))
 
 
 @assistant.post("/sessions/{identity}/turns", response={200: AssistantSessionOut, **ERRORS})
 def send_turn(request: HttpRequest, identity: UUID, body: AssistantTurnIn) -> AssistantSessionOut:
-    return ai_drafting.send_turn(identity, body.request_id, body.text, by=member(request))
+    by = member(request)
+    session = ai_drafting.session_of(identity, by=by)
+    return session_out(ai_drafting.send_turn(session, body.request_id, body.text, by=by))

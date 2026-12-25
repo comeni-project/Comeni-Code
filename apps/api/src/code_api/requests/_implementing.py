@@ -29,33 +29,45 @@ def _workable(item: ContentRequest, expected: int) -> None:
         raise RequestError("Accept the request before starting work.")
 
 
-def _assignee(assignee: UUID | None, role: Role) -> User | None:
-    owner = None if assignee is None else accounts.active_member(assignee)
-    if assignee is not None and (owner is None or not can_act_as(owner.role, role)):
+class NotAssignable(RequestError):
+    def __init__(self, role: Role) -> None:
         noun = "reviewer" if role == Role.REVIEWER else "author"
-        raise RequestError(f"Assign an active {noun}, or leave the request unassigned.")
+        super().__init__(f"Assign an active {noun}, or leave the request unassigned.")
+
+
+def assignee(public_id: UUID | None, role: Role) -> User | None:
+    """The member a route names to assign, or nobody: an active member who can act as `role`."""
+    owner = None if public_id is None else accounts.active_member(public_id)
+    if public_id is not None and owner is None:
+        raise NotAssignable(role)
+    return owner
+
+
+def _assignable(owner: User | None, role: Role) -> User | None:
+    if owner is not None and (not owner.is_active or not can_act_as(owner.role, role)):
+        raise NotAssignable(role)
     return owner
 
 
 def assign_author(
-    item: ContentRequest, assignee: UUID | None, *, expected: int, by: User
+    item: ContentRequest, owner: User | None, *, expected: int, by: User
 ) -> ContentRequest:
     """Who writes it: an active author, or nobody. `item` is locked by the caller."""
     user = active(by, Role.AUTHOR, "work on a request")
     _workable(item, expected)
-    owner = _assignee(assignee, Role.AUTHOR)
+    owner = _assignable(owner, Role.AUTHOR)
     said = "Unassigned" if owner is None else owner.name
     _decided(item, "assign", by=user, before=item.state, reason=said, assignee=owner)
     return item
 
 
 def assign_reviewer(
-    item: ContentRequest, assignee: UUID | None, *, expected: int, by: User
+    item: ContentRequest, owner: User | None, *, expected: int, by: User
 ) -> ContentRequest:
     """Who reviews it: an active reviewer, or nobody. `item` is locked by the caller."""
     user = active(by, Role.AUTHOR, "work on a request")
     _workable(item, expected)
-    owner = _assignee(assignee, Role.REVIEWER)
+    owner = _assignable(owner, Role.REVIEWER)
     said = "Unassigned" if owner is None else owner.name
     _decided(item, "assign_review", by=user, before=item.state, reason=said, reviewer=owner)
     return item

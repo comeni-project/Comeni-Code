@@ -217,11 +217,18 @@ def read_weave(request: HttpRequest, identity: UUID) -> WeaveReviewOut:
 @staff.post("/{identity}/review", response={200: WeaveReviewOut, 403: Message, 409: Message})
 def review(request: HttpRequest, identity: UUID, body: TextDecisionIn) -> WeaveReviewOut:
     by = member(request)
+    bundle = connecting.get(identity)
     if body.action == "rewrite":
-        tracks.rewrite(identity, body.key, body.version, by=by, note=body.note)
+        tracks.rewrite(bundle, body.key, expected=body.version, by=by, note=body.note)
     else:
         tracks.review_text(
-            identity, body.key, body.version, body.action, by=by, text=body.text, note=body.note
+            bundle,
+            body.key,
+            body.action,
+            expected=body.version,
+            by=by,
+            text=body.text,
+            note=body.note,
         )
     return review_out(connecting.get(identity))
 
@@ -234,4 +241,4 @@ def refresh(request: HttpRequest, identity: UUID) -> WeaveReviewOut:
 
 @staff.post("/{identity}/publish", response={200: NamedTrackOut, 403: Message, 409: Message})
 def publish(request: HttpRequest, identity: UUID, body: PublishTrackIn) -> NamedTrackOut:
-    return track_out(tracks.publish(identity, body.name, by=member(request)))
+    return track_out(tracks.publish(connecting.get(identity), body.name, by=member(request)))

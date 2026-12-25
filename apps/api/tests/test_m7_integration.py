@@ -19,7 +19,6 @@ from code_api.content.models import Region
 from code_api.errors import RequestError
 from code_api.requests import _grouping as request_grouping
 from code_api.requests import _implementing as implementing
-from code_api.requests import services as requests
 from code_api.requests.api import out
 from code_api.requests.services import ContentRequest
 from code_schema import Level
@@ -68,7 +67,7 @@ def test_merge_receipts_follow_surviving_request_and_later_disposition(
         },
     ).json()
     source, target = ContentRequest.objects.order_by("pk")
-    requests.decide(
+    work.decide(
         source.public_id,
         "merge",
         expected_version=1,
@@ -77,7 +76,7 @@ def test_merge_receipts_follow_surviving_request_and_later_disposition(
         target_request=target.public_id,
     )
     assert target.submissions.count() == 2 and source.submissions.count() == 0
-    requests.decide(
+    work.decide(
         target.public_id, "decline", expected_version=1, by=ada, reason="Covered by a planned page."
     )
     for receipt in [one, two]:
@@ -85,7 +84,7 @@ def test_merge_receipts_follow_surviving_request_and_later_disposition(
         assert answer["state"] == "declined" and answer["reason"] == "Covered by a planned page."
     with pytest.raises(RequestError, match="live request"):
         other = _made("DNA", "Explain DNA.")
-        requests.decide(
+        work.decide(
             other.public_id,
             "merge",
             expected_version=1,
@@ -161,9 +160,9 @@ def test_grouping_ignores_invented_targets_and_never_decides(
 def test_region_assignment_is_version_checked(indexed: None, ada: Any) -> None:
     item = _made("DNA", "Explain bases.")
     region = Region.objects.earliest("position")
-    requests.set_region(item.public_id, 1, region.id, by=ada)
+    work.set_region(item.public_id, 1, region.id, by=ada)
     with pytest.raises(RequestError, match="changed"):
-        requests.set_region(item.public_id, 1, "", by=ada)
+        work.set_region(item.public_id, 1, "", by=ada)
 
 
 def test_reviewer_assignment_and_receipt_progress_follow_the_real_draft(
@@ -175,7 +174,7 @@ def test_reviewer_assignment_and_receipt_progress_follow_the_real_draft(
         {"request_id": str(uuid.uuid4()), "title": "DNA pairing", "description": "Explain bases."},
     ).json()
     item = ContentRequest.objects.get()
-    requests.decide(item.public_id, "accept", expected_version=1, by=ada)
+    work.decide(item.public_id, "accept", expected_version=1, by=ada)
     with pytest.raises(RequestError, match="Assign an active reviewer"):
         work.assign(item.public_id, 2, ada.public_id, by=ada, reviewing=True)
     work.assign(item.public_id, 2, grace.public_id, by=ada, reviewing=True)
@@ -233,7 +232,7 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     item = ContentRequest.objects.get()
     assert item.state == "requested" and item.draft is None
 
-    item = requests.decide(item.public_id, "accept", expected_version=1, by=ada)
+    item = work.decide(item.public_id, "accept", expected_version=1, by=ada)
     assert item.draft is None  # accepting makes no draft
     item = work.assign(item.public_id, item.version, ada.public_id, by=ada)
     item = work.assign(item.public_id, item.version, grace.public_id, by=ada, reviewing=True)

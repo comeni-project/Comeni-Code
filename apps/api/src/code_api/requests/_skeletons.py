@@ -289,15 +289,28 @@ def generate(identity: str) -> None:
             made.save(update_fields=["result", "scores", "calls"])
 
 
+def skeleton(identity: UUID) -> SkeletonImport:
+    """The import a route names."""
+    made = SkeletonImport.objects.select_related("job").filter(public_id=identity).first()
+    if made is None:
+        raise NoSuchImport()
+    return made
+
+
 @transaction.atomic
 def send(
-    identity: UUID, version: int, mappings: dict[str, StubMapping], *, by: User, note: str
+    made: SkeletonImport,
+    mappings: dict[str, StubMapping],
+    *,
+    expected: int,
+    by: User,
+    note: str,
 ) -> SkeletonImport:
     if len(mappings) > 20:
         raise SkeletonError("Choose at most 20 proposed stubs.")
     user = active(by, Role.AUTHOR, "import an outline")
-    made = SkeletonImport.objects.select_for_update().filter(public_id=identity).first()
-    if made is None or made.state != "ready" or made.version != version:
+    made = SkeletonImport.objects.select_for_update().get(pk=made.pk)
+    if made.state != "ready" or made.version != expected:
         raise SkeletonError("This outline changed or is not ready; reload first.")
     if not note.strip() or len(note) > 4000:
         raise SkeletonError("Record a review note before sending to Requests.")

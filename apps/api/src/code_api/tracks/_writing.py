@@ -13,21 +13,26 @@ def _reviewed(
     action: str,
     fields: Mapping[str, object],
     *,
-    by: User | None,
+    by: User,
     note: str = "",
-    logs: bool = True,
 ) -> None:
-    """The text's fields that change, its state among them; a logged action takes a new version
-    and its event. A rewrite that failed (`logs=False`) only puts the state back."""
+    """A reviewer's action on a text: the fields that change, its state among them, a new version
+    and the event that says so."""
     for name, value in fields.items():
         setattr(item, name, value)
-    if logs:
-        item.version += 1
-    item.save(update_fields=[*fields, *(["version"] if logs else [])])
-    if logs:
-        TextReviewEvent.objects.create(
-            text=item, actor=by, action=action, version=item.version, note=note, body=item.text
-        )
+    item.version += 1
+    item.save(update_fields=[*fields, "version"])
+    TextReviewEvent.objects.create(
+        text=item, actor=by, action=action, version=item.version, note=note, body=item.text
+    )
+
+
+def _restored(item: ConnectingText, fields: Mapping[str, object]) -> None:
+    """Fields a reviewer did not act on (the model's texts, a rewrite that failed putting the
+    state back): written, with no new version and nothing logged."""
+    for name, value in fields.items():
+        setattr(item, name, value)
+    item.save(update_fields=[*fields])
 
 
 def _generated(bundle: RouteBundle, values: dict[str, str]) -> None:
@@ -36,4 +41,4 @@ def _generated(bundle: RouteBundle, values: dict[str, str]) -> None:
         text = values[item.key]
         flags = ["Contains an external link"] if "http" in text.lower() else []
         changes = {"text": text, "origin": "model", "state": "ready", "flags": flags}
-        _reviewed(item, "generated", changes, by=None, logs=False)
+        _restored(item, changes)

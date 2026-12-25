@@ -6,15 +6,17 @@ from code_api.errors import RequestError
 from code_api.requests._decisions import (
     BadRequest,
     NoSuchRequest,
+    NotAMergeTarget,
     decide,
-    get,
-    lock_once,
+    locked,
     set_region,
 )
 from code_api.requests._grouping import group_request, regroup, schedule
 from code_api.requests._implementing import (
+    NotAssignable,
     assign_author,
     assign_reviewer,
+    assignee,
     held,
     stage,
     stalled,
@@ -29,6 +31,7 @@ from code_api.requests._skeletons import (
     StubMapping,
     StubProposal,
     draft_skeleton,
+    skeleton,
 )
 from code_api.requests._skeletons import create as import_skeleton
 from code_api.requests._skeletons import send as send_skeleton
@@ -47,6 +50,8 @@ __all__ = [
     "ContentRequest",
     "NoSuchImport",
     "NoSuchRequest",
+    "NotAMergeTarget",
+    "NotAssignable",
     "RequestDecision",
     "RequestError",
     "RequestSubmission",
@@ -57,18 +62,19 @@ __all__ = [
     "StubProposal",
     "assign_author",
     "assign_reviewer",
+    "assignee",
     "decide",
     "draft_skeleton",
-    "get",
     "group_request",
     "held",
     "import_skeleton",
-    "lock_once",
+    "locked",
     "open_request",
     "regroup",
     "schedule",
     "send_skeleton",
     "set_region",
+    "skeleton",
     "stage",
     "stalled",
     "submit",

@@ -286,39 +286,46 @@ def facets(request: HttpRequest) -> Any:
 def assign_region(request: HttpRequest, body: RequestRegionIn) -> Any:
     by = member(request)
     with transaction.atomic():
-        requests.lock_once([item.identity for item in body.items])
+        rows = requests.locked([item.identity for item in body.items])
         return [
-            out(requests.set_region(item.identity, item.version, body.region, by=by))
+            out(requests.set_region(rows[item.identity], body.region, expected=item.version, by=by))
             for item in body.items
         ]
 
 
 @staff.post("/{identity}/grouping", response={200: ContentRequestOut, 409: Message})
 def group(request: HttpRequest, identity: UUID) -> Any:
-    return out(requests.regroup(identity))
+    with transaction.atomic():
+        return out(requests.regroup(requests.held(identity)))
 
 
 @staff.post("/decisions", response={200: list[ContentRequestOut], 409: Message})
 def decisions(request: HttpRequest, body: BulkIn) -> Any:
     by = member(request)
     with transaction.atomic():
-        requests.lock_once(
+        rows = requests.locked(
             [decision.identity for decision in body.decisions],
             *[d.target_request for d in body.decisions if d.target_request is not None],
         )
-        changed = [
-            requests.decide(
-                decision.identity,
-                decision.action,
-                expected_version=decision.version,
-                by=by,
-                reason=decision.reason,
-                node_id=decision.node_id,
-                target_request=decision.target_request,
-                until=decision.until,
+        changed = []
+        for decision in body.decisions:
+            target = None
+            if decision.target_request is not None:
+                target = rows.get(decision.target_request)
+                if target is None:
+                    raise requests.NotAMergeTarget()
+            changed.append(
+                requests.decide(
+                    rows[decision.identity],
+                    decision.action,
+                    expected=decision.version,
+                    by=by,
+                    reason=decision.reason,
+                    node_id=decision.node_id,
+                    target=target,
+                    until=decision.until,
+                )
             )
-            for decision in body.decisions
-        ]
         return [out(item) for item in changed]
 
 
@@ -458,10 +465,14 @@ def team(request: HttpRequest) -> Any:
 def assign(request: HttpRequest, body: AssignWorkIn) -> Any:
     by = member(request)
     with transaction.atomic():
-        requests.lock_once([item.identity for item in body.items])
-        assign = requests.assign_reviewer if body.role == "reviewer" else requests.assign_author
+        rows = requests.locked([item.identity for item in body.items])
+        if body.role == "reviewer":
+            assign, role = requests.assign_reviewer, Role.REVIEWER
+        else:
+            assign, role = requests.assign_author, Role.AUTHOR
+        owner = requests.assignee(body.assignee, role)
         return [
-            one(assign(requests.held(item.identity), body.assignee, expected=item.version, by=by))
+            one(assign(rows[item.identity], owner, expected=item.version, by=by))
             for item in body.items
         ]
 
@@ -556,16 +567,17 @@ def create(request: HttpRequest, body: SkeletonIn) -> Any:
 
 @skeletons.get("/{identity}", response={200: SkeletonOut, 404: Message})
 def read(request: HttpRequest, identity: UUID) -> Any:
-    made = SkeletonImport.objects.select_related("job").filter(public_id=identity).first()
-    if made is None:
-        raise requests.NoSuchImport()
-    return skeleton_out(made)
+    return skeleton_out(requests.skeleton(identity))
 
 
 @skeletons.post("/{identity}/send", response={200: SkeletonOut, 409: Message})
 def send(request: HttpRequest, identity: UUID, body: SendSkeletonIn) -> Any:
     return skeleton_out(
         requests.send_skeleton(
-            identity, body.version, body.mappings, by=member(request), note=body.note
+            requests.skeleton(identity),
+            body.mappings,
+            expected=body.version,
+            by=member(request),
+            note=body.note,
         )
     )

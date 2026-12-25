@@ -5,9 +5,9 @@ import uuid
 from typing import Any
 
 import pytest
+import work
 from django.test import Client
 
-from code_api.requests import services as requests
 from code_api.requests.services import ContentRequest, RequestDecision
 
 
@@ -76,9 +76,7 @@ def test_receipt_shows_decline_reason_but_not_actor(client: Client, ada: Any) ->
         },
     ).json()
     item = ContentRequest.objects.get()
-    requests.decide(
-        item.public_id, "decline", expected_version=1, by=ada, reason="Covered already."
-    )
+    work.decide(item.public_id, "decline", expected_version=1, by=ada, reason="Covered already.")
     answer = client.get(f"/api/requests/{made['receipt']}").json()
     assert answer["reason"] == "Covered already." and "actor" not in answer
 
@@ -134,10 +132,8 @@ def test_a_region_set_after_a_decline_leaves_the_receipt_reason(client: Client, 
     region = Region.objects.create(id="genomics", name="Genomics", position=1)
     receipt = intake(client, "DNA").json()["receipt"]
     item = ContentRequest.objects.get()
-    requests.decide(
-        item.public_id, "decline", expected_version=1, by=ada, reason="Covered already."
-    )
-    requests.set_region(item.public_id, 2, region.id, by=ada)
+    work.decide(item.public_id, "decline", expected_version=1, by=ada, reason="Covered already.")
+    work.set_region(item.public_id, 2, region.id, by=ada)
     assert client.get(f"/api/requests/{receipt}").json()["reason"] == "Covered already."
 
 
@@ -162,7 +158,7 @@ def test_a_new_ask_after_a_decline_opens_a_fresh_request_linked_to_it(
 ) -> None:
     first = intake(client, "DNA").json()["receipt"]
     declined = ContentRequest.objects.get()
-    requests.decide(
+    work.decide(
         declined.public_id, "decline", expected_version=1, by=ada, reason="Covered already."
     )
     later = intake(client, "dna").json()

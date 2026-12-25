@@ -4,7 +4,6 @@ import json
 import re
 from importlib.resources import files
 from typing import Any
-from uuid import UUID
 
 from django.db import transaction
 from django.utils import timezone
@@ -18,7 +17,7 @@ from code_api.errors import RequestError
 from code_api.jobs import services as lifecycle
 from code_api.jobs.services import Job
 from code_api.tracks import _connecting as connecting
-from code_api.tracks._writing import _reviewed
+from code_api.tracks._writing import _restored, _reviewed
 from code_api.tracks.models import ConnectingText, NamedTrack, RouteBundle
 
 DECIDE = "decide connecting text"
@@ -46,16 +45,24 @@ def flags(text: str, context: dict[str, Any]) -> list[str]:
 
 @transaction.atomic
 def review(
-    identity: UUID, key: str, version: int, action: str, *, by: User, text: str = "", note: str = ""
+    bundle: RouteBundle,
+    key: str,
+    action: str,
+    *,
+    expected: int,
+    by: User,
+    text: str = "",
+    note: str = "",
 ) -> ConnectingText:
+    """A reviewer's edit or approval of one of the bundle's texts, by its key."""
     user = active(by, Role.REVIEWER, DECIDE)
-    bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
-    if bundle is None or not connecting.current(bundle):
+    bundle = RouteBundle.objects.select_for_update().get(pk=bundle.pk)
+    if not connecting.current(bundle):
         raise RequestError("This route changed; generate a fresh bundle before reviewing.")
     if bundle.state in {"queued", "running"}:
         raise RequestError("Wait for generation before editing or approving.")
     item = bundle.connecting_texts.select_for_update().filter(key=key).first()
-    if item is None or item.version != version:
+    if item is None or item.version != expected:
         raise RequestError("This text changed; reload before reviewing.")
     if len(note) > 4000:
         raise RequestError("Keep the note within 4,000 characters.")
@@ -94,20 +101,16 @@ def review(
     return item
 
 
-def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> ConnectingText:
+def rewrite(bundle: RouteBundle, key: str, *, expected: int, by: User, note: str) -> ConnectingText:
+    """One text written again by the model, at a reviewer's note."""
     user = active(by, Role.REVIEWER, DECIDE)
     with transaction.atomic():
-        bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
-        item = (
-            None
-            if bundle is None
-            else bundle.connecting_texts.select_for_update().filter(key=key).first()
-        )
+        bundle = RouteBundle.objects.select_for_update().get(pk=bundle.pk)
+        item = bundle.connecting_texts.select_for_update().filter(key=key).first()
         if (
-            bundle is None
-            or item is None
+            item is None
             or not connecting.current(bundle)
-            or item.version != version
+            or item.version != expected
             or bundle.state in {"queued", "running"}
         ):
             raise RequestError("This route or text changed; reload first.")
@@ -145,7 +148,7 @@ def rewrite(identity: UUID, key: str, version: int, *, by: User, note: str) -> C
             )
             if failed:
                 back = "ready" if item.text else "pending"
-                _reviewed(item, "rewrite", {"state": back}, by=user, logs=False)
+                _restored(item, {"state": back})
             else:
                 assert not isinstance(result, Refused) and isinstance(
                     result.value, connecting.BundleReply
@@ -181,10 +184,11 @@ def eligible(bundle: RouteBundle, route: RouteOut | None) -> bool:
 
 
 @transaction.atomic
-def publish(identity: UUID, name: str, *, by: User) -> NamedTrack:
+def publish(bundle: RouteBundle, name: str, *, by: User) -> NamedTrack:
+    """The bundle as a named track, once every text on its current route is approved."""
     user = active(by, Role.REVIEWER, DECIDE)
-    bundle = RouteBundle.objects.select_for_update().filter(public_id=identity).first()
-    if bundle is None or not eligible(bundle, *connecting.woven([bundle])):
+    bundle = RouteBundle.objects.select_for_update().get(pk=bundle.pk)
+    if not eligible(bundle, *connecting.woven([bundle])):
         raise RequestError("Review every text on a current full route before publishing.")
     name = name.strip()
     if not name or len(name) > 120:

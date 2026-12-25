@@ -54,7 +54,9 @@ TOP = frozenset({"api.py", "adapter.py", "forms.py"})
 WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
     ("drafts", "state"): frozenset({"code_api.drafts._moves.done"}),
     ("landing", "state"): frozenset({"code_api.landing._batch._set"}),
-    ("tracks", "state"): frozenset({"code_api.tracks._writing._reviewed"}),
+    ("tracks", "state"): frozenset(
+        {"code_api.tracks._writing._reviewed", "code_api.tracks._writing._restored"}
+    ),
     ("requests", "state"): frozenset({"code_api.requests._decisions._decided"}),
     ("assist", "outcome"): frozenset(
         {"code_api.assist._accepting._accepted", "code_api.assist._accepting._discarded"}

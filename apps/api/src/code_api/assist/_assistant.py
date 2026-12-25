@@ -1,11 +1,13 @@
 """Private, draft-scoped author conversations that can only queue normal block proposals."""
 
 import json
+from dataclasses import dataclass
 from importlib.resources import files
 from typing import Any
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 
 from code_api.accounts.services import Role, User, active
@@ -16,13 +18,7 @@ from code_api.assist._asking import Ask, ask
 from code_api.assist._edits import payload
 from code_api.assist._refusals import DraftingError
 from code_api.assist.models import AssistantAction, AssistantSession, AssistantTurn
-from code_api.assist.schemas import (
-    AssistantActionOut,
-    AssistantReply,
-    AssistantSessionListOut,
-    AssistantSessionOut,
-    AssistantTurnOut,
-)
+from code_api.assist.schemas import AssistantReply
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
 from code_api.errors import DomainError
@@ -105,74 +101,27 @@ def _messages(
     return messages
 
 
-def _actions(turn: AssistantTurn) -> list[AssistantActionOut]:
-    return [
-        AssistantActionOut(
-            number=action.number,
-            target=action.target,
-            instruction=action.instruction,
-            proposal_id=None if action.proposal is None else action.proposal.public_id,
-            proposal_state=(
-                action.proposal.state
-                if action.proposal is not None
-                else "failed"
-                if action.code
-                else None
-            ),
-            code=action.code,
-            detail=action.detail,
-        )
-        for action in turn.actions.select_related("proposal").all()
-    ]
+@dataclass(frozen=True)
+class Listed:
+    """A conversation in its owner's list, with how many turns it holds."""
+
+    session: AssistantSession
+    turns: int
 
 
-def _turn_out(turn: AssistantTurn) -> AssistantTurnOut:
-    return AssistantTurnOut(
-        number=turn.number,
-        request_id=turn.request_id,
-        user_text=turn.user_text,
-        answer=turn.answer,
-        state=turn.state,  # type: ignore[arg-type]
-        code=turn.code,
-        created_at=turn.created_at,
-        actions=_actions(turn),
-    )
-
-
-def _session_out(session: AssistantSession) -> AssistantSessionOut:
-    latest = drafts.latest(session.draft)
-    return AssistantSessionOut(
-        public_id=session.public_id,
-        draft_id=session.draft.public_id,
-        node_id=session.draft.node_id,
-        revision=latest.number,
-        created_at=session.created_at,
-        turns=[
-            _turn_out(turn)
-            for turn in session.turns.select_related("job").prefetch_related(
-                "actions__proposal__job"
-            )
-        ],
-    )
-
-
-def list_sessions(*, by: User) -> list[AssistantSessionListOut]:
-    return [
-        AssistantSessionListOut(
-            public_id=session.public_id,
-            draft_id=session.draft.public_id,
-            node_id=session.draft.node_id,
-            created_at=session.created_at,
-            updated_at=session.updated_at,
-            turn_count=session.turns.count(),
-        )
-        for session in AssistantSession.objects.filter(owner=by)
+def list_sessions(*, by: User) -> list[Listed]:
+    """Its owner's latest 30 conversations, their turns counted in the one query."""
+    found = (
+        AssistantSession.objects.filter(owner=by)
         .select_related("draft")
+        .annotate(turn_count=Count("turns"))
         .order_by("-updated_at", "-pk")[:30]
-    ]
+    )
+    return [Listed(session, session.turn_count) for session in found]
 
 
-def get_session(identity: UUID, *, by: User) -> AssistantSessionOut:
+def session_of(identity: UUID, *, by: User) -> AssistantSession:
+    """The conversation a route names, if `by` owns it: nobody else's is found."""
     session = (
         AssistantSession.objects.filter(public_id=identity, owner=by)
         .select_related("draft")
@@ -180,30 +129,23 @@ def get_session(identity: UUID, *, by: User) -> AssistantSessionOut:
     )
     if session is None:
         raise NoSuchSession()
-    return _session_out(session)
+    return session
 
 
-def create_session(draft_id: UUID, *, by: User) -> AssistantSessionOut:
+def create_session(draft: Draft, *, by: User) -> AssistantSession:
     active(by, Role.AUTHOR, "use the assistant")
-    draft = drafts.get(draft_id)
     drafts.need(draft, Draft.State.OPEN)
     drafts.readable(draft)
-    session = AssistantSession.objects.create(draft=draft, owner=by)
-    return _session_out(session)
+    return AssistantSession.objects.create(draft=draft, owner=by)
 
 
 def _reserve_turn(
-    identity: UUID, request_id: UUID, text: str, *, by: User
+    session: AssistantSession, request_id: UUID, text: str, *, by: User
 ) -> tuple[AssistantSession, AssistantTurn, dict[str, Any], dict[str, str], bool]:
     with transaction.atomic():
         session = (
-            AssistantSession.objects.select_for_update()
-            .select_related("draft")
-            .filter(public_id=identity, owner=by)
-            .first()
+            AssistantSession.objects.select_for_update().select_related("draft").get(pk=session.pk)
         )
-        if session is None:
-            raise NoSuchSession()
         existing = AssistantTurn.objects.filter(session=session, request_id=request_id).first()
         if existing is not None:
             if existing.user_text != text:
@@ -236,16 +178,19 @@ def _safe_refusal(refusal: Refused) -> str:
     return f"I couldn't answer this turn ({refusal.code}). No proposals were created."
 
 
-def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> AssistantSessionOut:
+def send_turn(
+    session: AssistantSession, request_id: UUID, text: str, *, by: User
+) -> AssistantSession:
+    """One message in a conversation `by` owns (`session_of`), answered inside the request."""
     active(by, Role.AUTHOR, "use the assistant")
     normalized = text.strip()
     if not normalized:
         raise BadMessage("Write a message first.")
     if len(normalized) > 4000:
         raise BadMessage("A message can be at most 4,000 characters.")
-    session, turn, context, allowed, is_new = _reserve_turn(identity, request_id, normalized, by=by)
+    session, turn, context, allowed, is_new = _reserve_turn(session, request_id, normalized, by=by)
     if not is_new:
-        return _session_out(session)
+        return session
     try:
         result = gateway.call(
             "assistant",
@@ -271,7 +216,7 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
             if lifecycle.finish_if_running(turn.job, Job.State.REFUSED, refusal.code):
                 turn.answer = _safe_refusal(refusal)
                 turn.save(update_fields=["answer"])
-        return _session_out(session)
+        return session
 
     accepted: list[tuple[str, str]] = []
     used_targets: set[str] = set()
@@ -285,7 +230,7 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
         accepted.append((suggested.target, instruction))
     with transaction.atomic():
         if not lifecycle.finish_if_running(turn.job, Job.State.SUCCEEDED):
-            return _session_out(session)  # past its deadline: no answer, no proposals (#583)
+            return session  # past its deadline: no answer, no proposals (#583)
         turn.answer = result.value.answer.strip()
         turn.save(update_fields=["answer"])
         for number, (target, instruction) in enumerate(accepted, start=1):
@@ -315,4 +260,4 @@ def send_turn(identity: UUID, request_id: UUID, text: str, *, by: User) -> Assis
             stored_action.proposal = proposal
             stored_action.save(update_fields=["proposal"])
     session.refresh_from_db()
-    return _session_out(session)
+    return session
