@@ -24,10 +24,13 @@ export function settled(answers: readonly Answer[]): "known" | "kept" | null {
 
 /** The stops that can still be asked about, in route order. Someone without a topic is not asked
  * about what needs it. */
-export function askable(route: RouteOut, said: Said): StopOut[] {
+export const askable = (route: RouteOut, said: Said): StopOut[] =>
+  askableIn(route, RouteGraph.ofRoute(route), said);
+
+function askableIn(route: RouteOut, graph: RouteGraph, said: Said): StopOut[] {
   const done = (id: string) => settled(said.get(id) ?? []);
   const stuck = new Set(route.stops.map((stop) => stop.id).filter((id) => done(id) === "kept"));
-  const kept = RouteGraph.ofRoute(route).above(stuck);
+  const kept = graph.above(stuck);
   return route.stops.filter(
     (stop) =>
       !route.goals.includes(stop.id) &&
@@ -47,11 +50,11 @@ const rank = (stop: StopOut) => rankOf(stop.level);
  * the learner chose (or the lowest there is, when that is higher), the one whose going would drop
  * the most, the first on the route when two would drop as many. */
 export function next(route: RouteOut, said: Said, level: string): StopOut | null {
-  const stops = askable(route, said);
+  const graph = RouteGraph.ofRoute(route);
+  const stops = askableIn(route, graph, said);
   const begun = stops.find((stop) => said.has(stop.id));
   if (begun || stops.length === 0) return begun ?? null;
   const upTo = Math.max(rankOf(level), Math.min(...stops.map(rank)));
-  const graph = RouteGraph.ofRoute(route);
   let best: StopOut | null = null;
   let most = -1;
   for (const stop of stops.filter((one) => rank(one) <= upTo)) {
