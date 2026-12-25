@@ -6,11 +6,19 @@ import type { FigureKitOut, FigureOut } from "../api/schema";
 import type { Component, FigureData } from "./schemas";
 import type { Schema } from "./types";
 
+/** One of the server's findings on a figure's data (code-figures' Finding). */
+export interface Finding {
+  code: string;
+  path: string;
+  message: string;
+}
+
 interface Drawn {
   component: string;
   data: unknown;
   interact: unknown;
   derived: Record<string, unknown>;
+  findings: Finding[];
 }
 
 const SERVED: { kits: FigureKitOut[]; answers: FigureOut[]; drawn: Drawn[] } = JSON.parse(
@@ -40,16 +48,17 @@ const canonical = (value: unknown): string =>
       : v,
   );
 
-/** What the server derives from `data`: a kit's starter's, or one of served.json's `drawn`. A case
- * missing there is added to tests/figures/served.py, never worked out here. */
-export function derivedOf(
+/** What the server makes of `data`: what it derives and what it finds, a kit's starter's or one
+ * of served.json's `drawn`. A case missing there is added to tests/figures/served.py, never worked
+ * out here. */
+export function servedFor(
   component: string,
   data: unknown,
   interact: unknown = null,
-): Record<string, unknown> {
+): { derived: Record<string, unknown>; findings: Finding[] } {
   const kit = KIT[component];
   if (kit !== undefined && interact === null && canonical(kit.starter) === canonical(data)) {
-    return kit.derived;
+    return { derived: kit.derived, findings: [] };
   }
   const found = SERVED.drawn.find(
     (drawn) =>
@@ -62,8 +71,15 @@ export function derivedOf(
       `served.json has no ${component} ${canonical(data)} ${canonical(interact)}: add it to tests/figures/served.py`,
     );
   }
-  return found.derived;
+  return { derived: found.derived, findings: found.findings };
 }
+
+/** What the server derives from `data` (servedFor's). */
+export const derivedOf = (
+  component: string,
+  data: unknown,
+  interact: unknown = null,
+): Record<string, unknown> => servedFor(component, data, interact).derived;
 
 /** Each kit's starter, typed as its data. */
 export const STARTERS = Object.fromEntries(

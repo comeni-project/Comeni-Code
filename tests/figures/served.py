@@ -8,7 +8,7 @@ from typing import Any
 
 from places import FIXTURES
 
-from code_figures import FigureKit, derived
+from code_figures import FigureKit, derived, figure_findings
 
 SERVED = FIXTURES / "figures" / "served.json"
 
@@ -113,6 +113,15 @@ _DRAWN: list[tuple[str, Data, Data | None]] = [
         None,
     ),
     ("kmer-window", {"k": 4, "range": [3, 5], "read": "ACGTTAGCAT"}, None),
+    # The composer's flow with an edge to a node there is not (a check the server makes, CS1007).
+    (
+        "flow",
+        {
+            "nodes": [{"id": "reads", "label": "reads"}, {"id": "kmers", "label": "k-mers"}],
+            "edges": [{"from": "reads", "to": "kmrs"}],
+        },
+        None,
+    ),
     # The kmer-graph starter, asked as a trace (the composer's Interaction step).
     *(
         (
@@ -176,6 +185,10 @@ def served() -> str:
             "data": data,
             "interact": interact,
             "derived": derived(component, data, interact),
+            "findings": [
+                {"code": found.code, "path": found.path, "message": found.message}
+                for found in figure_findings(component, data, interact)
+            ],
         }
         for component, data, interact in _DRAWN
     ]

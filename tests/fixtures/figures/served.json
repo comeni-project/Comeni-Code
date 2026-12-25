@@ -1997,7 +1997,8 @@
             ]
           }
         ]
-      }
+      },
+      "findings": []
     },
     {
       "component": "graph-artifacts",
@@ -2053,7 +2054,8 @@
           "GAA": 2
         },
         "artifacts": []
-      }
+      },
+      "findings": []
     },
     {
       "component": "kmer-graph",
@@ -2119,7 +2121,8 @@
         "notes": {
           "GTC": "another read \u2014 a branch"
         }
-      }
+      },
+      "findings": []
     },
     {
       "component": "kmer-graph",
@@ -2165,7 +2168,8 @@
           "ACG"
         ],
         "notes": {}
-      }
+      },
+      "findings": []
     },
     {
       "component": "kmer-graph",
@@ -2201,7 +2205,8 @@
         ],
         "branches": [],
         "notes": {}
-      }
+      },
+      "findings": []
     },
     {
       "component": "kmer-graph",
@@ -2248,7 +2253,14 @@
           "TAA"
         ],
         "spells": "ACGTAA"
-      }
+      },
+      "findings": [
+        {
+          "code": "CS1014",
+          "path": "data.path",
+          "message": "reads 1\u20132 do not make one path: no read goes from CGT to GTA"
+        }
+      ]
     },
     {
       "component": "kmer-graph",
@@ -2324,7 +2336,8 @@
           "TAG"
         ],
         "spells": "ACGTTAG"
-      }
+      },
+      "findings": []
     },
     {
       "component": "kmer-graph",
@@ -2398,7 +2411,8 @@
           "TAG"
         ],
         "spells": "ACGTTAG"
-      }
+      },
+      "findings": []
     },
     {
       "component": "kmer-window",
@@ -2513,7 +2527,38 @@
             "count": 6
           }
         }
-      }
+      },
+      "findings": []
+    },
+    {
+      "component": "flow",
+      "data": {
+        "nodes": [
+          {
+            "id": "reads",
+            "label": "reads"
+          },
+          {
+            "id": "kmers",
+            "label": "k-mers"
+          }
+        ],
+        "edges": [
+          {
+            "from": "reads",
+            "to": "kmrs"
+          }
+        ]
+      },
+      "interact": null,
+      "derived": {},
+      "findings": [
+        {
+          "code": "CS1007",
+          "path": "data.edges[0].to",
+          "message": "no node is kmrs"
+        }
+      ]
     },
     {
       "component": "kmer-graph",
@@ -2596,7 +2641,8 @@
             "GTC"
           ]
         }
-      }
+      },
+      "findings": []
     },
     {
       "component": "kmer-graph",
@@ -2681,7 +2727,8 @@
             "GTC"
           ]
         }
-      }
+      },
+      "findings": []
     },
     {
       "component": "kmer-graph",
@@ -2762,7 +2809,8 @@
             "GTC"
           ]
         }
-      }
+      },
+      "findings": []
     }
   ]
 }
