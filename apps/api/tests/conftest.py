@@ -5,10 +5,9 @@ from typing import Any
 
 import pytest
 from django.core.cache import cache
-from django.db import connection
 from django.test import override_settings
 from places import SALMON
-from writes import Guard
+from writes import guarding
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
@@ -30,8 +29,7 @@ def _each_table_written_by_its_app(request: pytest.FixtureRequest) -> Iterator[N
     ):
         yield
         return
-    guard = Guard()
-    with connection.execute_wrapper(guard):
+    with guarding() as guard:
         yield
     assert guard.found == [], guard.found
 

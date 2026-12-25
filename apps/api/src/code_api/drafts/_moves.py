@@ -82,7 +82,7 @@ class Move:
             draft=self.draft,
             kind=rule.logs,
             by=by,
-            revision=self.look.revision.number if revision is None else revision,
+            revision=self.look.number if revision is None else revision,
             reason=reason,
             self_approved=self_approved,
             answered=None if approval is None else approval.answered,

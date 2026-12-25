@@ -144,7 +144,9 @@ def _reserve_turn(
 ) -> tuple[AssistantSession, AssistantTurn, dict[str, Any], dict[str, str], bool]:
     with transaction.atomic():
         session = (
-            AssistantSession.objects.select_for_update().select_related("draft").get(pk=session.pk)
+            AssistantSession.objects.select_for_update(of=("self",))
+            .select_related("draft")
+            .get(pk=session.pk)
         )
         existing = AssistantTurn.objects.filter(session=session, request_id=request_id).first()
         if existing is not None:

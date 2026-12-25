@@ -2,7 +2,9 @@
 
 The static guard reads imports and names; this one sees every write the test suite makes. It is
 partial too, so the honest claim is their union: it checks writes only (INSERT, UPDATE, DELETE and
-row locks) against the innermost `code_api` frame. Reads and joins are the static guard's. A delete
+row locks: `FOR UPDATE OF` the tables it names, a plain `FOR UPDATE` every table the query reads)
+against the innermost `code_api` frame, on the test's connection and on any opened while it runs
+(a thread's). Reads and joins are the static guard's. A delete
 is judged by the model it was asked of: what Django's collector does beneath it (a cascade, a
 SET_NULL) is the database keeping its keys. Migrations and test code are not an app writing.
 """
@@ -10,17 +12,30 @@ SET_NULL) is the database keeping its keys. Migrations and test code are not an 
 import re
 import sys
 import traceback
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from types import FrameType
 from typing import Any
 
 from django.apps import apps
+from django.db import connection
+from django.db.backends.signals import connection_created
 
-_TARGET = re.compile(
-    r'^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+"(?P<table>\w+)"'
-    r'|FOR (?:NO KEY )?UPDATE OF "(?P<locked>\w+)"',
-    re.IGNORECASE,
-)
+_WRITTEN = re.compile(r'^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+"(\w+)"', re.IGNORECASE)
+_LOCKED_OF = re.compile(r'FOR (?:NO KEY )?UPDATE OF ((?:"\w+"(?:,\s*)?)+)', re.IGNORECASE)
+_LOCKED = re.compile(r"FOR (?:NO KEY )?UPDATE\b", re.IGNORECASE)
+_READ = re.compile(r'(?:FROM|JOIN)\s+"(\w+)"', re.IGNORECASE)
+
+
+def targets(sql: str) -> list[str]:
+    """The tables a statement writes or locks."""
+    written = _WRITTEN.search(sql)
+    if written:
+        return [written.group(1)]
+    named = _LOCKED_OF.search(sql)
+    if named:
+        return re.findall(r'"(\w+)"', named.group(1))
+    return _READ.findall(sql) if _LOCKED.search(sql) else []
 
 
 def tables() -> dict[str, str]:
@@ -37,23 +52,23 @@ def wrong_writer(
 ) -> str | None:
     """The app that wrote another app's table, or None. `files` is the stack, outermost first;
     `origin` is the table of the model a delete was asked of, when the collector is making it."""
-    found = _TARGET.search(sql)
-    if found is None:
+    touched = targets(sql)
+    if not touched or any("/migrations/" in file for file in files):
         return None
-    target = found.group("table") or found.group("locked") or ""
     if any("django/db/models/deletion.py" in file for file in files):
         if origin is None:
             return None
-        target = origin  # the collector's work is judged by what it was asked to delete
-    owner = owners.get(target)
-    if owner is None or any("/migrations/" in file for file in files):
-        return None
+        touched = [origin]  # the collector's work is judged by what it was asked to delete
     # The innermost frame of Code's or of a test's: a fake a test hands an app writes as the test.
     ours = [file for file in files if "/code_api/" in file or "/tests/" in file]
     if not ours or "/tests/" in ours[-1]:
         return None
     writer = ours[-1].split("/code_api/", 1)[1].split("/", 1)[0]
-    return None if writer == owner else f"{writer} wrote {owner}'s table: {sql[:120]}"
+    for table in touched:
+        owner = owners.get(table)
+        if owner is not None and owner != writer:
+            return f"{writer} wrote {owner}'s table: {sql[:120]}"
+    return None
 
 
 class Guard:
@@ -88,3 +103,19 @@ def _asked_to_delete() -> str | None:
             found = type(held)._meta.db_table
         frame = frame.f_back
     return found
+
+
+@contextmanager
+def guarding() -> Iterator[Guard]:
+    """A guard on the test's connection and on every connection opened while it runs."""
+    guard = Guard()
+
+    def on_open(sender: object, connection: Any, **_: object) -> None:
+        connection.execute_wrappers.append(guard)
+
+    connection_created.connect(on_open)
+    try:
+        with connection.execute_wrapper(guard):
+            yield guard
+    finally:
+        connection_created.disconnect(on_open)

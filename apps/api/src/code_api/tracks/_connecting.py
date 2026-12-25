@@ -138,7 +138,11 @@ def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
         raise GoalGone() from gone
     found = RouteBundle.objects.filter(fingerprint=digest(value)).first()
     if found is not None:
-        bundle = RouteBundle.objects.select_for_update().select_related("job").get(pk=found.pk)
+        bundle = (
+            RouteBundle.objects.select_for_update(of=("self",))
+            .select_related("job")
+            .get(pk=found.pk)
+        )
         due = retry or bundle.job.created_at < timezone.now() - RETRY
         # A route refused for its size has no texts and is never asked again.
         if due and bundle.state in {"refused", "failed"} and bundle.connecting_texts.exists():
