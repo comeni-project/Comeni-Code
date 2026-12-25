@@ -52,7 +52,10 @@ TOP = frozenset({"api.py", "adapter.py", "forms.py"})
 # A field of these apps written anywhere else (an attribute, a tuple target, `setattr` with the
 # field's name, `state=` in `create` or `update`) is a finding.
 WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
-    ("drafts", "state"): frozenset({"code_api.drafts._moves.done"}),
+    # moving_all only copies what done wrote onto the caller's drafts, from the rows it locked.
+    ("drafts", "state"): frozenset(
+        {"code_api.drafts._moves.done", "code_api.drafts._moves.moving_all"}
+    ),
     ("landing", "state"): frozenset({"code_api.landing._batch._set"}),
     ("tracks", "state"): frozenset(
         {"code_api.tracks._writing._reviewed", "code_api.tracks._writing._restored"}

@@ -170,9 +170,19 @@ def _accepted_figure(
     return held, accepted, value
 
 
-def _proposal(draft: Draft, association: dict[str, Any], *, lock: bool) -> DraftProposal | None:
-    rows = DraftProposal.objects.select_for_update() if lock else DraftProposal.objects
-    return rows.filter(public_id=str(association.get("proposal_id", "")), draft=draft).first()
+def _named(association: dict[str, Any]) -> str:
+    return str(association.get("proposal_id", ""))
+
+
+def _proposal(draft: Draft, association: dict[str, Any]) -> DraftProposal | None:
+    """The draft's proposal an edit names, read."""
+    return DraftProposal.objects.filter(public_id=_named(association), draft=draft).first()
+
+
+def _held_proposal(draft: Draft, association: dict[str, Any]) -> DraftProposal | None:
+    """The draft's proposal an edit names, locked for accepting it."""
+    rows = DraftProposal.objects.select_for_update()
+    return rows.filter(public_id=_named(association), draft=draft).first()
 
 
 def check_figure(
@@ -186,7 +196,7 @@ def check_figure(
     """A figure kept with its proposal, checked as its save would be; the proposal is not consumed
     (part 8 spec, K5)."""
     active(by, Role.AUTHOR, "use AI drafting")
-    held = _proposal(draft, association, lock=False)
+    held = _proposal(draft, association)
     _, accepted, _ = _accepted_figure(
         draft, held, based_on=based_on, edit=edit, association=association
     )
@@ -207,7 +217,7 @@ def save_figure(
         locked = drafts.lock(draft)
         held, accepted, value = _accepted_figure(
             locked,
-            _proposal(locked, association, lock=True),
+            _held_proposal(locked, association),
             based_on=based_on,
             edit=edit,
             association=association,

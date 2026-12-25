@@ -39,9 +39,14 @@ class Look:
             return self._revisions
         return list(self.draft.revisions.order_by("number").select_related("saved_by"))
 
-    @property
+    @cached_property
     def revision(self) -> Revision:
-        return self.saves[-1]
+        """The latest revision: from the history when it is already read, else the one row."""
+        if self._revisions is not None or "saves" in self.__dict__:
+            return self.saves[-1]
+        latest = self.draft.revisions.select_related("saved_by").order_by("-number").first()
+        assert latest is not None, "a draft has a revision from the moment it opens"
+        return latest
 
     def at(self, number: int) -> Revision:
         """The revision of that number."""

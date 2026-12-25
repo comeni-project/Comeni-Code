@@ -5,7 +5,6 @@ from typing import ClassVar
 
 from code_api.accounts.services import Personal, User
 from code_api.learning.evidence import (
-    EvidenceRefusedOut,
     Refused,
     TooManyBatches,
     after,
@@ -17,7 +16,6 @@ from code_api.learning.evidence import (
 
 __all__ = [
     "Evidence",
-    "EvidenceRefusedOut",
     "Refused",
     "TooManyBatches",
     "after",

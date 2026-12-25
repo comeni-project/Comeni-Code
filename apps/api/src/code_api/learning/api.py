@@ -9,6 +9,7 @@ from code_api import rates
 from code_api.accounts.access import member, signed_in
 from code_api.errors import Message
 from code_api.learning import evidence
+from code_api.learning.schemas import EvidenceRefusedOut
 
 router = Router(tags=["learning"], auth=signed_in())
 
@@ -28,7 +29,7 @@ class PageOut(Schema):
     next: int | None
 
 
-@router.post("", response={200: StoredOut, 422: evidence.EvidenceRefusedOut, 429: Message})
+@router.post("", response={200: StoredOut, 422: EvidenceRefusedOut, 429: Message})
 def send(request: HttpRequest, batch: BatchIn) -> StoredOut:
     user = member(request)
     if rates.over(f"evidence:{user.public_id}", PER_MINUTE, 60):

@@ -83,6 +83,8 @@ def found(root: Path = ROOT) -> Iterator[str]:
         if not services.exists():
             continue
         for name in _public(ast.parse(services.read_text(encoding="utf-8"))):
+            if name.endswith("Out"):
+                yield f"{app} exports a response schema: {name}"
             function = _defined(services, name)
             if function is None or f"{app}.{name}" in RESOLVERS:
                 continue
