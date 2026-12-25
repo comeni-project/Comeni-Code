@@ -36,10 +36,7 @@ describe("RouteGraph, on the cases the weaver runs (N5)", () => {
           ),
         ),
       );
-      const whole = graph.below(one.goals);
-      const back = [...one.goals, ...[...whole].filter((id) => one.forgotten.includes(id))];
-      const held = new Set(one.known.filter((id) => !back.includes(id)));
-      const stops = graph.below(back, held);
+      const stops = graph.stops(one.goals, new Set(one.known), new Set(one.forgotten));
       expect([...stops].sort()).toEqual([...one.stops].sort());
       for (const stop of stops) {
         const on = graph.neededBy(stop).filter((id) => stops.has(id));

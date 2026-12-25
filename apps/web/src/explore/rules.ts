@@ -63,10 +63,7 @@ export function standing(
 ): Standing {
   const { graph } = all;
   const whole = [...graph.below(track.goals)];
-  // A goal is always a stop, and so is a forgotten topic of the route (#549): the weaver's rule.
-  const back = [...track.goals, ...whole.filter((id) => forgotten.has(id))];
-  const held = new Set([...known].filter((id) => !back.includes(id)));
-  const left = [...graph.below(back, held)].filter((id) => !known.has(id));
+  const left = [...graph.stops(track.goals, known, forgotten)].filter((id) => !known.has(id));
   const ranks = whole.map((id) => rankOf(all.get(id)?.level ?? ""));
   return {
     total: whole.length,

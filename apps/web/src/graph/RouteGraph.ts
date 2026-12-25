@@ -85,6 +85,19 @@ export class RouteGraph {
     return reached;
   }
 
+  /** A route's stops to the goals for one learner: the weaver's rule (code_weaver.weave). What is
+   * known is held, but a goal is always a stop, and so is a forgotten topic of the whole route,
+   * with what it needs and does not have (#549). */
+  stops(
+    goals: readonly string[],
+    known: ReadonlySet<string>,
+    forgotten: ReadonlySet<string>,
+  ): Set<string> {
+    const whole = this.below(goals);
+    const back = [...goals, ...[...whole].filter((id) => forgotten.has(id))];
+    return this.below(back, new Set([...known].filter((id) => !back.includes(id))));
+  }
+
   /** The ids and everything that needs them. */
   above(ids: Iterable<string>): Set<string> {
     const reached = new Set<string>();
