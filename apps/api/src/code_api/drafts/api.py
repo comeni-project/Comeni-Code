@@ -2,16 +2,16 @@
 and the log. Every route is the team's: `studio(Role.AUTHOR)`, so any author or above (M4W.1).
 """
 
-from dataclasses import fields as dataclass_fields
 from dataclasses import replace
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
 
 from django.http import HttpRequest, HttpResponse
 from ninja import File, Form, Router, Schema, Status
 from ninja.files import UploadedFile
-from pydantic import BeforeValidator, Field
+from pydantic import Field
 
+from code_api import codec  # noqa: F401 — closes the content classes before EditIn reads them
 from code_api.accounts.access import member, studio
 from code_api.accounts.schemas import MemberOut
 from code_api.accounts.services import Role, User
@@ -217,19 +217,9 @@ class CheckedOut(Schema):
 _EDIT_RESPONSES = {200: SavedOut | CheckedOut, 404: Message, 409: Message, 422: Message}
 
 
-def _closed(value: Any) -> Any:
-    """An edit holds its own fields and nothing else, as a model's reply is read."""
-    kind = Edit.KINDS.get(str(value.get("kind"))) if isinstance(value, dict) else None
-    if kind is not None:
-        unknown = set(value) - {each.name for each in dataclass_fields(kind)}
-        if unknown:
-            raise ValueError(f"a {value['kind']} edit has no field {', '.join(sorted(unknown))}")
-    return value
-
-
 class EditIn(Schema):
     revision: int
-    edit: Annotated[AnyEdit, Field(discriminator="kind"), BeforeValidator(_closed)]
+    edit: Annotated[AnyEdit, Field(discriminator="kind")]
     # The composer's AI figure, kept with the save that places it (M5): add-figure or set-figure.
     proposal: FigureAssociationIn | None = None
     # Check the edit as its save would, and store nothing (part 8 spec, K5).

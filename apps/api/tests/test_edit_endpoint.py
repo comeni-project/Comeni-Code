@@ -114,6 +114,14 @@ def test_an_extra_field_is_ca0013(client: Client) -> None:
     assert response.status_code == 422 and response.json()["code"] == "CA0013"
 
 
+def test_an_extra_field_inside_a_record_is_ca0013(client: Client) -> None:
+    # #579: a key a block does not have was dropped silently; it is refused as a top-level one is.
+    block = {**CALLOUT, "colour": "red"}
+    body = {"revision": 1, "edit": {"kind": "insert-block", "at": 0, "block": block}}
+    response = edit(client, opened(client), body)
+    assert response.status_code == 422 and response.json()["code"] == "CA0013"
+
+
 def test_a_stale_revision_is_ca0203(client: Client) -> None:
     response = edit(
         client, opened(client), {"revision": 7, "edit": {"kind": "delete-block", "at": 0}}
