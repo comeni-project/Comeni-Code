@@ -4,6 +4,7 @@ writes, rewrites and approves it, and publishes a track."""
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+from django.db import transaction
 from django.http import HttpRequest
 from ninja import Router, Schema
 from pydantic import ConfigDict, Field
@@ -214,13 +215,18 @@ def read_weave(request: HttpRequest, identity: UUID) -> WeaveReviewOut:
     return review_out(connecting.get(identity))
 
 
-@staff.post("/{identity}/review", response={200: WeaveReviewOut, 403: Message, 409: Message})
+@staff.post(
+    "/{identity}/review",
+    response={200: WeaveReviewOut, 403: Message, 404: Message, 409: Message},
+)
 def review(request: HttpRequest, identity: UUID, body: TextDecisionIn) -> WeaveReviewOut:
     by = member(request)
-    bundle = connecting.get(identity)
     if body.action == "rewrite":
+        bundle = connecting.get(identity)
         tracks.rewrite(bundle, body.key, expected=body.version, by=by, note=body.note)
-    else:
+        return review_out(bundle)
+    with transaction.atomic():
+        bundle = tracks.held(identity)
         tracks.review_text(
             bundle,
             body.key,
@@ -230,7 +236,7 @@ def review(request: HttpRequest, identity: UUID, body: TextDecisionIn) -> WeaveR
             text=body.text,
             note=body.note,
         )
-    return review_out(connecting.get(identity))
+    return review_out(bundle)
 
 
 @staff.post("/{identity}/refresh", response={200: WeaveReviewOut, 404: Message})
@@ -239,6 +245,10 @@ def refresh(request: HttpRequest, identity: UUID) -> WeaveReviewOut:
     return review_out(connecting.request(old.snapshot["goals"], retry=True))
 
 
-@staff.post("/{identity}/publish", response={200: NamedTrackOut, 403: Message, 409: Message})
+@staff.post(
+    "/{identity}/publish",
+    response={200: NamedTrackOut, 403: Message, 404: Message, 409: Message},
+)
 def publish(request: HttpRequest, identity: UUID, body: PublishTrackIn) -> NamedTrackOut:
-    return track_out(tracks.publish(connecting.get(identity), body.name, by=member(request)))
+    with transaction.atomic():
+        return track_out(tracks.publish(tracks.held(identity), body.name, by=member(request)))

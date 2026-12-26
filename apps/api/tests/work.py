@@ -61,6 +61,7 @@ def set_region(identity: UUID, version: int, region: str, *, by: Any) -> Content
 def send_skeleton(
     identity: UUID, version: int, mappings: dict[str, Any], *, by: Any, note: str
 ) -> requests.SkeletonImport:
-    return requests.send_skeleton(
-        requests.skeleton(identity), mappings, expected=version, by=by, note=note
-    )
+    with transaction.atomic():
+        return requests.send_skeleton(
+            requests.held_skeleton(identity), mappings, expected=version, by=by, note=note
+        )

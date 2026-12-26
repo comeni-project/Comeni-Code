@@ -1894,6 +1894,566 @@
   ],
   "drawn": [
     {
+      "component": "chart",
+      "data": {
+        "mark": "bar",
+        "data": {
+          "values": [
+            {
+              "k": 3,
+              "n": 64
+            },
+            {
+              "k": 5,
+              "n": 812
+            },
+            {
+              "k": 7,
+              "n": 3904
+            }
+          ]
+        },
+        "encoding": {
+          "x": {
+            "field": "k",
+            "type": "ordinal"
+          },
+          "y": {
+            "field": "n",
+            "type": "quantitative"
+          }
+        }
+      },
+      "interact": null,
+      "derived": {},
+      "findings": []
+    },
+    {
+      "component": "compare-graphs",
+      "data": {
+        "reads": [
+          {
+            "sequence": "ACGTT"
+          }
+        ],
+        "k": 3
+      },
+      "interact": null,
+      "derived": {
+        "as_nodes": {
+          "nodes": [
+            "ACG",
+            "CGT",
+            "GTT"
+          ],
+          "edges": [
+            [
+              "ACG",
+              "CGT"
+            ],
+            [
+              "CGT",
+              "GTT"
+            ]
+          ]
+        },
+        "as_edges": {
+          "nodes": [
+            "AC",
+            "CG",
+            "GT",
+            "TT"
+          ],
+          "edges": [
+            [
+              "AC",
+              "CG",
+              "ACG"
+            ],
+            [
+              "CG",
+              "GT",
+              "CGT"
+            ],
+            [
+              "GT",
+              "TT",
+              "GTT"
+            ]
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "component": "flow",
+      "data": {
+        "nodes": [
+          {
+            "id": "reads",
+            "label": "reads"
+          },
+          {
+            "id": "k-mers",
+            "label": "k-mers"
+          }
+        ],
+        "edges": [
+          {
+            "from": "reads",
+            "to": "k-mers"
+          }
+        ]
+      },
+      "interact": null,
+      "derived": {},
+      "findings": []
+    },
+    {
+      "component": "graph-artifacts",
+      "data": {
+        "reads": [
+          {
+            "sequence": "ACGTTAGC"
+          },
+          {
+            "sequence": "ACGTTAGC"
+          },
+          {
+            "sequence": "ACGTCAGC"
+          },
+          {
+            "sequence": "ACGTTAGG"
+          }
+        ],
+        "k": 3
+      },
+      "interact": null,
+      "derived": {
+        "kmers": [
+          "ACG",
+          "CGT",
+          "GTT",
+          "TTA",
+          "TAG",
+          "AGC",
+          "GTC",
+          "TCA",
+          "CAG",
+          "AGG"
+        ],
+        "edges": [
+          [
+            "ACG",
+            "CGT"
+          ],
+          [
+            "CGT",
+            "GTT"
+          ],
+          [
+            "GTT",
+            "TTA"
+          ],
+          [
+            "TTA",
+            "TAG"
+          ],
+          [
+            "TAG",
+            "AGC"
+          ],
+          [
+            "CGT",
+            "GTC"
+          ],
+          [
+            "GTC",
+            "TCA"
+          ],
+          [
+            "TCA",
+            "CAG"
+          ],
+          [
+            "CAG",
+            "AGC"
+          ],
+          [
+            "TAG",
+            "AGG"
+          ]
+        ],
+        "support": {
+          "ACG": 4,
+          "CGT": 4,
+          "GTT": 3,
+          "TTA": 3,
+          "TAG": 3,
+          "AGC": 3,
+          "GTC": 1,
+          "TCA": 1,
+          "CAG": 1,
+          "AGG": 1
+        },
+        "artifacts": [
+          {
+            "kind": "bubble",
+            "kmers": [
+              "GTC",
+              "TCA",
+              "CAG"
+            ]
+          },
+          {
+            "kind": "tip",
+            "kmers": [
+              "AGG"
+            ]
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "component": "kmer-graph",
+      "data": {
+        "reads": [
+          {
+            "sequence": "ACGTT"
+          },
+          {
+            "sequence": "CGTTA"
+          },
+          {
+            "sequence": "GTTAG"
+          },
+          {
+            "sequence": "CGTC",
+            "note": "another read \u2014 a branch"
+          }
+        ],
+        "k": 3,
+        "highlight": "path",
+        "path": [
+          1,
+          3
+        ],
+        "spell": "shown"
+      },
+      "interact": null,
+      "derived": {
+        "kmers": [
+          "ACG",
+          "CGT",
+          "GTT",
+          "TTA",
+          "TAG",
+          "GTC"
+        ],
+        "edges": [
+          [
+            "ACG",
+            "CGT"
+          ],
+          [
+            "CGT",
+            "GTT"
+          ],
+          [
+            "GTT",
+            "TTA"
+          ],
+          [
+            "TTA",
+            "TAG"
+          ],
+          [
+            "CGT",
+            "GTC"
+          ]
+        ],
+        "branches": [
+          "CGT"
+        ],
+        "notes": {
+          "GTC": "another read \u2014 a branch"
+        },
+        "path": [
+          "ACG",
+          "CGT",
+          "GTT",
+          "TTA",
+          "TAG"
+        ],
+        "spells": "ACGTTAG"
+      },
+      "findings": []
+    },
+    {
+      "component": "kmer-window",
+      "data": {
+        "read": "ACGTTAGCAT",
+        "k": 4,
+        "range": [
+          3,
+          7
+        ]
+      },
+      "interact": null,
+      "derived": {
+        "by_k": {
+          "3": {
+            "windows": [
+              [
+                1,
+                "ACG"
+              ],
+              [
+                2,
+                "CGT"
+              ],
+              [
+                3,
+                "GTT"
+              ],
+              [
+                4,
+                "TTA"
+              ],
+              [
+                5,
+                "TAG"
+              ],
+              [
+                6,
+                "AGC"
+              ],
+              [
+                7,
+                "GCA"
+              ],
+              [
+                8,
+                "CAT"
+              ]
+            ],
+            "count": 8
+          },
+          "4": {
+            "windows": [
+              [
+                1,
+                "ACGT"
+              ],
+              [
+                2,
+                "CGTT"
+              ],
+              [
+                3,
+                "GTTA"
+              ],
+              [
+                4,
+                "TTAG"
+              ],
+              [
+                5,
+                "TAGC"
+              ],
+              [
+                6,
+                "AGCA"
+              ],
+              [
+                7,
+                "GCAT"
+              ]
+            ],
+            "count": 7
+          },
+          "5": {
+            "windows": [
+              [
+                1,
+                "ACGTT"
+              ],
+              [
+                2,
+                "CGTTA"
+              ],
+              [
+                3,
+                "GTTAG"
+              ],
+              [
+                4,
+                "TTAGC"
+              ],
+              [
+                5,
+                "TAGCA"
+              ],
+              [
+                6,
+                "AGCAT"
+              ]
+            ],
+            "count": 6
+          },
+          "6": {
+            "windows": [
+              [
+                1,
+                "ACGTTA"
+              ],
+              [
+                2,
+                "CGTTAG"
+              ],
+              [
+                3,
+                "GTTAGC"
+              ],
+              [
+                4,
+                "TTAGCA"
+              ],
+              [
+                5,
+                "TAGCAT"
+              ]
+            ],
+            "count": 5
+          },
+          "7": {
+            "windows": [
+              [
+                1,
+                "ACGTTAG"
+              ],
+              [
+                2,
+                "CGTTAGC"
+              ],
+              [
+                3,
+                "GTTAGCA"
+              ],
+              [
+                4,
+                "TTAGCAT"
+              ]
+            ],
+            "count": 4
+          }
+        }
+      },
+      "findings": []
+    },
+    {
+      "component": "read-tiling",
+      "data": {
+        "genome": "ATGCGTACGTTAGCCTAGGATCCAGTACGTTAGGCATCGA",
+        "reads": [
+          {
+            "sequence": "ATGCGTACG"
+          },
+          {
+            "sequence": "TACGTTAGC"
+          },
+          {
+            "sequence": "AGCCTAGGA"
+          },
+          {
+            "sequence": "AGGATCCAG"
+          },
+          {
+            "sequence": "CCAGTACGT"
+          },
+          {
+            "sequence": "CGTTAGGCA"
+          },
+          {
+            "sequence": "AGGCATCGA"
+          }
+        ]
+      },
+      "interact": null,
+      "derived": {
+        "starts": [
+          1,
+          6,
+          12,
+          17,
+          22,
+          28,
+          32
+        ],
+        "lanes": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0
+        ]
+      },
+      "findings": []
+    },
+    {
+      "component": "sequence-track",
+      "data": {
+        "alphabet": "dna",
+        "sequence": "ATGGCGTACGTTAGCCTAGG",
+        "features": [
+          {
+            "start": 1,
+            "end": 12,
+            "label": "exon 1",
+            "kind": "exon"
+          }
+        ]
+      },
+      "interact": null,
+      "derived": {
+        "lanes": [
+          0
+        ]
+      },
+      "findings": []
+    },
+    {
+      "component": "table",
+      "data": {
+        "columns": [
+          {
+            "name": "k",
+            "type": "number"
+          },
+          {
+            "name": "k-mers",
+            "type": "number"
+          }
+        ],
+        "rows": [
+          [
+            3,
+            64
+          ],
+          [
+            5,
+            812
+          ]
+        ]
+      },
+      "interact": null,
+      "derived": {},
+      "findings": []
+    },
+    {
       "component": "graph-artifacts",
       "data": {
         "k": 3,

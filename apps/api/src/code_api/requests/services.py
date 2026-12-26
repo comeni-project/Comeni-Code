@@ -32,6 +32,7 @@ from code_api.requests._skeletons import (
     StubMapping,
     StubProposal,
     draft_skeleton,
+    held_skeleton,
     skeleton,
 )
 from code_api.requests._skeletons import create as import_skeleton
@@ -67,6 +68,7 @@ __all__ = [
     "decide",
     "draft_skeleton",
     "group_request",
+    "held_skeleton",
     "held",
     "import_skeleton",
     "locked",

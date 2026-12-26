@@ -297,6 +297,19 @@ def skeleton(identity: UUID) -> SkeletonImport:
     return made
 
 
+def held_skeleton(identity: UUID) -> SkeletonImport:
+    """The import a route names, locked for the caller's transaction (its own row only)."""
+    made = (
+        SkeletonImport.objects.select_for_update(of=("self",))
+        .select_related("job")
+        .filter(public_id=identity)
+        .first()
+    )
+    if made is None:
+        raise NoSuchImport()
+    return made
+
+
 @transaction.atomic
 def send(
     made: SkeletonImport,
@@ -306,10 +319,10 @@ def send(
     by: User,
     note: str,
 ) -> SkeletonImport:
+    """The chosen stubs of an import, locked by the caller (`held_skeleton`), sent as requests."""
     if len(mappings) > 20:
         raise SkeletonError("Choose at most 20 proposed stubs.")
     user = active(by, Role.AUTHOR, "import an outline")
-    made = SkeletonImport.objects.select_for_update().get(pk=made.pk)
     if made.state != "ready" or made.version != expected:
         raise SkeletonError("This outline changed or is not ready; reload first.")
     if not note.strip() or len(note) > 4000:

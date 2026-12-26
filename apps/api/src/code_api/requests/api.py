@@ -293,7 +293,7 @@ def assign_region(request: HttpRequest, body: RequestRegionIn) -> Any:
         ]
 
 
-@staff.post("/{identity}/grouping", response={200: ContentRequestOut, 409: Message})
+@staff.post("/{identity}/grouping", response={200: ContentRequestOut, 404: Message, 409: Message})
 def group(request: HttpRequest, identity: UUID) -> Any:
     with transaction.atomic():
         return out(requests.regroup(requests.held(identity)))
@@ -564,14 +564,14 @@ def read(request: HttpRequest, identity: UUID) -> Any:
     return skeleton_out(requests.skeleton(identity))
 
 
-@skeletons.post("/{identity}/send", response={200: SkeletonOut, 409: Message})
+@skeletons.post("/{identity}/send", response={200: SkeletonOut, 404: Message, 409: Message})
 def send(request: HttpRequest, identity: UUID, body: SendSkeletonIn) -> Any:
-    return skeleton_out(
-        requests.send_skeleton(
-            requests.skeleton(identity),
+    with transaction.atomic():
+        sent = requests.send_skeleton(
+            requests.held_skeleton(identity),
             body.mappings,
             expected=body.version,
             by=member(request),
             note=body.note,
         )
-    )
+    return skeleton_out(sent)

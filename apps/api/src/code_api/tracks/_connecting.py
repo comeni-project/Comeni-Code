@@ -79,6 +79,14 @@ def get(identity: UUID) -> RouteBundle:
     return found
 
 
+def held(identity: UUID) -> RouteBundle:
+    """The bundle a route names, locked for the caller's transaction (its own row only)."""
+    found = RouteBundle.objects.select_for_update(of=("self",)).filter(public_id=identity).first()
+    if found is None:
+        raise NoSuchBundle()
+    return found
+
+
 def current(bundle: RouteBundle) -> bool:
     return matches(bundle, *woven([bundle]))
 

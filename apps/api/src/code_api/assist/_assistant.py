@@ -146,7 +146,7 @@ def _reserve_turn(
         session = (
             AssistantSession.objects.select_for_update(of=("self",))
             .select_related("draft")
-            .get(pk=session.pk)
+            .get(pk=session.pk, owner=by)
         )
         existing = AssistantTurn.objects.filter(session=session, request_id=request_id).first()
         if existing is not None:
@@ -183,7 +183,8 @@ def _safe_refusal(refusal: Refused) -> str:
 def send_turn(
     session: AssistantSession, request_id: UUID, text: str, *, by: User
 ) -> AssistantSession:
-    """One message in a conversation `by` owns (`session_of`), answered inside the request."""
+    """One message in a conversation `by` owns (`session_of`), answered inside the request. The
+    turn is reserved in a short transaction of its own, so the model is asked with no lock held."""
     active(by, Role.AUTHOR, "use the assistant")
     normalized = text.strip()
     if not normalized:

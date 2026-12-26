@@ -54,9 +54,9 @@ def review(
     text: str = "",
     note: str = "",
 ) -> ConnectingText:
-    """A reviewer's edit or approval of one of the bundle's texts, by its key."""
+    """A reviewer's edit or approval of one of the bundle's texts, by its key; the bundle is locked
+    by the caller (`held`)."""
     user = active(by, Role.REVIEWER, DECIDE)
-    bundle = RouteBundle.objects.select_for_update().get(pk=bundle.pk)
     if not connecting.current(bundle):
         raise RequestError("This route changed; generate a fresh bundle before reviewing.")
     if bundle.state in {"queued", "running"}:
@@ -102,7 +102,8 @@ def review(
 
 
 def rewrite(bundle: RouteBundle, key: str, *, expected: int, by: User, note: str) -> ConnectingText:
-    """One text written again by the model, at a reviewer's note."""
+    """One text written again by the model, at a reviewer's note. It locks the bundle itself, in a
+    short transaction of its own: the model is asked with no lock held, then the answer kept."""
     user = active(by, Role.REVIEWER, DECIDE)
     with transaction.atomic():
         bundle = RouteBundle.objects.select_for_update().get(pk=bundle.pk)
@@ -185,9 +186,9 @@ def eligible(bundle: RouteBundle, route: RouteOut | None) -> bool:
 
 @transaction.atomic
 def publish(bundle: RouteBundle, name: str, *, by: User) -> NamedTrack:
-    """The bundle as a named track, once every text on its current route is approved."""
+    """The bundle as a named track, once every text on its current route is approved; the bundle
+    is locked by the caller (`held`)."""
     user = active(by, Role.REVIEWER, DECIDE)
-    bundle = RouteBundle.objects.select_for_update().get(pk=bundle.pk)
     if not eligible(bundle, *connecting.woven([bundle])):
         raise RequestError("Review every text on a current full route before publishing.")
     name = name.strip()

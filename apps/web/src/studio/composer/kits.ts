@@ -24,7 +24,6 @@ export interface TaskWords {
   says: string;
 }
 
-/** Each kit's tasks' words; a kit with none has an empty record. */
 /** A figure as the server read it: its data and what it derived. */
 export interface Drawn {
   data: unknown;

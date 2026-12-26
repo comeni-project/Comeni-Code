@@ -176,6 +176,14 @@ def _figure(stem: str, component: str, data: Data, interact: Mapping[str, object
     return figure if interact is None else {**figure, "interact": dict(interact)}
 
 
+def _starters() -> list[tuple[str, Data, Data | None]]:
+    """Each kit's starter, drawn as it is: what it derives and finds is asked, never assumed."""
+    return [
+        (kit.name, dict(kit.starter), None)
+        for kit in sorted(FigureKit.KITS.values(), key=lambda kit: kit.name)
+    ]
+
+
 def served() -> str:
     kits = [_kit(kit) for kit in sorted(FigureKit.KITS.values(), key=lambda kit: kit.name)]
     answers = [_figure(*answer) for answer in _ANSWERS]
@@ -190,7 +198,7 @@ def served() -> str:
                 for found in figure_findings(component, data, interact)
             ],
         }
-        for component, data, interact in _DRAWN
+        for component, data, interact in [*_starters(), *_DRAWN]
     ]
     return json.dumps({"kits": kits, "answers": answers, "drawn": drawn}, indent=2) + "\n"
 

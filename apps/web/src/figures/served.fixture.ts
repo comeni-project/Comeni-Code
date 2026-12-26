@@ -48,18 +48,14 @@ const canonical = (value: unknown): string =>
       : v,
   );
 
-/** What the server makes of `data`: what it derives and what it finds, a kit's starter's or one
- * of served.json's `drawn`. A case missing there is added to tests/figures/served.py, never worked
+/** What the server makes of `data`: what it derives and what it finds, from served.json's `drawn`
+ * (each kit's starter among them). A case missing there is added to tests/figures/served.py, never worked
  * out here. */
 export function servedFor(
   component: string,
   data: unknown,
   interact: unknown = null,
 ): { derived: Record<string, unknown>; findings: Finding[] } {
-  const kit = KIT[component];
-  if (kit !== undefined && interact === null && canonical(kit.starter) === canonical(data)) {
-    return { derived: kit.derived, findings: [] };
-  }
   const found = SERVED.drawn.find(
     (drawn) =>
       drawn.component === component &&
