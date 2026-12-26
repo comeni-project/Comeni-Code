@@ -156,7 +156,8 @@ def _round(source: Source) -> Followed:
 
 def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
     """Every merged landing whose merge commit `commit` contains: its held drafts become landed,
-    and it lets them go (M4F.3). Safe to repeat: a landed draft is no longer held."""
+    and it lets them go (M4F.3). Safe to repeat, and to run twice at once: the landing is locked
+    before its live entries are read, so a second caller finds them let go."""
     count = 0
     held = Landing.objects.filter(state=Landing.State.MERGED, batch_entries__live=True).exclude(
         merge_commit=""
@@ -170,6 +171,7 @@ def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
             log.warning("landing %s: cannot check its merge: %s", made.public_id, error)
             continue
         with transaction.atomic():
+            made = Landing.objects.select_for_update().get(pk=made.pk)
             entries = list(made.batch_entries.filter(live=True).select_related("draft"))
             revisions = {entry.draft_id: entry.revision for entry in entries}
             with drafts.moving_all([entry.draft for entry in entries], "landed") as moves:

@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, V
 from code_api.accounts.services import User
 from code_api.errors import DomainError, Message
 from code_api.learning.models import Evidence
+from code_api.learning.schemas import EvidenceRefusedOut
 
 BATCH = 100  # entries a batch may hold
 PAGE = 1000  # entries a read hands back
@@ -83,13 +84,6 @@ EntryIn = Annotated[
     Field(discriminator="kind"),
 ]
 _ENTRY: TypeAdapter[EntryIn] = TypeAdapter(EntryIn)
-
-
-class EvidenceRefusedOut(Message):
-    """Nothing was kept; `entry` is the batch's index of the entry refused, if one was, so the
-    browser stops resending it (final review)."""
-
-    entry: int | None
 
 
 class Refused(DomainError):

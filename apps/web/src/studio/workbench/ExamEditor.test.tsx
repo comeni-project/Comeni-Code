@@ -78,7 +78,7 @@ describe("ExamEditor", () => {
     await userEvent.type(screen.getByLabelText("Misconception of option B"), "an end");
     await userEvent.type(screen.getByLabelText("Option C"), "A clean path");
     await userEvent.click(screen.getByLabelText("Option C is plain on purpose"));
-    await userEvent.type(screen.getByLabelText("Rationale"), "A bubble.");
+    await userEvent.type(screen.getByLabelText(/^Rationale/), "A bubble.");
     await leave();
     const body = await bodyOf(fake, "add-exam-question");
     expect(body.question).toMatchObject({
@@ -245,7 +245,7 @@ describe("ExamEditor", () => {
   it("a draft not open shows the question and edits nothing", async () => {
     renderPool([examQuestion("a", "draft")], {}, { state: "submitted" });
     expect(await screen.findByLabelText("Title")).toBeDisabled();
-    expect(screen.getByLabelText("Rationale")).toBeDisabled();
+    expect(screen.getByLabelText(/^Rationale/)).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Delete question" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add a text block to the stem" })).toBeNull();
   });

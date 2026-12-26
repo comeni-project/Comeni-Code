@@ -1,6 +1,6 @@
 """Request intake and the transactional human gate (M7.1, W3.6)."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -25,25 +25,41 @@ class NoSuchRequest(RequestError):
     says = "No request has that id."
 
 
-def get(identity: UUID, version: int) -> ContentRequest:
-    """The request, locked for this change, if it is still the one the caller read."""
-    item = ContentRequest.objects.select_for_update().filter(public_id=identity).first()
-    if item is None:
-        raise NoSuchRequest()
-    if item.version != version:
-        raise RequestError("This request changed; reload first.")
-    return item
+class NotAMergeTarget(RequestError):
+    says = "Choose one live request other than this request as the merge target."
 
 
-def lock_once(chosen: list[UUID], *others: UUID) -> None:
-    """Lock a batch's requests, every batch in the same order so two never wait on each other."""
+def locked(chosen: Sequence[UUID], *others: UUID) -> dict[UUID, ContentRequest]:
+    """A batch's requests by id, locked in the same order for every batch, so two never wait on
+    each other. Each chosen request must exist; `others` (merge targets) are there if they do."""
     if len(chosen) != len(set(chosen)):
         raise RequestError("Choose each request once.")
-    list(
-        ContentRequest.objects.select_for_update()
+    rows = {
+        item.public_id: item
+        for item in ContentRequest.objects.select_for_update()
         .filter(public_id__in=[*chosen, *others])
         .order_by("pk")
-    )
+    }
+    if any(identity not in rows for identity in chosen):
+        raise NoSuchRequest()
+    return rows
+
+
+def merge_target(
+    action: str, named: UUID | None, rows: Mapping[UUID, ContentRequest]
+) -> ContentRequest | None:
+    """The request a decision merges into, from a batch's locked rows (`locked`): none unless the
+    decision is a merge naming one, and refused when it names one there is not."""
+    if action != "merge" or named is None:
+        return None
+    if named not in rows:
+        raise NotAMergeTarget()
+    return rows[named]
+
+
+def _current(item: ContentRequest, expected: int) -> None:
+    if item.version != expected:
+        raise RequestError("This request changed; reload first.")
 
 
 def _decided(
@@ -78,19 +94,19 @@ def _decided(
 
 @transaction.atomic
 def decide(
-    identity: UUID,
+    item: ContentRequest,
     action: str,
     *,
-    expected_version: int,
+    expected: int,
     by: User,
     reason: str = "",
     node_id: str = "",
-    target_request: UUID | None = None,
+    target: ContentRequest | None = None,
     until: datetime | None = None,
 ) -> ContentRequest:
+    """Triage one request, locked by the caller with its merge target (`locked`)."""
     actor = active(by, Role.AUTHOR, "decide a request")
-    lock_once([identity], *([] if target_request is None else [target_request]))
-    item = get(identity, expected_version)
+    _current(item, expected)
     if item.state not in {"requested", "snoozed"}:
         raise RequestError("This request's state no longer allows triage.")
     targets = {
@@ -105,23 +121,14 @@ def decide(
     reason = reason.strip()
     if len(reason) > 4000 or (action in {"decline", "merge", "snooze"} and not reason):
         raise RequestError("Supply a reason of at most 4,000 characters.")
-    target = None
-    if action == "merge":
-        if target_request is not None:
-            target = (
-                ContentRequest.objects.filter(
-                    public_id=target_request,
-                    state__in=["requested", "snoozed", "accepted", "implementing"],
-                )
-                .exclude(pk=item.pk)
-                .first()
-            )
-            if target is None or node_id:
-                raise RequestError(
-                    "Choose one live request other than this request as the merge target."
-                )
-        elif node_id not in live.current().nodes:
-            raise RequestError("Choose an existing indexed node to merge into.")
+    if action != "merge":
+        target = None
+    elif target is not None:
+        live_states = {"requested", "snoozed", "accepted", "implementing"}
+        if target.pk == item.pk or target.state not in live_states or node_id:
+            raise NotAMergeTarget()
+    if action == "merge" and target is None and node_id not in live.current().nodes:
+        raise RequestError("Choose an existing indexed node to merge into.")
     if action == "snooze" and (
         until is None or timezone.is_naive(until) or until <= timezone.now()
     ):
@@ -150,9 +157,10 @@ def decide(
 
 
 @transaction.atomic
-def set_region(identity: UUID, version: int, region: str, *, by: User) -> ContentRequest:
+def set_region(item: ContentRequest, region: str, *, expected: int, by: User) -> ContentRequest:
+    """Its region, for a request locked by the caller (`locked`)."""
     user = active(by, Role.AUTHOR, "decide a request")
-    item = get(identity, version)
+    _current(item, expected)
     if region and region not in {known.id for known in content.regions()}:
         raise RequestError("Choose a registered region.")
     _decided(

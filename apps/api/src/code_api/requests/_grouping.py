@@ -3,7 +3,6 @@
 import json
 from importlib.resources import files
 from typing import Literal
-from uuid import UUID
 
 from celery import shared_task
 from django.db import transaction
@@ -138,16 +137,11 @@ def generate(identity: str) -> None:
             transaction.set_rollback(True)  # past its deadline or cancelled: nothing it found stays
 
 
-def regroup(identity: UUID) -> ContentRequest:
-    """Look for duplicates again, for a request still awaiting triage; one already running goes
-    on."""
+def regroup(item: ContentRequest) -> ContentRequest:
+    """Look for duplicates again, for a request still awaiting triage, locked by the caller
+    (`held`); one already running goes on."""
     with transaction.atomic():
-        item = (
-            ContentRequest.objects.select_for_update()
-            .filter(public_id=identity, state__in=["requested", "snoozed"])
-            .first()
-        )
-        if item is None:
+        if item.state not in {"requested", "snoozed"}:
             raise RequestError("Choose a request still awaiting triage.")
         if item.grouping_state != "running":
             schedule(item)

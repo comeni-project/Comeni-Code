@@ -309,6 +309,12 @@ function AddConnection({
           ) : (
             <Field
               label="Key"
+              hint={
+                state.settings_key_ready
+                  ? undefined
+                  : "Keeping a key needs CODE_SETTINGS_KEY in .env."
+              }
+              hintClassName="text-[12px] font-normal text-ink-3"
               className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium"
             >
               <TextInput
@@ -319,11 +325,6 @@ function AddConnection({
                 disabled={!state.settings_key_ready}
                 className={`${INPUT} font-mono`}
               />
-              {!state.settings_key_ready && (
-                <span className="text-[12px] font-normal text-ink-3">
-                  Keeping a key needs CODE_SETTINGS_KEY in .env.
-                </span>
-              )}
             </Field>
           )}
           <button type="button" className={BUTTON} onClick={add} disabled={name.trim() === ""}>

@@ -289,15 +289,41 @@ def generate(identity: str) -> None:
             made.save(update_fields=["result", "scores", "calls"])
 
 
+def skeleton(identity: UUID) -> SkeletonImport:
+    """The import a route names."""
+    made = SkeletonImport.objects.select_related("job").filter(public_id=identity).first()
+    if made is None:
+        raise NoSuchImport()
+    return made
+
+
+def held_skeleton(identity: UUID) -> SkeletonImport:
+    """The import a route names, locked for the caller's transaction (its own row only)."""
+    made = (
+        SkeletonImport.objects.select_for_update(of=("self",))
+        .select_related("job")
+        .filter(public_id=identity)
+        .first()
+    )
+    if made is None:
+        raise NoSuchImport()
+    return made
+
+
 @transaction.atomic
 def send(
-    identity: UUID, version: int, mappings: dict[str, StubMapping], *, by: User, note: str
+    made: SkeletonImport,
+    mappings: dict[str, StubMapping],
+    *,
+    expected: int,
+    by: User,
+    note: str,
 ) -> SkeletonImport:
+    """The chosen stubs of an import, locked by the caller (`held_skeleton`), sent as requests."""
     if len(mappings) > 20:
         raise SkeletonError("Choose at most 20 proposed stubs.")
     user = active(by, Role.AUTHOR, "import an outline")
-    made = SkeletonImport.objects.select_for_update().filter(public_id=identity).first()
-    if made is None or made.state != "ready" or made.version != version:
+    if made.state != "ready" or made.version != expected:
         raise SkeletonError("This outline changed or is not ready; reload first.")
     if not note.strip() or len(note) > 4000:
         raise SkeletonError("Record a review note before sending to Requests.")

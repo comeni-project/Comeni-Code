@@ -8,6 +8,7 @@ import { queryKeys } from "../../api/queries";
 import type { CheckedOut, DraftOut, StudioFigureOut } from "../../api/schema";
 import { answering, sentEdit } from "../../test-kit";
 import { setFigure } from "../editing/edits";
+import { checkedFigure } from "./figureServer.fixture";
 import { useWorkingCopy } from "./useWorkingCopy";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -25,26 +26,12 @@ const DATA = {
 const drawn = (alt: string, data: object = DATA): StudioFigureOut =>
   ({ stem: "flow", component: "flow", alt, data, derived: {}, source: null, text: "" }) as never;
 
-/** The server, as far as these tests need it: the figure of a copy, or its problem. */
+/** The server, as far as these tests need it: the figure of a copy, or, for a refused one, what
+ * code-figures finds. */
 function server(text: string): CheckedOut {
-  if (text.includes("to: kmrs")) {
-    return {
-      saves: false,
-      problems: [
-        { code: "CS1007", field: "data.edges[0].to", message: "no node is kmrs" },
-      ] as never,
-      warnings: [],
-      figure: null,
-    };
-  }
-  if (text.startsWith("component: [")) {
-    return {
-      saves: false,
-      problems: [{ code: "CS1023", field: null, message: "is not valid YAML" }] as never,
-      warnings: [],
-      figure: null,
-    };
-  }
+  // A refused copy is answered as code-figures answers it (served.json), never by a rule here.
+  if (text.includes("to: kmrs") || text.startsWith("component: ["))
+    return checkedFigure(text, "flow");
   const alt = /alt: (.*)\n/.exec(text)?.[1] ?? "";
   const data = /label: kmer[}\n]/.test(text)
     ? { ...DATA, nodes: [DATA.nodes[0], { id: "kmers", label: "kmer" }] }

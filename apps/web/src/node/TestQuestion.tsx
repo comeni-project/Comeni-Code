@@ -121,6 +121,7 @@ export function TestQuestion({
               // biome-ignore lint/suspicious/noArrayIndexKey: two options may say the same while typed
               key={at}
               type="button"
+              // own control: an answer's options
               aria-pressed={picked === at}
               onClick={() => setPicked(at)}
               className={`flex items-center gap-2 border text-left ${

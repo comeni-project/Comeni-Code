@@ -14,7 +14,15 @@ import { Glass, TopBar, useSlashFocuses } from "../layout/TopBar";
 import { routeKey, routesOf } from "../learner/routes";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
 import { Field, TextInput } from "../ui/Field";
-import { Catalogue, columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
+import {
+  Catalogue,
+  columns,
+  levelCounts,
+  narrowTopics,
+  narrowTracks,
+  type Standing,
+  standing,
+} from "./rules";
 import { rowId, Topic } from "./Topic";
 import { TrackCard } from "./TrackCard";
 
@@ -61,6 +69,7 @@ function Level({
   return (
     <button
       type="button"
+      // own control: the level filter's cards, each with its count
       aria-pressed={on}
       onClick={onPick}
       className={`flex h-[38px] shrink-0 items-center gap-[7px] rounded-pill border px-3.5 text-[13.5px] ${
@@ -85,18 +94,24 @@ function Heading({ name, count }: { name: string; count: number }) {
 function Tracks({
   all,
   tracks,
-  filters,
+  shown,
 }: {
   all: Catalogue;
+  /** Every track: what is done of each does not change with what is typed. */
   tracks: ExploreOut["tracks"];
-  filters: Filters;
+  /** The tracks the words and the level leave. */
+  shown: ExploreOut["tracks"];
 }) {
   const { entries, known, ready } = useEvidence();
-  const forgotten = new Set(useForgotten(NONE));
+  const forgottenIds = useForgotten(NONE);
   const [every, setEvery] = useState(false);
   const begun = new Set(routesOf(entries).map(routeKey));
-  const found = narrowTracks(tracks, all, filters.words, filters.level)
-    .map((track) => ({ track, at: standing(track, all, known, forgotten) }))
+  const standings = useMemo(() => {
+    const forgotten = new Set(forgottenIds);
+    return new Map(tracks.map((track) => [track, standing(track, all, known, forgotten)]));
+  }, [tracks, all, known, forgottenIds]);
+  const found = shown
+    .map((track) => ({ track, at: standings.get(track) as Standing }))
     .sort(
       (a, b) =>
         b.at.done / b.at.total - a.at.done / a.at.total || a.track.name.localeCompare(b.track.name),
@@ -184,8 +199,8 @@ function Topics({
                       known={known.has(topic.id)}
                       open={topic.id === picked}
                       showLevel={level === null}
-                      needs={all.needs(topic.id)}
-                      leadsTo={all.leadsTo(topic.id)}
+                      needs={topic.id === picked ? all.needs(topic.id) : NO_TOPICS}
+                      leadsTo={topic.id === picked ? all.leadsTo(topic.id) : NO_TOPICS}
                       onToggle={() => put({ topic: topic.id === picked ? null : topic.id })}
                       onPick={follow}
                     />
@@ -202,15 +217,19 @@ function Topics({
 
 /** The topic to go to once it is drawn: one the URL names on arriving, or one a link leads to. */
 type GoTo = RefObject<string | null>;
+const NO_TOPICS: ExploreTopicOut[] = [];
 
 function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo: GoTo }) {
   const { words, level, put } = filters;
   const catalogue = useMemo(() => new Catalogue(all.topics), [all.topics]);
   const counts = levelCounts(all.topics, words);
   const topics = narrowTopics(all.topics, words, level);
-  const tracks = narrowTracks(all.tracks, catalogue, words, level).length;
+  const shown = useMemo(
+    () => narrowTracks(all.tracks, catalogue, words, level),
+    [all.tracks, catalogue, words, level],
+  );
   const total = counts.reduce((sum, count) => sum + count, 0);
-  const none = topics.length + tracks === 0;
+  const none = topics.length + shown.length === 0;
   const elsewhere =
     level !== null && total + narrowTracks(all.tracks, catalogue, words, null).length > 0;
   const counted = (count: number) => (total === 0 ? null : count);
@@ -237,7 +256,7 @@ function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo
         ))}
       </fieldset>
       <p role="status" className="sr-only">
-        {`${tracks} ${tracks === 1 ? "track" : "tracks"}, ${topics.length} ${topics.length === 1 ? "topic" : "topics"}`}
+        {`${shown.length} ${shown.length === 1 ? "track" : "tracks"}, ${topics.length} ${topics.length === 1 ? "topic" : "topics"}`}
       </p>
       {none && elsewhere ? (
         <p className="text-[15px] text-ink-2">
@@ -260,7 +279,7 @@ function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo
         </p>
       ) : (
         <>
-          <Tracks all={catalogue} tracks={all.tracks} filters={filters} />
+          <Tracks all={catalogue} tracks={all.tracks} shown={shown} />
           {topics.length > 0 && (
             <Topics all={catalogue} found={topics} filters={filters} goTo={goTo} />
           )}

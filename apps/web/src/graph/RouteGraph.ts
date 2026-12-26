@@ -14,6 +14,10 @@ export class NeedsCycle extends Error {
   }
 }
 
+/** The graph each answer was built into: an answer is the same object until it changes, so every
+ * page and rule that asks of one route shares one graph. */
+const BUILT = new WeakMap<object, RouteGraph>();
+
 export class RouteGraph {
   private readonly needing = new Map<string, readonly string[]>();
   private readonly needers = new Map<string, readonly string[]>();
@@ -31,16 +35,24 @@ export class RouteGraph {
 
   /** A route's stops, in its order: who needs each is what the server sends, inverted here. */
   static ofRoute(route: RouteOut): RouteGraph {
+    const kept = BUILT.get(route);
+    if (kept !== undefined) return kept;
     const needs = new Map(route.stops.map((stop) => [stop.id, [] as string[]]));
     for (const stop of route.stops) {
       for (const by of stop.needed_by) needs.get(by.id)?.push(stop.id);
     }
-    return new RouteGraph(route.stops.map((stop) => [stop.id, needs.get(stop.id) ?? []]));
+    const made = new RouteGraph(route.stops.map((stop) => [stop.id, needs.get(stop.id) ?? []]));
+    BUILT.set(route, made);
+    return made;
   }
 
   /** The index's topics, each with the topics it needs. */
   static ofTopics(topics: readonly ExploreTopicOut[]): RouteGraph {
-    return new RouteGraph(topics.map((topic) => [topic.id, topic.needs]));
+    const kept = BUILT.get(topics);
+    if (kept !== undefined) return kept;
+    const made = new RouteGraph(topics.map((topic) => [topic.id, topic.needs]));
+    BUILT.set(topics, made);
+    return made;
   }
 
   has(id: string): boolean {
@@ -58,14 +70,19 @@ export class RouteGraph {
   }
 
   /** One past the deepest thing it needs; nothing needed is depth 0. */
-  depth(id: string, path: ReadonlySet<string> = new Set()): number {
+  depth(id: string): number {
+    return this.deepest(id, new Set());
+  }
+
+  private deepest(id: string, path: Set<string>): number {
     const kept = this.depths.get(id);
     if (kept !== undefined) return kept;
     if (path.has(id)) throw new NeedsCycle(id);
-    const inner = new Set(path).add(id);
+    path.add(id);
     const found = this.needs(id)
       .filter((need) => this.has(need))
-      .reduce((deepest, need) => Math.max(deepest, this.depth(need, inner) + 1), 0);
+      .reduce((deepest, need) => Math.max(deepest, this.deepest(need, path) + 1), 0);
+    path.delete(id);
     this.depths.set(id, found);
     return found;
   }
@@ -85,17 +102,18 @@ export class RouteGraph {
     return reached;
   }
 
-  /** A route's stops to the goals for one learner: the weaver's rule (code_weaver.weave). What is
-   * known is held, but a goal is always a stop, and so is a forgotten topic of the whole route,
-   * with what it needs and does not have (#549). */
-  stops(
+  /** A route to the goals for one learner: the weaver's rule (code_weaver.weave). `whole` is all
+   * the goals need; `stops` holds what is known, but a goal is always a stop, and so is a forgotten
+   * topic of the whole route, with what it needs and does not have (#549). */
+  route(
     goals: readonly string[],
     known: ReadonlySet<string>,
     forgotten: ReadonlySet<string>,
-  ): Set<string> {
+  ): { whole: Set<string>; stops: Set<string> } {
     const whole = this.below(goals);
     const back = [...goals, ...[...whole].filter((id) => forgotten.has(id))];
-    return this.below(back, new Set([...known].filter((id) => !back.includes(id))));
+    const stops = this.below(back, new Set([...known].filter((id) => !back.includes(id))));
+    return { whole, stops };
   }
 
   /** The ids and everything that needs them. */

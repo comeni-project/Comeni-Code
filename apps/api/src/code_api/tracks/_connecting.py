@@ -79,6 +79,14 @@ def get(identity: UUID) -> RouteBundle:
     return found
 
 
+def held(identity: UUID) -> RouteBundle:
+    """The bundle a route names, locked for the caller's transaction (its own row only)."""
+    found = RouteBundle.objects.select_for_update(of=("self",)).filter(public_id=identity).first()
+    if found is None:
+        raise NoSuchBundle()
+    return found
+
+
 def current(bundle: RouteBundle) -> bool:
     return matches(bundle, *woven([bundle]))
 
@@ -138,7 +146,11 @@ def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
         raise GoalGone() from gone
     found = RouteBundle.objects.filter(fingerprint=digest(value)).first()
     if found is not None:
-        bundle = RouteBundle.objects.select_for_update().select_related("job").get(pk=found.pk)
+        bundle = (
+            RouteBundle.objects.select_for_update(of=("self",))
+            .select_related("job")
+            .get(pk=found.pk)
+        )
         due = retry or bundle.job.created_at < timezone.now() - RETRY
         # A route refused for its size has no texts and is never asked again.
         if due and bundle.state in {"refused", "failed"} and bundle.connecting_texts.exists():

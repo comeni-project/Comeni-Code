@@ -1,8 +1,9 @@
-import { describe, expect, it, test } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
 import type { RouteOut } from "../api/schema";
 import { LEVELS } from "../api/vocabulary";
 import { rankOf } from "../common/levels";
 import type { Answer } from "../exam/grade";
+import { RouteGraph } from "../graph/RouteGraph";
 import { SALMON as WOVEN } from "../route/salmon.fixture";
 import { askable, choices, next, settled } from "./next";
 
@@ -46,6 +47,13 @@ describe("askable", () => {
 });
 
 describe("next", () => {
+  it("builds the route's graph once per question", () => {
+    const built = vi.spyOn(RouteGraph, "ofRoute");
+    next(SALMON, said(), "foundations");
+    expect(built).toHaveBeenCalledTimes(1);
+    built.mockRestore();
+  });
+
   it("finishes a topic it has begun before any other", () => {
     expect(next(SALMON, said({ probability: ["wrong"] }), "foundations")?.id).toBe("probability");
   });

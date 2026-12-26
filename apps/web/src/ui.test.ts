@@ -9,23 +9,10 @@ import { describe, expect, it } from "vitest";
 const SRC = import.meta.dirname;
 const NOT_APP = /\.test\.tsx?$|\.fixture\.tsx?$|\.d\.ts$|^test-kit\.tsx$|^test-setup\.ts$/;
 
-/** Radios and pressed buttons that are not a segmented control: each is a control of its own. */
-const OWN_KIND: Record<string, string> = {
-  "node/TryQuestion.tsx": "an answer's options",
-  "node/TestQuestion.tsx": "an answer's options",
-  "placement/LevelChoice.tsx": "choice cards, each with its words",
-  "selftest/TestStart.tsx": "choice cards for the kinds of question",
-  "start/StartPage.tsx": "a list of goals to pick from",
-  "studio/assistant/AssistantPage.tsx": "a list of chats to pick from",
-  "studio/tracks/TracksPage.tsx": "a list of tracks to pick from",
-  "studio/composer/Choose.tsx": "a list of figures to pick from",
-  "explore/ExplorePage.tsx": "filters that toggle each on its own, and the level filter's cards",
-  "figures/domain/parts.tsx": "a figure's parts, each toggled on its own",
-  "studio/review/VerdictPanel.tsx": "a verdict, each with its words",
-  "studio/composer/Interaction.tsx": "what a learner does with a figure, each with its words",
-  "studio/drafting/DraftAI.tsx": "which of two texts to keep, each shown whole",
-  "studio/workbench/AnswerEditor.tsx": "which option is right",
-};
+/** A radio or a pressed button that is not a segmented control is a control of its own kind (an
+ * answer's options, choice cards, a list to pick from), and says so where it is written, in the
+ * four lines above it: `own control: <why>`. */
+const OWN = /own control: \S/;
 
 /** Files that read a stop's or a topic's needs to draw them: reading is not walking. */
 const READERS = new Set([
@@ -47,24 +34,38 @@ function appFiles(dir: string): string[] {
   });
 }
 
-/** The app's files outside a folder, by path from src, as code: comments taken out. */
-function sources(root: string, outside: string): [string, string][] {
+/** The app's files outside a folder, by path from src: as code (no comments), and as written. */
+function sources(root: string, outside: string): [string, string, string][] {
   return appFiles(root)
     .map((file) => [relative(root, file), readFileSync(file, "utf8")] as [string, string])
     .filter(([path]) => !path.startsWith(`${outside}/`))
     .map(([path, text]) => [
       path,
       text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1"),
+      text,
     ]);
 }
+
+/** The lines of `text` a pattern matches with no `own control:` in the four lines above. */
+function unmarked(text: string, pattern: RegExp): number[] {
+  const lines = text.split("\n");
+  return lines.flatMap((line, at) =>
+    pattern.test(line) && !lines.slice(Math.max(0, at - 4), at).some((above) => OWN.test(above))
+      ? [at + 1]
+      : [],
+  );
+}
+
+const TAB = /role=\{?["'`]tab(list)?["'`]/;
+const SEGMENTED = /aria-pressed|role=\{?["'`]radiogroup["'`]|type=\{?["'`]radio["'`]/;
 
 /** Hand-made controls: each found as `path: what`. */
 function controls(root: string): string[] {
   const found: string[] = [];
-  for (const [path, code] of sources(root, "ui")) {
-    if (/role="tab(list)?"/.test(code)) found.push(`${path}: a tab bar of its own`);
-    if (/aria-pressed|role="radiogroup"|type="radio"/.test(code) && !(path in OWN_KIND))
-      found.push(`${path}: a segmented control of its own`);
+  for (const [path, code, written] of sources(root, "ui")) {
+    if (TAB.test(code)) found.push(`${path}: a tab bar of its own`);
+    for (const line of unmarked(written, SEGMENTED))
+      found.push(`${path}:${line}: a segmented control of its own`);
     for (const label of code.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/g)) {
       const inside = label[1] as string;
       if (/<(textarea|select)\b|<input\b(?![^>]*type="(checkbox|radio|file)")/.test(inside))
@@ -76,17 +77,16 @@ function controls(root: string): string[] {
   return found;
 }
 
+const NEEDS = /needed_by|\.needs\b|\bneeds\s*[,}]|\.neededBy\(/;
+
 /** Walks over the needs outside the one graph: each found as `path: what`. */
 function walks(root: string): string[] {
   const found: string[] = [];
   for (const [path, code] of sources(root, "graph")) {
-    if (READERS.has(path) || !/needed_by|\.needs\b/.test(code)) continue;
-    if (/\.pop\(\)/.test(code)) found.push(`${path}: keeps a walk's stack`);
+    if (READERS.has(path) || !NEEDS.test(code)) continue;
+    if (/\.(pop|shift)\(\)/.test(code)) found.push(`${path}: keeps a walk's stack or queue`);
     for (const statement of code.split(/;|\n\s*\n/)) {
-      if (
-        /needed_by|\.needs\b/.test(statement) &&
-        /new (Map|Set)\b|\.push\(|\.add\(/.test(statement)
-      ) {
+      if (NEEDS.test(statement) && /new (Map|Set)\b|\.push\(|\.add\(/.test(statement)) {
         found.push(`${path}: fills a collection from the needs`);
         break;
       }
@@ -95,14 +95,26 @@ function walks(root: string): string[] {
   return found;
 }
 
+describe("the guards see what they say", () => {
+  it("a tab bar written with braces, a radio with no reason, and a queue over needs", () => {
+    expect(TAB.test('role={"tab"}')).toBe(true);
+    expect(unmarked('<input\n  type="radio"\n/>', SEGMENTED)).toEqual([2]);
+    expect(unmarked('<input\n  // own control: an answer\n  type="radio"\n/>', SEGMENTED)).toEqual(
+      [],
+    );
+    expect(NEEDS.test("const { needs } = topic")).toBe(true);
+    expect(NEEDS.test("graph.neededBy(id)")).toBe(true);
+  });
+});
+
 describe("one of each control", () => {
   it("draws tabs, segmented controls and fields only through ui/", () => {
     expect(controls(SRC)).toEqual([]);
   });
 
-  it("names each exception that is still a file", () => {
+  it("names each reader that is still a file", () => {
     const paths = new Set(appFiles(SRC).map((file) => relative(SRC, file)));
-    expect([...Object.keys(OWN_KIND), ...READERS].filter((path) => !paths.has(path))).toEqual([]);
+    expect([...READERS].filter((path) => !paths.has(path))).toEqual([]);
   });
 });
 

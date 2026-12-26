@@ -211,6 +211,7 @@ function Options({
               >
                 {letter}
                 <input
+                  // own control: which option is right
                   type="radio"
                   className="sr-only"
                   name={group}

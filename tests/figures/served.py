@@ -8,7 +8,7 @@ from typing import Any
 
 from places import FIXTURES
 
-from code_figures import FigureKit, derived
+from code_figures import FigureKit, derived, figure_findings
 
 SERVED = FIXTURES / "figures" / "served.json"
 
@@ -113,6 +113,15 @@ _DRAWN: list[tuple[str, Data, Data | None]] = [
         None,
     ),
     ("kmer-window", {"k": 4, "range": [3, 5], "read": "ACGTTAGCAT"}, None),
+    # The composer's flow with an edge to a node there is not (a check the server makes, CS1007).
+    (
+        "flow",
+        {
+            "nodes": [{"id": "reads", "label": "reads"}, {"id": "kmers", "label": "k-mers"}],
+            "edges": [{"from": "reads", "to": "kmrs"}],
+        },
+        None,
+    ),
     # The kmer-graph starter, asked as a trace (the composer's Interaction step).
     *(
         (
@@ -167,6 +176,14 @@ def _figure(stem: str, component: str, data: Data, interact: Mapping[str, object
     return figure if interact is None else {**figure, "interact": dict(interact)}
 
 
+def _starters() -> list[tuple[str, Data, Data | None]]:
+    """Each kit's starter, drawn as it is: what it derives and finds is asked, never assumed."""
+    return [
+        (kit.name, dict(kit.starter), None)
+        for kit in sorted(FigureKit.KITS.values(), key=lambda kit: kit.name)
+    ]
+
+
 def served() -> str:
     kits = [_kit(kit) for kit in sorted(FigureKit.KITS.values(), key=lambda kit: kit.name)]
     answers = [_figure(*answer) for answer in _ANSWERS]
@@ -176,8 +193,12 @@ def served() -> str:
             "data": data,
             "interact": interact,
             "derived": derived(component, data, interact),
+            "findings": [
+                {"code": found.code, "path": found.path, "message": found.message}
+                for found in figure_findings(component, data, interact)
+            ],
         }
-        for component, data, interact in _DRAWN
+        for component, data, interact in [*_starters(), *_DRAWN]
     ]
     return json.dumps({"kits": kits, "answers": answers, "drawn": drawn}, indent=2) + "\n"
 

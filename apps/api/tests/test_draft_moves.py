@@ -90,3 +90,44 @@ def test_moving_all_locks_and_moves_each(ada: Any, grace: Any) -> None:
         for move in moves:
             move.done(by=None, revision=1, reason="in the index")
     assert {d.state for d in Draft.objects.filter(pk__in=[first.pk, second.pk])} == {State.LANDED}
+
+
+def test_a_move_reads_only_the_latest_revision(ada: Any, ready: Any) -> None:
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    draft = ready(ada)
+    with CaptureQueriesContext(connection) as seen, drafts.moving(draft, "submit") as move:
+        event = move.done(by=ada)
+    assert event.revision == 2
+    read = [q["sql"] for q in seen.captured_queries if "drafts_revision" in q["sql"]]
+    assert read and all("LIMIT 1" in sql for sql in read), read
+
+
+def test_several_moves_leave_the_callers_drafts_moved_without_reading_them_again(
+    ada: Any,
+) -> None:
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    first, second = opened(ada), drafts.open_existing("salmon", by=ada)
+    with (
+        CaptureQueriesContext(connection) as seen,
+        drafts.moving_all([first, second], "submit") as moves,
+    ):
+        for move in moves:
+            move.done(by=ada)
+    assert (first.state, second.state) == (State.SUBMITTED, State.SUBMITTED)
+    reread = [
+        q["sql"]
+        for q in seen.captured_queries
+        if q["sql"].startswith('SELECT "drafts_draft"."id", "drafts_draft"."state"')
+    ]
+    assert reread == []
+
+
+def test_several_moves_refuse_a_draft_that_is_gone(ada: Any) -> None:
+    first, gone = opened(ada), drafts.open_existing("salmon", by=ada)
+    Draft.objects.filter(pk=gone.pk).delete()
+    with pytest.raises(drafts.NoSuchDraft), drafts.moving_all([first, gone], "submit"):
+        pass

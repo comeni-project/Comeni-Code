@@ -42,7 +42,7 @@ def test_start_requires_accept_and_is_idempotent(ada: Any) -> None:
     args["region"] = Region.objects.earliest("position").id
     with pytest.raises(requests.RequestError, match="Accept"):
         work.start(item.public_id, 1, **args)
-    requests.decide(item.public_id, "accept", expected_version=1, by=ada)
+    work.decide(item.public_id, "accept", expected_version=1, by=ada)
     made = work.start(item.public_id, 2, **args)
     retry = work.start(item.public_id, 2, **args)
     assert made.draft_id == retry.draft_id and Draft.objects.count() == 1
@@ -54,7 +54,7 @@ def test_start_requires_accept_and_is_idempotent(ada: Any) -> None:
 
 def test_assignment_rejects_stale_version_and_non_author(ada: Any, grace: Any) -> None:
     item = _made("DNA pairing", "Explain complementary bases.")
-    requests.decide(item.public_id, "accept", expected_version=1, by=ada)
+    work.decide(item.public_id, "accept", expected_version=1, by=ada)
     work.assign(item.public_id, 2, grace.public_id, by=ada)
     with pytest.raises(requests.RequestError, match="changed"):
         work.assign(item.public_id, 2, None, by=ada)

@@ -210,6 +210,7 @@ export function TryQuestion({
               <button
                 key={said}
                 type="button"
+                // own control: an answer's options
                 aria-pressed={chosen}
                 disabled={right}
                 onClick={() => {

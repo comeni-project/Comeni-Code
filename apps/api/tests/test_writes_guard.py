@@ -73,3 +73,63 @@ def test_a_real_delete_of_another_apps_rows_is_caught(ada: Any) -> None:
     with connection.execute_wrapper(guard):
         exec(planted, {"Review": Review, "draft": draft})  # noqa: S102
     assert any(said.startswith("drafts wrote review's table") for said in guard.found)
+
+
+def test_a_plain_row_lock_is_a_write_to_every_table_it_locks() -> None:
+    """#589: `select_for_update()` with no `of=` locks every table the query names."""
+    alone = 'SELECT "drafts_draft"."id" FROM "drafts_draft" WHERE "id" = %s FOR UPDATE'
+    assert wrong_writer(alone, [REVIEW], OWNERS) is not None
+    joined = (
+        'SELECT "review_review"."id" FROM "review_review" INNER JOIN "drafts_draft" '
+        'ON ("review_review"."draft_id" = "drafts_draft"."id") FOR UPDATE'
+    )
+    said = wrong_writer(joined, [REVIEW], OWNERS)
+    assert said is not None and said.startswith("review wrote drafts's table")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.plants_a_foreign_write
+@pytest.mark.usefixtures("indexed")
+def test_a_write_in_another_thread_is_caught(ada: Any) -> None:
+    """#589: a thread's connection is guarded as the test's is."""
+    import threading
+
+    from django.db import connection
+    from writes import guarding
+
+    from code_api.drafts import services as drafts
+    from code_api.drafts.services import Draft
+
+    draft = drafts.open_existing("tpm", by=ada)
+    planted = compile(
+        "Draft.objects.filter(pk=pk).update(node_id='tpm')",
+        "/repo/apps/api/src/code_api/review/_planted.py",
+        "exec",
+    )
+
+    def write() -> None:
+        try:
+            exec(planted, {"Draft": Draft, "pk": draft.pk})  # noqa: S102
+        finally:
+            connection.close()
+
+    with guarding() as guard:
+        thread = threading.Thread(target=write)
+        thread.start()
+        thread.join(10)
+    assert any(said.startswith("review wrote drafts's table") for said in guard.found), guard.found
+
+
+@pytest.mark.django_db(transaction=True)
+def test_guarding_leaves_no_guard_behind() -> None:
+    """#590's review: a connection reopened while guarded held the guard twice, and kept one."""
+    from django.db import connection
+    from writes import guarding
+
+    from code_api.accounts.models import User
+
+    connection.close()
+    with guarding() as guard:
+        list(User.objects.all())  # reopens the connection
+        assert connection.execute_wrappers.count(guard) == 1
+    assert guard not in connection.execute_wrappers

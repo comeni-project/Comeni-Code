@@ -41,14 +41,14 @@ def lin() -> User:
 def approve_all(bundle: RouteBundle, writer: Any, approver: Any) -> None:
     for item in bundle.connecting_texts.all():
         edited = tracks.review_text(
-            bundle.public_id,
+            bundle,
             item.key,
-            item.version,
             "edit",
+            expected=item.version,
             by=writer,
             text="Connect the permitted claims to this learning goal.",
         )
-        tracks.review_text(bundle.public_id, item.key, edited.version, "approve", by=approver)
+        tracks.review_text(bundle, item.key, "approve", expected=edited.version, by=approver)
     bundle.refresh_from_db()
 
 
@@ -58,9 +58,9 @@ def test_authors_cannot_approve_and_unreviewed_cannot_publish(
     item = bundle.connecting_texts.first()
     assert item is not None
     with pytest.raises(RoleTooLow, match="reviewer"):
-        tracks.review_text(bundle.public_id, item.key, 1, "approve", by=ada)
+        tracks.review_text(bundle, item.key, "approve", expected=1, by=ada)
     with pytest.raises(RequestError, match="every text"):
-        tracks.publish(bundle.public_id, "DNA", by=grace)
+        tracks.publish(bundle, "DNA", by=grace)
 
 
 def test_flagged_text_needs_a_note_and_stale_decision_is_refused(
@@ -68,27 +68,27 @@ def test_flagged_text_needs_a_note_and_stale_decision_is_refused(
 ) -> None:
     item = bundle.connecting_texts.earliest("pk")
     edited = tracks.review_text(
-        bundle.public_id,
+        bundle,
         item.key,
-        1,
         "edit",
+        expected=1,
         by=grace,
         text="This claim needs 987654 steps to reach the goal.",
     )
     assert edited.flags
     with pytest.raises(RequestError, match="note"):
-        tracks.review_text(bundle.public_id, item.key, edited.version, "approve", by=lin)
+        tracks.review_text(bundle, item.key, "approve", expected=edited.version, by=lin)
     approved = tracks.review_text(
-        bundle.public_id,
+        bundle,
         item.key,
-        edited.version,
         "approve",
+        expected=edited.version,
         by=lin,
         note="Reviewed the flagged figure.",
     )
     with pytest.raises(RequestError, match="changed"):
         tracks.review_text(
-            bundle.public_id, item.key, edited.version, "approve", by=lin, note="Old tab"
+            bundle, item.key, "approve", expected=edited.version, by=lin, note="Old tab"
         )
     assert approved.events.count() == 2
 
@@ -97,16 +97,16 @@ def test_publication_shares_target_set_and_edits_remove_discovery(
     bundle: RouteBundle, grace: Any, lin: Any, client: Client
 ) -> None:
     approve_all(bundle, grace, lin)
-    first = tracks.publish(bundle.public_id, "DNA basics", by=grace)
-    assert tracks.publish(bundle.public_id, "DNA", by=grace).pk == first.pk
+    first = tracks.publish(bundle, "DNA basics", by=grace)
+    assert tracks.publish(bundle, "DNA", by=grace).pk == first.pk
     assert NamedTrack.objects.count() == 1
     assert len(client.get("/api/explore").json()["tracks"]) == 1
     item = bundle.connecting_texts.earliest("pk")
     tracks.review_text(
-        bundle.public_id,
+        bundle,
         item.key,
-        item.version,
         "edit",
+        expected=item.version,
         by=grace,
         text="An updated explanation of the permitted goal claims.",
     )
@@ -117,26 +117,26 @@ def test_changed_claim_removes_track_and_forbids_old_approval(
     bundle: RouteBundle, grace: Any, lin: Any, client: Client
 ) -> None:
     approve_all(bundle, grace, lin)
-    tracks.publish(bundle.public_id, "DNA", by=grace)
+    tracks.publish(bundle, "DNA", by=grace)
     reindexed.changed("dna-and-genes", claim="An updated DNA claim.")
     assert client.get("/api/explore").json()["tracks"] == []
     item = bundle.connecting_texts.earliest("pk")
     with pytest.raises(RequestError, match="route changed"):
-        tracks.review_text(bundle.public_id, item.key, item.version, "approve", by=grace)
+        tracks.review_text(bundle, item.key, "approve", expected=item.version, by=grace)
 
 
 def test_refused_rewrite_preserves_text_and_recovers_state(bundle: RouteBundle, grace: Any) -> None:
     item = bundle.connecting_texts.earliest("pk")
     edited = tracks.review_text(
-        bundle.public_id,
+        bundle,
         item.key,
-        1,
         "edit",
+        expected=1,
         by=grace,
         text="Connect the permitted claims to this goal.",
     )
     with pytest.raises(RequestError, match="unavailable"):
-        tracks.rewrite(bundle.public_id, item.key, edited.version, by=grace, note="Make it clearer")
+        tracks.rewrite(bundle, item.key, expected=edited.version, by=grace, note="Make it clearer")
     item.refresh_from_db()
     assert item.state == "ready" and item.text == edited.text
 
@@ -144,15 +144,15 @@ def test_refused_rewrite_preserves_text_and_recovers_state(bundle: RouteBundle, 
 def test_a_reviewer_cannot_approve_text_they_wrote(bundle: RouteBundle, grace: Any) -> None:
     item = bundle.connecting_texts.earliest("pk")
     edited = tracks.review_text(
-        bundle.public_id,
+        bundle,
         item.key,
-        1,
         "edit",
+        expected=1,
         by=grace,
         text="Connect the permitted claims to this goal.",
     )
     with pytest.raises(RequestError, match="wrote"):
-        tracks.review_text(bundle.public_id, item.key, edited.version, "approve", by=grace)
+        tracks.review_text(bundle, item.key, "approve", expected=edited.version, by=grace)
     item.refresh_from_db()
     assert item.state == "ready"
 
@@ -162,20 +162,20 @@ def test_an_operator_self_approves_only_with_a_reason_and_it_is_logged(
 ) -> None:
     item = bundle.connecting_texts.earliest("pk")
     edited = tracks.review_text(
-        bundle.public_id,
+        bundle,
         item.key,
-        1,
         "edit",
+        expected=1,
         by=otto,
         text="Connect the permitted claims to this goal.",
     )
     with pytest.raises(RequestError, match="reason"):
-        tracks.review_text(bundle.public_id, item.key, edited.version, "approve", by=otto)
+        tracks.review_text(bundle, item.key, "approve", expected=edited.version, by=otto)
     approved = tracks.review_text(
-        bundle.public_id,
+        bundle,
         item.key,
-        edited.version,
         "approve",
+        expected=edited.version,
         by=otto,
         note="Team of one; read it twice.",
     )
@@ -191,13 +191,13 @@ def test_model_text_is_approved_by_any_reviewer_and_learners_see_who_wrote_it(
         text="A model connects these claims for the goal."
     )
     bundle.connecting_texts.filter(pk=first.pk).update(state="ready")
-    approved = tracks.review_text(bundle.public_id, first.key, first.version, "approve", by=grace)
+    approved = tracks.review_text(bundle, first.key, "approve", expected=first.version, by=grace)
     assert approved.state == "approved"
     tracks.review_text(
-        bundle.public_id,
+        bundle,
         second.key,
-        second.version,
         "edit",
+        expected=second.version,
         by=grace,
         text="A person connects these claims for the goal.",
     )
@@ -211,7 +211,7 @@ def test_a_stuck_generation_does_not_block_writing_by_hand(bundle: RouteBundle, 
     ran(bundle.job_id, Job.State.QUEUED, stuck=True)
     item = bundle.connecting_texts.earliest("pk")
     edited = tracks.review_text(
-        bundle.public_id, item.key, 1, "edit", by=grace, text="Written by hand for this goal."
+        bundle, item.key, "edit", expected=1, by=grace, text="Written by hand for this goal."
     )
     assert edited.state == "ready"
 
@@ -221,6 +221,6 @@ def test_a_rewrite_is_a_job_that_ends_with_its_request(bundle: RouteBundle, grac
     reviewer's request, so none is left running, whatever the model said."""
     item = bundle.connecting_texts.earliest("pk")
     with pytest.raises(RequestError):
-        tracks.rewrite(bundle.public_id, item.key, 1, by=grace, note="Shorter.")
+        tracks.rewrite(bundle, item.key, expected=1, by=grace, note="Shorter.")
     [job] = Job.objects.filter(kind="connecting-rewrite")
     assert job.state == Job.State.REFUSED and job.finished_at is not None

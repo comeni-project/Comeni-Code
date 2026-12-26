@@ -36,7 +36,7 @@ describe("RouteGraph, on the cases the weaver runs (N5)", () => {
           ),
         ),
       );
-      const stops = graph.stops(one.goals, new Set(one.known), new Set(one.forgotten));
+      const { stops } = graph.route(one.goals, new Set(one.known), new Set(one.forgotten));
       expect([...stops].sort()).toEqual([...one.stops].sort());
       for (const stop of stops) {
         const on = graph.neededBy(stop).filter((id) => stops.has(id));
@@ -49,6 +49,12 @@ describe("RouteGraph, on the cases the weaver runs (N5)", () => {
 });
 
 describe("RouteGraph, the web's own questions", () => {
+  it("is built once for one answer, however many ask", () => {
+    const topics = [topic("a"), topic("b", ["a"])];
+    expect(RouteGraph.ofTopics(topics)).toBe(RouteGraph.ofTopics(topics));
+    expect(RouteGraph.ofTopics([...topics])).not.toBe(RouteGraph.ofTopics(topics));
+  });
+
   const diamond = RouteGraph.ofTopics([
     topic("a"),
     topic("b", ["a"]),

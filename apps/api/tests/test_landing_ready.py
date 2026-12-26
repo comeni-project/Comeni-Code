@@ -168,6 +168,61 @@ def test_a_landing_from_ready_to_landed(ada: User, grace: User, otto: User) -> N
     assert set(listed(otto)) == {"tpm"}
 
 
+@pytest.mark.django_db(transaction=True)
+def test_two_callers_at_once_mark_a_landing_once(
+    ada: User, grace: User, otto: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #589: caller A has moved the drafts and not yet committed when caller B reads the landing.
+    import threading
+    import time
+    from contextlib import contextmanager
+
+    from django.db import connection
+
+    salmon = approve(
+        edited("salmon", lambda n: SetFields(minutes=n.minutes + 1).run(n), ada), grace
+    )
+    client = Client()
+    client.force_login(otto)
+    fake = FakeGitHub()
+    started = land(client, salmon.public_id)
+    made = landing.run(Landing.objects.get(public_id=started["public_id"]), fake)
+    fake.merged.add(made.pull_number or 0)
+    landing.watch(made, fake)
+
+    moved = threading.Event()
+    original = drafts.moving_all
+
+    @contextmanager
+    def held_open(chosen: Any, *names: str) -> Any:
+        with original(chosen, *names) as moves:
+            yield moves
+        if threading.current_thread().name == "A":
+            moved.set()
+            time.sleep(1)  # A's transaction stays open while B reads
+
+    monkeypatch.setattr(drafts, "moving_all", held_open)
+    answers: dict[str, object] = {}
+
+    def caller(name: str) -> None:
+        try:
+            answers[name] = landing.mark_landed("index-2", lambda a, c: True)
+        except Exception as error:
+            answers[name] = error
+        finally:
+            connection.close()
+
+    a = threading.Thread(target=caller, args=("A",), name="A")
+    a.start()
+    assert moved.wait(10)
+    b = threading.Thread(target=caller, args=("B",), name="B")
+    b.start()
+    a.join(20)
+    b.join(20)
+    assert answers == {"A": 1, "B": 0}
+    assert DraftEvent.objects.filter(draft=salmon, kind="landed").count() == 1
+
+
 def test_a_closed_landing_gives_its_drafts_back(
     ada: User, grace: User, otto: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:

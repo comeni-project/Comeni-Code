@@ -6,6 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+import work
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -16,7 +17,6 @@ from runs import ran, stored
 from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_api.jobs.models import Job
-from code_api.requests import services as requests
 from code_api.requests.services import ContentRequest, RequestSubmission
 from code_api.tracks import _connecting as connecting
 from code_api.tracks import services as tracks
@@ -55,7 +55,7 @@ def test_the_request_queue_takes_the_same_queries_for_more_rows(client: Client, 
     client.force_login(ada)
     for at in range(3):
         item = asked(f"Topic {at}", 2, ["salmon"])
-        requests.decide(
+        work.decide(
             item.public_id,
             "snooze",
             expected_version=1,
@@ -66,7 +66,7 @@ def test_the_request_queue_takes_the_same_queries_for_more_rows(client: Client, 
     few = queries(client, "/api/studio/requests")
     for at in range(3, 15):
         item = asked(f"Topic {at}", 2, ["salmon"])
-        requests.decide(
+        work.decide(
             item.public_id,
             "snooze",
             expected_version=1,
@@ -114,7 +114,7 @@ def test_a_stuck_grouping_can_be_asked_again(
 
 def accepted(title: str, times: int, ada: Any, goals: list[str] | None = None) -> None:
     item = asked(title, times, goals)
-    requests.decide(item.public_id, "accept", expected_version=1, by=ada)
+    work.decide(item.public_id, "accept", expected_version=1, by=ada)
 
 
 def test_the_implementing_queue_is_paged_ranked_and_takes_fixed_queries(
@@ -156,15 +156,15 @@ def test_the_track_catalogue_loads_the_index_once(
         bundle.refresh_from_db()
         for item in bundle.connecting_texts.all():
             edited = tracks.review_text(
-                bundle.public_id,
+                bundle,
                 item.key,
-                item.version,
                 "edit",
+                expected=item.version,
                 by=grace,
                 text="Connect the permitted claims to this learning goal.",
             )
-            tracks.review_text(bundle.public_id, item.key, edited.version, "approve", by=otto)
-        tracks.publish(bundle.public_id, goal, by=grace)
+            tracks.review_text(bundle, item.key, "approve", expected=edited.version, by=otto)
+        tracks.publish(bundle, goal, by=grace)
     # As a model-written bundle reads: its word from its job, not by hand.
     for bundle in RouteBundle.objects.all():
         ran(bundle.job_id, Job.State.SUCCEEDED)

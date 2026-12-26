@@ -1,9 +1,9 @@
 // The server, as far as the composer's tests need it (part 8 spec, K5): a dry run of a figure's
-// edit answered by reading its YAML, as code-schema would, with what it derives taken from
-// served.json (never worked out here). Missing alt text refuses the file and still draws it.
+// edit answered by reading its YAML, as code-schema would, with what it derives and finds taken
+// from served.json (never worked out here). Missing alt text refuses the file and still draws it.
 import { parse } from "yaml";
 import type { CheckedOut, StudioFigureOut } from "../../api/schema";
-import { derivedOf, FIGURE_KITS } from "../../figures/served.fixture";
+import { FIGURE_KITS, type Finding, servedFor } from "../../figures/served.fixture";
 import { type Answer, sentEdit } from "../../test-kit";
 
 const problem = (code: string, field: string | null, message: string) => ({
@@ -14,21 +14,6 @@ const problem = (code: string, field: string | null, message: string) => ({
   line: null,
   text: message,
 });
-
-/** One of the kits' own checks, standing in for the rest: a flow's edge must name its nodes. */
-function flowEnds(component: string, data: unknown) {
-  if (component !== "flow") return [];
-  const { nodes = [], edges = [] } = data as {
-    nodes?: { id: string }[];
-    edges?: Record<string, string>[];
-  };
-  const ids = new Set(nodes.map((node) => node.id));
-  return edges.flatMap((edge, at) =>
-    ["from", "to"]
-      .filter((end) => !ids.has(String(edge[end])))
-      .map((end) => problem("CS1007", `data.edges[${at}].${end}`, `no node is ${edge[end]}`)),
-  );
-}
 
 /** A dry run's answer for the text an edit sends. */
 export function checkedFigure(text: string, stem = "new"): CheckedOut {
@@ -46,8 +31,9 @@ export function checkedFigure(text: string, stem = "new"): CheckedOut {
   const component = String(file?.component ?? "");
   const interact = (file?.interact ?? null) as Record<string, unknown> | null;
   let derived: Record<string, unknown> = {};
+  let findings: Finding[] = [];
   try {
-    derived = derivedOf(component, file.data, interact);
+    ({ derived, findings } = servedFor(component, file.data, interact));
   } catch (missing) {
     // Data served.json does not hold: drawn with nothing derived, as a general kit is. Said, so a
     // test that needs it knows to add it to tests/figures/served.py.
@@ -58,7 +44,7 @@ export function checkedFigure(text: string, stem = "new"): CheckedOut {
     ...(alt.trim() === ""
       ? [problem("CS1024", "alt", "has no alt text: the type, what it shows")]
       : []),
-    ...flowEnds(component, file.data),
+    ...findings.map((found) => problem(found.code, found.path, found.message)),
   ];
   const figure = {
     stem,

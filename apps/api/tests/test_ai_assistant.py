@@ -162,6 +162,9 @@ def test_sessions_are_private_to_their_creator(
     response = client.get(f"/api/studio/assistant/sessions/{session['public_id']}")
     assert response.status_code == 404
     assert AssistantSession.objects.count() == 1
+    # Nor can anyone else write to it (#590's review).
+    assert send(client, session["public_id"]).status_code == 404
+    assert AssistantTurn.objects.count() == 0
 
 
 def test_closed_drafts_cannot_receive_new_turns(

@@ -6,7 +6,7 @@ import type { Component } from "../../figures/schemas";
 import type { Schema } from "../../figures/types";
 import { FieldLabel, FieldScope, Select, TextInput } from "../../ui/Field";
 import type { Op } from "../../yaml/document";
-import { TASK_WORDS, type TaskWords, useKits } from "./kits";
+import { STUDIO_KITS, type TaskWords, useKits } from "./kits";
 import type { WorkingCopy } from "./useWorkingCopy";
 
 const LABELS: Record<string, string> = { spells: "The path spells", artifact: "A k-mer of a" };
@@ -39,7 +39,7 @@ export function Interaction({ copy, component }: { copy: WorkingCopy; component:
     served.map((t) => [
       t.name,
       {
-        ...(TASK_WORDS[component][t.name] ?? { label: t.name, says: "" }),
+        ...(STUDIO_KITS[component].tasks[t.name] ?? { label: t.name, says: "" }),
         schema: t.fields_schema,
       },
     ]),
@@ -84,6 +84,7 @@ export function Interaction({ copy, component }: { copy: WorkingCopy; component:
             }`}
           >
             <input
+              // own control: what a learner does with a figure, each with its words
               type="radio"
               name={group}
               checked={current === name}

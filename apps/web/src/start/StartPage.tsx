@@ -33,6 +33,7 @@ function Target({
       <button
         type="button"
         onClick={onToggle}
+        // own control: a list of goals to pick from
         aria-pressed={chosen}
         aria-label={`${chosen ? "Remove" : "Choose"} ${result.title}`}
         className={`flex w-full flex-wrap items-center gap-x-3.5 gap-y-1 rounded-[10px] px-4 py-3 text-left sm:flex-nowrap ${

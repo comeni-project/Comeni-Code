@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 import pytest
+import work
 from django.test import Client
 from places import SALMON
 
@@ -143,8 +144,8 @@ def test_human_send_is_idempotent_and_never_accepts(imported: SkeletonImport, ad
     imported.save(update_fields=["result"])
     answered(imported)
     mapping = {"pairing": skeletons.StubMapping(action="new")}
-    skeletons.send(imported.public_id, 1, mapping, by=ada, note="Reviewed claim and needs.")
-    skeletons.send(imported.public_id, 2, mapping, by=ada, note="Same selection.")
+    work.send_skeleton(imported.public_id, 1, mapping, by=ada, note="Reviewed claim and needs.")
+    work.send_skeleton(imported.public_id, 2, mapping, by=ada, note="Same selection.")
     assert ContentRequest.objects.count() == 1
     request = ContentRequest.objects.get()
     assert request.state == "requested" and request.proposal["source"]["licence"] == "CC BY"
@@ -169,7 +170,7 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
     imported.save(update_fields=["result"])
     answered(imported)
     with pytest.raises(SkeletonError, match="prerequisite"):
-        skeletons.send(
+        work.send_skeleton(
             imported.public_id,
             1,
             {"pairing": skeletons.StubMapping(action="new")},
@@ -177,7 +178,7 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
             note="Reviewed.",
         )
     assert ContentRequest.objects.count() == 0
-    made = skeletons.send(
+    made = work.send_skeleton(
         imported.public_id,
         1,
         {key: skeletons.StubMapping(action="new") for key in ["pairing", "bases"]},
@@ -189,7 +190,7 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
     for request in ContentRequest.objects.all():
         assert request.grouping_key and request.grouping_job is not None
     with pytest.raises(SkeletonError, match="changed"):
-        skeletons.send(
+        work.send_skeleton(
             imported.public_id,
             1,
             {"pairing": skeletons.StubMapping(action="new")},

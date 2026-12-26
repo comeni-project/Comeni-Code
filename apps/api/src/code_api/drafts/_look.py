@@ -43,6 +43,14 @@ class Look:
     def revision(self) -> Revision:
         return self.saves[-1]
 
+    @cached_property
+    def number(self) -> int:
+        """The latest revision's number: from the history when it is read, else one small query
+        (a move logs it, and may need nothing else of the history)."""
+        if self._revisions is not None or "saves" in self.__dict__:
+            return self.revision.number
+        return self.draft.revisions.order_by("-number").values_list("number", flat=True)[0]
+
     def at(self, number: int) -> Revision:
         """The revision of that number."""
         return next(revision for revision in self.saves if revision.number == number)

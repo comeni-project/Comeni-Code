@@ -14,7 +14,7 @@ from django.db import transaction
 
 from code_api.accounts.services import User
 from code_api.drafts._look import Look
-from code_api.drafts._refusals import Discarded, MoveNotDone, WrongState
+from code_api.drafts._refusals import Discarded, MoveNotDone, NoSuchDraft, WrongState
 from code_api.drafts.models import Draft, DraftEvent
 
 State = Draft.State
@@ -82,7 +82,7 @@ class Move:
             draft=self.draft,
             kind=rule.logs,
             by=by,
-            revision=self.look.revision.number if revision is None else revision,
+            revision=self.look.number if revision is None else revision,
             reason=reason,
             self_approved=self_approved,
             answered=None if approval is None else approval.answered,
@@ -121,12 +121,17 @@ def moving_all(drafts: Sequence[Draft], *names: str) -> Iterator[list[Move]]:
             .filter(pk__in=[draft.pk for draft in drafts])
             .order_by("pk")
         )
+        held = {draft.pk: draft for draft in locked}
+        for draft in drafts:
+            if draft.pk not in held:
+                raise NoSuchDraft(draft.public_id)
         moves = [Move(draft, _chosen(draft, names)) for draft in locked]
         yield moves
         if any(move.event is None for move in moves):
             raise MoveNotDone()
+    # The caller's drafts take the states the moves wrote, from the rows already in hand.
     for draft in drafts:
-        draft.refresh_from_db(fields=["state"])
+        draft.state = held[draft.pk].state
 
 
 def opened(draft: Draft, *, by: User) -> DraftEvent:

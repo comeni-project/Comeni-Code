@@ -1,7 +1,7 @@
 // A block's Markdown (M4K.3): a labelled text box and the board's B, I, Link and Math (M6MX.1),
 // each wrapping the selection.
-import { useRef } from "react";
-import { FieldLabel, FieldScope, TextArea } from "../../ui/Field";
+import { type ReactNode, useRef } from "react";
+import { FieldLabel, FieldNotes, FieldScope, hasHint, TextArea } from "../../ui/Field";
 import { wrap } from "./markdown";
 
 const MARKS = [
@@ -11,14 +11,20 @@ const MARKS = [
   { label: "Math", shown: "Math", before: "$", after: "$" },
 ] as const;
 
+const FORMULA = "A formula is written $…$; write a dollar sign as \\$.";
+
 export function MarkdownField({
   value,
   onChange,
   label = "Markdown",
+  hint = FORMULA,
+  errors = [],
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  hint?: ReactNode;
+  errors?: readonly string[];
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const mark = (before: string, after: string) => {
@@ -32,7 +38,7 @@ export function MarkdownField({
     });
   };
   return (
-    <FieldScope>
+    <FieldScope hint={hasHint(hint)} errors={errors.length}>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
           <FieldLabel className="text-[13px] font-medium">{label}</FieldLabel>
@@ -57,9 +63,7 @@ export function MarkdownField({
           rows={Math.min(16, Math.max(4, value.split("\n").length + 1))}
           className="rounded-control border border-border-2 bg-surface px-3 py-2 text-[14.5px] leading-[1.6] outline-none focus:border-sel"
         />
-        <span className="text-[11.5px] text-ink-3">
-          A formula is written $…$; write a dollar sign as \$.
-        </span>
+        <FieldNotes hint={hint} errors={errors} hintClassName="text-[11.5px] text-ink-3" />
       </div>
     </FieldScope>
   );
