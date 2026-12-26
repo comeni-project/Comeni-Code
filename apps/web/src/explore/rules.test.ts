@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
+import { Catalogue, columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
 import { TOPICS, track } from "./topics.fixture";
 
 const NONE = new Set<string>();
+const CATALOGUE = new Catalogue(TOPICS);
 const ids = (topics: { id: string }[]) => topics.map((topic) => topic.id);
 
 describe("standing: a track to one learner", () => {
   const SALMON = track("Quantify", "salmon");
 
   it("is the whole walk back from its goals, with nothing known", () => {
-    expect(standing(SALMON, TOPICS, NONE, NONE)).toMatchObject({
+    expect(standing(SALMON, CATALOGUE, NONE, NONE)).toMatchObject({
       total: 9,
       done: 0,
       minutes: 100,
@@ -19,24 +20,26 @@ describe("standing: a track to one learner", () => {
 
   it("leaves out what is known and what only that needed", () => {
     // Splicing goes with tpm; dna stays for k-mers.
-    const one = standing(SALMON, TOPICS, new Set(["tpm"]), NONE);
+    const one = standing(SALMON, CATALOGUE, new Set(["tpm"]), NONE);
     // Both are done with, as Home's tab counts them (#554).
     expect(one).toMatchObject({ total: 9, done: 2, minutes: 80 });
   });
 
   it("takes back a forgotten topic alone", () => {
     const known = new Set(["dna", "tpm", "em"]);
-    const before = standing(SALMON, TOPICS, known, NONE).minutes;
-    expect(standing(SALMON, TOPICS, known, new Set(["likelihood"])).minutes).toBe(before + 10 + 10);
+    const before = standing(SALMON, CATALOGUE, known, NONE).minutes;
+    expect(standing(SALMON, CATALOGUE, known, new Set(["likelihood"])).minutes).toBe(
+      before + 10 + 10,
+    );
   });
 
   it("has nothing left when its goal is known and so is the rest", () => {
     const all = new Set(ids(TOPICS));
-    expect(standing(SALMON, TOPICS, all, NONE)).toMatchObject({ done: 9, minutes: 0 });
+    expect(standing(SALMON, CATALOGUE, all, NONE)).toMatchObject({ done: 9, minutes: 0 });
   });
 
   it("keeps the way to a goal that is known", () => {
-    expect(standing(track("T", "em"), TOPICS, new Set(["em"]), NONE)).toMatchObject({
+    expect(standing(track("T", "em"), CATALOGUE, new Set(["em"]), NONE)).toMatchObject({
       total: 3,
       done: 1,
       minutes: 20,
@@ -66,13 +69,13 @@ describe("narrowing", () => {
   });
 
   it("finds a track by words of its name and its goals together", () => {
-    const found = narrowTracks(TRACKS, TOPICS, "tpm table", null);
+    const found = narrowTracks(TRACKS, CATALOGUE, "tpm table", null);
     expect(found.map((one) => one.name)).toEqual(["Read a table"]);
   });
 
   it("finds a track by its name, its goals, or a level it passes through", () => {
     const named = (words: string, level: string | null) =>
-      narrowTracks(TRACKS, TOPICS, words, level).map((one) => one.name);
+      narrowTracks(TRACKS, CATALOGUE, words, level).map((one) => one.name);
     expect(named("salmon", null)).toEqual(["Quantify"]);
     expect(named("table", null)).toEqual(["Read a table"]);
     expect(named("", "intermediate")).toEqual(["Quantify"]);

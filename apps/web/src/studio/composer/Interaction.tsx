@@ -4,6 +4,7 @@
 import { useId } from "react";
 import type { Component } from "../../figures/schemas";
 import type { Schema } from "../../figures/types";
+import { FieldLabel, FieldScope, Select, TextInput } from "../../ui/Field";
 import type { Op } from "../../yaml/document";
 import { TASK_WORDS, type TaskWords, useKits } from "./kits";
 import type { WorkingCopy } from "./useWorkingCopy";
@@ -104,29 +105,27 @@ export function Interaction({ copy, component }: { copy: WorkingCopy; component:
         const value = String(interact?.[key] ?? "");
         const set = (next: string) =>
           copy.edit([{ op: "set", path: ["interact", key], value: next }]);
-        const id = `${group}-${key}`;
         return (
-          <div key={key} className="flex flex-col gap-1.5">
-            <label htmlFor={id} className="text-[12.5px] font-semibold">
-              {LABELS[key] ?? key}
-            </label>
-            {schema.enum ? (
-              <select id={id} value={value} onChange={(e) => set(e.target.value)} className={FIELD}>
-                {schema.enum.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            ) : (
-              <input
-                id={id}
-                value={value}
-                spellCheck={false}
-                onChange={(e) => set(e.target.value.toUpperCase())}
-                className={FIELD}
-              />
-            )}
-            <span className="text-[11.5px] text-ink-3">{HINTS[key] ?? ""}</span>
-          </div>
+          <FieldScope key={key}>
+            <div className="flex flex-col gap-1.5">
+              <FieldLabel className="text-[12.5px] font-semibold">{LABELS[key] ?? key}</FieldLabel>
+              {schema.enum ? (
+                <Select value={value} onChange={(e) => set(e.target.value)} className={FIELD}>
+                  {schema.enum.map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
+                </Select>
+              ) : (
+                <TextInput
+                  value={value}
+                  spellCheck={false}
+                  onChange={(e) => set(e.target.value.toUpperCase())}
+                  className={FIELD}
+                />
+              )}
+              <span className="text-[11.5px] text-ink-3">{HINTS[key] ?? ""}</span>
+            </div>
+          </FieldScope>
         );
       })}
       {findings.map((finding) => (

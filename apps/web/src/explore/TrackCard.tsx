@@ -1,8 +1,8 @@
 // A reviewed route, and where its learner is on it (M8.9 spec, X1).
 import { Link } from "react-router";
+import { shownLevel, shownTime } from "../common/format";
 import { SECONDARY } from "../layout/buttons";
 import { Bar } from "../route/Bar";
-import { shownLevel, shownTime } from "../start/format";
 import type { Standing } from "./rules";
 
 export function TrackCard({

@@ -1,18 +1,19 @@
 // One resource, open (the WorkbenchResources board, M4K.3): every field Resource has, a video's
 // id only for a video. Leaving a changed card sends the whole list with it in place.
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { refusalOf } from "../../api/refusal";
 import type { Level, Resource } from "../../api/schema";
 import { DISPLAYS, LEVELS, RESOURCE_KINDS } from "../../api/vocabulary";
+import { shownLevel } from "../../common/format";
 import { SECONDARY } from "../../layout/buttons";
-import { shownLevel } from "../../start/format";
-import { CARD, HINT, INPUT } from "./bench";
-import { resources } from "./edits";
+import { Field, Select, TextInput } from "../../ui/Field";
+import { CARD, HINT, INPUT } from "../editing/bench";
+import { resources } from "../editing/edits";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { useDraftEdit } from "../editing/useDraftEdit";
+import { useLeaveWarning } from "../editing/useLeaveWarning";
 import { LeaveToSave } from "./LeaveToSave";
-import { RefusalNotice } from "./RefusalNotice";
-import { useDraftEdit } from "./useDraftEdit";
-import { useLeaveWarning } from "./useLeaveWarning";
 
 export const BLANK: Resource = {
   kind: "video",
@@ -149,20 +150,20 @@ function Text(props: {
   hint?: string;
   mono?: boolean;
 }) {
-  const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
-        {props.label}
-      </label>
-      <input
-        id={id}
+    <Field
+      label={props.label}
+      className="flex flex-col gap-1.5"
+      labelClassName="text-[13px] font-medium"
+      hint={props.hint}
+      hintClassName={HINT}
+    >
+      <TextInput
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         className={`${INPUT} ${props.mono ? "font-mono text-[13px]" : ""}`}
       />
-      {props.hint !== undefined && <span className={HINT}>{props.hint}</span>}
-    </div>
+    </Field>
   );
 }
 
@@ -174,25 +175,22 @@ function Choice<T extends string>(props: {
   shown?: (v: T) => string;
   hint?: string;
 }) {
-  const id = useId();
   const shown = props.shown ?? ((v: T) => v.charAt(0).toUpperCase() + v.slice(1));
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
-        {props.label}
-      </label>
-      <select
-        id={id}
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value as T)}
-        className={`${INPUT} px-2.5`}
-      >
-        {props.options.map((o) => (
-          <option key={o} value={o}>
-            {shown(o)}
-          </option>
-        ))}
-      </select>
+      <Field label={props.label} labelClassName="text-[13px] font-medium" className="contents">
+        <Select
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value as T)}
+          className={`${INPUT} px-2.5`}
+        >
+          {props.options.map((o) => (
+            <option key={o} value={o}>
+              {shown(o)}
+            </option>
+          ))}
+        </Select>
+      </Field>
       {props.hint !== undefined && <span className={HINT}>{props.hint}</span>}
     </div>
   );

@@ -8,20 +8,20 @@ import { Link } from "react-router";
 import { refusalOf } from "../../api/refusal";
 import type { DraftNodeOut, TryQuestion } from "../../api/schema";
 import { type BlockKind, DRAFTED_BLOCKS } from "../../api/vocabulary";
-import type { Block } from "../../node/body";
-import { composerPath, useOpenComposer } from "../composer/open";
+import type { Block } from "../../body/body";
 import { DraftAI } from "../drafting/DraftAI";
 import { Origin } from "../drafting/Origin";
-import { blockRef, refText, tryRef } from "../refs";
+import { type Edit, moveBlock } from "../editing/edits";
+import { composerPath, useOpenComposer } from "../editing/open";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { follow, reloadDraft, useAfterSaves, useDraftEdit } from "../editing/useDraftEdit";
+import { blockRef, refText, tryRef } from "../shared/refs";
 import { BlockEditor } from "./BlockEditor";
 import { ADDS, blankOf, firstWords, kindOf } from "./blockKinds";
-import { type Edit, moveBlock } from "./edits";
 import { ImageAdder } from "./ImageAdder";
 import { blank } from "./Outline";
 import { newQuestion } from "./question";
-import { RefusalNotice } from "./RefusalNotice";
 import { RequestNote } from "./Requests";
-import { follow, reloadDraft, useAfterSaves, useDraftEdit } from "./useDraftEdit";
 
 /** Which editor is open: an existing block's, or a new block's at a place. */
 export interface Opened {

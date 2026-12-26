@@ -1,11 +1,7 @@
-// A try block's question (M4K.3): the ask, its answer through the editor both pools share
-// (M4P.6; a try option has no misconception, #257), the hints and the rationale. It edits the
-// question BlockEditor holds, which sends it with the block. It may show one of the node's figures
-// above its ask (M6FG.1).
-import { useId } from "react";
 import type { FigureOut, TryQuestion } from "../../api/schema";
+import { Field, Select, TextArea } from "../../ui/Field";
+import { BOX, LABEL } from "../editing/bench";
 import { AnswerEditor } from "./AnswerEditor";
-import { BOX, LABEL } from "./bench";
 
 export function TryEditor({
   question,
@@ -23,7 +19,6 @@ export function TryEditor({
   /** Makes a figure for this question in the composer (M6FA.7); absent for an unsaved one. */
   onNewFigure?: () => void;
 }) {
-  const id = useId();
   // A figure with a task answers a figure question and nothing else (CS1029, M6FA.1).
   const tasked = figures.filter((f) => f.interact);
   const plain = figures.filter((f) => !f.interact).map((f) => f.stem);
@@ -33,19 +28,17 @@ export function TryEditor({
     onChange({ ...question, figure: stem, answer: { kind: "figure", figure: stem ?? "" } });
   return (
     <>
-      <label className={LABEL}>
-        Question
-        <textarea
+      <Field label="Question" className={LABEL}>
+        <TextArea
           value={question.ask}
           rows={2}
           onChange={(e) => onChange({ ...question, ask: e.target.value })}
           className={BOX}
         />
-      </label>
+      </Field>
       {kind !== "figure" && (
-        <label className={LABEL}>
-          Figure
-          <select
+        <Field label="Figure" className={LABEL}>
+          <Select
             value={question.figure ?? ""}
             onChange={(e) => onChange({ ...question, figure: e.target.value || null })}
             className={`${BOX} h-10 font-mono text-[13px]`}
@@ -56,8 +49,8 @@ export function TryEditor({
                 {stem}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
       {question.figure && kind !== "figure" && onCompose && (
         <button
@@ -91,29 +84,27 @@ export function TryEditor({
           ...(onCompose ? { onOpen: onCompose } : {}),
         }}
       />
-      <div className={LABEL}>
-        <label htmlFor={`${id}-hints`}>Hints</label>
-        <textarea
-          id={`${id}-hints`}
-          aria-describedby={`${id}-hints-hint`}
+      <Field
+        label="Hints"
+        className={LABEL}
+        hint="One per line, gentlest first."
+        hintClassName="text-[12.5px] font-normal text-ink-3"
+      >
+        <TextArea
           value={question.hints.join("\n")}
           rows={2}
           onChange={(e) => onChange({ ...question, hints: e.target.value.split("\n") })}
           className={BOX}
         />
-        <span id={`${id}-hints-hint`} className="text-[12.5px] font-normal text-ink-3">
-          One per line, gentlest first.
-        </span>
-      </div>
-      <label className={LABEL}>
-        Rationale
-        <textarea
+      </Field>
+      <Field label="Rationale" className={LABEL}>
+        <TextArea
           value={question.rationale}
           rows={2}
           onChange={(e) => onChange({ ...question, rationale: e.target.value })}
           className={BOX}
         />
-      </label>
+      </Field>
     </>
   );
 }

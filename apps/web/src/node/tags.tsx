@@ -1,7 +1,8 @@
 // The board's tags (L5): a grey one for a kind, and the level tag with its bars. A level describes
 // a node's content, never the learner, so it spends no colour (tutor spec T10.1).
-import { rankOf } from "../levels";
-import { shownLevel } from "../start/format";
+
+import { shownLevel } from "../common/format";
+import { rankOf } from "../common/levels";
 
 const TAG =
   "inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-pill border border-border-2 px-[9px] py-0.5 text-[11.5px] font-medium text-ink-2";

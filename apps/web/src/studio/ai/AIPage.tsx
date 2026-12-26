@@ -2,6 +2,7 @@
 // from, which one each call site uses, and what they used. Operators only; the shell's gate and the
 // API's studio(OPERATOR) both say so. Every write answers the page's whole state.
 import { useSearchParams } from "react-router";
+import { TabPanel, Tabs } from "../../ui/Tabs";
 import { Models } from "./Models";
 import { Usage } from "./Usage";
 
@@ -22,25 +23,17 @@ export function AIPage() {
           call, with no restart.
         </p>
       </header>
-      <div role="tablist" aria-label="AI" className="flex gap-0.5 border-b border-border">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={t.key === tab}
-            onClick={() => setParams(t.key === "models" ? {} : { tab: t.key }, { replace: true })}
-            className={`px-4 py-2 text-[13.5px] ${
-              t.key === tab
-                ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--ink)]"
-                : "text-ink-2"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {tab === "models" ? <Models /> : <Usage />}
+      <Tabs
+        id="ai"
+        label="AI"
+        look="page"
+        value={tab}
+        onSelect={(key) => setParams(key === "models" ? {} : { tab: key }, { replace: true })}
+        tabs={TABS}
+      />
+      <TabPanel tabsId="ai" tab={tab} className="contents">
+        {tab === "models" ? <Models /> : <Usage />}
+      </TabPanel>
     </>
   );
 }

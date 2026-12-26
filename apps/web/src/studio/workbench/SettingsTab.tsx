@@ -2,29 +2,31 @@
 // with Verify's problem about a field under it; Discard at the foot, confirmed in place.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { discardDraft } from "../../api/drafts";
 import { draftMoved, useMe, useRegions } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { DraftNodeOut, DraftOut, Level, SetFields } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
+import { shownLevel } from "../../common/format";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { shownLevel } from "../../start/format";
-import { CARD, HINT, INPUT, NOTE } from "./bench";
-import { fields } from "./edits";
+import { FieldLabel, FieldScope, useFieldId } from "../../ui/Field";
+import { CARD, HINT, INPUT, NOTE } from "../editing/bench";
+import { fields } from "../editing/edits";
 import { LeaveToSave } from "./LeaveToSave";
 import { RequestNote } from "./Requests";
 import { useLeaveEdit } from "./useLeaveEdit";
 import { mayTakeBack } from "./who";
 
 type Name = "title" | "claim" | "region" | "level" | "minutes";
-type Input = (props: {
+interface Controlled {
   id: string;
   value: string;
   set: (value: string) => void;
   locked: boolean;
-}) => ReactNode;
+}
+type Input = (props: Controlled) => ReactNode;
 
 const SELECT = `${INPUT} px-2.5`;
 
@@ -141,6 +143,12 @@ function change(name: Name, value: string): Omit<SetFields, "kind"> {
   return { [name]: value };
 }
 
+/** A setting's control, given the id of the field it is in. */
+function SettingControl({ input, ...given }: Omit<Controlled, "id"> & { input: Input }) {
+  const { id } = useFieldId();
+  return <>{input({ id, ...given })}</>;
+}
+
 function SettingField(props: {
   draft: DraftOut;
   name: Name;
@@ -151,7 +159,6 @@ function SettingField(props: {
   hint?: string | undefined;
 }) {
   const { draft, name, label, saved, locked, input, hint } = props;
-  const id = useId();
   const field = useLeaveEdit(draft.public_id, saved, (value) => fields(change(name, value)));
   const refusal = refusalOf(field.edit.error);
   const problems = [
@@ -160,18 +167,18 @@ function SettingField(props: {
   ];
   return (
     <LeaveToSave onLeave={field.leave}>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={id} className="text-[13px] font-medium">
-          {label}
-        </label>
-        {input({ id, value: field.shown, set: field.set, locked })}
-        {hint !== undefined && <span className={HINT}>{hint}</span>}
-        {problems.map((text) => (
-          <span key={text} className="text-[12.5px] text-open">
-            {text}
-          </span>
-        ))}
-      </div>
+      <FieldScope>
+        <div className="flex flex-col gap-1.5">
+          <FieldLabel className="text-[13px] font-medium">{label}</FieldLabel>
+          <SettingControl input={input} value={field.shown} set={field.set} locked={locked} />
+          {hint !== undefined && <span className={HINT}>{hint}</span>}
+          {problems.map((text) => (
+            <span key={text} className="text-[12.5px] text-open">
+              {text}
+            </span>
+          ))}
+        </div>
+      </FieldScope>
     </LeaveToSave>
   );
 }

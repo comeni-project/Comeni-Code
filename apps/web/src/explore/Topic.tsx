@@ -1,9 +1,9 @@
 // One topic in Explore's list, opened where it is (M8.9 spec, X3).
 import { Link } from "react-router";
 import type { ExploreTopicOut } from "../api/schema";
+import { shownLevel } from "../common/format";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { StateMark } from "../route/Outline";
-import { shownLevel } from "../start/format";
 
 function Names({
   label,

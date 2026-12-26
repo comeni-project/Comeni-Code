@@ -14,7 +14,6 @@ import { ErrorNotice } from "../../layout/ErrorNotice";
 import { endLine } from "../../node/blockText";
 import { lineOf, pathParts, writeFile } from "../../yaml/document";
 import { DraftAI, type FigureUse } from "../drafting/DraftAI";
-import { figureRef, refText } from "../refs";
 import {
   addFigureFile,
   addFigureFor,
@@ -22,9 +21,10 @@ import {
   setFigure,
   updateBlock,
   withProposal,
-} from "../workbench/edits";
-import { RefusalNotice } from "../workbench/RefusalNotice";
-import { reloadDraft, useDraftEdit } from "../workbench/useDraftEdit";
+} from "../editing/edits";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { reloadDraft, useDraftEdit } from "../editing/useDraftEdit";
+import { figureRef, refText } from "../shared/refs";
 import { ChecksList } from "./ChecksList";
 import { Choose } from "./Choose";
 import { ComposerPreview } from "./ComposerPreview";

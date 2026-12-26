@@ -12,6 +12,7 @@ import {
 import type { AssistantActionOut, AssistantSessionListOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Field, TextArea } from "../../ui/Field";
 import { DraftAI } from "../drafting/DraftAI";
 
 const FIELD = "w-full rounded-control border border-border-2 bg-bg px-3 py-2 text-[14px]";
@@ -163,18 +164,16 @@ function Conversation({ sessionId }: { sessionId: string }) {
         onSubmit={send}
         className="flex flex-col gap-2 rounded-panel border border-border bg-surface p-4"
       >
-        <label htmlFor="assistant-message" className="text-[13px] font-medium">
-          Your message
-        </label>
-        <textarea
-          id="assistant-message"
-          className={FIELD}
-          maxLength={4000}
-          rows={4}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="Ask for a change to this draft…"
-        />
+        <Field label="Your message" labelClassName="text-[13px] font-medium" className="contents">
+          <TextArea
+            className={FIELD}
+            maxLength={4000}
+            rows={4}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Ask for a change to this draft…"
+          />
+        </Field>
         <div className="flex items-center justify-between gap-3">
           <p className="text-[12px] text-ink-3">Proposals stay here until you keep them.</p>
           <button className={PRIMARY} type="submit" disabled={sending || text.trim() === ""}>

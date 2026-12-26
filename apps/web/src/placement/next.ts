@@ -5,8 +5,9 @@
 
 import type { RouteOut, StopOut } from "../api/schema";
 import { LEVELS } from "../api/vocabulary";
+import { rankOf } from "../common/levels";
 import type { Answer } from "../exam/grade";
-import { rankOf } from "../levels";
+import { RouteGraph } from "../graph/RouteGraph";
 
 /** The fewest questions that always settle a topic, best of three. */
 export const ASKS = 3;
@@ -21,27 +22,12 @@ export function settled(answers: readonly Answer[]): "known" | "kept" | null {
   return count("right") >= 2 ? "known" : null;
 }
 
-/** The stops reached from `from` through the stops that need them, `from` included. */
-function needing(route: RouteOut, from: ReadonlySet<string>): Set<string> {
-  const reached = new Set(from);
-  const stops = new Map(route.stops.map((stop) => [stop.id, stop]));
-  const walk = [...from];
-  for (let id = walk.pop(); id !== undefined; id = walk.pop()) {
-    for (const by of stops.get(id)?.needed_by ?? []) {
-      if (reached.has(by.id)) continue;
-      reached.add(by.id);
-      walk.push(by.id);
-    }
-  }
-  return reached;
-}
-
 /** The stops that can still be asked about, in route order. Someone without a topic is not asked
  * about what needs it. */
 export function askable(route: RouteOut, said: Said): StopOut[] {
   const done = (id: string) => settled(said.get(id) ?? []);
   const stuck = new Set(route.stops.map((stop) => stop.id).filter((id) => done(id) === "kept"));
-  const kept = needing(route, stuck);
+  const kept = RouteGraph.ofRoute(route).above(stuck);
   return route.stops.filter(
     (stop) =>
       !route.goals.includes(stop.id) &&
@@ -52,21 +38,8 @@ export function askable(route: RouteOut, said: Said): StopOut[] {
 }
 
 /** The stops left on the route if `gone` were known: what still leads to a goal without it. */
-function left(route: RouteOut, gone: string): Set<string> {
-  const needs = new Map<string, string[]>();
-  for (const stop of route.stops)
-    for (const by of stop.needed_by) needs.set(by.id, [...(needs.get(by.id) ?? []), stop.id]);
-  const on = new Set(route.goals);
-  const walk = [...route.goals];
-  for (let id = walk.pop(); id !== undefined; id = walk.pop()) {
-    for (const need of needs.get(id) ?? []) {
-      if (need === gone || on.has(need)) continue;
-      on.add(need);
-      walk.push(need);
-    }
-  }
-  return on;
-}
+const left = (graph: RouteGraph, goals: readonly string[], gone: string) =>
+  graph.below(goals, new Set([gone]));
 
 const rank = (stop: StopOut) => rankOf(stop.level);
 
@@ -78,10 +51,11 @@ export function next(route: RouteOut, said: Said, level: string): StopOut | null
   const begun = stops.find((stop) => said.has(stop.id));
   if (begun || stops.length === 0) return begun ?? null;
   const upTo = Math.max(rankOf(level), Math.min(...stops.map(rank)));
+  const graph = RouteGraph.ofRoute(route);
   let best: StopOut | null = null;
   let most = -1;
   for (const stop of stops.filter((one) => rank(one) <= upTo)) {
-    const still = left(route, stop.id);
+    const still = left(graph, route.goals, stop.id);
     const drops = stops.filter((one) => !still.has(one.id)).length;
     if (drops > most) [best, most] = [stop, drops];
   }

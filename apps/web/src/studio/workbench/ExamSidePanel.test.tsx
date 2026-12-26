@@ -30,7 +30,7 @@ const checked = { "GET /api/studio/drafts/d-1/checklist": { body: CHECKS } };
 describe("ExamSidePanel", () => {
   it("previews the editor's question as a test, unsaved changes included (M4P.7)", async () => {
     renderPool([examQuestion("a", "draft", "choice")], checked);
-    const preview = await screen.findByRole("region", { name: "Preview as in a test" });
+    const preview = await screen.findByRole("tabpanel", { name: "Preview as in a test" });
     expect(preview).toHaveTextContent("Question 1 of 1 · no hints in a test");
     expect(preview).toHaveTextContent("What is a?");
     await userEvent.type(screen.getByLabelText("Stem block 1"), " Say it.");
@@ -53,7 +53,7 @@ describe("ExamSidePanel", () => {
         body: { ...DRAFT, node: { ...NODE, exam: [a], figures: [FLOW] } },
       },
     });
-    const preview = await screen.findByRole("region", { name: "Preview as in a test" });
+    const preview = await screen.findByRole("tabpanel", { name: "Preview as in a test" });
     expect(preview).toHaveTextContent("Reads become k-mers.");
     expect(preview).not.toHaveTextContent("This figure could not be drawn.");
   });
@@ -64,7 +64,7 @@ describe("ExamSidePanel", () => {
       answer: { kind: "order" as const, steps: ["Cut", "Build", "Walk"] },
     };
     renderPool([order], checked);
-    const preview = await screen.findByRole("region", { name: "Preview as in a test" });
+    const preview = await screen.findByRole("tabpanel", { name: "Preview as in a test" });
     expect(preview).toHaveTextContent("Build");
     await userEvent.type(screen.getByLabelText("Step 2"), " the graph");
     expect(preview).toHaveTextContent("Build the graph");
@@ -72,17 +72,17 @@ describe("ExamSidePanel", () => {
 
   it("Phone narrows the preview and Dark marks its box dark", async () => {
     renderPool([examQuestion("a", "draft")], checked);
-    const preview = await screen.findByRole("region", { name: "Preview as in a test" });
-    await userEvent.click(screen.getByRole("button", { name: "Phone" }));
+    const preview = await screen.findByRole("tabpanel", { name: "Preview as in a test" });
+    await userEvent.click(screen.getByRole("radio", { name: "Phone" }));
     expect(preview.querySelector(".max-w-\\[390px\\]")).not.toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(preview.querySelector('[data-theme="dark"]')).not.toBeNull();
     expect(document.documentElement).not.toHaveAttribute("data-theme", "dark");
   });
 
   it("lists the question's checks under the preview, as the board does", async () => {
     renderPool([examQuestion("a", "draft")], checked);
-    const preview = await screen.findByRole("region", { name: "Preview as in a test" });
+    const preview = await screen.findByRole("tabpanel", { name: "Preview as in a test" });
     expect(await screen.findByText("Level within one step of the node's")).toBeInTheDocument();
     expect(preview).not.toContainElement(screen.getByText("No hints"));
   });

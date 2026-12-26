@@ -3,12 +3,12 @@
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo } from "react";
 import { signOut } from "../api/auth";
-import { evidenceApi } from "../api/evidence";
 import { queryKeys, useMe } from "../api/queries";
-import { adoptSittings, dropSittings } from "../selftest/sitting";
+import { evidenceApi } from "./evidence";
 import { forgotten as forgottenOf, known as knownOf } from "./known";
 import { type Entry, type Event, entryOf } from "./log";
 import { learnerStore } from "./shared";
+import { adoptSittings, dropSittings } from "./sitting";
 import { flush, reconcile } from "./sync";
 
 const CHANNEL = "code-learner";

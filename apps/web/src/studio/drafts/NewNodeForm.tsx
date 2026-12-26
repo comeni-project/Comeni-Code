@@ -3,15 +3,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Field } from "../../account/Field";
+import { FormField } from "../../account/FormField";
 import { openDraft } from "../../api/drafts";
 import { draftMoved, useRegions } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { Level } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
+import { shownLevel } from "../../common/format";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { shownLevel } from "../../start/format";
+import { Field, Select, TextInput } from "../../ui/Field";
 
 const SELECT =
   "h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px] font-normal text-ink";
@@ -49,28 +50,26 @@ export function NewNodeForm() {
       }}
     >
       <h2 className="text-[14.5px] font-semibold">New node</h2>
-      <Field
+      <FormField
         label="Node id"
         value={id}
         onChange={setId}
         hint="Lowercase words joined by dashes; it names the folder."
       />
-      <Field label="Title" value={title} onChange={setTitle} />
-      <Field label="Claim" value={claim} onChange={setClaim} />
+      <FormField label="Title" value={title} onChange={setTitle} />
+      <FormField label="Claim" value={claim} onChange={setClaim} />
       <div className="grid grid-cols-2 gap-3">
-        <label className={LABEL}>
-          Region
-          <select className={SELECT} value={chosen} onChange={(e) => setRegion(e.target.value)}>
+        <Field label="Region" className={LABEL}>
+          <Select className={SELECT} value={chosen} onChange={(e) => setRegion(e.target.value)}>
             {regions.map((choice) => (
               <option key={choice.id} value={choice.id}>
                 {choice.name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={LABEL}>
-          Level
-          <select
+          </Select>
+        </Field>
+        <Field label="Level" className={LABEL}>
+          <Select
             className={SELECT}
             value={level}
             onChange={(e) => setLevel(e.target.value as Level)}
@@ -80,12 +79,11 @@ export function NewNodeForm() {
                 {shownLevel(choice)}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
-      <label className={LABEL}>
-        Minutes
-        <input
+      <Field label="Minutes" className={LABEL}>
+        <TextInput
           type="number"
           min={1}
           max={LIMITS.minutes}
@@ -93,7 +91,7 @@ export function NewNodeForm() {
           onChange={(e) => setMinutes(e.target.value)}
           className={`${SELECT} w-28 px-3`}
         />
-      </label>
+      </Field>
       {create.error !== null && <ErrorNotice error={create.error} />}
       {refusal?.problems.map((problem) => (
         <p key={problem.text} className="text-[12.5px] text-open">

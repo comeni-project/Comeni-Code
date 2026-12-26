@@ -41,12 +41,12 @@ describe("Specimen", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "dark" }));
+    fireEvent.click(screen.getByRole("radio", { name: "dark" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    fireEvent.click(screen.getByRole("button", { name: "light" }));
+    fireEvent.click(screen.getByRole("radio", { name: "light" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    fireEvent.click(screen.getByRole("button", { name: "system" }));
+    fireEvent.click(screen.getByRole("radio", { name: "system" }));
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
-    expect(screen.getByRole("button", { name: "system" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "system" })).toBeChecked();
   });
 });

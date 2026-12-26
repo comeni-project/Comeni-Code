@@ -10,6 +10,7 @@ import type {
 } from "../../api/schema";
 import { Body } from "../../node/Body";
 import { draftImageUrl, imageUrl } from "../../node/Picture";
+import { Segmented } from "../../ui/Segmented";
 import { ProblemReview } from "../problem/ProblemReview";
 import { wordDiff } from "./diff";
 import { drawnBy, ReviewQuestion, shownGiven, theKey } from "./ReviewQuestion";
@@ -184,27 +185,15 @@ export function BlockPanel({ draft, item }: { draft: QueuedDraftOut; item: Revie
           <span className="text-[12px] text-ink-3">{`${draft.title} · ${item.kind} · written by ${by}`}</span>
           <span className="text-[19px] font-semibold">{label}</span>
         </div>
-        <div
-          role="tablist"
-          aria-label="Show"
-          className="flex rounded-[10px] border border-border bg-bg p-[3px]"
-        >
-          {(["Standalone", "Changes"] as const).map((name) => {
-            const on = (name === "Changes") === changes;
-            return (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => setChanges(name === "Changes")}
-                className={`rounded-[7px] px-3 py-1 text-[12.5px] ${on ? "bg-surface font-semibold shadow-sm" : "text-ink-2"}`}
-              >
-                {name}
-              </button>
-            );
-          })}
-        </div>
+        <Segmented
+          label="Show"
+          value={changes}
+          onChange={setChanges}
+          options={[
+            { key: false, label: "Standalone" },
+            { key: true, label: "Changes" },
+          ]}
+        />
       </div>
       {changes ? (
         <Changes item={item} draft={draft} />

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { COUNT_KIT, DE_BRUIJN_KIT } from "./kits.fixture";
+import { COUNT_KIT, DE_BRUIJN_KIT } from "../problem/kits.fixture";
 import { ParamsForm } from "./ParamsForm";
 
 it("draws one input per param, its bounds as the hint, and writes one change", async () => {

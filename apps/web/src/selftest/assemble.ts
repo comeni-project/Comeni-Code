@@ -6,16 +6,12 @@ import { LIMITS } from "../api/vocabulary";
 import { timesAsked } from "../exam/grade";
 import { lastTested } from "../learner/known";
 import type { Entry } from "../learner/log";
+import type { Pick } from "../learner/sitting";
 import { Rng } from "./rng";
 
 export const LENGTHS = [10, 20, 30];
 const LEAST = 2; // questions a topic, so that one never decides
 const MOST = 4;
-
-export interface Pick {
-  node: string;
-  check: string;
-}
 
 export const testable = (stops: readonly StopOut[]): StopOut[] =>
   stops.filter((stop) => (stop.exam ?? 0) >= LIMITS.examQuestions);

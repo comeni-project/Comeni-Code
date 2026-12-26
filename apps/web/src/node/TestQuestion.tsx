@@ -1,12 +1,13 @@
 // A question as a self-test asks it (M4.8d spec, M4P.7): its place, the stem as the page draws
 // blocks, and the kind's control — no hints, no feedback, no rationale. The builder previews it;
 // the self-test (M8) asks it.
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AnswerKind, FigureOut } from "../api/schema";
+import type { Block } from "../body/body";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
+import { Field, TextInput } from "../ui/Field";
 import { Body } from "./Body";
-import type { Block } from "./body";
 import { OrderAnswer, shuffled } from "./OrderAnswer";
 import type { Pictures } from "./Picture";
 
@@ -57,7 +58,6 @@ export function TestQuestion({
   /** What is answered as it stands, null while nothing is. */
   onGiven?: (given: number | string | string[] | null) => void;
 }) {
-  const field = useId();
   const [picked, setPicked] = useState<number | null>(null);
   const [given, setGiven] = useState("");
   const [selection, setSelection] = useState<string[]>([]);
@@ -157,18 +157,16 @@ export function TestQuestion({
         />
       ) : (
         <div className="flex flex-wrap items-center gap-2.5">
-          <label htmlFor={field} className="sr-only">
-            Your answer
-          </label>
-          <input
-            id={field}
-            value={given}
-            inputMode={ask.kind === "number" ? "decimal" : "text"}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => setGiven(event.target.value)}
-            className={`${FIELD} ${ask.kind === "number" ? "w-36" : "min-w-0 flex-1"}`}
-          />
+          <Field label="Your answer" labelClassName="sr-only" className="contents">
+            <TextInput
+              value={given}
+              inputMode={ask.kind === "number" ? "decimal" : "text"}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => setGiven(event.target.value)}
+              className={`${FIELD} ${ask.kind === "number" ? "w-36" : "min-w-0 flex-1"}`}
+            />
+          </Field>
           {ask.kind === "number" && ask.unit ? (
             <span className="text-[14px] text-ink-2">{ask.unit}</span>
           ) : null}

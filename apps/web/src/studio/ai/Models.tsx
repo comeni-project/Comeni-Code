@@ -13,8 +13,9 @@ import { sentenceOf } from "../../api/client";
 import { queryKeys, useAISettings } from "../../api/queries";
 import type { AISettingsOut, ConnectionOut, SiteOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Field, Select, TextInput } from "../../ui/Field";
+import { Segmented } from "../../ui/Segmented";
 import { ChatGPTSignIn } from "./ChatGPTSignIn";
-import { Segmented } from "./Segmented";
 
 const PANEL = "flex flex-col overflow-hidden rounded-panel border border-border bg-surface";
 const BUTTON =
@@ -211,23 +212,26 @@ function EditConnection({
       aria-label={`Edit ${connection.name}`}
       className="m-0 flex flex-wrap items-end gap-3 border-0 bg-bg px-4 py-4"
     >
-      <label className="flex flex-col gap-1 text-[13px] font-medium">
-        Name
-        <input value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
-      </label>
+      <Field label="Name" className="flex flex-col gap-1 text-[13px] font-medium">
+        <TextInput value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
+      </Field>
       {connection.kind === "self-hosted" ? (
-        <label className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium">
-          Endpoint
-          <input
+        <Field
+          label="Endpoint"
+          className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium"
+        >
+          <TextInput
             value={endpoint}
             onChange={(e) => setEndpoint(e.target.value)}
             className={`${INPUT} font-mono`}
           />
-        </label>
+        </Field>
       ) : (
-        <label className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium">
-          New key, or empty to keep {connection.key ?? "none"}
-          <input
+        <Field
+          label={<>New key, or empty to keep {connection.key ?? "none"}</>}
+          className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium"
+        >
+          <TextInput
             type="password"
             autoComplete="off"
             value={key}
@@ -235,7 +239,7 @@ function EditConnection({
             disabled={!state.settings_key_ready}
             className={`${INPUT} font-mono`}
           />
-        </label>
+        </Field>
       )}
       <button type="button" className={BUTTON} onClick={save} disabled={name.trim() === ""}>
         Save
@@ -287,24 +291,27 @@ function AddConnection({
         <ChatGPTSignIn />
       ) : (
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-[13px] font-medium">
-            Name
-            <input value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
-          </label>
+          <Field label="Name" className="flex flex-col gap-1 text-[13px] font-medium">
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
+          </Field>
           {kind === "self-hosted" ? (
-            <label className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium">
-              Endpoint
-              <input
+            <Field
+              label="Endpoint"
+              className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium"
+            >
+              <TextInput
                 value={endpoint}
                 onChange={(e) => setEndpoint(e.target.value)}
                 placeholder="http://ollama:11434"
                 className={`${INPUT} font-mono`}
               />
-            </label>
+            </Field>
           ) : (
-            <label className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium">
-              Key
-              <input
+            <Field
+              label="Key"
+              className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium"
+            >
+              <TextInput
                 type="password"
                 autoComplete="off"
                 value={key}
@@ -317,7 +324,7 @@ function AddConnection({
                   Keeping a key needs CODE_SETTINGS_KEY in .env.
                 </span>
               )}
-            </label>
+            </Field>
           )}
           <button type="button" className={BUTTON} onClick={add} disabled={name.trim() === ""}>
             Add
@@ -517,9 +524,8 @@ function CallSettings({
       <div className="mt-2 flex flex-wrap items-end gap-3">
         {site.key === "block-evaluation" && (
           <>
-            <label className="flex flex-col gap-1">
-              Redraft below
-              <input
+            <Field label="Redraft below" className="flex flex-col gap-1">
+              <TextInput
                 type="number"
                 min={1}
                 max={5}
@@ -537,10 +543,9 @@ function CallSettings({
                 }}
                 className={`${INPUT} w-20`}
               />
-            </label>
-            <label className="flex flex-col gap-1">
-              Maximum redrafts
-              <input
+            </Field>
+            <Field label="Maximum redrafts" className="flex flex-col gap-1">
+              <TextInput
                 type="number"
                 min={0}
                 max={3}
@@ -558,12 +563,11 @@ function CallSettings({
                 }}
                 className={`${INPUT} w-20`}
               />
-            </label>
+            </Field>
           </>
         )}
-        <label className="flex flex-col gap-1">
-          Temperature
-          <input
+        <Field label="Temperature" className="flex flex-col gap-1">
+          <TextInput
             inputMode="decimal"
             value={temperature}
             placeholder="default"
@@ -575,10 +579,9 @@ function CallSettings({
             }}
             className={`${INPUT} w-24`}
           />
-        </label>
-        <label className="flex flex-col gap-1">
-          Reasoning effort
-          <select
+        </Field>
+        <Field label="Reasoning effort" className="flex flex-col gap-1">
+          <Select
             value={site.reasoning_effort}
             onChange={(e) => void save({ reasoning_effort: e.target.value })}
             className={INPUT}
@@ -587,11 +590,10 @@ function CallSettings({
             <option value="low">low</option>
             <option value="medium">medium</option>
             <option value="high">high</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          Timeout, seconds
-          <input
+          </Select>
+        </Field>
+        <Field label="Timeout, seconds" className="flex flex-col gap-1">
+          <TextInput
             inputMode="numeric"
             value={timeout}
             placeholder="60"
@@ -602,7 +604,7 @@ function CallSettings({
             }}
             className={`${INPUT} w-24`}
           />
-        </label>
+        </Field>
       </div>
       <span className="mt-1 block text-ink-3">
         Empty keeps the installation’s. Choosing another model clears these.

@@ -10,13 +10,13 @@ import { continueWith, reauthenticate } from "../api/auth";
 import { queryKeys, useAccount, useAuthChange, useMe } from "../api/queries";
 import { refusalOf } from "../api/refusal";
 import type { Role } from "../api/schema";
+import { withNext } from "../common/next";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { leave } from "../layout/leave";
 import { TopBar } from "../layout/TopBar";
 import { forgetAccount } from "../learner/useEvidence";
-import { Field } from "./Field";
-import { withNext } from "./next";
+import { FormField } from "./FormField";
 
 const METHODS: Record<string, string> = { password: "Password", github: "GitHub" };
 const DANGER =
@@ -94,7 +94,7 @@ function Details() {
               }}
             >
               <div className="flex-1">
-                <Field label="Name" value={editing} onChange={setEditing} autoComplete="name" />
+                <FormField label="Name" value={editing} onChange={setEditing} autoComplete="name" />
               </div>
               <button type="submit" className={PRIMARY} disabled={rename.isPending}>
                 Save
@@ -164,7 +164,7 @@ function DeleteSection({ usesPassword }: { usesPassword: boolean }) {
           }}
         >
           {usesPassword && (
-            <Field
+            <FormField
               label="Password"
               type="password"
               value={password}

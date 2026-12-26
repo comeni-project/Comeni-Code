@@ -1,15 +1,12 @@
 // Which exam question to ask about a topic, and whether an answer is right (M8.3 P1, P5). Exam
 // answers are not a secret in v1 (M4E.6), so the browser grades, by the rule a try question uses.
 import type { ExamQuestion } from "../api/schema";
-import type { Entry } from "../learner/log";
-import { isRight } from "../node/grading";
+import { isRight } from "../body/grading";
+import type { Entry, Given } from "../learner/log";
 import type { TestAsk } from "../node/TestQuestion";
 
 /** How an answer went; *I don't know* is neither right nor wrong. */
 export type Answer = "right" | "wrong" | "unsure";
-
-/** An answer as TestQuestion gives it: an option's place, a number, text, or steps. */
-export type Given = number | string | string[];
 
 /** How often this learner has answered each of a topic's exam questions, *I don't know* included. */
 export function timesAsked(node: string, entries: readonly Entry[]): Map<string, number> {

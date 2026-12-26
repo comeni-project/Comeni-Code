@@ -1,6 +1,6 @@
 // The outline (S3, M4K.1): every block by kind and first words; a click opens its editor.
 import type { DraftNodeOut } from "../../api/schema";
-import type { Block } from "../../node/body";
+import type { Block } from "../../body/body";
 import { firstWords } from "./blockKinds";
 
 /** A text block holding only blank lines: what the format keeps between two directives so the

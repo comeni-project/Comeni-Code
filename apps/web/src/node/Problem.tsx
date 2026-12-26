@@ -9,8 +9,9 @@ import { ApiUnreachable, sentenceOf } from "../api/client";
 import { ANSWER_BYTES, browserSeed, fetchDataset, sendAnswer, tooLong } from "../api/problem";
 import { queryKeys } from "../api/queries";
 import type { AnswerOut, CalloutBlock, LearnerProblemOut } from "../api/schema";
+import { componentsFor, Prose } from "../body/prose";
 import { type Event, PROBLEM } from "../learner/log";
-import { componentsFor, Prose } from "./prose";
+import { Field, TextArea } from "../ui/Field";
 import { RUNGS } from "./rungs";
 import { Tag } from "./tags";
 
@@ -150,7 +151,6 @@ function Answering({
   onEvent: ((event: Event) => void) | undefined;
 }) {
   const client = useQueryClient();
-  const field = useId();
   const seed = browserSeed();
   const [answer, setAnswer] = useState("");
   const [sending, setSending] = useState(false);
@@ -232,18 +232,16 @@ function Answering({
         </button>
       </div>
       <div className="flex flex-col gap-2">
-        <label htmlFor={field} className="text-[13px] font-semibold">
-          Your answer
-        </label>
-        <textarea
-          id={field}
-          value={answer}
-          onChange={(event) => setAnswer(event.target.value)}
-          rows={4}
-          spellCheck={false}
-          placeholder="Paste your answer here, or choose the file your code wrote."
-          className="min-h-[84px] rounded-[10px] border-[1.5px] border-border-2 bg-surface px-3 py-2.5 font-mono text-[12.5px] leading-[1.6] focus:border-sel focus:outline-none"
-        />
+        <Field label="Your answer" labelClassName="text-[13px] font-semibold" className="contents">
+          <TextArea
+            value={answer}
+            onChange={(event) => setAnswer(event.target.value)}
+            rows={4}
+            spellCheck={false}
+            placeholder="Paste your answer here, or choose the file your code wrote."
+            className="min-h-[84px] rounded-[10px] border-[1.5px] border-border-2 bg-surface px-3 py-2.5 font-mono text-[12.5px] leading-[1.6] focus:border-sel focus:outline-none"
+          />
+        </Field>
         <div aria-live="polite" className="flex flex-col gap-2">
           {trouble !== null ? <p className="m-0 text-[13.5px] text-open">{trouble}</p> : null}
           {found !== null ? <Verdict found={found} named={named} /> : null}

@@ -1,9 +1,9 @@
 // An exam question as the builder holds and sends it (M4.8d spec, M4P.5): a new one named in both
 // pools, and the stem as it is sent.
 import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
+import type { Block } from "../../body/body";
 import { testAsk } from "../../exam/grade";
 import { ended, textOf, withText } from "../../node/blockText";
-import type { Block } from "../../node/body";
 import type { TestAsk } from "../../node/TestQuestion";
 import { blankExamOptions } from "./AnswerEditor";
 import { freeId } from "./question";

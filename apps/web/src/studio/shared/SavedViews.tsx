@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { SECONDARY } from "../layout/buttons";
+import { SECONDARY } from "../../layout/buttons";
+import { Field, TextInput } from "../../ui/Field";
 
 type Saved = { name: string; query: string };
 export function SavedViews({
@@ -57,15 +58,14 @@ export function SavedViews({
           </button>
         </span>
       ))}
-      <label className="text-sm">
-        View name{" "}
-        <input
+      <Field label={<>View name </>} className="text-sm">
+        <TextInput
           className="rounded-control border border-border-2 bg-bg p-2"
           value={name}
           maxLength={80}
           onChange={(event) => setName(event.target.value)}
         />
-      </label>
+      </Field>
       <button
         type="button"
         className={SECONDARY}

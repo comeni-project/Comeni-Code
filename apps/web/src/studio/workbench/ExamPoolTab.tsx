@@ -4,13 +4,13 @@
 import { useCallback, useRef, useState } from "react";
 import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
-import { asks } from "../../node/grading";
-import { examRef, refText } from "../refs";
+import { asks } from "../../body/grading";
+import { useAfterSaves } from "../editing/useDraftEdit";
+import { examRef, refText } from "../shared/refs";
 import { ExamEditor } from "./ExamEditor";
 import { ExamSidePanel } from "./ExamSidePanel";
 import { newExamQuestion } from "./exam";
 import { RequestNote } from "./Requests";
-import { useAfterSaves } from "./useDraftEdit";
 
 /** The question open in the editor: one the draft holds, or a new one not saved yet; null (or an
  * id the pool no longer holds) opens the first. */

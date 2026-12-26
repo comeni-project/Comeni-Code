@@ -9,7 +9,7 @@ from guards.cut_keys import cuts
 HOMES = {
     "packages/code-schema/src/code_schema/refs.py",
     "apps/api/src/code_api/requests/targets.py",
-    "apps/web/src/studio/refs.ts",
+    "apps/web/src/studio/shared/refs.ts",
 }
 
 
@@ -35,3 +35,8 @@ def found(root: Path) -> list[str]:
 
 def test_no_key_is_cut_or_built_outside_its_module() -> None:
     assert found(REPO) == []
+
+
+def test_every_home_is_a_file() -> None:
+    """A home that moved would let its cuts through elsewhere and excuse nothing."""
+    assert [home for home in sorted(HOMES) if not (REPO / home).is_file()] == []

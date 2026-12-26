@@ -6,6 +6,7 @@ import type { ReceiptOut } from "../api/schema";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { Field, TextArea, TextInput } from "../ui/Field";
 
 export function RequestPage() {
   const [params, setParams] = useSearchParams();
@@ -68,19 +69,17 @@ export function RequestPage() {
               Describe what you want to understand. A person will review your request before writing
               begins.
             </p>
-            <label>
-              Topic
-              <input
+            <Field label="Topic">
+              <TextInput
                 className="block w-full rounded-control border border-border-2 bg-bg p-2"
                 required
                 maxLength={240}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
-            </label>
-            <label>
-              What would you like to learn?
-              <textarea
+            </Field>
+            <Field label="What would you like to learn?">
+              <TextArea
                 className="block w-full rounded-control border border-border-2 bg-bg p-2"
                 required
                 maxLength={4000}
@@ -88,7 +87,7 @@ export function RequestPage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
-            </label>
+            </Field>
             <p className="text-sm text-ink-2">Keep personal information out of your request.</p>
             {error && <ErrorNotice error={error} />}
             <button

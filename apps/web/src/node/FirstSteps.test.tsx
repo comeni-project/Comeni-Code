@@ -82,7 +82,7 @@ describe("a First steps node", () => {
     const providers = [...DNA.providers, { id: "open-video", name: "Open video" }];
     answering([{ ...DNA, providers, resources: [offered, ...rest] }, DE_BRUIJN]);
     open("/node/dna-and-genes");
-    const watch = await screen.findByRole("button", { name: "Watch · 13 min" });
+    const watch = await screen.findByRole("radio", { name: "Watch · 13 min" });
     expect(screen.getByText(/Prefer to watch\?/)).toBeInTheDocument();
     expect(screen.queryByTitle(/Open video:/)).toBeNull();
     await userEvent.click(watch);
@@ -90,7 +90,7 @@ describe("a First steps node", () => {
       "src",
       "https://www.youtube-nocookie.com/embed/AmOO4j0E408?start=0&end=781",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Read" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Read" }));
     expect(screen.queryByTitle(/Open video:/)).toBeNull();
   });
 

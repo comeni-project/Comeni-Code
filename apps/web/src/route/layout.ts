@@ -6,6 +6,7 @@
 // to meet at the goal. Pure: the same route gives the same geometry, and the tests read it.
 
 import type { Region, RouteOut } from "../api/schema";
+import { RouteGraph } from "../graph/RouteGraph";
 
 export const COLUMN = 230; // x between depths, at the least: a gap widens to fit its climbs
 export const LANE = 100; // y between neighbouring lines
@@ -119,44 +120,8 @@ export interface Layout {
   runs: string[];
   /** The thin connectors: a need no thick line carries. */
   links: string[];
-  /** What each stop needs, on this route only. */
-  needs: Map<string, string[]>;
-  /** What each stop unlocks: the stops that need it. */
-  unlocks: Map<string, string[]>;
-}
-
-/** `needed_by` says who needs me; the map wants the other direction as well. */
-function relations(route: RouteOut): {
-  needs: Map<string, string[]>;
-  unlocks: Map<string, string[]>;
-} {
-  const needs = new Map(route.stops.map((stop) => [stop.id, [] as string[]]));
-  const unlocks = new Map(route.stops.map((stop) => [stop.id, [] as string[]]));
-  for (const stop of route.stops) {
-    for (const needing of stop.needed_by) {
-      needs.get(needing.id)?.push(stop.id);
-      unlocks.get(stop.id)?.push(needing.id);
-    }
-  }
-  return { needs, unlocks };
-}
-
-/** Longest path, so a stop sits one column past the deepest thing it needs. */
-function depths(route: RouteOut, needs: Map<string, string[]>): Map<string, number> {
-  const depth = new Map<string, number>();
-  const walk = (id: string): number => {
-    const known = depth.get(id);
-    if (known !== undefined) return known;
-    // The route is acyclic (the weaver refuses a cycle), so this recursion terminates.
-    const mine = (needs.get(id) ?? []).reduce(
-      (deepest, need) => Math.max(deepest, walk(need) + 1),
-      0,
-    );
-    depth.set(id, mine);
-    return mine;
-  };
-  for (const stop of route.stops) walk(stop.id);
-  return depth;
+  /** The route's needs graph: what each stop needs and unlocks, on this route only. */
+  graph: RouteGraph;
 }
 
 /**
@@ -242,9 +207,8 @@ const EMPTY: Layout["box"] = {
 };
 
 export function layout(route: RouteOut): Layout {
-  const { needs, unlocks } = relations(route);
-  const depth = depths(route, needs);
-  const column = (id: string) => depth.get(id) ?? 0;
+  const graph = RouteGraph.ofRoute(route);
+  const column = (id: string) => (graph.has(id) ? graph.depth(id) : 0);
   const regionOf = new Map(route.stops.map((stop) => [stop.id, stop.region.id]));
 
   const regions: Region[] = [];
@@ -252,7 +216,7 @@ export function layout(route: RouteOut): Layout {
     if (!regions.some((region) => region.id === stop.region.id)) regions.push(stop.region);
   }
   if (route.stops.length === 0) {
-    return { box: EMPTY, lines: [], stops: [], runs: [], links: [], needs, unlocks };
+    return { box: EMPTY, lines: [], stops: [], runs: [], links: [], graph };
   }
 
   // The goal every line runs to: the deepest one, the first named on a tie.
@@ -270,9 +234,9 @@ export function layout(route: RouteOut): Layout {
   // lines shortest. The first order found wins a tie, and orders are tried from route order.
   const others = regions.map((region) => region.id).filter((id) => id !== middle);
   const crossings: [string, string][] = [];
-  for (const [id, needed] of needs) {
+  for (const { id } of route.stops) {
     if (id === anchor) continue;
-    for (const need of needed) {
+    for (const need of graph.needs(id)) {
       const [from, to] = [regionOf.get(need) as string, regionOf.get(id) as string];
       if (from !== to) crossings.push([from, to]);
     }
@@ -340,7 +304,8 @@ export function layout(route: RouteOut): Layout {
     const on = mine.filter((id) => row.get(id) === 0).sort((a, b) => column(a) - column(b));
     const first = on[0] as string;
     const nearness = (id: string) => Math.abs(laneOf(id) - (lane.get(region.id) ?? 0));
-    const branch = (needs.get(first) ?? [])
+    const branch = graph
+      .needs(first)
       .filter((need) => regionOf.get(need) !== region.id)
       .reduce<string | undefined>((best, need) => {
         if (best === undefined) return need;
@@ -360,7 +325,7 @@ export function layout(route: RouteOut): Layout {
   // The thin connectors: every need no thick line carries, arriving at the stop that needs it.
   const connectors: Hop[] = [];
   for (const stop of route.stops) {
-    for (const need of needs.get(stop.id) ?? []) {
+    for (const need of graph.needs(stop.id)) {
       if (carried.has(`${need}>${stop.id}`)) continue;
       if (y(need) === y(stop.id) && (regionOf.get(need) === stop.region.id || stop.id === anchor))
         continue;
@@ -372,7 +337,7 @@ export function layout(route: RouteOut): Layout {
 
   // A forgotten topic may have nothing here that needs it (#549): it still leads to the goal.
   for (const stop of route.stops) {
-    if (goals.has(stop.id) || (unlocks.get(stop.id) ?? []).length > 0) continue;
+    if (goals.has(stop.id) || graph.neededBy(stop.id).length > 0) continue;
     if ([...carried].some((pair) => pair.startsWith(`${stop.id}>`))) continue;
     connectors.push({ from: stop.id, to: anchor, early: false });
   }
@@ -481,5 +446,5 @@ export function layout(route: RouteOut): Layout {
     run: runsByLine[index] ?? null,
   }));
 
-  return { box, lines, stops, runs, links, needs, unlocks };
+  return { box, lines, stops, runs, links, graph };
 }

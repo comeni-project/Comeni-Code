@@ -3,9 +3,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLinkTargets } from "../../api/queries";
 import type { DraftNodeOut } from "../../api/schema";
-import { NOTE } from "./bench";
+import { NOTE } from "../editing/bench";
+import { reloadDraft } from "../editing/useDraftEdit";
 import { LINK_TARGETS, LinkList } from "./LinkList";
-import { reloadDraft } from "./useDraftEdit";
 
 export function LinksTab({
   draftId,

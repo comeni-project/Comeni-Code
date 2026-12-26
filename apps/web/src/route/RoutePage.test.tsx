@@ -7,8 +7,8 @@ import type { RouteOut } from "../api/schema";
 import { type Event, entryOf } from "../learner/log";
 import { routesOf } from "../learner/routes";
 import { learnerStore } from "../learner/shared";
+import { keepSitting } from "../learner/sitting";
 import { EvidenceSync } from "../learner/useEvidence";
-import { keepSitting } from "../selftest/sitting";
 import { Where } from "../test-kit";
 import { RoutePage } from "./RoutePage";
 import { SALMON } from "./salmon.fixture";
@@ -229,7 +229,7 @@ describe("the list", () => {
     answering();
     open();
     expect(await screen.findByRole("region", { name: "Molecular biology" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Map" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Map" }));
     expect(screen.queryByRole("region", { name: "Molecular biology" })).toBeNull();
   });
 

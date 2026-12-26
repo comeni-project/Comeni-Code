@@ -7,6 +7,7 @@ import type { WeaveReviewOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { RouteMap } from "../../route/RouteMap";
+import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 
 const FIELD = "w-full rounded-control border border-border-2 bg-bg p-2 text-sm";
 export function TracksPage() {
@@ -91,9 +92,8 @@ export function TracksPage() {
         </p>
       </header>
       {bundles.isError && <ErrorNotice error={bundles.error} />}
-      <label className="text-sm">
-        Route
-        <select
+      <Field label="Route" className="text-sm">
+        <Select
           className={FIELD}
           value={id}
           onChange={(e) => {
@@ -109,8 +109,8 @@ export function TracksPage() {
               {bundle.texts.length} checked
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </Field>
       {bundles.data?.length === 0 && (
         <p>No woven routes to review yet. Open a learner route to prepare its explanations.</p>
       )}
@@ -162,9 +162,8 @@ export function TracksPage() {
               J/K moves between items · {items.filter((text) => text.state === "approved").length}{" "}
               of {items.length} checked
             </p>
-            <label>
-              Connecting text
-              <textarea
+            <Field label="Connecting text">
+              <TextArea
                 className={FIELD}
                 rows={7}
                 maxLength={1000}
@@ -172,22 +171,21 @@ export function TracksPage() {
                 onChange={(e) => setText(e.target.value)}
                 disabled={stale || generating || busy}
               />
-            </label>
+            </Field>
             {item.flags.map((flag) => (
               <p className="text-sm text-open" key={flag}>
                 {flag}
               </p>
             ))}
-            <label>
-              Review note
-              <textarea
+            <Field label="Review note">
+              <TextArea
                 className={FIELD}
                 rows={3}
                 maxLength={4000}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
-            </label>
+            </Field>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -258,16 +256,15 @@ export function TracksPage() {
             void act("publish");
           }}
         >
-          <label>
-            Track name
-            <input
+          <Field label="Track name">
+            <TextInput
               className={FIELD}
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={120}
               required
             />
-          </label>
+          </Field>
           <button
             type="submit"
             className={PRIMARY}

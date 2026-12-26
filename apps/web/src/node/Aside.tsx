@@ -5,8 +5,8 @@
 // Every row keeps the route in its link, so the strip follows the learner from node to node.
 import { Link } from "react-router";
 import type { SideCardOut } from "../api/schema";
-import { shownLevel } from "../start/format";
-import { withRoute } from "../url";
+import { shownLevel } from "../common/format";
+import { withRoute } from "../common/url";
 
 export interface Around {
   deeper: SideCardOut[];

@@ -80,7 +80,7 @@ it("draws the problem, what only a reviewer sees, and the file", async () => {
 
 it("shows Changes as the file's diff", async () => {
   const panel = await open();
-  await userEvent.click(within(panel).getByRole("tab", { name: "Changes" }));
+  await userEvent.click(within(panel).getByRole("radio", { name: "Changes" }));
   expect(within(panel).getByText(/^5,/, { selector: "del" })).toBeTruthy();
   expect(within(panel).getByText(/^4,/, { selector: "ins" })).toBeTruthy();
 });

@@ -4,10 +4,10 @@ import { useRef } from "react";
 import { refusalOf } from "../../api/refusal";
 import type { Link, LinkKind } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
-import { CARD, HINT, INPUT } from "./bench";
-import { links } from "./edits";
+import { CARD, HINT, INPUT } from "../editing/bench";
+import { links } from "../editing/edits";
+import { RefusalNotice } from "../editing/RefusalNotice";
 import { LeaveToSave } from "./LeaveToSave";
-import { RefusalNotice } from "./RefusalNotice";
 import { useLeaveEdit } from "./useLeaveEdit";
 
 /** The one datalist the Links tab draws: every node a link may name (M6LD.4). */

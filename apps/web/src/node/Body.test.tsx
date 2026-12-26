@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { TryQuestion } from "../api/schema";
+import type { Block } from "../body/body";
 import { Body } from "./Body";
-import type { Block } from "./body";
 
 describe("Body", () => {
   it("draws nothing for a text block that is only blank lines", () => {

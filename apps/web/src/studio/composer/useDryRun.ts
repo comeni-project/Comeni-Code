@@ -6,7 +6,7 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { queryKeys } from "../../api/queries";
 import type { CheckedOut, DraftOut, FigureAssociationIn } from "../../api/schema";
-import { type Command, checkEdit } from "../workbench/edits";
+import { type Command, checkEdit } from "../editing/edits";
 
 export const PAUSE = 500;
 

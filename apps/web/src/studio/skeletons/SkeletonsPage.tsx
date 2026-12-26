@@ -6,7 +6,8 @@ import { skeletonMoved, useLinkTargets, useSkeleton, useSkeletons } from "../../
 import type { SkeletonOut, SkeletonScoreOut, StubMapping } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { scoreText } from "../refs";
+import { Field, Select, TextArea, TextInput } from "../../ui/Field";
+import { scoreText } from "../shared/refs";
 
 const FIELD = "w-full rounded-control border border-border-2 bg-bg p-2 text-sm";
 function ScoreDetails({ score }: { score: SkeletonScoreOut }) {
@@ -82,9 +83,8 @@ export function SkeletonsPage() {
       </header>
       {error && <ErrorNotice error={error} />}
       {list.isError && <ErrorNotice error={list.error} />}
-      <label className="text-sm">
-        Previous outlines
-        <select
+      <Field label="Previous outlines" className="text-sm">
+        <Select
           className={FIELD}
           value={identity}
           onChange={(e) => {
@@ -100,8 +100,8 @@ export function SkeletonsPage() {
               {row.source_kind} · {row.source_version} · {row.state}
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </Field>
       {identity === "" ? (
         <form
           className="flex max-w-3xl flex-col gap-3 rounded-panel border border-border bg-surface p-5"
@@ -110,17 +110,15 @@ export function SkeletonsPage() {
             void change(false);
           }}
         >
-          <label>
-            Outline source
-            <select className={FIELD} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <Field label="Outline source">
+            <Select className={FIELD} value={kind} onChange={(e) => setKind(e.target.value)}>
               {["openstax", "college-board", "galaxy-training", "carpentries"].map((value) => (
                 <option key={value}>{value}</option>
               ))}
-            </select>
-          </label>
-          <label>
-            Source URL
-            <input
+            </Select>
+          </Field>
+          <Field label="Source URL">
+            <TextInput
               className={FIELD}
               type="url"
               required
@@ -128,32 +126,29 @@ export function SkeletonsPage() {
               value={url}
               onChange={(e) => setUrl(e.target.value)}
             />
-          </label>
+          </Field>
           <div className="grid gap-3 md:grid-cols-2">
-            <label>
-              Source version
-              <input
+            <Field label="Source version">
+              <TextInput
                 className={FIELD}
                 required
                 maxLength={240}
                 value={version}
                 onChange={(e) => setVersion(e.target.value)}
               />
-            </label>
-            <label>
-              Licence
-              <input
+            </Field>
+            <Field label="Licence">
+              <TextInput
                 className={FIELD}
                 required
                 maxLength={240}
                 value={licence}
                 onChange={(e) => setLicence(e.target.value)}
               />
-            </label>
+            </Field>
           </div>
-          <label>
-            Paste the outline
-            <textarea
+          <Field label="Paste the outline">
+            <TextArea
               className={FIELD}
               rows={12}
               required
@@ -161,7 +156,7 @@ export function SkeletonsPage() {
               value={outline}
               onChange={(e) => setOutline(e.target.value)}
             />
-          </label>
+          </Field>
           <label className="text-sm">
             <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />{" "}
             I confirm this outline may be used for these proposals.
@@ -274,9 +269,8 @@ export function SkeletonsPage() {
                         </Link>
                       ) : (
                         <div className="grid gap-3 md:grid-cols-2">
-                          <label className="text-sm">
-                            Mapping
-                            <select
+                          <Field label="Mapping" className="text-sm">
+                            <Select
                               className={FIELD}
                               value={mapping.action}
                               onChange={(e) =>
@@ -292,12 +286,11 @@ export function SkeletonsPage() {
                               <option value="new">New request</option>
                               <option value="existing">Matches existing</option>
                               <option value="merge">Merge with existing</option>
-                            </select>
-                          </label>
+                            </Select>
+                          </Field>
                           {mapping.action !== "new" && (
-                            <label className="text-sm">
-                              Existing node
-                              <select
+                            <Field label="Existing node" className="text-sm">
+                              <Select
                                 className={FIELD}
                                 value={mapping.target}
                                 onChange={(e) =>
@@ -315,8 +308,8 @@ export function SkeletonsPage() {
                                       {node.title}
                                     </option>
                                   ))}
-                              </select>
-                            </label>
+                              </Select>
+                            </Field>
                           )}
                         </div>
                       )}
@@ -326,16 +319,15 @@ export function SkeletonsPage() {
               </ul>
               {made.state === "ready" && (
                 <section className="flex flex-col gap-3 rounded-panel border border-border bg-surface p-5">
-                  <label>
-                    Mapping review note
-                    <textarea
+                  <Field label="Mapping review note">
+                    <TextArea
                       className={FIELD}
                       rows={3}
                       maxLength={4000}
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                     />
-                  </label>
+                  </Field>
                   <p className="text-xs text-ink-3">
                     Include new prerequisites in the selection, or map them to existing nodes.
                     Sending creates requested items; it does not accept them.

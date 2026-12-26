@@ -4,6 +4,7 @@
 import { useState } from "react";
 import type { FigureOut } from "../../api/schema";
 import { Figure } from "../../figures/Figure";
+import { Segmented } from "../../ui/Segmented";
 
 const LOOKS = ["Desktop", "Phone", "Dark"] as const;
 
@@ -24,21 +25,12 @@ export function ComposerPreview({
     >
       <div className="flex items-center justify-between">
         <h2 className="text-[14px] font-semibold">Preview</h2>
-        <div className="flex rounded-control border border-border bg-bg p-[3px]">
-          {LOOKS.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={look === name}
-              onClick={() => setLook(name)}
-              className={`rounded-[7px] px-[13px] py-[5px] text-[12.5px] ${
-                look === name ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
-              }`}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Look"
+          value={look}
+          onChange={setLook}
+          options={LOOKS.map((name) => ({ key: name, label: name }))}
+        />
       </div>
       {waiting > 0 && record !== null && (
         <p className="rounded-[8px] bg-open-soft px-2.5 py-[7px] text-[12.5px] text-open">

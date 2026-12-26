@@ -2,12 +2,20 @@
 //
 // It is formative: the answer came with the page (M3P1.4) and is checked here. Nothing is stored,
 // so the board's "Answered · back in review in 3 days" waits for learner records (T7).
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TryQuestion as Asked, FigureOut } from "../api/schema";
+import {
+  type Given,
+  isRight,
+  NOT_A_NUMBER,
+  pairsInOrder,
+  readings,
+  rightAnswer,
+} from "../body/grading";
 import { FigureAnswer } from "../figures/answer/FigureAnswer";
 import { Figure } from "../figures/Figure";
 import type { Event } from "../learner/log";
-import { type Given, isRight, NOT_A_NUMBER, pairsInOrder, readings, rightAnswer } from "./grading";
+import { Field, TextInput } from "../ui/Field";
 import { OrderAnswer, shuffled } from "./OrderAnswer";
 import { SequenceAnswer } from "./SequenceAnswer";
 
@@ -68,7 +76,6 @@ export function TryQuestion({
   const [shown, setShown] = useState(false);
   const [hints, setHints] = useState(0);
   const [unread, setUnread] = useState(false);
-  const field = useId();
   const held = question.answer;
   const [orderSteps] = useState(() => shuffle(held.kind === "order" ? held.steps : []));
   const [lastOrder, setLastOrder] = useState<string[] | null>(null);
@@ -274,19 +281,17 @@ export function TryQuestion({
             if (read) check(given);
           }}
         >
-          <label htmlFor={field} className="sr-only">
-            Your answer
-          </label>
-          <input
-            id={field}
-            inputMode="decimal"
-            spellCheck={false}
-            autoComplete="off"
-            value={given}
-            disabled={right}
-            onChange={(event) => setGiven(event.target.value)}
-            className="w-36 rounded-control border-[1.5px] border-border-2 bg-surface px-3 py-2 font-mono text-[14px] focus:border-sel focus:outline-none"
-          />
+          <Field label="Your answer" labelClassName="sr-only" className="contents">
+            <TextInput
+              inputMode="decimal"
+              spellCheck={false}
+              autoComplete="off"
+              value={given}
+              disabled={right}
+              onChange={(event) => setGiven(event.target.value)}
+              className="w-36 rounded-control border-[1.5px] border-border-2 bg-surface px-3 py-2 font-mono text-[14px] focus:border-sel focus:outline-none"
+            />
+          </Field>
           {held.unit ? <span className="text-[14px] text-ink-2">{held.unit}</span> : null}
           <button
             type="submit"

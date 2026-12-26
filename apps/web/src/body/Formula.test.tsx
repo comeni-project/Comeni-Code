@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Body } from "./Body";
+import { Body } from "../node/Body";
 import { Formula, InStudio } from "./Formula";
 
 describe("Formula (M6MX.3)", () => {

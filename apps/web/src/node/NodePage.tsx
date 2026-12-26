@@ -1,4 +1,4 @@
-import { GoalWords } from "../route/ConnectingWords";
+import { GoalWords } from "./ConnectingWords";
 // The Node page (L5, spec M3P5): one node, its Learn it resources and its try questions, with
 // the links around it and, when it was opened from a route, where it sits on that route.
 //
@@ -10,13 +10,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useNode, useRoute } from "../api/queries";
 import type { NodeOut } from "../api/schema";
+import { headingsOf } from "../body/body";
+import { useRouteParams, withRoute } from "../common/url";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
 import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
-import { useRouteParams, withRoute } from "../url";
 import { type Around, Aside, aroundCount } from "./Aside";
 import { Body } from "./Body";
-import { headingsOf } from "./body";
 import { FirstSteps } from "./FirstSteps";
 import { Known } from "./Known";
 import { LearnIt } from "./LearnIt";

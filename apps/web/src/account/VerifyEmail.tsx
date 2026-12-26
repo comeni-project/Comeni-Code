@@ -5,9 +5,10 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { FormRefused, resendCode, verifyEmail } from "../api/auth";
 import { sentenceOf } from "../api/client";
+import { withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
+import { Field, TextInput } from "../ui/Field";
 import { AuthCard } from "./AuthCard";
-import { withNext } from "./next";
 
 const WRONG = "That code doesn’t match, or it has expired. Try again or send a new one.";
 const ENDED = "This code has expired. Sign in again to get a new one.";
@@ -52,9 +53,12 @@ export function VerifyEmail({ email, onDone, next = "/" }: Props) {
           confirm.mutate();
         }}
       >
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium">Code</span>
-          <input
+        <Field
+          label="Code"
+          className="flex flex-col gap-1.5"
+          labelClassName="text-[13px] font-medium"
+        >
+          <TextInput
             value={code}
             onChange={(event) => setCode(event.target.value)}
             inputMode="numeric"
@@ -63,7 +67,7 @@ export function VerifyEmail({ email, onDone, next = "/" }: Props) {
             aria-invalid={confirm.isError}
             className="h-[54px] rounded-control border border-border-2 bg-surface px-3 font-mono text-[22px] font-semibold tracking-[0.5em]"
           />
-        </label>
+        </Field>
         {confirm.isError && <p className="text-[13.5px] font-medium text-open">{WRONG}</p>}
         <button type="submit" className={PRIMARY} disabled={confirm.isPending}>
           Confirm

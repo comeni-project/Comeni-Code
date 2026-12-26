@@ -9,7 +9,7 @@ import { ERROR_BUBBLE, TRACE_PATH } from "../../figures/answer/answers.fixture";
 import type { Component } from "../../figures/schemas";
 import { KIT } from "../../figures/served.fixture";
 import { answering, sentEdit } from "../../test-kit";
-import { setFigure } from "../workbench/edits";
+import { setFigure } from "../editing/edits";
 import { checkedFigure } from "./figureServer.fixture";
 import { Interaction } from "./Interaction";
 import { KitsContext } from "./kits";

@@ -1,9 +1,7 @@
-// Describe (M6.5 spec, M6CO.4): the caption (the block's, when the figure was opened from one, or
-// the new block's), and the file's alt text and optional source, which edit the working copy.
-import { useId } from "react";
+import { Field, TextInput } from "../../ui/Field";
 import { linesKept } from "../../yaml/document";
-import { HINT, INPUT, LABEL } from "../workbench/bench";
-import { MarkdownField } from "../workbench/MarkdownField";
+import { HINT, INPUT, LABEL } from "../editing/bench";
+import { MarkdownField } from "../editing/MarkdownField";
 import type { WorkingCopy } from "./useWorkingCopy";
 
 const SMALL = "text-[12.5px] font-medium text-sel hover:text-ink";
@@ -23,18 +21,17 @@ function TextField({
   onChange: (value: string) => void;
   hint?: string;
 }) {
-  const id = useId();
   return (
     <div className={LABEL}>
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        data-path={path}
-        aria-invalid={bad}
-        className={`${INPUT} aria-[invalid=true]:border-open`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      <Field label={label} className="contents">
+        <TextInput
+          data-path={path}
+          aria-invalid={bad}
+          className={`${INPUT} aria-[invalid=true]:border-open`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </Field>
       {hint && <span className={HINT}>{hint}</span>}
     </div>
   );

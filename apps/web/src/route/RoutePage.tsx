@@ -8,19 +8,20 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
+import { shownTime } from "../common/format";
+import { useRouteParams, withRoute } from "../common/url";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { MoreMenu } from "../layout/MoreMenu";
+import { NoGoal } from "../layout/NoGoal";
 import { TopBar } from "../layout/TopBar";
 import { routeKey, routesOf, toOpen } from "../learner/routes";
+import { readSitting } from "../learner/sitting";
 import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
+import { RouteWords } from "../node/ConnectingWords";
 import { skipHref } from "../placement/SkipKnown";
 import { testable } from "../selftest/assemble";
-import { readSitting } from "../selftest/sitting";
-import { shownTime } from "../start/format";
-import { useRouteParams, withRoute } from "../url";
-import { RouteWords } from "./ConnectingWords";
+import { Segmented } from "../ui/Segmented";
 import { layout } from "./layout";
-import { NoGoal } from "./NoGoal";
 import { Outline, subjects } from "./Outline";
 import { AlsoReady, WhatYouKnow } from "./Rail";
 import { RouteMap } from "./RouteMap";
@@ -189,21 +190,15 @@ function TheRoute({ whole, left }: { whole: RouteOut; left: RouteOut }) {
               {next !== null && (
                 <span className="text-[13px] text-ink-2">{shownTime(minutes)} left</span>
               )}
-              <div className="flex gap-0.5 rounded-control border border-border bg-bg p-[3px]">
-                {(["map", "list"] as const).map((which) => (
-                  <button
-                    key={which}
-                    type="button"
-                    onClick={() => put("view", which)}
-                    aria-pressed={view === which}
-                    className={`rounded-[7px] px-3 py-1.5 text-[12.5px] ${
-                      view === which ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
-                    }`}
-                  >
-                    {which === "map" ? "Map" : "List"}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label="View"
+                value={view}
+                onChange={(which) => put("view", which)}
+                options={[
+                  { key: "map", label: "Map" },
+                  { key: "list", label: "List" },
+                ]}
+              />
             </div>
           </div>
           {view === "list" ? (

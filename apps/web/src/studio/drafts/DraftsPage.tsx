@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useDrafts, useMe } from "../../api/queries";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { TabPanel, Tabs } from "../../ui/Tabs";
 import { DraftsTable } from "./DraftsTable";
 import { NewNodeForm } from "./NewNodeForm";
 import { OpenExisting } from "./OpenExisting";
@@ -35,33 +36,32 @@ export function DraftsPage() {
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section className="flex min-w-0 flex-col gap-3">
-          <div role="tablist" aria-label="Drafts" className="flex gap-0.5 border-b border-border">
-            {VIEWS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                aria-selected={view === name}
-                onClick={() => setView(name)}
-                className={`flex items-center gap-[7px] px-3.5 py-[9px] text-[13.5px] ${
-                  view === name
-                    ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--ink)]"
-                    : "text-ink-2"
-                }`}
-              >
-                {name}
-                <span
-                  className={`rounded-pill px-[7px] text-[11.5px] tabular-nums ${
-                    view === name ? "bg-ink text-bg" : "bg-bg text-ink-3"
-                  }`}
-                >
-                  {count[name] ?? ""}
-                </span>
-              </button>
-            ))}
-          </div>
-          {failed !== null && <ErrorNotice error={failed} />}
-          <DraftsTable drafts={shown[view]} />
+          <Tabs
+            id="drafts"
+            label="Drafts"
+            look="page"
+            value={view}
+            onSelect={setView}
+            tabs={VIEWS.map((name) => ({
+              key: name,
+              label: (
+                <>
+                  {name}
+                  <span
+                    className={`rounded-pill px-[7px] text-[11.5px] tabular-nums ${
+                      view === name ? "bg-ink text-bg" : "bg-bg text-ink-3"
+                    }`}
+                  >
+                    {count[name] ?? ""}
+                  </span>
+                </>
+              ),
+            }))}
+          />
+          <TabPanel tabsId="drafts" tab={view} className="flex flex-col gap-3">
+            {failed !== null && <ErrorNotice error={failed} />}
+            <DraftsTable drafts={shown[view]} />
+          </TabPanel>
         </section>
         <aside className="flex flex-col gap-4">
           <NewNodeForm />

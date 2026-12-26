@@ -1,5 +1,6 @@
 import { expect, it, test } from "vitest";
-import { type Answered, byTopic, resultOf } from "./results";
+import type { Answered } from "../learner/sitting";
+import { byTopic, resultOf } from "./results";
 
 const split = (right: number, of: number) => Array.from({ length: of }, (_, at) => at < right);
 

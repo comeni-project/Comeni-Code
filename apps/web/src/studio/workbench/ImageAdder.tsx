@@ -3,18 +3,20 @@
 // alt text and the caption, and the file, its record and its block are one save.
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
-import { Field } from "../../account/Field";
+import { useState } from "react";
+import { FormField } from "../../account/FormField";
 import { lookUpCommons } from "../../api/drafts";
 import { refusalOf } from "../../api/refusal";
 import type { CreditOut } from "../../api/schema";
 import { LICENCES } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { addImageFromCommons, addImageUpload } from "./edits";
-import { MarkdownField } from "./MarkdownField";
-import { RefusalNotice } from "./RefusalNotice";
-import { reloadDraft, useDraftEdit } from "./useDraftEdit";
+import { Field, Select, TextInput } from "../../ui/Field";
+import { TabPanel, Tabs } from "../../ui/Tabs";
+import { addImageFromCommons, addImageUpload } from "../editing/edits";
+import { MarkdownField } from "../editing/MarkdownField";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { reloadDraft, useDraftEdit } from "../editing/useDraftEdit";
 
 /** A name the images/ folder takes, from what the file was called. */
 export function nameFor(original: string, type: string): string {
@@ -48,8 +50,6 @@ export function ImageAdder({
   const [author, setAuthor] = useState("");
   const [source, setSource] = useState("");
   const [licence, setLicence] = useState<string>(LICENCES[0]);
-  const licenceId = useId();
-  const fileId = useId();
   const refusal = refusalOf(edit.error);
 
   const find = async () => {
@@ -91,94 +91,86 @@ export function ImageAdder({
       className="flex flex-col gap-3 rounded-[10px] border-2 border-sel bg-surface p-3.5 shadow-[0_0_0_4px_var(--sel-soft)]"
     >
       <span className="font-mono text-[11px] text-ink-3">new image</span>
-      <div role="tablist" aria-label="Where the image comes from" className="flex gap-1">
-        {(
-          [
-            ["commons", "From Commons"],
-            ["upload", "Upload"],
-          ] as const
-        ).map(([key, name]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={`rounded-[7px] px-3 py-1 text-[12.5px] ${
-              tab === key ? "bg-bg font-semibold text-ink" : "text-ink-2"
-            }`}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {tab === "commons" ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <Field label="Commons file link" value={link} onChange={setLink} />
+      <Tabs
+        id="image-source"
+        label="Where the image comes from"
+        look="pill"
+        value={tab}
+        onSelect={setTab}
+        tabs={[
+          { key: "commons", label: "From Commons" },
+          { key: "upload", label: "Upload" },
+        ]}
+      />
+      <TabPanel tabsId="image-source" tab={tab} className="contents">
+        {tab === "commons" ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <FormField label="Commons file link" value={link} onChange={setLink} />
+              </div>
+              <button type="button" className={SECONDARY} onClick={() => void find()}>
+                Look up
+              </button>
             </div>
-            <button type="button" className={SECONDARY} onClick={() => void find()}>
-              Look up
-            </button>
+            {lookUp !== null && <ErrorNotice error={lookUp} />}
+            {credit !== null && (
+              <div className="grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
+                <img
+                  src={credit.thumb_url}
+                  alt=""
+                  className="max-h-[140px] w-full rounded-[8px] bg-bg object-contain"
+                />
+                <p className="text-[12.5px] leading-[1.5] text-ink-2">
+                  {`Image: ${credit.author}, via Wikimedia Commons · ${credit.licence}`}
+                  <br />
+                  <span className="text-ink-3">
+                    The credit comes from Commons and is kept as it is.
+                  </span>
+                </p>
+              </div>
+            )}
           </div>
-          {lookUp !== null && <ErrorNotice error={lookUp} />}
-          {credit !== null && (
-            <div className="grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
-              <img
-                src={credit.thumb_url}
-                alt=""
-                className="max-h-[140px] w-full rounded-[8px] bg-bg object-contain"
-              />
-              <p className="text-[12.5px] leading-[1.5] text-ink-2">
-                {`Image: ${credit.author}, via Wikimedia Commons · ${credit.licence}`}
-                <br />
-                <span className="text-ink-3">
-                  The credit comes from Commons and is kept as it is.
-                </span>
-              </p>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-1.5">
+              <Field
+                label="Image file"
+                labelClassName="text-[13px] font-medium"
+                className="contents"
+              >
+                <TextInput
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(event) => setUpload(event.target.files?.[0] ?? null)}
+                  className="text-[13px]"
+                />
+              </Field>
+              <span className="text-[11.5px] text-ink-3">PNG, JPEG or WebP, at most 2 MB.</span>
             </div>
-          )}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={fileId} className="text-[13px] font-medium">
-              Image file
-            </label>
-            <input
-              id={fileId}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(event) => setUpload(event.target.files?.[0] ?? null)}
-              className="text-[13px]"
-            />
-            <span className="text-[11.5px] text-ink-3">PNG, JPEG or WebP, at most 2 MB.</span>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <FormField label="Author" value={author} onChange={setAuthor} />
+              <FormField label="Source (optional)" value={source} onChange={setSource} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Field label="Licence" labelClassName="text-[13px] font-medium" className="contents">
+                <Select
+                  value={licence}
+                  onChange={(event) => setLicence(event.target.value)}
+                  className="h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px]"
+                >
+                  {LICENCES.map((each) => (
+                    <option key={each} value={each}>
+                      {each}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Field label="Author" value={author} onChange={setAuthor} />
-            <Field label="Source (optional)" value={source} onChange={setSource} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={licenceId} className="text-[13px] font-medium">
-              Licence
-            </label>
-            <select
-              id={licenceId}
-              value={licence}
-              onChange={(event) => setLicence(event.target.value)}
-              className="h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px]"
-            >
-              {LICENCES.map((each) => (
-                <option key={each} value={each}>
-                  {each}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      )}
-      <Field label="Alt text" value={alt} onChange={setAlt} />
+        )}
+      </TabPanel>
+      <FormField label="Alt text" value={alt} onChange={setAlt} />
       <MarkdownField label="Caption" value={caption} onChange={setCaption} />
       {refusal !== null && (
         <RefusalNotice

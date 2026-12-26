@@ -4,7 +4,7 @@
 what someone gave. A question holds one, whichever pool it is in (spec M4E.2), and nobody else asks
 which kind it is. A question whose answer a kit draws holds a `Varied` (`variants.py`) until then.
 
-The browser grades by the same rules (`apps/web/src/node/grading.ts`), held to these by
+The browser grades by the same rules (`apps/web/src/body/grading.ts`), held to these by
 `tests/fixtures/grading-cases.json`, which both suites run.
 """
 

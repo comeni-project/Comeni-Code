@@ -1,0 +1,325 @@
+{
+  "regions": [
+    "core"
+  ],
+  "levels": [
+    "first-steps",
+    "foundations",
+    "introductory",
+    "intermediate",
+    "advanced"
+  ],
+  "_about": "Needs walks both languages run (part 11 spec, W3): the weaver's weave() and the web's RouteGraph.",
+  "cases": [
+    {
+      "name": "a chain",
+      "topics": [
+        {
+          "id": "a",
+          "region": "core",
+          "level": "introductory",
+          "needs": []
+        },
+        {
+          "id": "b",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "a",
+              "reason": "b needs a"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "b",
+              "reason": "c needs b"
+            }
+          ]
+        }
+      ],
+      "goals": [
+        "c"
+      ],
+      "known": [],
+      "forgotten": [],
+      "stops": [
+        "a",
+        "b",
+        "c"
+      ],
+      "needed_by": {
+        "a": [
+          "b"
+        ],
+        "b": [
+          "c"
+        ],
+        "c": []
+      }
+    },
+    {
+      "name": "a diamond",
+      "topics": [
+        {
+          "id": "a",
+          "region": "core",
+          "level": "introductory",
+          "needs": []
+        },
+        {
+          "id": "b",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "a",
+              "reason": "b needs a"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "a",
+              "reason": "c needs a"
+            }
+          ]
+        },
+        {
+          "id": "d",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "b",
+              "reason": "d needs b"
+            },
+            {
+              "node": "c",
+              "reason": "d needs c"
+            }
+          ]
+        }
+      ],
+      "goals": [
+        "d"
+      ],
+      "known": [],
+      "forgotten": [],
+      "stops": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "needed_by": {
+        "a": [
+          "b",
+          "c"
+        ],
+        "b": [
+          "d"
+        ],
+        "c": [
+          "d"
+        ],
+        "d": []
+      }
+    },
+    {
+      "name": "held inside",
+      "topics": [
+        {
+          "id": "a",
+          "region": "core",
+          "level": "introductory",
+          "needs": []
+        },
+        {
+          "id": "b",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "a",
+              "reason": "b needs a"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "b",
+              "reason": "c needs b"
+            }
+          ]
+        }
+      ],
+      "goals": [
+        "c"
+      ],
+      "known": [
+        "b"
+      ],
+      "forgotten": [],
+      "stops": [
+        "c"
+      ],
+      "needed_by": {
+        "c": []
+      }
+    },
+    {
+      "name": "a known goal is still a stop",
+      "topics": [
+        {
+          "id": "a",
+          "region": "core",
+          "level": "introductory",
+          "needs": []
+        },
+        {
+          "id": "b",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "a",
+              "reason": "b needs a"
+            }
+          ]
+        }
+      ],
+      "goals": [
+        "b"
+      ],
+      "known": [
+        "b"
+      ],
+      "forgotten": [],
+      "stops": [
+        "a",
+        "b"
+      ],
+      "needed_by": {
+        "a": [
+          "b"
+        ],
+        "b": []
+      }
+    },
+    {
+      "name": "a forgotten topic comes back",
+      "topics": [
+        {
+          "id": "a",
+          "region": "core",
+          "level": "introductory",
+          "needs": []
+        },
+        {
+          "id": "b",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "a",
+              "reason": "b needs a"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "b",
+              "reason": "c needs b"
+            }
+          ]
+        }
+      ],
+      "goals": [
+        "c"
+      ],
+      "known": [
+        "a",
+        "b"
+      ],
+      "forgotten": [
+        "b"
+      ],
+      "stops": [
+        "b",
+        "c"
+      ],
+      "needed_by": {
+        "b": [
+          "c"
+        ],
+        "c": []
+      }
+    },
+    {
+      "name": "a need outside the route is not a stop",
+      "topics": [
+        {
+          "id": "a",
+          "region": "core",
+          "level": "introductory",
+          "needs": []
+        },
+        {
+          "id": "b",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "a",
+              "reason": "b needs a"
+            }
+          ]
+        },
+        {
+          "id": "x",
+          "region": "core",
+          "level": "introductory",
+          "needs": [
+            {
+              "node": "a",
+              "reason": "x needs a"
+            }
+          ]
+        }
+      ],
+      "goals": [
+        "b"
+      ],
+      "known": [],
+      "forgotten": [],
+      "stops": [
+        "a",
+        "b"
+      ],
+      "needed_by": {
+        "a": [
+          "b"
+        ],
+        "b": []
+      }
+    }
+  ]
+}

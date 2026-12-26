@@ -7,11 +7,11 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { confirmAge, FormRefused, signUp } from "../api/auth";
 import { useAuthChange } from "../api/queries";
 import { LIMITS } from "../api/vocabulary";
+import { safeNext, withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
-import { Field } from "./Field";
-import { safeNext, withNext } from "./next";
+import { FormField } from "./FormField";
 import { ProviderButtons } from "./ProviderButtons";
 import { VerifyEmail } from "./VerifyEmail";
 
@@ -66,7 +66,7 @@ export function SignUpPage() {
             submit.mutate();
           }}
         >
-          <Field
+          <FormField
             label="Email"
             type="email"
             value={email}
@@ -74,7 +74,7 @@ export function SignUpPage() {
             errors={refused.email}
             autoComplete="email"
           />
-          <Field
+          <FormField
             label="Password"
             type="password"
             value={password}

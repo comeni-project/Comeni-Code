@@ -19,7 +19,7 @@ import type {
   SetImageRecord,
   TryQuestion,
 } from "../../api/schema";
-import type { Block } from "../../node/body";
+import type { Block } from "../../body/body";
 
 /** An edit as the API reads it: one of the content format's edit classes. */
 export type Command = EditIn["edit"];

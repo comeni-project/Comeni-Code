@@ -7,11 +7,11 @@ import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { acceptInvite, ROLE_LABEL } from "../api/accounts";
 import { useAuthChange, useInvite, useMe } from "../api/queries";
 import type { Role } from "../api/schema";
+import { withNext } from "../common/next";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { signOutAfterSending } from "../learner/useEvidence";
 import { AuthCard, AuthPage } from "./AuthCard";
-import { withNext } from "./next";
 
 export function JoinPage() {
   const { token } = useParams();

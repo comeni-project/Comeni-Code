@@ -1,5 +1,5 @@
 import { LEVELS } from "../../api/vocabulary";
-import { type Block, figuresIn } from "../../node/body";
+import { type Block, figuresIn } from "../../body/body";
 import { DraftAI } from "../drafting/DraftAI";
 // One exam question, open (M4.8d spec, M4P.5): its title, claim and level, the stem as blocks, the
 // answer and the rationale, held here and saved when you leave the editor — POST when new, PUT
@@ -10,18 +10,19 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useDraft, useQuestionKits } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { ExamQuestion, Level, QuestionKitOut } from "../../api/schema";
-import { type Answer, asks } from "../../node/grading";
-import { composerPath, useOpenComposer } from "../composer/open";
-import { examRef, refText } from "../refs";
+import { type Answer, asks } from "../../body/grading";
+import { Field, TextArea } from "../../ui/Field";
+import { BOX, LABEL } from "../editing/bench";
+import { addExam, deleteExam, updateExam } from "../editing/edits";
+import { composerPath, useOpenComposer } from "../editing/open";
+import { RefusalNotice } from "../editing/RefusalNotice";
+import { reloadDraft, useDraftEdit } from "../editing/useDraftEdit";
+import { useLeaveWarning } from "../editing/useLeaveWarning";
+import { examRef, refText } from "../shared/refs";
 import { AnswerEditor, blankAnswer, KindSwitch } from "./AnswerEditor";
-import { BOX, LABEL } from "./bench";
 import { kindOf, STEM_ADDS } from "./blockKinds";
-import { addExam, deleteExam, updateExam } from "./edits";
 import { sent } from "./exam";
 import { LeaveToSave } from "./LeaveToSave";
-import { RefusalNotice } from "./RefusalNotice";
-import { reloadDraft, useDraftEdit } from "./useDraftEdit";
-import { useLeaveWarning } from "./useLeaveWarning";
 import { VariantsEditor } from "./VariantsEditor";
 
 const PANEL = "flex flex-col rounded-panel border border-border bg-surface";
@@ -375,18 +376,22 @@ export function ExamEditor({
         </section>
 
         <section className={`${PANEL} gap-1.5 p-3`}>
-          <label className={LABEL}>
-            <span>
-              Rationale <span className="font-normal text-ink-3">· shown only in results</span>
-            </span>
-            <textarea
+          <Field
+            className={LABEL}
+            label={
+              <>
+                Rationale <span className="font-normal text-ink-3">· shown only in results</span>
+              </>
+            }
+          >
+            <TextArea
               aria-label="Rationale"
               value={question.rationale}
               rows={2}
               onChange={(e) => set({ rationale: e.target.value })}
               className={BOX}
             />
-          </label>
+          </Field>
         </section>
       </fieldset>
 

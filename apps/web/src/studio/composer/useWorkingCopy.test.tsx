@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
 import type { CheckedOut, DraftOut, StudioFigureOut } from "../../api/schema";
 import { answering, sentEdit } from "../../test-kit";
-import { setFigure } from "../workbench/edits";
+import { setFigure } from "../editing/edits";
 import { useWorkingCopy } from "./useWorkingCopy";
 
 afterEach(() => vi.unstubAllGlobals());

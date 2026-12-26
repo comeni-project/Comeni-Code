@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { DE_BRUIJN } from "../node/debruijn.fixture";
 import { type Block, headingsOf, slugOf, splitReading } from "./body";
-import { DE_BRUIJN } from "./debruijn.fixture";
 
 describe("headingsOf", () => {
   it("lists the second-level headings of the text blocks", () => {

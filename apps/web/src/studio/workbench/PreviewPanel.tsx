@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { DraftNodeOut } from "../../api/schema";
 import { Body } from "../../node/Body";
 import { draftImageUrl } from "../../node/Picture";
+import { Segmented } from "../../ui/Segmented";
 import { Origin } from "../drafting/Origin";
 
 export function PreviewPanel({
@@ -18,24 +19,16 @@ export function PreviewPanel({
   const [phone, setPhone] = useState(false);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex self-start rounded-control border border-border bg-bg p-[3px]">
-        {(["Desktop", "Phone"] as const).map((name) => {
-          const on = (name === "Phone") === phone;
-          return (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setPhone(name === "Phone")}
-              className={`rounded-[7px] px-[13px] py-[5px] text-[12.5px] ${
-                on ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
-              }`}
-            >
-              {name}
-            </button>
-          );
-        })}
-      </div>
+      <Segmented
+        label="Width"
+        className="self-start"
+        value={phone}
+        onChange={setPhone}
+        options={[
+          { key: false, label: "Desktop" },
+          { key: true, label: "Phone" },
+        ]}
+      />
       <div className="rounded-[10px] border border-border bg-bg">
         <NodePreview node={node} draftId={draftId} phone={phone} reviewed={reviewed} />
       </div>

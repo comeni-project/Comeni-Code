@@ -2,27 +2,47 @@
 
 import type { ExploreTopicOut, NamedTrackOut } from "../api/schema";
 import { LEVELS } from "../api/vocabulary";
-import { rankOf } from "../levels";
+import { rankOf } from "../common/levels";
+import { RouteGraph } from "../graph/RouteGraph";
 
 type Topics = readonly ExploreTopicOut[];
 type Ids = ReadonlySet<string>;
 
-const byId = (topics: Topics) => new Map(topics.map((topic) => [topic.id, topic]));
+/** The index's topics as Explore asks about them: by id, in list order, and as one needs graph.
+ * Built once per answer, so no question walks the list again. */
+export class Catalogue {
+  readonly list: Topics;
+  readonly graph: RouteGraph;
+  private readonly byId: Map<string, ExploreTopicOut>;
+  private readonly place: Map<string, number>;
 
-/** Every topic the goals need, stopping at what is held: the weaver's walk (code_weaver.weave). */
-function walk(goals: Iterable<string>, topics: Map<string, ExploreTopicOut>, held: Ids): string[] {
-  const reached: string[] = [];
-  const seen = new Set<string>();
-  const waiting = [...goals];
-  for (let id = waiting.pop(); id !== undefined; id = waiting.pop()) {
-    const topic = topics.get(id);
-    if (seen.has(id) || topic === undefined) continue;
-    seen.add(id);
-    if (held.has(id)) continue;
-    reached.push(id);
-    waiting.push(...topic.needs);
+  constructor(topics: Topics) {
+    this.list = topics;
+    this.graph = RouteGraph.ofTopics(topics);
+    this.byId = new Map(topics.map((topic) => [topic.id, topic]));
+    this.place = new Map(topics.map((topic, at) => [topic.id, at]));
   }
-  return reached;
+
+  get(id: string): ExploreTopicOut | undefined {
+    return this.byId.get(id);
+  }
+
+  /** The topics of these ids, in list order. */
+  pick(ids: Iterable<string>): ExploreTopicOut[] {
+    return [...ids]
+      .filter((id) => this.byId.has(id))
+      .sort((a, b) => (this.place.get(a) ?? 0) - (this.place.get(b) ?? 0))
+      .map((id) => this.byId.get(id) as ExploreTopicOut);
+  }
+
+  /** What a topic needs, and what needs it, in list order. */
+  needs(id: string): ExploreTopicOut[] {
+    return this.pick(this.graph.needs(id));
+  }
+
+  leadsTo(id: string): ExploreTopicOut[] {
+    return this.pick(this.graph.neededBy(id));
+  }
 }
 
 export interface Standing {
@@ -37,16 +57,13 @@ export interface Standing {
 /** A track to one learner: how much of it is done, and how long is left. */
 export function standing(
   track: NamedTrackOut,
-  topics: Topics,
+  all: Catalogue,
   known: Ids,
   forgotten: Ids,
 ): Standing {
-  const all = byId(topics);
-  const whole = walk(track.goals, all, new Set());
-  // A goal is always a stop, and so is a forgotten topic of the route (#549).
-  const back = [...track.goals, ...whole.filter((id) => forgotten.has(id))];
-  const held = new Set([...known].filter((id) => !back.includes(id)));
-  const left = walk(back, all, held).filter((id) => !known.has(id));
+  const { graph } = all;
+  const whole = [...graph.below(track.goals)];
+  const left = [...graph.stops(track.goals, known, forgotten)].filter((id) => !known.has(id));
   const ranks = whole.map((id) => rankOf(all.get(id)?.level ?? ""));
   return {
     total: whole.length,
@@ -75,16 +92,15 @@ export const narrowTopics = (topics: Topics, words: string, level: string | null
 /** By name or goals, and by a level when the track has a topic of it. */
 export function narrowTracks(
   tracks: readonly NamedTrackOut[],
-  topics: Topics,
+  all: Catalogue,
   words: string,
   level: string | null,
 ): NamedTrackOut[] {
-  const all = byId(topics);
   return tracks.filter(
     (track) =>
       has([track.name, ...track.goals.map((goal) => all.get(goal)?.title)].join(" "), words) &&
       (level === null ||
-        walk(track.goals, all, new Set()).some((id) => all.get(id)?.level === level)),
+        [...all.graph.below(track.goals)].some((id) => all.get(id)?.level === level)),
   );
 }
 

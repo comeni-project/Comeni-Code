@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useReview, useReviewQueue } from "../../api/queries";
 import type { QueuedDraftOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { TabPanel, Tabs } from "../../ui/Tabs";
 import { Origin } from "../drafting/Origin";
 import { BlockPanel } from "./BlockPanel";
 import { BulkBar } from "./BulkBar";
@@ -59,75 +60,67 @@ export function ReviewPage() {
           Every block of a submitted draft gets your verdict; then you approve the draft.
         </span>
       </div>
-      <div role="tablist" aria-label="Review views" className="flex gap-0.5 border-b border-border">
-        {VIEWS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={view === name}
-            onClick={() => setView(name)}
-            className={`px-3.5 py-[9px] text-[13.5px] ${
-              view === name
-                ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--ink)]"
-                : "text-ink-2"
-            }`}
+      <Tabs
+        id="review"
+        label="Review views"
+        look="page"
+        value={view}
+        onSelect={setView}
+        tabs={VIEWS.map((name) => ({ key: name, label: name }))}
+      />
+      <TabPanel tabsId="review" tab={view} className="contents">
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+          <span className="text-ink-3">Filter</span>
+          <select
+            aria-label="Node"
+            value={node}
+            onChange={(e) => setNode(e.target.value)}
+            className={FILTER}
           >
-            {name}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <span className="text-ink-3">Filter</span>
-        <select
-          aria-label="Node"
-          value={node}
-          onChange={(e) => setNode(e.target.value)}
-          className={FILTER}
-        >
-          <option value="">+ Node</option>
-          {drafts.map((d) => (
-            <option key={d.public_id} value={d.public_id}>
-              {d.title}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Block type"
-          value={kind}
-          onChange={(e) => setKind(e.target.value)}
-          className={FILTER}
-        >
-          <option value="">+ Block type</option>
-          {kinds.map((k) => (
-            <option key={k} value={k}>
-              {k}
-            </option>
-          ))}
-        </select>
-      </div>
-      {queue.isError && <ErrorNotice error={queue.error} />}
-      {queue.data !== undefined && drafts.length === 0 && (
-        <p className="text-[14px] text-ink-2">Nothing is waiting for review.</p>
-      )}
-      {drafts.length > 0 && (
-        <div className="grid min-h-0 items-start gap-4 xl:grid-cols-[400px_minmax(0,1fr)_290px]">
-          <div className="flex min-w-0 flex-col gap-2.5">
-            <QueueList
-              queue={drafts}
-              view={view}
-              node={node}
-              kind={kind}
-              open={open}
-              ticked={ticked}
-              onOpen={setOpen}
-              onTick={tick}
-            />
-            <BulkBar queue={drafts} ticked={ticked} onDone={() => setTicked(new Set())} />
-          </div>
-          <OpenedBlock queue={drafts} open={open} />
+            <option value="">+ Node</option>
+            {drafts.map((d) => (
+              <option key={d.public_id} value={d.public_id}>
+                {d.title}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Block type"
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+            className={FILTER}
+          >
+            <option value="">+ Block type</option>
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
         </div>
-      )}
+        {queue.isError && <ErrorNotice error={queue.error} />}
+        {queue.data !== undefined && drafts.length === 0 && (
+          <p className="text-[14px] text-ink-2">Nothing is waiting for review.</p>
+        )}
+        {drafts.length > 0 && (
+          <div className="grid min-h-0 items-start gap-4 xl:grid-cols-[400px_minmax(0,1fr)_290px]">
+            <div className="flex min-w-0 flex-col gap-2.5">
+              <QueueList
+                queue={drafts}
+                view={view}
+                node={node}
+                kind={kind}
+                open={open}
+                ticked={ticked}
+                onOpen={setOpen}
+                onTick={tick}
+              />
+              <BulkBar queue={drafts} ticked={ticked} onDone={() => setTicked(new Set())} />
+            </div>
+            <OpenedBlock queue={drafts} open={open} />
+          </div>
+        )}
+      </TabPanel>
     </>
   );
 }

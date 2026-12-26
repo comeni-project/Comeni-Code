@@ -7,7 +7,7 @@ import { FormRefused, requestPasswordReset, resetPassword } from "../api/auth";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
-import { Field } from "./Field";
+import { FormField } from "./FormField";
 
 export function RequestResetPage() {
   const [email, setEmail] = useState("");
@@ -28,7 +28,7 @@ export function RequestResetPage() {
               send.mutate();
             }}
           >
-            <Field
+            <FormField
               label="Email"
               type="email"
               value={email}
@@ -72,7 +72,7 @@ export function ResetPasswordPage() {
               set.mutate();
             }}
           >
-            <Field
+            <FormField
               label="New password"
               type="password"
               value={password}

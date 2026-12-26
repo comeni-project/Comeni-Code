@@ -1,19 +1,20 @@
 // Explore (L12; M8.9 spec): what there is to learn, as reviewed tracks and as topics by subject,
 // narrowed by one search and one level. All of it is in the URL, and none of it touches a route.
 
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useExplore } from "../api/queries";
 import type { ExploreOut, ExploreTopicOut } from "../api/schema";
 import { LEVELS } from "../api/vocabulary";
+import { shownLevel } from "../common/format";
+import { rankOf } from "../common/levels";
+import { withRoute } from "../common/url";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { Glass, TopBar, useSlashFocuses } from "../layout/TopBar";
 import { routeKey, routesOf } from "../learner/routes";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
-import { rankOf } from "../levels";
-import { shownLevel } from "../start/format";
-import { withRoute } from "../url";
-import { columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
+import { Field, TextInput } from "../ui/Field";
+import { Catalogue, columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
 import { rowId, Topic } from "./Topic";
 import { TrackCard } from "./TrackCard";
 
@@ -81,13 +82,21 @@ function Heading({ name, count }: { name: string; count: number }) {
   );
 }
 
-function Tracks({ all, filters }: { all: ExploreOut; filters: Filters }) {
+function Tracks({
+  all,
+  tracks,
+  filters,
+}: {
+  all: Catalogue;
+  tracks: ExploreOut["tracks"];
+  filters: Filters;
+}) {
   const { entries, known, ready } = useEvidence();
   const forgotten = new Set(useForgotten(NONE));
   const [every, setEvery] = useState(false);
   const begun = new Set(routesOf(entries).map(routeKey));
-  const found = narrowTracks(all.tracks, all.topics, filters.words, filters.level)
-    .map((track) => ({ track, at: standing(track, all.topics, known, forgotten) }))
+  const found = narrowTracks(tracks, all, filters.words, filters.level)
+    .map((track) => ({ track, at: standing(track, all, known, forgotten) }))
     .sort(
       (a, b) =>
         b.at.done / b.at.total - a.at.done / a.at.total || a.track.name.localeCompare(b.track.name),
@@ -127,7 +136,7 @@ function Topics({
   filters,
   goTo,
 }: {
-  all: ExploreTopicOut[];
+  all: Catalogue;
   found: ExploreTopicOut[];
   filters: Filters;
   goTo: GoTo;
@@ -175,8 +184,8 @@ function Topics({
                       known={known.has(topic.id)}
                       open={topic.id === picked}
                       showLevel={level === null}
-                      needs={all.filter((one) => topic.needs.includes(one.id))}
-                      leadsTo={all.filter((one) => one.needs.includes(topic.id))}
+                      needs={all.needs(topic.id)}
+                      leadsTo={all.leadsTo(topic.id)}
                       onToggle={() => put({ topic: topic.id === picked ? null : topic.id })}
                       onPick={follow}
                     />
@@ -196,13 +205,14 @@ type GoTo = RefObject<string | null>;
 
 function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo: GoTo }) {
   const { words, level, put } = filters;
+  const catalogue = useMemo(() => new Catalogue(all.topics), [all.topics]);
   const counts = levelCounts(all.topics, words);
   const topics = narrowTopics(all.topics, words, level);
-  const tracks = narrowTracks(all.tracks, all.topics, words, level).length;
+  const tracks = narrowTracks(all.tracks, catalogue, words, level).length;
   const total = counts.reduce((sum, count) => sum + count, 0);
   const none = topics.length + tracks === 0;
   const elsewhere =
-    level !== null && total + narrowTracks(all.tracks, all.topics, words, null).length > 0;
+    level !== null && total + narrowTracks(all.tracks, catalogue, words, null).length > 0;
   const counted = (count: number) => (total === 0 ? null : count);
   return (
     <>
@@ -250,9 +260,9 @@ function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo
         </p>
       ) : (
         <>
-          <Tracks all={all} filters={filters} />
+          <Tracks all={catalogue} tracks={all.tracks} filters={filters} />
           {topics.length > 0 && (
-            <Topics all={all.topics} found={topics} filters={filters} goTo={goTo} />
+            <Topics all={catalogue} found={topics} filters={filters} goTo={goTo} />
           )}
         </>
       )}
@@ -280,10 +290,13 @@ export function ExplorePage() {
         <div className="flex flex-wrap items-center gap-x-[22px] gap-y-3">
           <h1 className="text-[32px] font-semibold tracking-[-0.02em]">Explore</h1>
           <search className="flex min-w-0 flex-1 basis-72">
-            <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control border-[1.5px] border-border-2 bg-surface px-4 text-ink-3 focus-within:border-sel">
+            <Field
+              label="Find a track or a topic"
+              labelClassName="sr-only"
+              className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control border-[1.5px] border-border-2 bg-surface px-4 text-ink-3 focus-within:border-sel"
+            >
               <Glass />
-              <span className="sr-only">Find a track or a topic</span>
-              <input
+              <TextInput
                 ref={field}
                 type="search"
                 value={typed}
@@ -295,7 +308,7 @@ export function ExplorePage() {
                 }}
                 className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
               />
-            </label>
+            </Field>
           </search>
         </div>
         {explore.isPending ? (

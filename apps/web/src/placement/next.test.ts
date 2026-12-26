@@ -1,8 +1,8 @@
 import { describe, expect, it, test } from "vitest";
 import type { RouteOut } from "../api/schema";
 import { LEVELS } from "../api/vocabulary";
+import { rankOf } from "../common/levels";
 import type { Answer } from "../exam/grade";
-import { rankOf } from "../levels";
 import { SALMON as WOVEN } from "../route/salmon.fixture";
 import { askable, choices, next, settled } from "./next";
 

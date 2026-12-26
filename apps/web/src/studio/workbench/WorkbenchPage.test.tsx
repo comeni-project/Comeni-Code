@@ -37,6 +37,19 @@ describe("WorkbenchPage", () => {
     expect(await screen.findByText("0 of 4 · 0 approved")).toBeInTheDocument();
   });
 
+  it("moves between its tabs with the arrow keys, and changes tab only when one is chosen", async () => {
+    // Part 11 (Review Focus 1): a tab change asks first when work is unsaved; an arrow key alone
+    // must never change tab, so it never asks.
+    bench();
+    const content = await screen.findByRole("tab", { name: "Content" });
+    content.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(content).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tab", { selected: true })[0]).toBe(content);
+    await userEvent.keyboard("{Enter}");
+    expect(content).toHaveAttribute("aria-selected", "false");
+  });
+
   it("reads as submitted, offers Withdraw to a contributor, and no editor", async () => {
     const fake = bench({ ...DRAFT, state: "submitted", submitted_revision: 3 });
     expect(await screen.findByText(/Submitted for review/)).toBeInTheDocument();
@@ -103,7 +116,7 @@ describe("WorkbenchPage", () => {
 
   it("switches the preview to phone width", async () => {
     bench();
-    await userEvent.click(await screen.findByRole("button", { name: "Phone" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Phone" }));
     expect(screen.getByTestId("preview")).toHaveClass("max-w-[390px]");
   });
 });

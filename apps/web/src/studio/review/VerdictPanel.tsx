@@ -6,6 +6,7 @@ import { approveDraft, putVerdicts, sendBack } from "../../api/review";
 import type { QueuedDraftOut, ReviewItemOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { Field, TextArea } from "../../ui/Field";
 
 const KEY = "rounded-[5px] border border-border-2 bg-bg px-1.5 font-mono text-[11px] text-ink-2";
 const FIELD =
@@ -98,15 +99,14 @@ export function VerdictPanel({ draft, item }: { draft: QueuedDraftOut; item: Rev
       </button>
       {asking ? (
         <div className="flex flex-col gap-1.5">
-          <label className="flex flex-col gap-1 text-[12.5px] font-medium">
-            What to change
-            <textarea
+          <Field label="What to change" className="flex flex-col gap-1 text-[12.5px] font-medium">
+            <TextArea
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className={FIELD}
             />
-          </label>
+          </Field>
           <div className="flex gap-1.5">
             <button
               type="button"
@@ -139,17 +139,21 @@ export function VerdictPanel({ draft, item }: { draft: QueuedDraftOut; item: Rev
           <span style={{ width: share(approved) }} className="bg-ink-2" />
           <span style={{ width: share(asks) }} className="bg-meas" />
         </span>
-        <label className="flex flex-col gap-1 text-[12.5px] font-medium">
-          {own
-            ? "Why you approve your own draft, or a note for the author"
-            : "A note for the author"}
-          <textarea
+        <Field
+          label={
+            own
+              ? "Why you approve your own draft, or a note for the author"
+              : "A note for the author"
+          }
+          className="flex flex-col gap-1 text-[12.5px] font-medium"
+        >
+          <TextArea
             rows={2}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className={FIELD}
           />
-        </label>
+        </Field>
         <button
           type="button"
           className={`${PRIMARY} disabled:bg-border disabled:text-ink-3 disabled:opacity-100 disabled:shadow-none`}

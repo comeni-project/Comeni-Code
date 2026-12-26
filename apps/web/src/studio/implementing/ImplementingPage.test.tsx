@@ -39,6 +39,6 @@ it("keeps accepted work separate from published content and opens its normal dra
     "/studio/drafts/d-1",
   );
   expect(screen.getByText("Stalled · 14 days")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "waiting" }));
+  await userEvent.click(screen.getByRole("radio", { name: "waiting" }));
   expect(screen.getByText("No accepted requests in this view.")).toBeInTheDocument();
 });

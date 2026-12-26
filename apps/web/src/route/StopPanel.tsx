@@ -7,9 +7,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { RouteOut, StopOut } from "../api/schema";
+import { shownLevel } from "../common/format";
+import { useRouteParams, withRoute } from "../common/url";
 import { SECONDARY } from "../layout/buttons";
-import { shownLevel } from "../start/format";
-import { useRouteParams, withRoute } from "../url";
 import type { Layout } from "./layout";
 
 function Names({
@@ -18,7 +18,7 @@ function Names({
   titles,
 }: {
   label: string;
-  ids: string[];
+  ids: readonly string[];
   titles: Map<string, string>;
 }) {
   return (
@@ -104,8 +104,8 @@ export function StopPanel({
           <dd>{shownLevel(stop.level)}</dd>
           <dt className="text-ink-3">Time</dt>
           <dd>{stop.minutes} min</dd>
-          <Names label="Needs" ids={drawn.needs.get(stop.id) ?? []} titles={titles} />
-          <Names label="Unlocks" ids={drawn.unlocks.get(stop.id) ?? []} titles={titles} />
+          <Names label="Needs" ids={drawn.graph.needs(stop.id)} titles={titles} />
+          <Names label="Unlocks" ids={drawn.graph.neededBy(stop.id)} titles={titles} />
         </dl>
 
         <div className="flex flex-col gap-1.5 rounded-[9px] bg-line-soft px-3 py-2.5">

@@ -4,11 +4,13 @@
 // says it is plain on purpose; a try option has neither (#257).
 
 import { useId, useRef, useState } from "react";
-import { Field } from "../../account/Field";
+import { FormField } from "../../account/FormField";
 import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
-import { type Answer, type AnswerOf, accepted, type Kind } from "../../node/grading";
-import { BOX, LABEL } from "./bench";
+import { type Answer, type AnswerOf, accepted, type Kind } from "../../body/grading";
+import { Field, Select, TextArea, TextInput } from "../../ui/Field";
+import { Segmented } from "../../ui/Segmented";
+import { BOX, LABEL } from "../editing/bench";
 import { blankOptions } from "./question";
 
 /** The node's figures as a question may use them (M6FA.7): those with a task answer a figure
@@ -79,7 +81,7 @@ export function AnswerEditor({
             value={Number.isNaN(value.value) ? null : value.value}
             onChange={(read) => onChange({ ...value, value: read ?? Number.NaN })}
           />
-          <Field
+          <FormField
             label="Unit"
             value={value.unit ?? ""}
             onChange={(unit) => onChange({ ...value, unit })}
@@ -110,55 +112,40 @@ export function KindSwitch({
   onChange: (value: Answer) => void;
   exam?: boolean;
 }) {
-  const kindName = useId();
   return (
-    <fieldset className="m-0 flex w-fit rounded-control border border-border bg-bg p-[3px]">
-      <legend className="sr-only">Answer kind</legend>
-      {(Object.keys(KINDS) as Kind[]).map((kind) => (
-        <label
-          key={kind}
-          className={`cursor-pointer rounded-[7px] px-3 py-1 text-[12.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sel ${
-            value.kind === kind ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2"
-          }`}
-        >
-          <input
-            type="radio"
-            name={kindName}
-            className="sr-only"
-            checked={value.kind === kind}
-            onChange={() => onChange(blankAnswer(kind, exam))}
-          />
-          {KINDS[kind].label}
-        </label>
-      ))}
-    </fieldset>
+    <Segmented
+      label="Answer kind"
+      value={value.kind}
+      onChange={(kind) => onChange(blankAnswer(kind, exam))}
+      options={(Object.keys(KINDS) as Kind[]).map((kind) => ({
+        key: kind,
+        label: KINDS[kind].label,
+      }))}
+    />
   );
 }
 
 /** A figure question's answer: the figure with a task it is answered by, and what that figure
  * computes as right, named (M6FA.7). */
 function FigureKind({ figures }: { figures: FigureChoices }) {
-  const id = useId();
   const chosen = figures.tasked.find((f) => f.stem === figures.chosen);
   const right = accepted(chosen).map((selection) => selection.join(" → "));
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className={LABEL}>
-        Answered by
-      </label>
-      <select
-        id={id}
-        value={figures.chosen ?? ""}
-        onChange={(e) => figures.onChoose(e.target.value)}
-        className={`${BOX} h-10 font-mono text-[13px]`}
-      >
-        <option value="">Choose a figure with a task</option>
-        {figures.tasked.map((f) => (
-          <option key={f.stem} value={f.stem}>
-            {f.stem}
-          </option>
-        ))}
-      </select>
+      <Field label="Answered by" labelClassName={LABEL} className="contents">
+        <Select
+          value={figures.chosen ?? ""}
+          onChange={(e) => figures.onChoose(e.target.value)}
+          className={`${BOX} h-10 font-mono text-[13px]`}
+        >
+          <option value="">Choose a figure with a task</option>
+          {figures.tasked.map((f) => (
+            <option key={f.stem} value={f.stem}>
+              {f.stem}
+            </option>
+          ))}
+        </Select>
+      </Field>
       {chosen !== undefined && (
         <p data-testid="figure-answer-computed" className="font-mono text-[12.5px] text-ink-2">
           {`right: ${right.join(" or ")}`}
@@ -346,34 +333,31 @@ function SequenceFields({
   value: AnswerOf<"sequence">;
   onChange: (value: Answer) => void;
 }) {
-  const id = useId();
   return (
     <div className="flex flex-col gap-2.5">
-      <label className={LABEL}>
-        Answer
-        <input
+      <Field label="Answer" className={LABEL}>
+        <TextInput
           value={value.value}
           spellCheck={false}
           autoComplete="off"
           onChange={(e) => onChange({ ...value, value: e.target.value })}
           className={`${BOX} h-10 font-mono`}
         />
-      </label>
-      <div className={LABEL}>
-        <label htmlFor={`${id}-accept`}>Also accepted</label>
-        <textarea
-          id={`${id}-accept`}
-          aria-describedby={`${id}-accept-hint`}
+      </Field>
+      <Field
+        label="Also accepted"
+        className={LABEL}
+        hint="One per line."
+        hintClassName="text-[12.5px] font-normal text-ink-3"
+      >
+        <TextArea
           value={(value.accept ?? []).join("\n")}
           rows={2}
           spellCheck={false}
           onChange={(e) => onChange({ ...value, accept: e.target.value.split("\n") })}
           className={`${BOX} font-mono`}
         />
-        <span id={`${id}-accept-hint`} className="text-[12.5px] font-normal text-ink-3">
-          One per line.
-        </span>
-      </div>
+      </Field>
       <label className="flex items-center gap-2 text-[13px]">
         <input
           type="checkbox"
@@ -445,9 +429,8 @@ function NumberField({
 }) {
   const [text, setText] = useState(value === null ? "" : String(value));
   return (
-    <label className={LABEL}>
-      {label}
-      <input
+    <Field label={label} className={LABEL}>
+      <TextInput
         inputMode="decimal"
         value={text}
         onChange={(e) => {
@@ -457,6 +440,6 @@ function NumberField({
         }}
         className={`${BOX} h-10`}
       />
-    </label>
+    </Field>
   );
 }

@@ -139,7 +139,7 @@ describe("varying a question (M8.6 V6)", () => {
 
   it("previews the saved question as the server draws it, and shows another", async () => {
     renderPool([varied("a")], API);
-    const preview = await screen.findByRole("region", { name: "Preview as in a test" });
+    const preview = await screen.findByRole("tabpanel", { name: "Preview as in a test" });
     expect(await within(preview).findByText("How many 3-mers in 8 bases?")).toBeInTheDocument();
     expect(within(preview).getByText("Answer: 6")).toBeInTheDocument();
     await userEvent.click(within(preview).getByRole("button", { name: "Show another" }));
@@ -150,7 +150,7 @@ describe("varying a question (M8.6 V6)", () => {
   it("draws nothing for a question that varies only in the editor so far", async () => {
     renderPool([examQuestion("a", "draft", "number")], API);
     await userEvent.click(await screen.findByRole("button", { name: "Vary this question" }));
-    const preview = screen.getByRole("region", { name: "Preview as in a test" });
+    const preview = screen.getByRole("tabpanel", { name: "Preview as in a test" });
     expect(within(preview).getByText("Drawn once saved.")).toBeInTheDocument();
     expect(within(preview).queryByRole("button", { name: "Show another" })).toBeNull();
   });

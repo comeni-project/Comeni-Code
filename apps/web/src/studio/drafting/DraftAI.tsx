@@ -7,8 +7,9 @@ import { refusalOf } from "../../api/refusal";
 import type { CreateProposalIn, ProposalOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { blockRef, readItemRef, refText } from "../refs";
-import { follow, useAfterSaves, useDraftEdit } from "../workbench/useDraftEdit";
+import { Field, Select, TextArea, TextInput } from "../../ui/Field";
+import { follow, useAfterSaves, useDraftEdit } from "../editing/useDraftEdit";
+import { blockRef, readItemRef, refText } from "../shared/refs";
 
 export type FigureUse = {
   proposal_id: string;
@@ -278,28 +279,26 @@ function Panel({
           </button>
         </p>
       )}
-      <label className="text-[13px]">
-        What should change?
-        <textarea
+      <Field label="What should change?" className="text-[13px]">
+        <TextArea
           className={FIELD}
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
         />
-      </label>
+      </Field>
       <details>
         <summary className="cursor-pointer text-[13px] text-sel">
           Supply a source or teaching note
         </summary>
         <div className="mt-2 grid gap-2">
           {(["title", "url", "licence", "excerpt"] as const).map((key) => (
-            <label key={key} className="text-[12px]">
-              Source {key}
-              <textarea
+            <Field key={key} label={<>Source {key}</>} className="text-[12px]">
+              <TextArea
                 className={FIELD}
                 value={source[key]}
                 onChange={(e) => setSource({ ...source, [key]: e.target.value })}
               />
-            </label>
+            </Field>
           ))}
           <label className="text-[12px]">
             <input
@@ -320,14 +319,13 @@ function Panel({
             Leave blank to choose from indexed resources. Only declared candidates can be selected.
           </p>
           {(["url", "provider", "covers", "licence"] as const).map((key) => (
-            <label key={key} className="text-[12px]">
-              Candidate {key}
-              <input
+            <Field key={key} label={<>Candidate {key}</>} className="text-[12px]">
+              <TextInput
                 className={FIELD}
                 value={candidate[key]}
                 onChange={(e) => setCandidate({ ...candidate, [key]: e.target.value })}
               />
-            </label>
+            </Field>
           ))}
         </details>
       )}
@@ -348,9 +346,8 @@ function Panel({
       </div>
       {history.isError && <ErrorNotice error={history.error} />}
       {(history.data?.length ?? 0) > 0 && (
-        <label className="text-[12px]">
-          Previous proposals
-          <select
+        <Field label="Previous proposals" className="text-[12px]">
+          <Select
             className={FIELD}
             value={identity ?? ""}
             onChange={(e) => {
@@ -365,8 +362,8 @@ function Panel({
                 {p.state} · {p.instruction}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
       {copyStale && (
         <p role="alert" className="text-open">
@@ -487,9 +484,8 @@ function Panel({
                       </pre>
                     </label>
                   ))}
-                  <label className="text-[12px]">
-                    Custom value (JSON)
-                    <textarea
+                  <Field label="Custom value (JSON)" className="text-[12px]">
+                    <TextArea
                       className={FIELD}
                       value={custom[String(c.path)] ?? ""}
                       onChange={(e) => {
@@ -501,7 +497,7 @@ function Panel({
                         );
                       }}
                     />
-                  </label>
+                  </Field>
                 </fieldset>
               ))}
               <button

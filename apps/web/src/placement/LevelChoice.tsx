@@ -1,8 +1,8 @@
 // The first screen: what the learner already knows, named by the route's own topics (M8.3 P3).
 import { useState } from "react";
 import type { RouteOut } from "../api/schema";
+import { shownLevel } from "../common/format";
 import { PRIMARY } from "../layout/buttons";
-import { shownLevel } from "../start/format";
 import { choices } from "./next";
 
 const NEW = "new";
