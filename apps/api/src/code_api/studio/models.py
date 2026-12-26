@@ -14,6 +14,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from code_api.jobs import lifecycle
 from code_schema.files import PROVENANCE_FILE
 from code_schema.provenance import Provenance
 
@@ -118,7 +119,11 @@ class DraftProposal(models.Model):
     candidates = models.JSONField(default=list)
     context = models.JSONField(default=dict)
     prompt_id = models.TextField(blank=True)
-    state = models.CharField(max_length=16, default="queued")
+    # Its run (part 9 spec, J5): queued, running, how it ended, why, and its deadline.
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="proposals")
+    # What a person did with it: accepted or discarded; empty while it is only a run's answer.
+    outcome = models.CharField(max_length=16, blank=True)
+    # The call whose answer is the candidate: its receipt names that call's model and settings.
     call = models.ForeignKey(
         "ai.AICall", null=True, on_delete=models.PROTECT, related_name="proposals"
     )
@@ -126,12 +131,8 @@ class DraftProposal(models.Model):
     candidate = models.JSONField(null=True)
     conflicts = models.JSONField(default=list)
     findings = models.JSONField(default=list)
-    code = models.TextField(blank=True)
-    detail = models.TextField(blank=True)
     copy_digest = models.TextField(blank=True)
     created_at = models.DateTimeField(default=timezone.now)
-    started_at = models.DateTimeField(null=True)
-    deadline_at = models.DateTimeField(null=True)
     accepted_revision = models.ForeignKey(
         Revision, null=True, on_delete=models.PROTECT, related_name="accepted_proposals"
     )
@@ -148,6 +149,20 @@ class DraftProposal(models.Model):
         for revision in (self.base_revision, self.accepted_revision):
             if revision is not None and revision.draft_id != self.draft_id:
                 raise ValidationError("A proposal's revisions belong to its own draft.")
+
+    @property
+    def state(self) -> str:
+        """The word Studio shows (unchanged by part 9): what a person did with it, else its run's
+        state, a stuck run reading as failed."""
+        return self.outcome or lifecycle.word(self.job)
+
+    @property
+    def code(self) -> str:
+        return lifecycle.said(self.job)[0]
+
+    @property
+    def detail(self) -> str:
+        return lifecycle.said(self.job)[1]
 
 
 class DraftScore(models.Model):
@@ -166,6 +181,18 @@ class DraftScore(models.Model):
     judge_settings = models.JSONField(default=dict)
 
 
+# How Studio words a request's grouping, unchanged by part 9.
+GROUPING_WORDS = {
+    "queued": "pending",
+    "running": "running",
+    "succeeded": "ready",
+    "refused": "unavailable",
+    "failed": "unavailable",
+    "stuck": "unavailable",
+    "cancelled": "unavailable",
+}
+
+
 class ContentRequest(models.Model):
     """A proposed topic, independent of the index; people decide whether it proceeds."""
 
@@ -179,8 +206,10 @@ class ContentRequest(models.Model):
     region = models.TextField(blank=True)
     request_type = models.CharField(max_length=16, default="goal")
     suggestions = models.JSONField(default=list)
-    grouping_state = models.CharField(max_length=16, default="pending")
-    grouping_started_at = models.DateTimeField(null=True)
+    # Its latest look for duplicates (part 9 spec, J5); none for a request never grouped.
+    grouping_job = models.ForeignKey(
+        "jobs.Job", null=True, on_delete=models.PROTECT, related_name="groupings"
+    )
     description = models.TextField()
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
@@ -219,6 +248,14 @@ class ContentRequest(models.Model):
                 name="studio_request_live_title",
             )
         ]
+
+    @property
+    def grouping_state(self) -> str:
+        """The word Studio shows (unchanged by part 9): pending, running, ready, or unavailable
+        when it could not be grouped (refused, failed, stuck) or never was."""
+        if self.grouping_job is None:
+            return "unavailable"
+        return GROUPING_WORDS[lifecycle.state_now(self.grouping_job)]
 
 
 class RequestSubmission(models.Model):
@@ -265,13 +302,21 @@ class RouteBundle(models.Model):
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     fingerprint = models.CharField(max_length=64, unique=True)
     snapshot = models.JSONField()
-    state = models.CharField(max_length=16, default="queued")
-    code = models.TextField(blank=True)
-    call = models.ForeignKey("ai.AICall", null=True, on_delete=models.PROTECT)
+    # Its latest generation (part 9 spec, J5); a retry is a new job, its attempt counted.
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="bundles")
+    # A reviewer wrote its texts by hand, whatever the model did (a refused model blocks no one).
+    by_hand = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
-    # When the latest generation was asked for; a retry starts a new one (#502, #503).
-    queued_at = models.DateTimeField(default=timezone.now)
-    started_at = models.DateTimeField(null=True)
+
+    @property
+    def state(self) -> str:
+        """The word Studio shows (unchanged by part 9): ready once written by hand, else its
+        generation's, a stuck one reading as failed."""
+        return "ready" if self.by_hand else lifecycle.word(self.job)
+
+    @property
+    def code(self) -> str:
+        return "" if self.by_hand else lifecycle.said(self.job)[0]
 
 
 class ConnectingText(models.Model):
@@ -323,9 +368,9 @@ class SkeletonImport(models.Model):
     source_version = models.CharField(max_length=240)
     licence = models.CharField(max_length=240)
     outline = models.TextField()
-    state = models.CharField(max_length=16, default="queued")
+    # Its drafting and judging (part 9 spec, J5): its state and code are the job's.
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="skeletons")
     version = models.PositiveIntegerField(default=1)
-    code = models.TextField(blank=True)
     candidates = models.JSONField(default=dict)
     result = models.JSONField(default=dict)
     scores = models.JSONField(default=list)
@@ -333,7 +378,15 @@ class SkeletonImport(models.Model):
     mappings = models.JSONField(default=dict)
     sent = models.JSONField(default=dict)
     created_at = models.DateTimeField(default=timezone.now)
-    started_at = models.DateTimeField(null=True)
+
+    @property
+    def state(self) -> str:
+        """The word Studio shows (unchanged by part 9); a stuck run reads as failed."""
+        return lifecycle.word(self.job)
+
+    @property
+    def code(self) -> str:
+        return lifecycle.said(self.job)[0]
 
 
 class AssistantSession(models.Model):
@@ -359,9 +412,18 @@ class AssistantTurn(models.Model):
     request_id = models.UUIDField()
     user_text = models.TextField()
     answer = models.TextField(blank=True)
-    state = models.CharField(max_length=12, default="running")
-    code = models.TextField(blank=True)
+    # Its one call, answered inside the author's request (part 9 spec, J5).
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="turns")
     created_at = models.DateTimeField(default=timezone.now)
+
+    @property
+    def state(self) -> str:
+        """The word Studio shows (unchanged by part 9); a turn whose request died reads failed."""
+        return lifecycle.word(self.job)
+
+    @property
+    def code(self) -> str:
+        return lifecycle.said(self.job)[0]
 
     class Meta:
         ordering = ["number"]

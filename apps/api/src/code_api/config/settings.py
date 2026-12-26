@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "code_api.studio",
     "code_api.ai",
     "code_api.learning",
+    "code_api.jobs",
 ]
 
 MIDDLEWARE = [
@@ -167,16 +168,15 @@ CELERY_TASK_IGNORE_RESULT = True
 CELERY_TIMEZONE = TIME_ZONE
 # Autodiscovery searches INSTALLED_APPS only; task modules outside a Django app are named here, or a
 # worker rejects their tasks as unregistered (found by hand in the part 4 scratch build).
-CELERY_IMPORTS = ("code_api.health.tasks",)
+CELERY_IMPORTS = ("code_api.health.tasks", "code_api.jobs.tasks")
 # Seconds between looks at open and failed landings' pull requests (M4L.4).
 WATCH_LANDINGS_SECONDS = 120
 # Seconds between looks at the content repository's main (M4F.4).
 FOLLOW_SECONDS = 300
 CELERY_BEAT_SCHEDULE = {
-    "studio-expire-ai-proposals": {
-        "task": "code_api.studio.tasks.expire_ai_proposals",
-        "schedule": 60,
-    },
+    # Part 9 (J4): an unfinished model run past its deadline is written stuck; superseded runs go.
+    "jobs-mark-stuck": {"task": "code_api.jobs.tasks.mark_stuck", "schedule": 60},
+    "jobs-prune": {"task": "code_api.jobs.tasks.prune", "schedule": 24 * 60 * 60},
     "health-heartbeat": {
         "task": "code_api.health.tasks.heartbeat",
         "schedule": HEARTBEAT_INTERVAL_SECONDS,

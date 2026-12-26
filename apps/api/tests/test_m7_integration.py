@@ -140,9 +140,11 @@ def test_grouping_ignores_invented_targets_and_never_decides(
             None,
         ),
     )
+    request_grouping.schedule(source)
     request_grouping.generate(str(source.public_id))
     source.refresh_from_db()
     assert source.state == "requested" and not source.decisions.exists()
+    assert source.grouping_state == "ready"
     assert len(source.suggestions) == 1 and source.suggestions[0]["target"] == str(target.public_id)
 
 
@@ -283,3 +285,26 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     assert implementing.stage(item) == "approved"
     state = client.get(f"/api/requests/{receipt['receipt']}").json()["state"]
     assert state == "approved"  # a local approval is never reported as a landing
+
+
+def test_a_grouping_whose_request_changed_mid_run_reads_unavailable(
+    indexed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#583: suggestions for a request since changed are not written, and the run says so."""
+    source = requests.create("DNA pairing", "Explain DNA bases.")
+    connection = Connection.objects.create(
+        name="Local", kind="self-hosted", endpoint="http://local/v1"
+    )
+    SiteSetting.objects.create(
+        site="default", same_as_default=False, connection=connection, model="openai/test"
+    )
+
+    def changed(route: Any, messages: Any) -> Completion:
+        ContentRequest.objects.filter(pk=source.pk).update(version=source.version + 1)
+        return Completion(json.dumps({"suggestions": []}), 1, 1, None)
+
+    monkeypatch.setattr(gateway, "transport", changed)
+    request_grouping.schedule(source)
+    request_grouping.generate(str(source.public_id))
+    source.refresh_from_db()
+    assert source.grouping_state == "unavailable"

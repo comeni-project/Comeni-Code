@@ -14,6 +14,7 @@ from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.content.index import rebuild_index
+from code_api.jobs import lifecycle
 from code_api.studio import ai_drafting, drafts
 from code_api.studio.ai_refusals import DraftingError
 from code_api.studio.ai_schemas import CreateProposalIn
@@ -286,17 +287,48 @@ def test_discard_during_a_call_keeps_its_evidence_without_reviving_it(
 
 
 def test_expired_work_is_not_retried(draft: Draft, ada: User, configured: list[object]) -> None:
+    """Part 9 spec, J4: a job past its deadline is stuck, read so at once and written within a
+    minute; a worker that takes it later does nothing."""
     from datetime import timedelta
 
     from django.utils import timezone
 
+    from code_api.jobs.models import Job
+
     proposal = ai_drafting.create(draft, request(draft), by=ada)
-    DraftProposal.objects.filter(pk=proposal.pk).update(
-        created_at=timezone.now() - timedelta(minutes=6)
-    )
-    assert ai_drafting.expire() == 1
+    Job.objects.filter(pk=proposal.job_id).update(deadline_at=timezone.now() - timedelta(seconds=1))
+    proposal.refresh_from_db()
+    assert (proposal.state, proposal.code) == ("failed", "CA0505")
+    assert lifecycle.mark_stuck() == 1
     ai_drafting.run(str(proposal.public_id))
     assert configured == []
+
+
+def test_a_proposal_reads_its_run_from_its_job(
+    draft: Draft, ada: User, configured: list[object]
+) -> None:
+    """Part 9 spec, J5: the words Studio shows are unchanged, worked out from the job."""
+    from code_api.jobs.models import Job
+
+    proposal = ai_drafting.create(draft, request(draft), by=ada)
+    assert proposal.state == "queued"
+    lifecycle.claim(proposal.job)
+    proposal.refresh_from_db()
+    assert proposal.state == "running"
+    lifecycle.finish(proposal.job, Job.State.REFUSED, "CA0501", "No.")
+    proposal.refresh_from_db()
+    assert (proposal.state, proposal.code, proposal.detail) == ("refused", "CA0501", "No.")
+
+
+def test_discarding_a_queued_proposal_cancels_its_job(
+    draft: Draft, ada: User, configured: list[object]
+) -> None:
+    from code_api.jobs.models import Job
+
+    proposal = ai_drafting.create(draft, request(draft), by=ada)
+    ai_drafting.discard(proposal)
+    proposal.refresh_from_db()
+    assert proposal.state == "discarded" and proposal.job.state == Job.State.CANCELLED
 
 
 def test_private_source_evidence_is_not_in_landing_files_or_pr_text(

@@ -5,12 +5,13 @@ from importlib.resources import files
 from typing import Literal
 
 from django.db import transaction
-from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field
 
 from code_api.ai import gateway
 from code_api.ai.resolve import Refused
 from code_api.content import live
+from code_api.jobs import lifecycle
+from code_api.jobs.models import Job
 from code_api.studio.models import ContentRequest
 
 
@@ -32,32 +33,35 @@ def enqueue(identity: str) -> None:
     group_request.delay(identity)
 
 
-def schedule(identity: str) -> None:
+def schedule(item: ContentRequest) -> None:
+    """A look for duplicates asked for: a new job, its attempt counted (part 9 spec, J4)."""
+    attempt = 1
+    if item.grouping_job is not None:
+        attempt = item.grouping_job.attempt + 1
+        lifecycle.cancel(item.grouping_job)  # one still queued is not left to go stuck (#583)
+    job = lifecycle.start("request-grouping", by=None, attempt=attempt)
+    item.grouping_job = job
+    item.save(update_fields=["grouping_job"])
+    identity = str(item.public_id)
+
     def send() -> None:
         try:
             enqueue(identity)
         except Exception:  # noqa: BLE001 — duplicate grouping is advisory, never a queue prerequisite
-            ContentRequest.objects.filter(public_id=identity, grouping_state="pending").update(
-                grouping_state="unavailable"
-            )
+            lifecycle.fail_unclaimed(job, "CA0600", "Grouping could not be queued.")
 
     transaction.on_commit(send)
 
 
 def generate(identity: str) -> None:
-    with transaction.atomic():
-        source = (
-            ContentRequest.objects.select_for_update()
-            .filter(
-                public_id=identity, grouping_state="pending", state__in=["requested", "snoozed"]
-            )
-            .first()
-        )
-        if source is None:
-            return
-        source.grouping_state = "running"
-        source.grouping_started_at = timezone.now()
-        source.save(update_fields=["grouping_state", "grouping_started_at"])
+    source = (
+        ContentRequest.objects.select_related("grouping_job")
+        .filter(public_id=identity, state__in=["requested", "snoozed"])
+        .first()
+    )
+    if source is None or source.grouping_job is None or not lifecycle.claim(source.grouping_job):
+        return
+    job = source.grouping_job
     other = {
         str(item.public_id): {"title": item.title, "description": item.description[:600]}
         for item in ContentRequest.objects.filter(
@@ -92,9 +96,10 @@ def generate(identity: str) -> None:
         by=None,
         prompt_id="request-grouping@1",
         reply=GroupReply,
+        job=job,
     )
     suggestions = []
-    state = "unavailable"
+    ending = Job.State.REFUSED
     if not isinstance(result, Refused) and isinstance(result.value, GroupReply):
         used = set()
         for proposed in result.value.suggestions:
@@ -113,7 +118,14 @@ def generate(identity: str) -> None:
                     ],
                 }
             )
-        state = "ready"
-    ContentRequest.objects.filter(
-        pk=source.pk, version=source.version, state__in=["requested", "snoozed"]
-    ).update(suggestions=suggestions, grouping_state=state)
+        ending = Job.State.SUCCEEDED
+    code = result.code if isinstance(result, Refused) else ""
+    with transaction.atomic():
+        if ending == Job.State.SUCCEEDED:
+            written = ContentRequest.objects.filter(
+                pk=source.pk, version=source.version, state__in=["requested", "snoozed"]
+            ).update(suggestions=suggestions)
+            if not written:  # it changed while it was grouped: these suggestions are for another
+                ending, code = Job.State.FAILED, "CA0600"
+        if not lifecycle.finish_if_running(job, ending, code):
+            transaction.set_rollback(True)  # past its deadline or cancelled: nothing it found stays

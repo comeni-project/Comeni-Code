@@ -100,7 +100,7 @@ def explore(request: HttpRequest) -> Any:
 
 def catalogue() -> list[NamedTrackOut]:
     shelf = list(
-        NamedTrack.objects.select_related("bundle")
+        NamedTrack.objects.select_related("bundle__job")
         .prefetch_related("bundle__texts")
         .order_by("name")[:CATALOGUE]
     )
@@ -116,7 +116,9 @@ def catalogue() -> list[NamedTrackOut]:
 
 @staff.get("", response=list[RouteBundleOut])
 def queue(request: HttpRequest) -> Any:
-    bundles = list(RouteBundle.objects.prefetch_related("texts").order_by("-pk")[:100])
+    bundles = list(
+        RouteBundle.objects.select_related("job").prefetch_related("texts").order_by("-pk")[:100]
+    )
     routes = connecting.woven(bundles)
     return [out(bundle, route) for bundle, route in zip(bundles, routes, strict=True)]
 

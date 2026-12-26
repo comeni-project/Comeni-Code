@@ -11,11 +11,18 @@ from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
+from code_api.jobs.models import Job
 from code_api.studio import skeletons
 from code_api.studio.models import ContentRequest, SkeletonImport
 from code_api.studio.skeletons import SkeletonError
 
 pytestmark = pytest.mark.django_db
+
+
+def answered(made: SkeletonImport) -> None:
+    """The import's run, done: its job succeeded, as a worker leaves it."""
+    Job.objects.filter(pk=made.job_id).update(state=Job.State.SUCCEEDED)
+    made.refresh_from_db()
 
 
 @pytest.fixture
@@ -133,8 +140,8 @@ def test_low_scores_redraft_once_and_judge_in_fresh_conversations(
 
 def test_human_send_is_idempotent_and_never_accepts(imported: SkeletonImport, ada: Any) -> None:
     imported.result = proposed(imported)
-    imported.state = "ready"
-    imported.save(update_fields=["result", "state"])
+    imported.save(update_fields=["result"])
+    answered(imported)
     mapping = {"pairing": skeletons.StubMapping(action="new")}
     skeletons.send(imported.public_id, 1, mapping, by=ada, note="Reviewed claim and needs.")
     skeletons.send(imported.public_id, 2, mapping, by=ada, note="Same selection.")
@@ -158,8 +165,9 @@ def test_sending_requires_prerequisite_selection_and_current_mapping(
         {"target": "stub/bases", "reason": "Recognise bases before pairing them."}
     ]
     value["stubs"].append({**value["stubs"][0], "id": "bases", "needs": []})
-    imported.result, imported.state = value, "ready"
-    imported.save(update_fields=["result", "state"])
+    imported.result = value
+    imported.save(update_fields=["result"])
+    answered(imported)
     with pytest.raises(SkeletonError, match="prerequisite"):
         skeletons.send(
             imported.public_id,
@@ -196,9 +204,10 @@ def test_a_stuck_import_reads_as_failed_and_the_read_writes_nothing(
 
     from code_api.studio.skeleton_api import out
 
-    SkeletonImport.objects.filter(pk=imported.pk).update(
-        state="queued", created_at=timezone.now() - timedelta(minutes=7)
+    # Part 9 spec, J4: past its job's deadline, an import is stuck, read as failed with CA0603.
+    Job.objects.filter(pk=imported.job_id).update(
+        state=Job.State.QUEUED, deadline_at=timezone.now() - timedelta(seconds=1)
     )
     imported.refresh_from_db()
-    assert out(imported).state == "failed"
-    assert SkeletonImport.objects.get(pk=imported.pk).state == "queued"
+    assert (out(imported).state, out(imported).code) == ("failed", "CA0603")
+    assert Job.objects.get(pk=imported.job_id).state == Job.State.QUEUED

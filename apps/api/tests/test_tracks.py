@@ -6,11 +6,13 @@ import pytest
 import reindexed
 from django.test import Client
 from places import SALMON
+from runs import ran
 
 from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.index import rebuild_index
+from code_api.jobs.models import Job
 from code_api.studio import connecting, tracks
 from code_api.studio.connecting_api import out
 from code_api.studio.models import NamedTrack, RouteBundle
@@ -25,8 +27,8 @@ def bundle(settings: Any) -> RouteBundle:
     settings.CODE_AI_API_KEY = None
     rebuild_index(SALMON)
     made = connecting.request(["dna-and-genes"])
-    made.state = "refused"
-    made.save(update_fields=["state"])
+    ran(made.job_id, Job.State.REFUSED)
+    made.refresh_from_db()
     return made
 
 
@@ -200,15 +202,20 @@ def test_model_text_is_approved_by_any_reviewer_and_learners_see_who_wrote_it(
 
 
 def test_a_stuck_generation_does_not_block_writing_by_hand(bundle: RouteBundle, grace: Any) -> None:
-    from datetime import timedelta
 
-    from django.utils import timezone
-
-    RouteBundle.objects.filter(pk=bundle.pk).update(
-        state="queued", queued_at=timezone.now() - timedelta(minutes=3)
-    )
+    ran(bundle.job_id, Job.State.QUEUED, stuck=True)
     item = bundle.texts.earliest("pk")
     edited = tracks.review(
         bundle.public_id, item.key, 1, "edit", by=grace, text="Written by hand for this goal."
     )
     assert edited.state == "ready"
+
+
+def test_a_rewrite_is_a_job_that_ends_with_its_request(bundle: RouteBundle, grace: Any) -> None:
+    """Part 9 spec, J5: every model run is a job; a rewrite's is claimed and finished inside the
+    reviewer's request, so none is left running, whatever the model said."""
+    item = bundle.texts.earliest("pk")
+    with pytest.raises(RequestError):
+        tracks.rewrite(bundle.public_id, item.key, 1, by=grace, note="Shorter.")
+    [job] = Job.objects.filter(kind="connecting-rewrite")
+    assert job.state == Job.State.REFUSED and job.finished_at is not None

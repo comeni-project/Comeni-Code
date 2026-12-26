@@ -9,6 +9,7 @@ from django.test import Client
 
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
+from code_api.jobs import lifecycle
 from code_api.studio.models import SkeletonImport
 
 pytestmark = pytest.mark.django_db
@@ -75,6 +76,7 @@ def test_delete_anonymises_and_studio_history_keeps_its_rows(client: Client) -> 
     member("other-op@example.org", role=Role.OPERATOR)
     ada = member(role=Role.OPERATOR)
     made = SkeletonImport.objects.create(
+        job=lifecycle.start("skeleton", by=ada),
         owner=ada,
         source_kind="openstax",
         source_url="https://openstax.org/x",

@@ -11,11 +11,13 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from places import SALMON
+from runs import ran, stored
 
 from code_api.content import live
 from code_api.content.index import rebuild_index
+from code_api.jobs.models import Job
 from code_api.studio import connecting, requests, tracks
-from code_api.studio.models import ContentRequest, NamedTrack, RequestSubmission
+from code_api.studio.models import ContentRequest, NamedTrack, RequestSubmission, RouteBundle
 
 pytestmark = pytest.mark.django_db
 
@@ -66,14 +68,17 @@ def test_the_request_queue_takes_the_same_queries_for_more_rows(client: Client, 
 
 
 def test_a_staff_read_writes_no_grouping_state(client: Client, ada: Any) -> None:
+    from code_api.studio import request_grouping
+
     item = asked("Topic", 0)
-    ContentRequest.objects.filter(pk=item.pk).update(
-        grouping_state="running", grouping_started_at=timezone.now() - timedelta(minutes=3)
-    )
+    request_grouping.schedule(item)
+    # Part 9 spec, J4: a grouping past its job's deadline reads unavailable, writing nothing.
+    assert item.grouping_job_id is not None
+    ran(item.grouping_job_id, Job.State.RUNNING, stuck=True)
     client.force_login(ada)
     (row,) = client.get("/api/studio/requests").json()
     assert row["grouping_state"] == "unavailable"
-    assert ContentRequest.objects.get(pk=item.pk).grouping_state == "running"
+    assert stored(item.grouping_job_id) == "running"
 
 
 def test_a_stuck_grouping_can_be_asked_again(
@@ -87,13 +92,17 @@ def test_a_stuck_grouping_can_be_asked_again(
     sent: list[str] = []
     monkeypatch.setattr(request_grouping, "enqueue", sent.append)
     item = asked("Topic", 0)
-    ContentRequest.objects.filter(pk=item.pk).update(
-        grouping_state="running", grouping_started_at=timezone.now() - timedelta(minutes=3)
-    )
+    request_grouping.schedule(item)
+    assert item.grouping_job_id is not None
+    stuck = item.grouping_job_id
+    ran(stuck, Job.State.RUNNING, stuck=True)
     client.force_login(ada)
     with django_capture_on_commit_callbacks(execute=True):
         answer = client.post(f"/api/studio/requests/{item.public_id}/grouping")
-    assert answer.json()["grouping_state"] == "pending" and sent == [str(item.public_id)]
+    assert answer.json()["grouping_state"] == "pending" and str(item.public_id) in sent
+    item.refresh_from_db()
+    assert item.grouping_job_id != stuck and item.grouping_job is not None
+    assert item.grouping_job.attempt == 2
 
 
 def accepted(title: str, times: int, ada: Any, goals: list[str] | None = None) -> None:
@@ -136,8 +145,8 @@ def test_the_track_catalogue_loads_the_index_once(
     monkeypatch.setattr(connecting, "enqueue", lambda identity: None)
     for goal in ["dna-and-genes", "gene-expression"]:
         bundle = connecting.request([goal])
-        bundle.state = "refused"
-        bundle.save(update_fields=["state"])
+        ran(bundle.job_id, Job.State.REFUSED)
+        bundle.refresh_from_db()
         for item in bundle.texts.all():
             edited = tracks.review(
                 bundle.public_id,
@@ -149,6 +158,10 @@ def test_the_track_catalogue_loads_the_index_once(
             )
             tracks.review(bundle.public_id, item.key, edited.version, "approve", by=otto)
         tracks.publish(bundle.public_id, goal, by=grace)
+    # As a model-written bundle reads: its word from its job, not by hand.
+    for bundle in RouteBundle.objects.all():
+        ran(bundle.job_id, Job.State.SUCCEEDED)
+    RouteBundle.objects.update(by_hand=False)
     loads: list[int] = []
     real = live._read
 
@@ -159,8 +172,29 @@ def test_the_track_catalogue_loads_the_index_once(
     live.forget()
     monkeypatch.setattr(live, "_read", counted)
     assert NamedTrack.objects.count() == 2
-    assert len(client.get("/api/explore").json()["tracks"]) == 2
+    with CaptureQueriesContext(connection) as made:
+        assert len(client.get("/api/explore").json()["tracks"]) == 2
     assert len(loads) == 1
     client.force_login(grace)
-    assert len(client.get("/api/studio/tracks").json()) == 2
+    with CaptureQueriesContext(connection) as staffed:
+        assert len(client.get("/api/studio/tracks").json()) == 2
     assert len(loads) == 1  # the build is read once, whatever asks
+    # A bundle's word is its job's: fetched with the bundle, never one query per track (part 9).
+    alone = [q for q in [*made, *staffed] if q["sql"].startswith('SELECT "jobs_job"')]
+    assert alone == []
+
+
+def test_asking_again_cancels_a_grouping_still_queued(
+    client: Client, ada: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#583: the old job is not left queued to go stuck."""
+    from code_api.studio import request_grouping
+
+    monkeypatch.setattr(request_grouping, "enqueue", lambda identity: None)
+    item = asked("Topic", 0)
+    request_grouping.schedule(item)
+    first = item.grouping_job_id
+    assert first is not None
+    client.force_login(ada)
+    client.post(f"/api/studio/requests/{item.public_id}/grouping")
+    assert stored(first) == "cancelled"

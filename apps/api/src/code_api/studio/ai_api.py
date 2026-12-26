@@ -87,7 +87,7 @@ def shown(proposal: DraftProposal) -> ProposalOut:
 
 def _find(draft_id: UUID, identity: UUID) -> DraftProposal:
     found = (
-        DraftProposal.objects.select_related("base_revision", "accepted_revision", "call")
+        DraftProposal.objects.select_related("base_revision", "accepted_revision", "call", "job")
         .filter(draft__public_id=draft_id, public_id=identity)
         .first()
     )
@@ -99,7 +99,7 @@ def _find(draft_id: UUID, identity: UUID) -> DraftProposal:
 @router.get("/{draft_id}/ai/proposals", response={200: list[ProposalOut], 404: Message})
 def list_proposals(request: HttpRequest, draft_id: UUID, target: str = "") -> list[ProposalOut]:
     proposals = DraftProposal.objects.filter(draft=drafts.get(draft_id)).select_related(
-        "base_revision", "accepted_revision", "call"
+        "base_revision", "accepted_revision", "call", "job"
     )
     if target:
         proposals = proposals.filter(target=target)
