@@ -1,10 +1,40 @@
 """The content format's classes as JSON, and back (one-representation spec, N2): the one codec the
 database and the API share. The classes are the schema, and Pydantic reads them as they are."""
 
-from dataclasses import fields
+import typing
+from dataclasses import is_dataclass
 from typing import Any
 
-from pydantic import TypeAdapter
+from pydantic import ConfigDict, TypeAdapter
+
+import code_schema
+from code_schema import edits
+
+_OURS = ("code_schema", "code_figures", "code_problems")
+
+
+def _close(kind: object, seen: set[int]) -> None:
+    """Make every content class reachable from `kind` closed: a key it does not have is refused,
+    at any depth (#579), wherever Pydantic reads it (this codec and the API's request bodies)."""
+    if id(kind) in seen:
+        return
+    seen.add(id(kind))
+    for arg in typing.get_args(kind):
+        _close(arg, seen)
+    if not isinstance(kind, type) or not kind.__module__.startswith(_OURS):
+        return
+    if is_dataclass(kind):
+        kind.__pydantic_config__ = ConfigDict(extra="forbid")  # type: ignore[attr-defined]
+        for hint in typing.get_type_hints(kind).values():
+            _close(hint, seen)
+    for sub in kind.__subclasses__():
+        _close(sub, seen)
+
+
+# Before anything reads one: the format's public classes and its edits, and all they hold.
+_closed: set[int] = set()
+for _name in (*code_schema.__all__, *dir(edits)):
+    _close(getattr(code_schema, _name, None) or getattr(edits, _name, None), _closed)
 
 _ADAPTERS: dict[type, TypeAdapter[Any]] = {}
 
@@ -30,12 +60,8 @@ def from_text[T](kind: type[T], text: str) -> T:
     return found
 
 
-def read[T](kind: type[T], value: object, *, closed: bool = False) -> T:
-    """`value` as a `kind`; `closed`, refusing a key the class does not have, as a reply from a
-    model is read. Raises ValueError for what is not one."""
-    if closed and isinstance(value, dict):
-        unknown = set(value) - {each.name for each in fields(kind)}  # type: ignore[arg-type]
-        if unknown:
-            raise ValueError(f"no field {', '.join(sorted(unknown))}")
+def read[T](kind: type[T], value: object) -> T:
+    """`value` as a `kind`, a key the class does not have refused at any depth. Raises ValueError
+    for what is not one."""
     found: T = _adapter(kind).validate_python(value)
     return found
