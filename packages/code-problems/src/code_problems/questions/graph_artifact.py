@@ -104,8 +104,8 @@ class GraphArtifactQuestion(QuestionKit):
     kind = "choice"
     about = (
         "Four graphs: an error mid-read (bubble), an error near an end (tip), no error (clean), "
+        "and a repeat, which holds no error either."
     )
-    "and a repeat, which holds no error either."
     slots = ("k",)
     needs = ()
     schema = schema_of(NAME)
