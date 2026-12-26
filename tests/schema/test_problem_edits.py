@@ -65,7 +65,7 @@ def test_the_fixture_problem_runs_its_self_test_in_under_a_second() -> None:
 
     dbg = CONTENT.nodes["de-bruijn-graphs"]
     assert dbg.problem is not None and dbg.problem.kit == "de-bruijn-edges"
-    problem_file._RUNS.clear()  # noqa: SLF001 — time the run, not the cache
+    problem_file._run.cache_clear()  # noqa: SLF001 — time the run, not the cache
     started = time.perf_counter()
     reread(dbg)
     assert time.perf_counter() - started < 1.0

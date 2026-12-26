@@ -182,5 +182,7 @@ def test_every_kit_says_what_it_is_in_whole_sentences() -> None:
     from code_problems.kit import Kit
     from code_problems.questions.kit import QuestionKit
 
-    for kit in [*QuestionKit.KITS.values(), *Kit.KITS.values()]:
-        assert kit.about.strip().endswith((".", ")")), f"{kit.name}: {kit.about!r}"
+    said = [(kit.name, kit.about) for kit in QuestionKit.KITS.values()]
+    said += [(kit.name, kit.about) for kit in Kit.KITS.values()]
+    for name, about in said:
+        assert about.strip().endswith((".", ")")), f"{name}: {about!r}"

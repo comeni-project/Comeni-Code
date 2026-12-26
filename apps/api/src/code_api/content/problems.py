@@ -6,6 +6,7 @@ The kit runs here, in the request; nothing about the learner is stored. The answ
 
 import hashlib
 import re
+from functools import lru_cache
 
 from code_problems import Case, Dataset, Rng, registry
 from code_problems.kit import Kit
@@ -14,8 +15,6 @@ from code_api.content.schemas import AnswerOut, ProblemShownOut
 from code_api.errors import DomainError
 from code_schema.problem_file import ProblemFile
 
-# A version per problem text and kit, within this process: a deploy restarts it (M6LP.2).
-_VERSIONS: dict[tuple[str, int], str] = {}
 _DIGITS = re.compile(r"[0-9]{1,20}")
 
 
@@ -85,14 +84,17 @@ def dataset(problem: ProblemFile, seed: int) -> Dataset:
 
 def version(problem: ProblemFile) -> str:
     """The text and the kit's own run at seed 0, hashed: a changed kit is a changed version."""
-    kit = _kit(problem)
-    key = (problem.text, id(kit))
-    if key not in _VERSIONS:
-        made = kit.generate(problem.params, Rng(0))
-        answer = kit.solve(Case(problem.params, made, ""))
-        whole = "\0".join((problem.text, made.text, answer))
-        _VERSIONS[key] = hashlib.sha256(whole.encode()).hexdigest()[:12]
-    return _VERSIONS[key]
+    return _version(problem, _kit(problem))
+
+
+@lru_cache(maxsize=256)
+def _version(problem: ProblemFile, kit: Kit) -> str:
+    """A version per problem text and kit, within this process (a deploy restarts it, M6LP.2),
+    the latest few hundred kept (#594)."""
+    made = kit.generate(problem.params, Rng(0))
+    answer = kit.solve(Case(problem.params, made, ""))
+    whole = "\0".join((problem.text, made.text, answer))
+    return hashlib.sha256(whole.encode()).hexdigest()[:12]
 
 
 def seed_of(text: str) -> int:
@@ -119,4 +121,4 @@ def verdict(problem: ProblemFile, seed: int, given: str) -> AnswerOut:
 
 def forget() -> None:
     """Drop the kept versions (a test that swaps a kit)."""
-    _VERSIONS.clear()
+    _version.cache_clear()

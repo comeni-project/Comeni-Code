@@ -7,9 +7,11 @@ nothing else is evaluated. Braces mean nothing in a question without `variants`.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import TYPE_CHECKING, Literal, Self
 
 from code_problems import (
@@ -45,21 +47,23 @@ VARIANTS = "variants"
 ANSWER = "answer"  # the slot every kit has besides its values, in a rationale only
 _KEYS = {"kit", "params"}
 _SLOT = re.compile(r"\{\{([^{}\n]*)\}\}")
-# The check is deterministic: run once per kit, params and question (as a problem's is, M6PR.4).
-_RUNS: dict[tuple[str, str, str], tuple[Finding, ...]] = {}
 
 
 def forget() -> None:
     """Drop the kept runs (tests that swap a kit)."""
-    _RUNS.clear()
+    _checked_by.cache_clear()
 
 
 def _checked(kit: QuestionKit, params: Mapping[str, object], name: str) -> tuple[Finding, ...]:
-    key = (kit.name, repr(params), name)
-    if key not in _RUNS:
-        found = params_findings(kit, params) or question_self_test(kit, params, name)
-        _RUNS[key] = tuple(found)
-    return _RUNS[key]
+    return _checked_by(kit, json.dumps(params, sort_keys=True, default=str), name)
+
+
+@lru_cache(maxsize=256)
+def _checked_by(kit: QuestionKit, params: str, name: str) -> tuple[Finding, ...]:
+    """The check is deterministic: run once per kit, params and question (as a problem's is,
+    M6PR.4), the latest few hundred kept (#594)."""
+    given = json.loads(params)
+    return tuple(params_findings(kit, given) or question_self_test(kit, given, name))
 
 
 @dataclass(frozen=True)
