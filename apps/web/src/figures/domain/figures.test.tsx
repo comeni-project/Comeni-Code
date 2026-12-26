@@ -2,8 +2,8 @@
 // twin computes from it, as the page receives them.
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { derive, STARTERS } from "../kits";
 import type { FigureData } from "../schemas";
+import { derivedOf, KIT } from "../served.fixture";
 import { CompareGraphsFigure } from "./CompareGraphsFigure";
 import { GraphArtifactsFigure } from "./GraphArtifactsFigure";
 import { KmerGraphFigure } from "./KmerGraphFigure";
@@ -14,10 +14,10 @@ const ALT = "The figure's alt text.";
 const kmers = (svg: HTMLElement) => [...svg.querySelectorAll("[data-kmer]")];
 
 describe("kmer-graph", () => {
-  const data = STARTERS["kmer-graph"];
+  const data = KIT["kmer-graph"]?.starter as unknown as FigureData["kmer-graph"];
   const draw = (over: Partial<FigureData["kmer-graph"]> = {}) => {
     const d = { ...data, ...over };
-    return render(<KmerGraphFigure data={d} derived={derive("kmer-graph", d)} alt={ALT} />);
+    return render(<KmerGraphFigure data={d} derived={derivedOf("kmer-graph", d)} alt={ALT} />);
   };
 
   it("draws each k-mer once, the path's in the route colour and every other edge dashed", () => {
@@ -88,7 +88,7 @@ describe("kmer-graph", () => {
       k: 3,
       highlight: "none",
     };
-    render(<KmerGraphFigure data={d} derived={derive("kmer-graph", d)} alt={ALT} />);
+    render(<KmerGraphFigure data={d} derived={derivedOf("kmer-graph", d)} alt={ALT} />);
     const svg = screen.getByRole("img", { name: ALT });
     expect(kmers(svg).map((k) => k.getAttribute("data-kmer"))).toEqual(["ACG", "CGA", "GAC"]);
     expect(svg.querySelectorAll("[data-edge]")).toHaveLength(3);
@@ -96,8 +96,8 @@ describe("kmer-graph", () => {
 });
 
 describe("kmer-window", () => {
-  const data = STARTERS["kmer-window"];
-  const derived = derive("kmer-window", data);
+  const data = KIT["kmer-window"]?.starter as unknown as FigureData["kmer-window"];
+  const derived = derivedOf("kmer-window", data);
 
   it("starts at the author's k and follows the slider, counting L − k + 1", () => {
     render(<KmerWindowFigure data={data} derived={derived} alt={ALT} />);
@@ -119,7 +119,9 @@ describe("kmer-window", () => {
     const { rerender } = render(<KmerWindowFigure data={data} derived={derived} alt={ALT} />);
     fireEvent.change(screen.getByRole("slider", { name: "k" }), { target: { value: "7" } });
     const narrow = { ...data, range: [3, 5] as [number, number] };
-    rerender(<KmerWindowFigure data={narrow} derived={derive("kmer-window", narrow)} alt={ALT} />);
+    rerender(
+      <KmerWindowFigure data={narrow} derived={derivedOf("kmer-window", narrow)} alt={ALT} />,
+    );
     expect(screen.queryByText("This figure could not be drawn.")).toBeNull();
     expect(screen.getByText("10 − 4 + 1 = 7 k-mers")).toBeInTheDocument();
   });
@@ -134,8 +136,8 @@ describe("kmer-window", () => {
 
 describe("read-tiling", () => {
   it("places each read where it matches, in its lane", () => {
-    const data = STARTERS["read-tiling"];
-    render(<ReadTilingFigure data={data} derived={derive("read-tiling", data)} alt={ALT} />);
+    const data = KIT["read-tiling"]?.starter as unknown as FigureData["read-tiling"];
+    render(<ReadTilingFigure data={data} derived={derivedOf("read-tiling", data)} alt={ALT} />);
     const reads = [...screen.getByRole("img", { name: ALT }).querySelectorAll("[data-read]")];
     expect(reads.map((r) => [r.getAttribute("data-start"), r.getAttribute("data-lane")])).toEqual([
       ["1", "0"],
@@ -151,8 +153,10 @@ describe("read-tiling", () => {
 
 describe("compare-graphs", () => {
   it("draws k-mers as nodes beside k-mers as edges, each edge named by its k-mer", () => {
-    const data = STARTERS["compare-graphs"];
-    render(<CompareGraphsFigure data={data} derived={derive("compare-graphs", data)} alt={ALT} />);
+    const data = KIT["compare-graphs"]?.starter as unknown as FigureData["compare-graphs"];
+    render(
+      <CompareGraphsFigure data={data} derived={derivedOf("compare-graphs", data)} alt={ALT} />,
+    );
     const svg = screen.getByRole("img", { name: ALT });
     const left = svg.querySelector('[data-convention="nodes"]') as HTMLElement;
     const right = svg.querySelector('[data-convention="edges"]') as HTMLElement;
@@ -168,9 +172,9 @@ describe("compare-graphs", () => {
 
 describe("graph-artifacts", () => {
   it("draws a tip and a bubble, each named in words and never by colour alone", () => {
-    const data = STARTERS["graph-artifacts"];
+    const data = KIT["graph-artifacts"]?.starter as unknown as FigureData["graph-artifacts"];
     render(
-      <GraphArtifactsFigure data={data} derived={derive("graph-artifacts", data)} alt={ALT} />,
+      <GraphArtifactsFigure data={data} derived={derivedOf("graph-artifacts", data)} alt={ALT} />,
     );
     const svg = screen.getByRole("img", { name: ALT });
     const kind = (name: string) =>
@@ -196,9 +200,9 @@ describe("legible at phone width (#402)", () => {
       ["graph-artifacts", GraphArtifactsFigure],
     ] as const;
     for (const [component, Kit] of drawn) {
-      const data = STARTERS[component];
+      const data = KIT[component]?.starter as never;
       const { unmount } = render(
-        <Kit data={data as never} derived={derive(component, data)} alt={ALT} />,
+        <Kit data={data as never} derived={derivedOf(component, data)} alt={ALT} />,
       );
       const svg = screen.getByRole("img", { name: ALT });
       const width = Number(svg.getAttribute("viewBox")?.split(" ")[2]);
@@ -210,9 +214,12 @@ describe("legible at phone width (#402)", () => {
 
 describe("graph-artifacts with marks hidden (M6.6b spec, M6FA.5)", () => {
   it("draws every k-mer plain and names no tip or bubble", () => {
-    const d = { ...STARTERS["graph-artifacts"], marks: "hidden" as const };
+    const d = {
+      ...(KIT["graph-artifacts"]?.starter as unknown as FigureData["graph-artifacts"]),
+      marks: "hidden" as const,
+    };
     const { container } = render(
-      <GraphArtifactsFigure data={d} derived={derive("graph-artifacts", d)} alt={ALT} />,
+      <GraphArtifactsFigure data={d} derived={derivedOf("graph-artifacts", d)} alt={ALT} />,
     );
     expect(container.querySelector("[data-artifact]")).toBeNull();
     expect(container.textContent).not.toMatch(/bubble|tip/);

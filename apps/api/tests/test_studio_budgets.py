@@ -111,3 +111,37 @@ def test_a_save(budget: Any, ada: User, tpm: Draft) -> None:
             content_type="application/json",
         )
     assert answer.status_code == 200, answer.content
+
+
+@pytest.fixture
+def graphs(ada: User) -> Draft:
+    rebuild_index(SALMON)
+    return drafts.open_existing("de-bruijn-graphs", by=ada)
+
+
+def _dry(client: Any, draft: Draft, edit: dict[str, Any]) -> Any:
+    body = {"revision": drafts.latest(draft).number, "edit": edit, "dry_run": True}
+    return client.post(url(draft, "/edits"), body, content_type="application/json")
+
+
+def test_a_figure_dry_run(budget: Any, ada: User, graphs: Draft) -> None:
+    """Part 8 spec, K7: what the composer asks as an author pauses costs no more than a save."""
+    node, _ = drafts.node_of(graphs)
+    assert node is not None
+    figure = next(f for f in node.figures if f.stem == "read-tiling")
+    client = signed_in(ada)
+    with budget(queries=30, reads=60):
+        answer = _dry(
+            client, graphs, {"kind": "set-figure", "stem": figure.stem, "text": figure.text}
+        )
+    assert answer.status_code == 200 and answer.json()["saves"] is True, answer.content
+
+
+def test_a_problem_dry_run(budget: Any, ada: User, graphs: Draft) -> None:
+    """Its 20-seed self-test runs too; the budget holds what is read, not the kit's work."""
+    node, _ = drafts.node_of(graphs)
+    assert node is not None and node.problem is not None
+    client = signed_in(ada)
+    with budget(queries=30, reads=60):
+        answer = _dry(client, graphs, {"kind": "set-problem", "text": node.problem.text})
+    assert answer.status_code == 200 and answer.json()["saves"] is True, answer.content

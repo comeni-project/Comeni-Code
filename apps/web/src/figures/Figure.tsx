@@ -1,28 +1,23 @@
 // A figure on the page (M6.4 spec, M6FG.6): a library component drawn from its data, then its
-// number, its caption and, when its data came from elsewhere, where from. The data is checked in
-// the browser against the schema the API checked it with (M6FG.4); a figure that fails is never
-// half-drawn, and its alt text stands in.
+// number, its caption and, when its data came from elsewhere, where from. The server checked its
+// data (M6FG.4); a component the page does not know is never half-drawn, and its alt text stands in.
 import type { ComponentType } from "react";
 import type { Components } from "react-markdown";
 import type { FigureOut } from "../api/schema";
 import { componentsFor, Prose } from "../node/prose";
 import { type KitProps, RENDERERS } from "./registry";
-import { type Component, SCHEMAS } from "./schemas";
-import { validate } from "./validate";
+import type { Component } from "./schemas";
 
 const LINK = "text-sel hover:text-ink";
 
-const isComponent = (name: string): name is Component => Object.hasOwn(SCHEMAS, name);
+const isComponent = (name: string): name is Component => Object.hasOwn(RENDERERS, name);
 
-/** Whether a record can be drawn: a known component whose data its schema accepts. */
+/** Whether a record can be drawn: a component the page knows. The server sends only figures
+ * whose data its kit took (part 8 spec, K6), so nothing here checks them again. */
 export function drawable(
   record: FigureOut | undefined,
 ): record is FigureOut & { component: Component } {
-  return (
-    record !== undefined &&
-    isComponent(record.component) &&
-    validate(SCHEMAS[record.component], record.data).length === 0
-  );
+  return record !== undefined && isComponent(record.component);
 }
 
 function Fallback({ alt }: { alt: string }) {

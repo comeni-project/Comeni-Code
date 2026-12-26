@@ -170,7 +170,7 @@ def test_a_components_refusal_comes_with_its_path(tmp_path: Path) -> None:
     _, problems = read_node(folder(tmp_path, kmer_counts_yaml=chart), regions=REGIONS)
     (problem,) = problems
     assert (problem.code, problem.file) == ("CS1002", "choosing-k/figures/kmer-counts.yaml")
-    assert problem.message == "data.encoding.href: not allowed"
+    assert (problem.field, problem.message) == ("data.encoding.href", "not allowed")
 
 
 def test_a_date_in_data_stays_text(tmp_path: Path) -> None:
@@ -225,8 +225,9 @@ def test_plain_numbers_still_read_as_numbers(tmp_path: Path) -> None:
 
 
 def figure_problems(tmp_path: Path, text: str) -> list[tuple[str, str]]:
+    """Each problem's code and what it says, at its field when it has one (part 8 spec, K3)."""
     _, problems = read_node(folder(tmp_path, kmer_counts_yaml=text), regions=REGIONS)
-    return [(p.code, p.message) for p in problems]
+    return [(p.code, p.message if p.field is None else f"{p.field}: {p.message}") for p in problems]
 
 
 FLOW = (
@@ -341,3 +342,21 @@ def test_an_exam_stem_places_a_figure(tmp_path: Path) -> None:
     node, problems = read_node(path, regions=REGIONS)
     assert [p.code for p in problems if p.refuses] == []
     assert node is not None and node.figures[0].stem == "kmer-counts"
+
+
+def test_a_figure_is_drawn_while_it_is_still_described() -> None:
+    """Part 8 spec, K5: no alt text yet, or a bad source, refuses the file, and the figure still
+    draws, so the composer shows it while its author describes it."""
+    from code_schema.figures import drawable, read_figure
+
+    text = FLOW.replace("LABEL", "k-mers").replace("alt: Reads become k-mers.\n", "")
+    figure, problems = read_figure("flow", text, file="figures/flow.yaml")
+    assert figure is None and [(p.code, p.field) for p in problems] == [("CS1024", "alt")]
+    drawn = drawable("flow", text, file="figures/flow.yaml")
+    assert drawn is not None and drawn.component == "flow" and drawn.alt == ""
+
+
+def test_a_figure_whose_data_does_not_read_is_not_drawn() -> None:
+    from code_schema.figures import drawable
+
+    assert drawable("flow", FLOW.replace("LABEL", "on"), file="figures/flow.yaml") is None

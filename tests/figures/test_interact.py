@@ -2,12 +2,12 @@
 
 from typing import Any
 
-from code_figures import CODES, COMPONENTS, derived, figure_findings
+from code_figures import CODES, FigureKit, derived, figure_findings
 
-TRACE_READS: dict[str, Any] = {**COMPONENTS["kmer-graph"].starter, "highlight": "none"}
+TRACE_READS: dict[str, Any] = {**FigureKit.KITS["kmer-graph"].starter, "highlight": "none"}
 TRACE_READS.pop("path")
 TRACE_READS.pop("spell")
-PICK_READS: dict[str, Any] = dict(COMPONENTS["graph-artifacts"].starter)
+PICK_READS: dict[str, Any] = dict(FigureKit.KITS["graph-artifacts"].starter)
 
 
 def codes(component: str, data: dict[str, Any], interact: object) -> list[tuple[str, str]]:
@@ -55,7 +55,7 @@ def test_trace_through_a_repeat_is_refused() -> None:
 
 
 def test_trace_on_a_highlighted_path() -> None:
-    starter = dict(COMPONENTS["kmer-graph"].starter)
+    starter = dict(FigureKit.KITS["kmer-graph"].starter)
     assert codes("kmer-graph", starter, {"task": "trace", "spells": "ACGTTAG"}) == [
         ("CS1031", "interact.task")
     ]

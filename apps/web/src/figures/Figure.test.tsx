@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { FigureOut } from "../api/schema";
 import { Figure } from "./Figure";
 import { RENDERERS } from "./registry";
-import { SCHEMAS } from "./schemas";
+import { KIT } from "./served.fixture";
 
 const TABLE: FigureOut = {
   stem: "kmer-counts",
@@ -85,12 +85,13 @@ describe("Figure (M6FG.6)", () => {
     expect(screen.getByRole("figure")).toHaveTextContent("Data: Compeau et al. 2011");
   });
 
-  it("never half-draws: data the schema refuses shows the alt text instead", () => {
+  it("draws only what a kit reads: a planted key is never a link (part 8 spec, K6)", () => {
+    // The server checked the data; the browser does not again, so a renderer must read only its
+    // own fields. A key the schema refuses, had it come, is drawn as nothing.
     const planted = { ...FLOW, data: { ...FLOW.data, href: "javascript:alert(1)" } };
     const { container } = render(<Figure record={planted} caption="Two steps." number={4} />);
-    expect(screen.getByText("This figure could not be drawn.")).toBeInTheDocument();
-    expect(screen.getByText(FLOW.alt)).toBeInTheDocument();
-    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull();
+    expect(container.innerHTML).not.toContain("javascript:");
     expect(screen.getByRole("figure")).toHaveTextContent("Figure 4.");
   });
 
@@ -102,7 +103,7 @@ describe("Figure (M6FG.6)", () => {
   });
 
   it("knows a renderer for exactly the components code-figures has", () => {
-    expect(Object.keys(RENDERERS).sort()).toEqual(Object.keys(SCHEMAS).sort());
+    expect(Object.keys(RENDERERS).sort()).toEqual(Object.keys(KIT).sort());
   });
 });
 

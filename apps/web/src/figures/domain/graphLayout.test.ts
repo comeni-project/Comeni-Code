@@ -1,6 +1,7 @@
 // The k-mer graphs' layout (M6DC.4): the boards' rule, which dagre's own rows do not keep.
 import { describe, expect, it } from "vitest";
-import { derive, STARTERS } from "../kits";
+import type { FigureData } from "../schemas";
+import { derivedOf, KIT } from "../served.fixture";
 import { layoutKmers } from "./graphLayout";
 
 const rows = (laid: ReturnType<typeof layoutKmers>) =>
@@ -8,7 +9,10 @@ const rows = (laid: ReturnType<typeof layoutKmers>) =>
 
 describe("a k-mer graph's layout", () => {
   it("keeps the k-mers reads agree on in one row, the bubble below and the tip above", () => {
-    const got = derive("graph-artifacts", STARTERS["graph-artifacts"]) as {
+    const got = derivedOf(
+      "graph-artifacts",
+      KIT["graph-artifacts"]?.starter as unknown as FigureData["graph-artifacts"],
+    ) as {
       kmers: string[];
       edges: [string, string][];
     };
@@ -63,7 +67,7 @@ describe("no two k-mers overlap (#404)", () => {
         .map((b) => `${a.id}/${b.id}`),
     );
   const graph = (component: "kmer-graph" | "graph-artifacts", data: unknown) =>
-    derive(component, data) as { kmers: string[]; edges: [string, string][]; path?: string[] };
+    derivedOf(component, data) as { kmers: string[]; edges: [string, string][]; path?: string[] };
   const reads = (...sequences: string[]) => sequences.map((sequence) => ({ sequence }));
 
   it.each([
@@ -78,8 +82,16 @@ describe("no two k-mers overlap (#404)", () => {
       "kmer-graph",
       { reads: reads("ACGT", "GTAA"), k: 3, highlight: "path", path: [1, 2] },
     ],
-    ["the starter", "kmer-graph", STARTERS["kmer-graph"]],
-    ["the artifacts' starter", "graph-artifacts", STARTERS["graph-artifacts"]],
+    [
+      "the starter",
+      "kmer-graph",
+      KIT["kmer-graph"]?.starter as unknown as FigureData["kmer-graph"],
+    ],
+    [
+      "the artifacts' starter",
+      "graph-artifacts",
+      KIT["graph-artifacts"]?.starter as unknown as FigureData["graph-artifacts"],
+    ],
   ] as const)("%s", (_, component, data) => {
     const got = graph(component, data);
     const line = got.path ?? got.kmers.slice(0, 1);

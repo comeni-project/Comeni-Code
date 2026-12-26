@@ -2,6 +2,7 @@
 into an ordinary question."""
 
 import pytest
+from altered import altered
 from places import SALMON
 
 from code_figures import figure_findings
@@ -146,13 +147,12 @@ def test_ranges_too_narrow_to_vary_are_refused() -> None:
 
 
 def test_a_seed_that_goes_wrong_is_refused_and_named(monkeypatch: pytest.MonkeyPatch) -> None:
-    from dataclasses import replace
 
     from code_problems.questions import QUESTION_KITS
 
     from code_schema import variants
 
-    kit = replace(QUESTION_KITS["kmer-count"], proves=lambda params, draw: "it is 3")
+    kit = altered(QUESTION_KITS["kmer-count"], proves=lambda params, draw: "it is 3")
     monkeypatch.setattr(variants, "QUESTION_KITS", {"kmer-count": kit})
     variants.forget()
     assert read(COUNT) == ((), ["CS0829:8 kit: seed 0: it is 3"])

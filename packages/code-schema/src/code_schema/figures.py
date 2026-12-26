@@ -104,36 +104,39 @@ def _at(path: str, key: str | int) -> str:
     return f"{path}.{key}" if path else key
 
 
-def _one_reading(node: yaml.Node, path: str = "") -> list[str]:
+Said = tuple[str | None, str]  # a problem's field, if it has one, and its message
+
+
+def _one_reading(node: yaml.Node, path: str = "") -> list[Said]:
     """Where the file reads two ways (M6.5 spec, M6CO.3): a plain key or value the browser's YAML
     1.2 reads apart from ours, or a key written twice, which PyYAML keeps the last of and YAML 1.2
-    refuses. Each is a message with its path."""
+    refuses. Each is a message at its path."""
     if isinstance(node, yaml.ScalarNode):
         form = two_readings(node.value) if node.style is None else None
-        return [] if form is None else [f"{path}: `{node.value}` reads two ways ({form}); quote it"]
+        return [] if form is None else [(path, f"`{node.value}` reads two ways ({form}); quote it")]
     if isinstance(node, yaml.SequenceNode):
         return [
             found
             for at, item in enumerate(node.value)
             for found in _one_reading(item, _at(path, at))
         ]
-    found: list[str] = []
+    found: list[Said] = []
     seen: set[str] = set()
     for key, value in node.value:
         name = str(key.value) if isinstance(key, yaml.ScalarNode) else "?"
         found += _one_reading(key, _at(path, name)) if isinstance(key, yaml.ScalarNode) else []
         if name in seen:
-            found.append(f"{_at(path, name)}: is written twice")
+            found.append((_at(path, name), "is written twice"))
         seen.add(name)
         found += _one_reading(value, _at(path, name))
     return found
 
 
-def _load(text: str) -> tuple[object, list[str]]:
+def _load(text: str) -> tuple[object, list[Said]]:
     line = odd_character_line(text)
     if line is not None:
         return None, [
-            f"line {line}: holds {CHARACTERS.name}; write it as an escape in double quotes"
+            (None, f"line {line}: holds {CHARACTERS.name}; write it as an escape in double quotes")
         ]
     loader: _Loader | None = None
     try:
@@ -147,7 +150,7 @@ def _load(text: str) -> tuple[object, list[str]]:
         return loader.construct_document(node), []
     except yaml.YAMLError as error:
         detail = getattr(error, "problem", None) or "could not be parsed"
-        return None, [f"is not valid YAML ({detail})"]
+        return None, [(None, f"is not valid YAML ({detail})")]
     finally:
         if loader is not None:
             loader.dispose()
@@ -186,51 +189,68 @@ def starter_text(component: str, alt: str, data: Mapping[str, object]) -> str:
 
 def read_figure(stem: str, text: str, *, file: str) -> tuple[FigureFile | None, list[Problem]]:
     """One figure file read: the figure, or None and every problem. Never raises."""
-    return _figure(stem, text, file)
+    figure, problems, _ = _figure(stem, text, file)
+    return figure, problems
 
 
-def _figure(stem: str, text: str, file: str) -> tuple[FigureFile | None, list[Problem]]:
-    def problem(code: str, message: str) -> Problem:
-        return Problem(file=file, code=code, message=message)
+# What a figure may still lack and be drawn: what is said about it, not what it shows.
+_DESCRIBED = frozenset({"CS1024", "CS1025", "CS1026"})
+
+
+def drawable(stem: str, text: str, *, file: str) -> FigureFile | None:
+    """The figure as far as it reads: drawn whenever its component, data and task read, though its
+    alt text, its source or an unknown key still refuse the file (part 8 spec, K5). What the
+    composer draws while an author is still describing it. Never raises."""
+    return _figure(stem, text, file)[2]
+
+
+def _figure(
+    stem: str, text: str, file: str
+) -> tuple[FigureFile | None, list[Problem], FigureFile | None]:
+    def problem(code: str, message: str, field: str | None = None) -> Problem:
+        return Problem(file=file, code=code, message=message, field=field)
 
     if len(text.encode("utf-8")) > MAX_FIGURE_BYTES:
         size = len(text.encode("utf-8")) // 1024
-        return None, [problem("CS1027", f"is {size} KB; a figure is at most 64 KB")]
+        return None, [problem("CS1027", f"is {size} KB; a figure is at most 64 KB")], None
     written, errors = _load(text)
     if errors:
-        return None, [problem("CS1023", error) for error in errors]
+        return None, [problem("CS1023", said, field) for field, said in errors], None
     if not isinstance(written, Mapping):
-        return None, [problem("CS1023", "must be a mapping: component, alt, data")]
+        return None, [problem("CS1023", "must be a mapping: component, alt, data")], None
     problems = [
-        problem("CS1025", f"unknown key `{key}` in a figure ({', '.join(_KEYS)})")
+        problem("CS1025", f"unknown key `{key}` in a figure ({', '.join(_KEYS)})", str(key))
         for key in written
         if key not in _KEYS
     ]
     alt = written.get("alt")
     if not isinstance(alt, str) or not alt.strip():
-        problems.append(problem("CS1024", "has no alt text: the type, what it shows, the takeaway"))
+        said = "has no alt text: the type, what it shows, the takeaway"
+        problems.append(problem("CS1024", said, "alt"))
     elif len(alt) > MAX_ALT:
-        problems.append(problem("CS1024", f"has alt text longer than {MAX_ALT} characters"))
+        problems.append(problem("CS1024", f"has alt text longer than {MAX_ALT} characters", "alt"))
     source: FigureSource | None = None
     if "source" in written:
         source, wrong = _source(written["source"])
         if wrong is not None:
-            problems.append(problem("CS1026", wrong))
+            problems.append(problem("CS1026", wrong, "source"))
     component = written.get("component")
     if not isinstance(component, str):
-        problems.append(problem("CS1001", "names no component"))
+        problems.append(problem("CS1001", "names no component", "component"))
     else:
         problems += [
-            problem(found.code, f"{found.path}: {found.message}")
+            problem(found.code, found.message, found.path)
             for found in figure_findings(component, written.get("data"), written.get("interact"))
         ]
-    if problems:
-        return None, problems
+    if any(p.code not in _DESCRIBED for p in problems):
+        return None, problems, None
     data = written["data"]
-    assert isinstance(data, Mapping) and isinstance(component, str) and isinstance(alt, str)
+    assert isinstance(data, Mapping) and isinstance(component, str)
     interact = written.get("interact")
     assert interact is None or isinstance(interact, Mapping)  # CS1028 refuses the rest
-    return FigureFile(stem, text, component, alt, data, source, interact), []
+    said = alt if isinstance(alt, str) else ""
+    figure = FigureFile(stem, text, component, said, data, source, interact)
+    return (None, problems, figure) if problems else (figure, [], figure)
 
 
 def parse_figures(
@@ -254,7 +274,7 @@ def parse_figures(
                 )
             )
             continue
-        figure, found = _figure(stem, texts[name], file)
+        figure, found = read_figure(stem, texts[name], file=file)
         problems += found
         if figure is not None:
             figures.append(figure)

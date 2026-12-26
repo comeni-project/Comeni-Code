@@ -1,14 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { STARTERS } from "../../figures/kits";
+import { SCHEMA, STARTERS } from "../../figures/served.fixture";
 import { SchemaForm } from "./SchemaForm";
 
 function chart(
   data: Record<string, unknown> = STARTERS.chart as unknown as Record<string, unknown>,
 ) {
   const onOps = vi.fn();
-  render(<SchemaForm component="chart" data={data} problems={[]} onOps={onOps} />);
+  render(
+    <SchemaForm component="chart" root={SCHEMA.chart} data={data} problems={[]} onOps={onOps} />,
+  );
   return onOps;
 }
 
@@ -75,6 +77,7 @@ describe("the form generated from a schema (M6CO.4)", () => {
     render(
       <SchemaForm
         component="sequence-track"
+        root={SCHEMA["sequence-track"]}
         data={STARTERS["sequence-track"] as unknown as Record<string, unknown>}
         problems={[]}
         onOps={vi.fn()}

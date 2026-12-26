@@ -2,10 +2,10 @@
 // file as `interact`, its fields a form from the task's schema, and what is computed from it named,
 // never typed: the right answer, a wrong one, and how it is drawn while asked.
 import { useId } from "react";
-import { TASKS } from "../../figures/kits";
 import type { Component } from "../../figures/schemas";
-import type { Task } from "../../figures/tasks";
+import type { Schema } from "../../figures/types";
 import type { Op } from "../../yaml/document";
+import { TASK_WORDS, type TaskWords, useKits } from "./kits";
 import type { WorkingCopy } from "./useWorkingCopy";
 
 const LABELS: Record<string, string> = { spells: "The path spells", artifact: "A k-mer of a" };
@@ -32,11 +32,21 @@ function starting(name: string, data: Record<string, unknown>, derived: Record<s
 
 export function Interaction({ copy, component }: { copy: WorkingCopy; component: Component }) {
   const group = useId();
-  const tasks = TASKS[component] ?? {};
+  // The tasks the server serves for the kit, each with its fields' schema, and Studio's words.
+  const served = useKits()[component]?.tasks ?? [];
+  const tasks: Record<string, TaskWords & { schema: Schema }> = Object.fromEntries(
+    served.map((t) => [
+      t.name,
+      {
+        ...(TASK_WORDS[component][t.name] ?? { label: t.name, says: "" }),
+        schema: t.fields_schema,
+      },
+    ]),
+  );
   const written = copy.fd.doc.toJS() as Written;
   const interact = written?.interact;
   const current = typeof interact?.task === "string" ? interact.task : null;
-  const task: Task | undefined = current === null ? undefined : tasks[current];
+  const task = current === null ? undefined : tasks[current];
   const findings = copy.problems.filter((p) => p.path.startsWith("interact"));
   const answer = copy.asking?.derived.answer;
   const { accept = [], wrong = [] } = (answer ?? {}) as { accept?: string[][]; wrong?: string[] };

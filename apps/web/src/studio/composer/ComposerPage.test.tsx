@@ -6,6 +6,7 @@ import type { DraftNodeOut, StudioFigureOut } from "../../api/schema";
 import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, FLOW, FLOW_TEXT, NODE } from "../workbench/fixtures";
 import { ComposerPage } from "./ComposerPage";
+import { checkedFigure, FIGURE_SERVER } from "./figureServer.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -16,10 +17,15 @@ const saved = (node: DraftNodeOut = WITH_FLOW): Answer => ({
   body: { draft: { ...DRAFT, revision: 4, node }, warnings: [] },
 });
 
-function composer(path: string, extra: Record<string, Answer> = {}, node = WITH_FLOW) {
+function composer(
+  path: string,
+  extra: Record<string, Answer | ((init: RequestInit | undefined) => Answer)> = {},
+  node = WITH_FLOW,
+) {
   const fake = answering({
     "GET /api/me": signedInAs("author"),
     "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node } },
+    ...FIGURE_SERVER,
     ...extra,
   });
   renderAt(path, <Route path="/studio/drafts/:id/figures/:stem" element={<ComposerPage />} />);
@@ -27,12 +33,21 @@ function composer(path: string, extra: Record<string, Answer> = {}, node = WITH_
 }
 const writes = (fake: ReturnType<typeof answering>) =>
   fake.mock.calls
-    .filter(([, init]) => (init?.method ?? "GET") !== "GET")
+    .filter(
+      ([, init]) =>
+        (init?.method ?? "GET") !== "GET" && !String(init?.body).includes('"dry_run":true'),
+    )
     .map(([url, init]) => {
       const sent = sentEdit(init);
       return [`${init?.method} ${url}${"kind" in sent ? ` ${sent.kind}` : ""}`, sent];
     });
 const edited = (text: string): StudioFigureOut => ({ ...FLOW, text });
+/** Save once the server has said the copy would save: it checks half a second after typing. */
+async function save() {
+  const button = screen.getByRole("button", { name: "Save to the page" });
+  await waitFor(() => expect(button).toBeEnabled(), { timeout: 3000 });
+  await userEvent.click(button);
+}
 
 describe("the figure composer (M6.5)", () => {
   it("adds a chart by Choose, Data, Describe and one save", async () => {
@@ -45,7 +60,7 @@ describe("the figure composer (M6.5)", () => {
     // Short words: each key re-renders the composer, and 54 of them neared the timeout (#401).
     await userEvent.type(screen.getByLabelText("Alt text"), "Bars by k.");
     await userEvent.type(screen.getByLabelText("Caption"), "K-mers by k.");
-    await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
+    await save();
     await waitFor(() =>
       expect(screen.getByTestId("where")).toHaveTextContent("/studio/drafts/d-1"),
     );
@@ -60,7 +75,7 @@ describe("the figure composer (M6.5)", () => {
     composer("/studio/drafts/d-1/figures/new?at=2");
     await userEvent.click(await screen.findByRole("button", { name: /^kmer-graph/ }));
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    const computed = screen.getByRole("region", { name: "Computed" });
+    const computed = await screen.findByRole("region", { name: "Computed" }, { timeout: 3000 });
     expect(within(computed).getByText("ACG CGT GTT TTA TAG GTC")).toBeInTheDocument();
     expect(within(computed).getByText("spells ACGTTAG")).toBeInTheDocument();
     const checks = screen.getByRole("region", { name: "Checks" });
@@ -78,7 +93,7 @@ describe("the figure composer (M6.5)", () => {
     const cell = await screen.findByRole("textbox", { name: "Nodes row 2 label" });
     await userEvent.clear(cell);
     await userEvent.type(cell, "kmer");
-    await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
+    await save();
     await waitFor(() => expect(writes(fake)).toHaveLength(1));
     const [[call, body]] = writes(fake) as [[string, { text: string }]];
     expect(call).toBe("POST /api/studio/drafts/d-1/edits set-figure");
@@ -95,7 +110,7 @@ describe("the figure composer (M6.5)", () => {
     await userEvent.clear(cell);
     await userEvent.type(cell, "kmrs");
     const checks = screen.getByRole("region", { name: "Checks" });
-    expect(within(checks).getByText("CS1007")).toBeInTheDocument();
+    expect(await within(checks).findByText("CS1007", {}, { timeout: 3000 })).toBeInTheDocument();
     expect(within(checks).getByText("data.edges[0].to")).toBeInTheDocument();
     expect(within(checks).getByText("no node is kmrs")).toBeInTheDocument();
     expect(
@@ -156,7 +171,7 @@ describe("the figure composer (M6.5)", () => {
     });
     const cell = await screen.findByRole("textbox", { name: "Nodes row 2 label" });
     await userEvent.type(cell, "s");
-    await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
+    await save();
     const checks = screen.getByRole("region", { name: "Checks" });
     expect(await within(checks).findByText("no node is x")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Nodes row 2 label" })).toHaveValue("k-merss");
@@ -177,7 +192,7 @@ describe("the figure composer (M6.5)", () => {
     });
     await userEvent.type(await screen.findByRole("textbox", { name: "Nodes row 2 label" }), "s");
     await userEvent.type(screen.getByLabelText("Caption"), " Again.");
-    await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
+    await save();
     expect(
       await within(screen.getByRole("region", { name: "Checks" })).findByText("x"),
     ).toBeInTheDocument();
@@ -192,7 +207,7 @@ describe("the figure composer (M6.5)", () => {
       "POST /api/studio/drafts/d-1/edits update-block": saved(),
     });
     await userEvent.type(await screen.findByLabelText("Caption"), " Again.");
-    await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
+    await save();
     await waitFor(() => expect(writes(fake)).toHaveLength(1));
     expect(writes(fake)[0]).toEqual([
       "POST /api/studio/drafts/d-1/edits update-block",
@@ -237,6 +252,7 @@ describe("the figure composer (M6.5)", () => {
     answering({
       "GET /api/me": signedInAs("author"),
       "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: WITH_FLOW } },
+      ...FIGURE_SERVER,
     });
     renderAt(
       `/studio/drafts/d-1/figures/flow?block=${AT}`,
@@ -288,13 +304,14 @@ describe("the Interaction step (M6.6b spec, M6FA.6)", () => {
     ]);
     await userEvent.click(screen.getByRole("button", { name: /Interaction/ }));
     await userEvent.click(screen.getByRole("radio", { name: /Trace a path/ }));
+    // Each state draws once the server has answered what the trace computes.
     for (const name of ["start", "midway", "wrong answer", "answered"]) {
-      expect(screen.getByRole("figure", { name })).toBeInTheDocument();
+      expect(await screen.findByRole("figure", { name }, { timeout: 3000 })).toBeInTheDocument();
     }
     const checks = screen.getByRole("region", { name: "Checks" });
     expect(within(checks).getByText("One right answer")).toBeInTheDocument();
     expect(within(checks).getByText("Every state draws")).toBeInTheDocument();
-    expect(within(checks).getByText("4 of 4")).toBeInTheDocument();
+    expect(await within(checks).findByText("4 of 4")).toBeInTheDocument();
   });
 
   it("is not a step for a kit without tasks", async () => {
@@ -319,12 +336,35 @@ describe("a figure made for a question (M6.6b spec, M6FA.7)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await userEvent.click(screen.getByRole("radio", { name: /Trace a path/ }));
     await userEvent.type(screen.getByLabelText("Alt text"), "A graph.");
-    await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
+    await save();
     await waitFor(() => expect(writes(fake)).toHaveLength(1));
     const [[call, body]] = writes(fake) as [[string, Record<string, unknown>]];
     expect(call).toBe("POST /api/studio/drafts/d-1/edits add-figure");
     expect(body.question).toBe("trace-the-path");
     expect(body.at).toBeUndefined();
     expect(String(body.text)).toContain("interact:\n  task: trace\n");
+  });
+});
+
+describe("a stale draft while typing (the final review)", () => {
+  it("says so with Reload, and asks again once the draft is reloaded", async () => {
+    let revision = 3;
+    composer(`/studio/drafts/d-1/figures/flow?block=${AT}`, {
+      "GET /api/studio/drafts/d-1": () => ({
+        body: { ...DRAFT, revision, node: WITH_FLOW },
+      }),
+      "POST /api/studio/drafts/d-1/edits dry-run": (init) =>
+        JSON.parse(String(init?.body)).revision === 3
+          ? { status: 409, body: { detail: "This draft has moved on.", code: "CA0203" } }
+          : { body: checkedFigure(String(sentEdit(init).text)) },
+    });
+    const cell = await screen.findByRole("textbox", { name: "Nodes row 2 label" });
+    await userEvent.type(cell, "s");
+    const reload = await screen.findByRole("button", { name: /Reload/ }, { timeout: 3000 });
+    revision = 4;
+    await userEvent.click(reload);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Reload/ })).toBeNull(), {
+      timeout: 3000,
+    });
   });
 });

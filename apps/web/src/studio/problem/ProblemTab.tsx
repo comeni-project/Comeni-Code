@@ -7,16 +7,17 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { queryKeys, useProblemKits } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { DraftNodeOut, ProblemKitOut, ProblemOut } from "../../api/schema";
-import type { Finding } from "../../figures/validate";
+import type { Finding } from "../../figures/types";
+import { findingsOf } from "../../figures/types";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { openFile, writeFile } from "../../yaml/document";
+import { type Checkable, useDryRun } from "../composer/useDryRun";
 import { useLeaveGuard } from "../composer/useLeaveGuard";
 import { DraftAI } from "../drafting/DraftAI";
 import { removeProblem, setProblem } from "../workbench/edits";
 import { RefusalNotice } from "../workbench/RefusalNotice";
 import { useHoldTab } from "../workbench/tabHold";
 import { useDraftEdit } from "../workbench/useDraftEdit";
-import { problemFindings } from "./findings";
 import { problemFormable } from "./formable";
 import { KitCards } from "./KitCards";
 import { ProblemForm } from "./ProblemForm";
@@ -114,6 +115,12 @@ function Builder({
   );
   const fd = useMemo(() => (text === null ? null : openFile(text)), [text]);
   const unsaved = text !== saved && !theirs;
+  // The server checks the text as its save would, as the author pauses (part 8 spec, K5).
+  const asked = useMemo(
+    () => (text !== null && unsaved && editable ? (setProblem(text) as Checkable) : null),
+    [text, unsaved, editable],
+  );
+  const run = useDryRun(draftId, asked);
   // Unsaved work holds the tab bar and asks before leaving the draft (M6PB.5).
   const hold = useMemo(
     () =>
@@ -139,15 +146,19 @@ function Builder({
   const why = problemFormable(fd, kits);
   const file = why === null ? (fd.doc.toJS() as Record<string, unknown>) : null;
   const kit = file === null ? undefined : kits.find((k) => k.name === file.kit);
-  const found = file !== null && kit !== undefined ? problemFindings(file, kit, callouts) : [];
-  const refusal = refusalOf(edit.error);
+  const found = findingsOf(run.checked?.problems ?? []);
+  // A check the server would not make (a stale draft) is said as a save's refusal is, with Reload.
+  const refusal = refusalOf(edit.error) ?? refusalOf(run.error as Error | null);
   const showForm = why === null && !asYaml && file !== null && kit !== undefined;
   // A problem goes under the field that draws it; any other, the server's or the browser's, above.
   const drawn = (path: string | null | undefined) => showForm && !!path && onForm(path, kit);
   const fromServer = (refusal?.problems ?? []).filter((p) => drawn(p.field));
   const elsewhere = [
     ...(refusal?.problems ?? []).filter((p) => !fromServer.includes(p)).map((p) => p.message),
-    ...found.filter((f) => showForm && !drawn(f.path)).map((f) => `${f.path}: ${f.message}`),
+    // In the YAML view no field draws one, so every finding is said here: Save waits for them.
+    ...found
+      .filter((f) => !drawn(f.path))
+      .map((f) => (f.path ? `${f.path}: ${f.message}` : f.message)),
   ];
   const save = () => edit.mutate(setProblem(text));
   const remove = () =>
@@ -302,9 +313,8 @@ function Builder({
             <button
               type="button"
               onClick={save}
-              disabled={
-                edit.isPending || theirs || (why === null && found.length > 0) || text === saved
-              }
+              // Offered once the server has said the text would save (part 8 spec, K5).
+              disabled={edit.isPending || theirs || text === saved || run.checked?.saves !== true}
               className="rounded-control bg-btn px-5 py-2.5 text-[14px] font-semibold text-btn-ink shadow-[0_3px_0_0_var(--btn-sh)] hover:brightness-110 disabled:opacity-60"
             >
               {edit.isPending ? "Checking with 20 seeds…" : "Save problem"}

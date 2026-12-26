@@ -4,7 +4,7 @@
 import { useId, useState } from "react";
 import type { ProblemKitOut } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
-import type { Finding } from "../../figures/validate";
+import type { Finding } from "../../figures/types";
 import { RUNGS } from "../../node/rungs";
 import { apply, insertAt, type Op, removeAt, setAt, type YamlDocument } from "../../yaml/document";
 import { TypedInput } from "../composer/TypedInput";

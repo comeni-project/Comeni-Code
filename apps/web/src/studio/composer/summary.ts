@@ -1,8 +1,13 @@
 // What a domain component computed, in words (M6.6a spec, M6DC.5): the Computed block under the
 // settings and the Checks line *Computed from the reads*. Shown, never written; a general kit has
-// none. Worked out from the same `derive` the page draws from.
-import { derive, figureFindings } from "../../figures/kits";
+// none. Read from what the server derived for the working copy (part 8 spec, K5).
 import type { Component } from "../../figures/schemas";
+
+/** A figure as the server read it: its data and what it derived. */
+export interface Drawn {
+  data: unknown;
+  derived: Record<string, unknown>;
+}
 
 export interface Said {
   label: string;
@@ -86,19 +91,19 @@ const SAYS: Partial<Record<Component, (data: Data, got: Got) => Said[]>> = {
 };
 
 /** What was worked out from the data, a line per value: none for a general kit, and none while
- * the data's own checks fail (the alt text and caption are not the data's). */
-export function summary(component: Component, data: unknown): Said[] {
+ * the data does not read (the alt text and caption are not the data's). */
+export function summary(component: Component, drawn: Drawn | null): Said[] {
   const say = SAYS[component];
-  if (say === undefined || figureFindings(component, data).length > 0) return [];
-  return say(data as Data, derive(component, data));
+  if (say === undefined || drawn === null) return [];
+  return say(drawn.data as Data, drawn.derived);
 }
 
 /** The Checks line's detail: the computed values in one sentence, or null for a general kit. */
-export function headline(component: Component, data: unknown): string | null {
-  const said = summary(component, data);
-  if (said.length === 0) return null;
+export function headline(component: Component, drawn: Drawn | null): string | null {
+  const said = summary(component, drawn);
+  if (said.length === 0 || drawn === null) return null;
   if (component === "kmer-graph") {
-    const got = derive(component, data);
+    const got = drawn.derived;
     const kmers = (got.kmers as string[]).length;
     const edges = (got.edges as unknown[]).length;
     const path = said[2];

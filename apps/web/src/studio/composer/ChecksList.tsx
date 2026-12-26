@@ -1,6 +1,6 @@
 // Checks (M6.5 spec, M6CO.5): every problem with its code and path, and a button that goes to the
 // field to fix; the server's, when it refused a save, beside the browser's.
-import type { Finding } from "../../figures/validate";
+import type { Finding } from "../../figures/types";
 
 /** Where a check's button goes, in words: a sheet's row, the alt text, the source. */
 export function goLabel(path: string): string {

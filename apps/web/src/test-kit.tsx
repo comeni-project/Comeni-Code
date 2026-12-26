@@ -21,7 +21,11 @@ export function answering(
     // A self-test names its topics in an order the seed decides: its question is listed bare.
     const asked = url.replace(/(\/exam)\?seed=\d+$/, "$1").replace(/^(\/api\/exam)\?.*$/, "$1");
     const key = `${init?.method ?? "GET"} ${asked}`;
-    const found = answers[`${key} ${editKind(init)}`] ?? answers[key];
+    // A dry run is answered only by a key that says so (part 8 spec, K5): `… set-figure dry-run`,
+    // or `… dry-run` for any kind; never by the save's.
+    const found = isDryRun(init)
+      ? (answers[`${key} ${editKind(init)} dry-run`] ?? answers[`${key} dry-run`])
+      : (answers[`${key} ${editKind(init)}`] ?? answers[key]);
     if (found === undefined) return new Promise<Response>(() => {});
     const { status = 200, body = {} } = typeof found === "function" ? found(init, url) : found;
     const text = status === 204 ? null : JSON.stringify(body);
@@ -39,6 +43,15 @@ function editKind(init: RequestInit | undefined): string {
     return String(JSON.parse(init.body)?.edit?.kind ?? "");
   } catch {
     return "";
+  }
+}
+
+function isDryRun(init: RequestInit | undefined): boolean {
+  if (typeof init?.body !== "string") return false;
+  try {
+    return JSON.parse(init.body)?.dry_run === true;
+  } catch {
+    return false;
   }
 }
 

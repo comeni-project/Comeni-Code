@@ -2,7 +2,7 @@
 // it draws within, and the values the stem and the rationale may name.
 import { useQuestionKits } from "../../api/queries";
 import type { QuestionKitOut, Varied } from "../../api/schema";
-import type { Schema } from "../../figures/validate";
+import type { Schema } from "../../figures/types";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import type { Path, Value } from "../../yaml/document";
 import { ParamsForm } from "../problem/ParamsForm";

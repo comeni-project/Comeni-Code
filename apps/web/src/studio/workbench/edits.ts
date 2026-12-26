@@ -5,6 +5,7 @@
 import { sendForm, sendJson } from "../../api/client";
 import type {
   AddImage,
+  CheckedOut,
   CommonsIn,
   EditIn,
   ExamQuestion,
@@ -129,4 +130,20 @@ export function sendEdit(id: string, revision: number, change: Edit): Promise<Sa
   }
   const body: EditIn = { revision, edit: change.edit, proposal: change.proposal ?? null };
   return sendJson<SavedOut>("POST", `${draft}/edits`, body);
+}
+
+/** An edit checked as its save would check it, storing nothing (part 8 spec, K5): what the
+ * composer and the problem tab ask while an author types. */
+export function checkEdit(
+  id: string,
+  revision: number,
+  change: { edit: Command; proposal?: FigureAssociationIn },
+): Promise<CheckedOut> {
+  const body: EditIn = {
+    revision,
+    edit: change.edit,
+    proposal: change.proposal ?? null,
+    dry_run: true,
+  };
+  return sendJson<CheckedOut>("POST", `/api/studio/drafts/${id}/edits`, body);
 }

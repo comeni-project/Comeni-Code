@@ -2,9 +2,9 @@
 // above the general kits, each drawn by its own renderer from its starter data, with a line on what
 // it is for.
 import type { ComponentType } from "react";
-import { derive, STARTERS } from "../../figures/kits";
 import { type KitProps, RENDERERS } from "../../figures/registry";
 import type { Component } from "../../figures/schemas";
+import { useKits } from "./kits";
 
 interface Kit {
   component: Component;
@@ -45,13 +45,10 @@ export const KITS: Kit[] = GROUPS.flatMap((group) => group.kits);
 /** A kit drawn small from its starter data, as the board's tiles are: no frame of its own. */
 function Thumb({ component, what }: { component: Component; what: string }) {
   const Kit = RENDERERS[component] as ComponentType<KitProps<Component>>;
+  const served = useKits()[component];
   return (
     <span className="pointer-events-none flex h-[140px] items-center justify-center overflow-hidden rounded-[9px] border border-border bg-canvas p-2 [&_svg]:max-h-[122px] [&_svg]:max-w-full [&_svg]:min-w-0! [&_table]:text-[12px] [&_input]:hidden [&_p]:hidden">
-      <Kit
-        data={STARTERS[component] as never}
-        derived={derive(component, STARTERS[component])}
-        alt={what}
-      />
+      <Kit data={(served?.starter ?? {}) as never} derived={served?.derived ?? {}} alt={what} />
     </span>
   );
 }

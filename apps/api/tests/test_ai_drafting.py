@@ -358,10 +358,10 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
     import yaml
 
     from code_api.ai.gateway import Completion
-    from code_figures import COMPONENTS
+    from code_figures import FigureKit
     from code_schema.edits import AddFigure
 
-    component = COMPONENTS["kmer-graph"]
+    component = FigureKit.KITS["kmer-graph"]
     assert component is not None
     text = yaml.safe_dump(
         {"component": "kmer-graph", "alt": "Reads as a graph.", "data": component.starter}
@@ -387,17 +387,19 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
     ai_drafting.run(str(proposal.public_id))
     proposal.refresh_from_db()
     assert proposal.state == "ready"
-    saved = ai_drafting.save_figure(
-        draft,
-        based_on=1,
-        by=ada,
-        edit=AddFigure(at=0, text=text, caption="A graph.\n"),
-        association={
-            "proposal_id": str(proposal.public_id),
-            "copy_digest": body.copy_digest,
-            "resolutions": {},
-        },
+    association = {
+        "proposal_id": str(proposal.public_id),
+        "copy_digest": body.copy_digest,
+        "resolutions": {},
+    }
+    added = AddFigure(at=0, text=text, caption="A graph.\n")
+    # A dry run checks the proposal with its save, and consumes nothing (part 8 spec, K5).
+    checked = ai_drafting.check_figure(
+        draft, based_on=1, by=ada, edit=added, association=association
     )
+    proposal.refresh_from_db()
+    assert checked.saves and proposal.state == "ready" and draft.revisions.count() == 1
+    saved = ai_drafting.save_figure(draft, based_on=1, by=ada, edit=added, association=association)
     proposal.refresh_from_db()
     assert proposal.state == "accepted" and proposal.accepted_revision_id == saved.revision.pk
     assert saved.revision.provenance is not None
@@ -513,13 +515,13 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     from django.test import Client
 
     from code_api.studio.ai_edits import payload
-    from code_figures import COMPONENTS
+    from code_figures import FigureKit
     from code_schema.edits import AddFigure
 
     value: dict[str, Any] = {
         "component": "kmer-graph",
         "alt": "Reads as a graph.",
-        "data": COMPONENTS["kmer-graph"].starter,
+        "data": FigureKit.KITS["kmer-graph"].starter,
     }
     if placement == "question":
         value["data"] = {**value["data"], "highlight": "none"}

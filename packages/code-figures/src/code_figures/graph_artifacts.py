@@ -8,6 +8,7 @@ middle rejoins the path), any other a tip (an error near a read's end dead-ends)
 from collections.abc import Mapping
 
 from code_figures.findings import Finding
+from code_figures.kit import FigureKit
 from code_figures.kmers import graph, reads_findings, sequences, support
 from code_figures.tasks import Answer, Task, task
 
@@ -23,60 +24,6 @@ STARTER: Mapping[str, object] = {
     ],
     "k": 3,
 }
-
-
-def check(data: Mapping[str, object]) -> list[Finding]:
-    found = reads_findings(data)
-    if found:
-        return found
-    k = data["k"]
-    assert isinstance(k, int)
-    if max(support(sequences(data), k).values()) < 2:
-        return [
-            Finding(
-                NO_SUPPORT, "data.reads", "share no k-mer; add reads that agree, so a path stands"
-            )
-        ]
-    return []
-
-
-def derive(data: Mapping[str, object]) -> dict[str, object]:
-    k = data["k"]
-    assert isinstance(k, int)
-    reads = sequences(data)
-    kmers, edges = graph(reads, k)
-    held = support(reads, k)
-    weak = [kmer for kmer in kmers if held[kmer] < 2]
-    # Runs: weak k-mers joined by an edge, either way; each run in first-seen order.
-    run_of: dict[str, int] = {}
-    runs: list[list[str]] = []
-    for kmer in weak:
-        if kmer in run_of:
-            continue
-        run_of[kmer] = len(runs)
-        members = [kmer]
-        frontier = [kmer]
-        while frontier:
-            here = frontier.pop()
-            for a, b in edges:
-                other = b if a == here else a if b == here else None
-                if other is not None and held[other] < 2 and other not in run_of:
-                    run_of[other] = run_of[kmer]
-                    members.append(other)
-                    frontier.append(other)
-        runs.append([m for m in kmers if m in members])
-    artifacts = []
-    for members in runs:
-        inside = set(members)
-        enters = any(a not in inside and b in inside for a, b in edges)
-        leaves = any(a in inside and b not in inside for a, b in edges)
-        artifacts.append({"kind": "bubble" if enters and leaves else "tip", "kmers": members})
-    return {
-        "kmers": kmers,
-        "edges": [[a, b] for a, b in edges],
-        "support": held,
-        "artifacts": artifacts,
-    }
 
 
 def _runs(computed: Mapping[str, object], kind: object) -> list[str]:
@@ -112,3 +59,64 @@ def _answer_pick(
 
 
 TASKS: Mapping[str, Task] = {"pick": task("graph-artifacts", "pick", _check_pick, _answer_pick)}
+
+
+class GraphArtifactsKit(FigureKit):
+    name = "graph-artifacts"
+    codes = frozenset({NO_SUPPORT, NO_ARTIFACT})
+    starter = STARTER
+    tasks = TASKS
+
+    def check(self, data: Mapping[str, object]) -> list[Finding]:
+        found = reads_findings(data)
+        if found:
+            return found
+        k = data["k"]
+        assert isinstance(k, int)
+        if max(support(sequences(data), k).values()) < 2:
+            return [
+                Finding(
+                    NO_SUPPORT,
+                    "data.reads",
+                    "share no k-mer; add reads that agree, so a path stands",
+                )
+            ]
+        return []
+
+    def derive(self, data: Mapping[str, object]) -> dict[str, object]:
+        k = data["k"]
+        assert isinstance(k, int)
+        reads = sequences(data)
+        kmers, edges = graph(reads, k)
+        held = support(reads, k)
+        weak = [kmer for kmer in kmers if held[kmer] < 2]
+        # Runs: weak k-mers joined by an edge, either way; each run in first-seen order.
+        run_of: dict[str, int] = {}
+        runs: list[list[str]] = []
+        for kmer in weak:
+            if kmer in run_of:
+                continue
+            run_of[kmer] = len(runs)
+            members = [kmer]
+            frontier = [kmer]
+            while frontier:
+                here = frontier.pop()
+                for a, b in edges:
+                    other = b if a == here else a if b == here else None
+                    if other is not None and held[other] < 2 and other not in run_of:
+                        run_of[other] = run_of[kmer]
+                        members.append(other)
+                        frontier.append(other)
+            runs.append([m for m in kmers if m in members])
+        artifacts = []
+        for members in runs:
+            inside = set(members)
+            enters = any(a not in inside and b in inside for a, b in edges)
+            leaves = any(a in inside and b not in inside for a, b in edges)
+            artifacts.append({"kind": "bubble" if enters and leaves else "tip", "kmers": members})
+        return {
+            "kmers": kmers,
+            "edges": [[a, b] for a, b in edges],
+            "support": held,
+            "artifacts": artifacts,
+        }

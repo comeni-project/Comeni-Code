@@ -3,8 +3,10 @@
 // YAML with a line saying why.
 import { type RefObject, useMemo } from "react";
 import type { Component } from "../../figures/schemas";
+import type { Schema } from "../../figures/types";
 import { KITS } from "./Choose";
 import { formable } from "./formable";
+import { schemaOf, useKits } from "./kits";
 import { hasSettings, SchemaForm } from "./SchemaForm";
 import { Sheet } from "./Sheet";
 import { sheetsOf } from "./sheets";
@@ -26,10 +28,15 @@ export function DataPanel({
   onYamlOpen: (open: boolean) => void;
   yamlRef: RefObject<HTMLTextAreaElement | null>;
 }) {
-  const why = useMemo(() => formable(copy.fd), [copy.fd]);
+  const kits = useKits();
+  const why = useMemo(() => formable(copy.fd, (name) => schemaOf(kits, name)), [copy.fd, kits]);
+  const root = component === null ? undefined : schemaOf(kits, component);
   const file = why === null ? (copy.fd.doc.toJS() as { data: Record<string, unknown> }) : null;
   const what = KITS.find((kit) => kit.component === component)?.what ?? "";
-  const sheets = file !== null && component !== null ? sheetsOf(component, file.data) : [];
+  const sheets =
+    file !== null && component !== null && root !== undefined
+      ? sheetsOf(component, file.data, root)
+      : [];
   const counts = sheets
     .map((sheet) => {
       const noun = sheet.title === "Values" ? "rows" : sheet.title.toLowerCase();
@@ -38,9 +45,13 @@ export function DataPanel({
     .concat(typeof file?.data.k === "number" ? [`k = ${file.data.k}`] : [])
     .join(" · ");
   // What a domain component worked out from the data, while the data checks (M6DC.5).
-  const said = file !== null && component !== null ? summary(component, file.data) : [];
+  const said = component !== null ? summary(component, copy.lastGood) : [];
   const fasta = sheets.some((sheet) => sheet.columns.some((column) => column.dna));
-  const form = file !== null && component !== null && hasSettings(component, file.data);
+  const form =
+    file !== null &&
+    component !== null &&
+    root !== undefined &&
+    hasSettings(component, root, file.data);
   return (
     <section
       aria-label="Data"
@@ -78,6 +89,7 @@ export function DataPanel({
               <span className="text-[12.5px] font-semibold">Settings</span>
               <SchemaForm
                 component={component}
+                root={root as Schema}
                 data={file.data}
                 problems={copy.problems}
                 onOps={copy.edit}

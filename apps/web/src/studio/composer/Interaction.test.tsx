@@ -1,9 +1,18 @@
 // The composer's Interaction step (M6.6b spec, M6FA.6): the task written into the figure's file,
 // the right answer and a wrong one computed and named, and every state drawn.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { queryKeys } from "../../api/queries";
+import type { CheckedOut, DraftOut } from "../../api/schema";
 import { ERROR_BUBBLE, TRACE_PATH } from "../../figures/answer/answers.fixture";
+import type { Component } from "../../figures/schemas";
+import { KIT } from "../../figures/served.fixture";
+import { answering, sentEdit } from "../../test-kit";
+import { setFigure } from "../workbench/edits";
+import { checkedFigure } from "./figureServer.fixture";
 import { Interaction } from "./Interaction";
+import { KitsContext } from "./kits";
 import { StateStrip } from "./StateStrip";
 import { useWorkingCopy } from "./useWorkingCopy";
 
@@ -32,20 +41,52 @@ data:
 interact: {task: pick, artifact: bubble}
 `;
 
-function Harness({ text }: { text: string }) {
-  const copy = useWorkingCopy("f", text);
+afterEach(() => vi.unstubAllGlobals());
+
+const editOf = (text: string) => setFigure("f", text) as never;
+
+function Copy({ text, component }: { text: string; component: Component }) {
+  const copy = useWorkingCopy(text, { draftId: "d-1", editOf });
   return (
     <>
-      <Interaction copy={copy} component={copy.figure?.component ?? "kmer-graph"} />
+      <Interaction copy={copy} component={component} />
       <pre data-testid="text">{copy.text}</pre>
       <span data-testid="codes">{copy.problems.map((p) => p.code).join(" ")}</span>
     </>
   );
 }
+
+/** The step over a working copy the fake server checks: as code-schema would, or as `server`
+ * says, for a task's own checks (tested in Python, tests/figures/test_interact.py). */
+function Harness({
+  text,
+  server = checkedFigure,
+}: {
+  text: string;
+  server?: (text: string) => CheckedOut;
+}) {
+  answering({
+    "POST /api/studio/drafts/d-1/edits dry-run": (init) => ({
+      body: server(String(sentEdit(init).text)),
+    }),
+  });
+  const client = new QueryClient();
+  client.setQueryData(queryKeys.draft("d-1"), { public_id: "d-1", revision: 3 } as DraftOut);
+  const component = text.startsWith("component: graph-artifacts")
+    ? "graph-artifacts"
+    : "kmer-graph";
+  return (
+    <QueryClientProvider client={client}>
+      <KitsContext value={KIT}>
+        <Copy text={text} component={component} />
+      </KitsContext>
+    </QueryClientProvider>
+  );
+}
 const text = () => screen.getByTestId("text").textContent ?? "";
 
 describe("Interaction", () => {
-  it("writes the task into the file, keeping every other line, and draws nothing as the answer", () => {
+  it("writes the task into the file, keeping every other line, and draws nothing as the answer", async () => {
     render(<Harness text={TEXT} />);
     fireEvent.click(screen.getByRole("radio", { name: /Trace a path/ }));
     expect(text()).toContain("  # four reads, one a branch\n");
@@ -54,7 +95,10 @@ describe("Interaction", () => {
     expect(screen.getByText(/highlight set to none/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("The path spells"), { target: { value: "ACGTTAG" } });
     expect(text()).toContain("  spells: ACGTTAG\n");
-    expect(screen.getByTestId("computed-right")).toHaveTextContent("ACG → CGT → GTT → TTA → TAG");
+    // What the trace computes is the server's answer to the copy.
+    expect(await screen.findByTestId("computed-right", {}, { timeout: 3000 })).toHaveTextContent(
+      "ACG → CGT → GTT → TTA → TAG",
+    );
     expect(screen.getByTestId("computed-wrong")).toHaveTextContent("ACG → CGT → GTC");
   });
 
@@ -65,18 +109,22 @@ describe("Interaction", () => {
     expect(text()).not.toContain("interact");
   });
 
-  it("names a task the data does not fit", () => {
-    render(<Harness text={TEXT} />);
+  it("names under its field a task the server says the data does not fit", async () => {
+    const said = "ACGTCAG needs TCA, which no read holds";
+    const server = (sent: string): CheckedOut =>
+      sent.includes("spells: ACGTCAG")
+        ? {
+            saves: false,
+            problems: [{ code: "CS1030", field: "interact.spells", message: said }] as never,
+            warnings: [],
+            figure: null,
+          }
+        : checkedFigure(sent);
+    render(<Harness text={TEXT} server={server} />);
     fireEvent.click(screen.getByRole("radio", { name: /Trace a path/ }));
     fireEvent.change(screen.getByLabelText("The path spells"), { target: { value: "ACGTCAG" } });
+    expect(await screen.findByText(said, { exact: false }, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByTestId("codes")).toHaveTextContent("CS1030");
-    expect(screen.getByText(/ACGTCAG needs TCA, which no read holds/)).toBeInTheDocument();
-  });
-
-  it("a task the data no longer fits is a problem, so Save waits (Review Focus 2)", () => {
-    const withoutTheError = PICK_TEXT.replace("    - {sequence: ACGTCAGC}\n", "");
-    render(<Harness text={withoutTheError.replace("artifact: bubble", "artifact: bubble")} />);
-    expect(screen.getByTestId("codes")).toHaveTextContent("CS1032");
   });
 });
 

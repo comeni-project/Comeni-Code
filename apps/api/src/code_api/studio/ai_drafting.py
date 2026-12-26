@@ -647,6 +647,63 @@ def expire() -> int:
     )
 
 
+def _accepted_figure(
+    draft: Draft,
+    held: DraftProposal | None,
+    *,
+    based_on: int,
+    edit: AddFigure | SetFigure,
+    association: dict[str, Any],
+) -> tuple[DraftProposal, Accepted, dict[str, Any]]:
+    """The figure proposal `association` names, checked against this save: its target, its base
+    revision, the working copy it was asked from and, for a new figure, its placement."""
+    target = str(FigureRef(edit.stem)) if isinstance(edit, SetFigure) else NEW_FIGURE
+    at, question = (None, None) if isinstance(edit, SetFigure) else (edit.at, edit.question)
+    if held is None or held.kind != "figure" or held.target != target:
+        raise ProposalClosed("This figure proposal belongs to another target.")
+    if drafts.latest(draft).pk != held.base_revision_id or based_on != held.base_revision.number:
+        raise drafts.Stale(drafts.latest(draft))
+    if association.get("copy_digest") != held.copy_digest:
+        raise CopyChanged("The figure working copy changed before Use.")
+    if target == NEW_FIGURE and (
+        held.context.get("figure_at") != at or held.context.get("figure_question") != question
+    ):
+        raise ProposalClosed("The new figure's placement changed.")
+    value = chosen(held, association.get("resolutions", {}))
+    figure_text(value, held.context["current"]["component"])
+    accepted = Accepted(
+        edit=edit,
+        identity=str(held.public_id),
+        receipt=public_receipt(held),
+        ref=FigureRef(edit.stem) if isinstance(edit, SetFigure) else None,
+        component=held.context["current"]["component"],
+    )
+    return held, accepted, value
+
+
+def _proposal(draft: Draft, association: dict[str, Any], *, lock: bool) -> DraftProposal | None:
+    rows = DraftProposal.objects.select_for_update() if lock else DraftProposal.objects
+    return rows.filter(public_id=str(association.get("proposal_id", "")), draft=draft).first()
+
+
+def check_figure(
+    draft: Draft,
+    *,
+    based_on: int,
+    by: User,
+    edit: AddFigure | SetFigure,
+    association: dict[str, Any],
+) -> drafts.Checked:
+    """A figure kept with its proposal, checked as its save would be; the proposal is not consumed
+    (part 8 spec, K5)."""
+    active(by, Role.AUTHOR, "use AI drafting")
+    held = _proposal(draft, association, lock=False)
+    _, accepted, _ = _accepted_figure(
+        draft, held, based_on=based_on, edit=edit, association=association
+    )
+    return drafts.check(draft, based_on=based_on, edit=accepted)
+
+
 def save_figure(
     draft: Draft,
     *,
@@ -657,42 +714,14 @@ def save_figure(
 ) -> drafts.Saved:
     """Consume a figure receipt in the same transaction as the ordinary file save."""
     active(by, Role.AUTHOR, "use AI drafting")
-    # A new figure's proposal is asked for as figure/new: its stem is free only once it is made.
-    target = str(FigureRef(edit.stem)) if isinstance(edit, SetFigure) else NEW_FIGURE
-    at, question = (None, None) if isinstance(edit, SetFigure) else (edit.at, edit.question)
     with transaction.atomic():
         locked = Draft.objects.select_for_update().get(pk=draft.pk)
-        held = (
-            DraftProposal.objects.select_for_update()
-            .filter(
-                public_id=str(association.get("proposal_id", "")),
-                draft=locked,
-                kind="figure",
-                target=target,
-            )
-            .first()
-        )
-        if held is None:
-            raise ProposalClosed("This figure proposal belongs to another target.")
-        if (
-            drafts.latest(locked).pk != held.base_revision_id
-            or based_on != held.base_revision.number
-        ):
-            raise drafts.Stale(drafts.latest(locked))
-        if association.get("copy_digest") != held.copy_digest:
-            raise CopyChanged("The figure working copy changed before Use.")
-        if target == NEW_FIGURE and (
-            held.context.get("figure_at") != at or held.context.get("figure_question") != question
-        ):
-            raise ProposalClosed("The new figure's placement changed.")
-        value = chosen(held, association.get("resolutions", {}))
-        figure_text(value, held.context["current"]["component"])
-        accepted = Accepted(
+        held, accepted, value = _accepted_figure(
+            locked,
+            _proposal(locked, association, lock=True),
+            based_on=based_on,
             edit=edit,
-            identity=str(held.public_id),
-            receipt=public_receipt(held),
-            ref=FigureRef(edit.stem) if isinstance(edit, SetFigure) else None,
-            component=held.context["current"]["component"],
+            association=association,
         )
         before = drafts.readable(locked, drafts.latest(locked))
         saved = drafts.save(locked, based_on=based_on, by=by, edit=accepted)

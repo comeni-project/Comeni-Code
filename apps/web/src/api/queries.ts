@@ -21,7 +21,7 @@ import { fetchProposal, fetchProposals } from "./drafting";
 import { type DraftState, fetchChecks, fetchDraft, fetchDrafts } from "./drafts";
 import { suggestGoals } from "./goals";
 import { fetchHealth } from "./health";
-import { fetchDrawn, fetchKits, fetchQuestionKits } from "./kits";
+import { fetchDrawn, fetchFigureKits, fetchKits, fetchQuestionKits } from "./kits";
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
 import { fetchExam, fetchNode, fetchPools } from "./nodes";
 import { fetchReceipt, fetchRequestFacets, fetchRequests, fetchRequestTargets } from "./requests";
@@ -87,6 +87,7 @@ export const queryKeys = {
   landing: (id: string) => ["land", "landing", id] as const,
   problemKits: ["problem-kits"] as const,
   questionKits: ["question-kits"] as const,
+  figureKits: ["figure-kits"] as const,
   drawnQuestion: (draftId: string, id: string, revision: number, seed: number) =>
     ["drawn-question", draftId, id, revision, seed] as const,
   proposals: (draft: string, target: string) => ["draft", draft, "proposals", target] as const,
@@ -453,6 +454,14 @@ export const useProblemKits = () =>
   useQuery({
     queryKey: queryKeys.problemKits,
     queryFn: ({ signal }) => fetchKits(signal),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+/** The figure kits, asked once: they change only with a release (part 8 spec, K5). */
+export const useFigureKits = () =>
+  useQuery({
+    queryKey: queryKeys.figureKits,
+    queryFn: ({ signal }) => fetchFigureKits(signal),
     staleTime: Number.POSITIVE_INFINITY,
   });
 

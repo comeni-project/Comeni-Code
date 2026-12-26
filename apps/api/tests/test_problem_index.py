@@ -2,6 +2,7 @@
 whole by the live index. The learner's page is test_learner_problem.py's. Needs Postgres."""
 
 import pytest
+from altered import altered
 from places import SALMON
 
 from code_api.content import live
@@ -39,7 +40,6 @@ def test_a_problem_a_tightened_kit_refuses_still_reads_back(
 ) -> None:
     """#420: after a deploy that tightens a kit, the index still gives the node back, problem and
     all; a draft's own read is where the problem is refused, as for a dropped registry (#173)."""
-    from dataclasses import replace
 
     from code_problems import registry
 
@@ -48,7 +48,7 @@ def test_a_problem_a_tightened_kit_refuses_still_reads_back(
     rebuild_index(SALMON)
     sample = read_content(SALMON).nodes["de-bruijn-graphs"].problem.sample  # type: ignore[union-attr]
     kit = registry.KITS["de-bruijn-edges"]
-    monkeypatch.setitem(registry.KITS, kit.name, replace(kit, max_bytes=10))
+    monkeypatch.setitem(registry.KITS, kit.name, altered(kit, max_bytes=10))
     monkeypatch.setattr(problem_file, "_RUNS", {})
     node = live.node("de-bruijn-graphs")
     assert node is not None and node.problem is not None

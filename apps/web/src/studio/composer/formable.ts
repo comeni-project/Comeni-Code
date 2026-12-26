@@ -3,13 +3,11 @@
 // or a list the form does not show opens in Edit as YAML with this line. A short list of numbers
 // of a fixed length (a path, a range) the form shows (isPair).
 
-import { type Component, SCHEMAS } from "../../figures/schemas";
+import type { Component } from "../../figures/schemas";
+import type { Schema } from "../../figures/types";
 import { type Path, pathText, type YamlDocument } from "../../yaml/document";
 import { AS_YAML, readsOneWay } from "../../yaml/formable";
 import { isPair, resolve, sheetPaths } from "./sheets";
-
-// biome-ignore lint/suspicious/noExplicitAny: a schema is JSON, walked by key
-type Schema = { readonly [key: string]: any };
 
 const KEYS = ["component", "alt", "data", "source"];
 
@@ -75,7 +73,11 @@ function unshown(
   return null;
 }
 
-export function formable(fd: YamlDocument): string | null {
+export function formable(
+  fd: YamlDocument,
+  /** A kit's data schema by its name, as the server serves it (part 8 spec, K5). */
+  schemaOf: (component: string) => Schema | undefined,
+): string | null {
   const general = readsOneWay(fd);
   if (general !== null) return general;
   const file: unknown = fd.doc.toJS();
@@ -85,10 +87,10 @@ export function formable(fd: YamlDocument): string | null {
   const stray = Object.keys(file).find((key) => !KEYS.includes(key));
   if (stray !== undefined) return `${stray} is a key the form does not show: ${AS_YAML}`;
   const component = String(file.component);
-  if (!Object.hasOwn(SCHEMAS, component)) return `${component} is not a component: ${AS_YAML}`;
+  const root = schemaOf(component);
+  if (root === undefined) return `${component} is not a component: ${AS_YAML}`;
   if (component === "chart" && Object.hasOwn(file.data, "layer")) {
     return `A layered chart: the form edits one mark, so ${AS_YAML}`;
   }
-  const root = SCHEMAS[component as Component] as Schema;
   return unshown(root, file.data, ["data"], root, sheetPaths(component as Component));
 }

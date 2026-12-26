@@ -51,14 +51,16 @@ def add(client: Client, draft: str, question: dict[str, Any]) -> Any:
 
 def test_the_kits_are_listed_for_the_builder(ada: User) -> None:
     body = signed_in(ada).get("/api/studio/question-kits").json()
+    # By name: a kit is a class, registered as its module is read, so no list holds an order.
     assert [(kit["name"], kit["kind"]) for kit in body] == [
+        ("graph-artifact", "choice"),
         ("kmer-count", "number"),
         ("kmer-walk", "sequence"),
-        ("graph-artifact", "choice"),
     ]
-    assert body[0]["slots"] == ["length", "k"]
-    assert body[0]["example"] == {"length": [8, 20], "k": [3, 6]}
-    assert set(body[0]["params_schema"]["properties"]) == {"length", "k"}
+    count = next(kit for kit in body if kit["name"] == "kmer-count")
+    assert count["slots"] == ["length", "k"]
+    assert count["example"] == {"length": [8, 20], "k": [3, 6]}
+    assert set(count["params_schema"]["properties"]) == {"length", "k"}
     assert Client().get("/api/studio/question-kits").status_code == 401
 
 

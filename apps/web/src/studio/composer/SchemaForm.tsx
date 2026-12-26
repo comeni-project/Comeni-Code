@@ -5,15 +5,13 @@
 // Only what the schema takes is offered, so the form cannot write a key it refuses. A
 // chart's field is offered from its values' columns; letters marked `format: dna` take FASTA.
 
-import { type Component, SCHEMAS } from "../../figures/schemas";
-import type { Finding } from "../../figures/validate";
+import type { Component } from "../../figures/schemas";
+import type { Finding, Schema } from "../../figures/types";
 import { type Op, type Path, pathText, type Value } from "../../yaml/document";
 import { fastaLetters } from "./fasta";
 import { isPair, resolve, sheetPaths } from "./sheets";
 import { TypedInput } from "./TypedInput";
 
-// biome-ignore lint/suspicious/noExplicitAny: a schema is JSON, walked by key
-type Schema = { readonly [key: string]: any };
 type Record_ = Record<string, unknown>;
 
 const CONTROL =
@@ -417,11 +415,11 @@ function RemoveButton({ name, path, context }: { name: string; path: Path; conte
 
 function contextOf(
   component: Component,
+  root: Schema,
   data: Record_,
   problems: Finding[],
   onOps: (ops: Op[]) => void,
 ): Context {
-  const root = SCHEMAS[component] as Schema;
   const values = component === "chart" ? (data.data as Record_ | undefined)?.values : undefined;
   const columns = Array.isArray(values)
     ? [...new Set(values.flatMap((row) => (isRecord(row) ? Object.keys(row) : [])))]
@@ -436,22 +434,25 @@ function contextOf(
 }
 
 /** Whether a kit has anything besides its sheets for the form to show (a table has not). */
-export function hasSettings(component: Component, data: Record_): boolean {
-  const context = contextOf(component, data, [], () => {});
+export function hasSettings(component: Component, root: Schema, data: Record_): boolean {
+  const context = contextOf(component, root, data, [], () => {});
   return shownKeys(context.root, data, ["data"], context).keys.length > 0;
 }
 
 export function SchemaForm({
   component,
+  root,
   data,
   problems,
   onOps,
 }: {
   component: Component;
+  /** The kit's data schema, as the server serves it (part 8 spec, K5). */
+  root: Schema;
   data: Record_;
   problems: Finding[];
   onOps: (ops: Op[]) => void;
 }) {
-  const context = contextOf(component, data, problems, onOps);
+  const context = contextOf(component, root, data, problems, onOps);
   return <Group schema={context.root} value={data} path={["data"]} context={context} />;
 }
