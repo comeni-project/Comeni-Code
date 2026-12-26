@@ -149,3 +149,11 @@ def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User
     entry = SimpleNamespace(draft=draft, revision=3)
     files = _batch._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] is None
+
+
+def test_problem_versions_are_kept_in_a_bounded_cache() -> None:
+    """#594: one version per problem text and kit, in a bounded cache."""
+    from code_api.content import problems
+
+    info = problems._version.cache_info()  # noqa: SLF001
+    assert info.maxsize is not None and info.maxsize <= 1024
