@@ -45,6 +45,18 @@ def locked(chosen: Sequence[UUID], *others: UUID) -> dict[UUID, ContentRequest]:
     return rows
 
 
+def merge_target(
+    action: str, named: UUID | None, rows: Mapping[UUID, ContentRequest]
+) -> ContentRequest | None:
+    """The request a decision merges into, from a batch's locked rows (`locked`): none unless the
+    decision is a merge naming one, and refused when it names one there is not."""
+    if action != "merge" or named is None:
+        return None
+    if named not in rows:
+        raise NotAMergeTarget()
+    return rows[named]
+
+
 def _current(item: ContentRequest, expected: int) -> None:
     if item.version != expected:
         raise RequestError("This request changed; reload first.")

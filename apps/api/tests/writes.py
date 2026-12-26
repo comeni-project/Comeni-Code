@@ -2,7 +2,8 @@
 
 The static guard reads imports and names; this one sees every write the test suite makes. It is
 partial too, so the honest claim is their union: it checks writes only (INSERT, UPDATE, DELETE and
-row locks: `FOR UPDATE OF` the tables it names, a plain `FOR UPDATE` every table the query reads)
+row locks: `FOR UPDATE OF` the tables it names, a plain `FOR UPDATE` every table the query reads,
+a subquery's included, so it may name one Postgres would not lock, never miss one)
 against the innermost `code_api` frame, on the test's connection and on any opened while it runs
 (a thread's). Reads and joins are the static guard's. A delete
 is judged by the model it was asked of: what Django's collector does beneath it (a cascade, a
@@ -107,15 +108,22 @@ def _asked_to_delete() -> str | None:
 
 @contextmanager
 def guarding() -> Iterator[Guard]:
-    """A guard on the test's connection and on every connection opened while it runs."""
+    """A guard on the test's connection and on every connection opened while it runs (a thread's,
+    or the test's reopened), once each, and taken off them all when it ends."""
     guard = Guard()
+    held: list[Any] = [connection]
+    connection.execute_wrappers.append(guard)
 
     def on_open(sender: object, connection: Any, **_: object) -> None:
-        connection.execute_wrappers.append(guard)
+        if guard not in connection.execute_wrappers:
+            connection.execute_wrappers.append(guard)
+            held.append(connection)
 
     connection_created.connect(on_open)
     try:
-        with connection.execute_wrapper(guard):
-            yield guard
+        yield guard
     finally:
         connection_created.disconnect(on_open)
+        for opened in held:
+            while guard in opened.execute_wrappers:
+                opened.execute_wrappers.remove(guard)

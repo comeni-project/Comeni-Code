@@ -307,25 +307,19 @@ def decisions(request: HttpRequest, body: BulkIn) -> Any:
             [decision.identity for decision in body.decisions],
             *[d.target_request for d in body.decisions if d.target_request is not None],
         )
-        changed = []
-        for decision in body.decisions:
-            target = None
-            if decision.target_request is not None:
-                target = rows.get(decision.target_request)
-                if target is None:
-                    raise requests.NotAMergeTarget()
-            changed.append(
-                requests.decide(
-                    rows[decision.identity],
-                    decision.action,
-                    expected=decision.version,
-                    by=by,
-                    reason=decision.reason,
-                    node_id=decision.node_id,
-                    target=target,
-                    until=decision.until,
-                )
+        changed = [
+            requests.decide(
+                rows[decision.identity],
+                decision.action,
+                expected=decision.version,
+                by=by,
+                reason=decision.reason,
+                node_id=decision.node_id,
+                target=requests.merge_target(decision.action, decision.target_request, rows),
+                until=decision.until,
             )
+            for decision in body.decisions
+        ]
         return [out(item) for item in changed]
 
 

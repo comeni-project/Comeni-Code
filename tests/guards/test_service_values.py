@@ -17,6 +17,7 @@ RESOLVERS = {
     "requests.assignee",
     "requests.held",
     "requests.locked",
+    "requests.merge_target",
     "requests.skeleton",
     "tracks.get",
 }

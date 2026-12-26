@@ -9,6 +9,7 @@ from code_api.requests._decisions import (
     NotAMergeTarget,
     decide,
     locked,
+    merge_target,
     set_region,
 )
 from code_api.requests._grouping import group_request, regroup, schedule
@@ -69,6 +70,7 @@ __all__ = [
     "held",
     "import_skeleton",
     "locked",
+    "merge_target",
     "open_request",
     "regroup",
     "schedule",

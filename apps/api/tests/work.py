@@ -39,11 +39,7 @@ def decide(
 ) -> ContentRequest:
     with transaction.atomic():
         rows = requests.locked([identity], *([] if target_request is None else [target_request]))
-        target = None
-        if target_request is not None:
-            target = rows.get(target_request)
-            if target is None:
-                raise requests.NotAMergeTarget()
+        target = requests.merge_target(action, target_request, rows)
         return requests.decide(
             rows[identity],
             action,

@@ -65,6 +65,21 @@ def test_bulk_stale_decision_rolls_back_the_whole_batch(client: Client, ada: Any
     assert first.state == "requested" and RequestDecision.objects.count() == 0
 
 
+def test_only_a_merge_reads_its_target(client: Client, ada: Any) -> None:
+    # #590's review: a decline naming a target nobody has is a decline; the target is a merge's.
+    item = _made("DNA", "Pairing.")
+    client.force_login(ada)
+    decision = {"identity": str(item.public_id), "version": 1, "action": "decline"}
+    response = post(
+        client,
+        "/api/studio/requests/decisions",
+        {"decisions": [{**decision, "reason": "Covered.", "target_request": str(uuid.uuid4())}]},
+    )
+    assert response.status_code == 200, response.content
+    item.refresh_from_db()
+    assert item.state == "declined"
+
+
 def test_receipt_shows_decline_reason_but_not_actor(client: Client, ada: Any) -> None:
     made = post(
         client,

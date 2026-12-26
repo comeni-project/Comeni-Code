@@ -118,3 +118,18 @@ def test_a_write_in_another_thread_is_caught(ada: Any) -> None:
         thread.start()
         thread.join(10)
     assert any(said.startswith("review wrote drafts's table") for said in guard.found), guard.found
+
+
+@pytest.mark.django_db(transaction=True)
+def test_guarding_leaves_no_guard_behind() -> None:
+    """#590's review: a connection reopened while guarded held the guard twice, and kept one."""
+    from django.db import connection
+    from writes import guarding
+
+    from code_api.accounts.models import User
+
+    connection.close()
+    with guarding() as guard:
+        list(User.objects.all())  # reopens the connection
+        assert connection.execute_wrappers.count(guard) == 1
+    assert guard not in connection.execute_wrappers
