@@ -2529,8 +2529,10 @@ codes:
     refuses: true
     fix: |
       Name it in lowercase words joined by hyphens: figures/kmer-counts.yaml, `figure: kmer-counts`.
+      `new` is kept for a figure not yet written: choose another name.
     explanation: |
-      One spelling for every name keeps placements and files matched (M6FG.1).
+      One spelling for every name keeps placements and files matched (M6FG.1). An AI proposal for a
+      figure not yet written targets `figure/new`, so no figure may be named `new` (#579).
 
   CS1023:
     emitted_by: schema

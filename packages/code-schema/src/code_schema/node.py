@@ -26,7 +26,7 @@ from code_schema.fields import (
     whole_number,
 )
 from code_schema.figure_answers import figure_answers, placements
-from code_schema.figures import STEM, FigureFile, figure_problems, parse_figures
+from code_schema.figures import FigureFile, figure_problems, parse_figures, stem_ok
 from code_schema.files import (
     BODY_FILE,
     EXAM_FILE,
@@ -425,7 +425,7 @@ def parse_node_files(
         shown = placements(node.blocks, node.questions, exam)
         # A file refused for its name is not also unplaced: CS1022 says enough.
         stems_of = {name.removesuffix(".yaml") for name in files.figures if name.endswith(".yaml")}
-        names = {stem for stem in stems_of if STEM.match(stem)}
+        names = {stem for stem in stems_of if stem_ok(stem)}
         problems += figure_problems(names, shown, file=f"{where}{NODE_FILE}", where=where)
         # A figure that asks a question answers one, and its right selections are computed.
         questions, exam, asked = figure_answers(

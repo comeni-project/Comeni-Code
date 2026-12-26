@@ -21,6 +21,15 @@ from code_schema.problems import Problem
 
 MAX_FIGURE_BYTES = 64 * 1024
 STEM = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# The name an AI proposal gives a figure not yet written (`figure/new`): no file takes it (#579).
+NEW = "new"
+
+
+def stem_ok(name: object) -> bool:
+    """Whether `name` may name a figure: lowercase words joined by hyphens, and not `new`."""
+    return isinstance(name, str) and bool(STEM.match(name)) and name != NEW
+
+
 _KEYS = ("component", "alt", "data", "source", "interact")
 _SOURCE_KEYS = ("title", "url")
 MAX_ALT = 300
@@ -262,14 +271,14 @@ def parse_figures(
     for name in sorted(texts):
         file = f"{where}{FIGURE_FOLDER}/{name}"
         stem = name.removesuffix(".yaml")
-        if stem == name or not STEM.match(stem):
+        if stem == name or not stem_ok(stem):
             problems.append(
                 Problem(
                     file=file,
                     code="CS1022",
                     message=(
                         f"{name} is not a figure file name (lowercase words joined by hyphens, "
-                        "then .yaml)"
+                        f"then .yaml; {NEW} is kept for a figure not yet written)"
                     ),
                 )
             )

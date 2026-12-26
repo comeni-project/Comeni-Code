@@ -134,3 +134,13 @@ def test_the_classes_hold_it_typed() -> None:
 
 def test_items_are_named_by_refs() -> None:
     assert set(items(NODE)) == {NodeRef(), BlockRef(0)}
+
+
+def test_labels_that_do_not_follow_the_blocks_are_a_clear_error() -> None:
+    """#579: an edit whose labels miscount its blocks was an `assert` (skipped under -O)."""
+    from code_schema.provenance import LabelsDoNotFollow, carry_origins
+
+    before = replace(NODE, provenance=Provenance.of(receipt()))
+    after = replace(NODE, blocks=blocks_of("Two windows.\n\n:::{math}\nx\n:::\n"))
+    with pytest.raises(LabelsDoNotFollow):
+        carry_origins(before, after, [(NODE.blocks[0], [BlockRef(0)])])

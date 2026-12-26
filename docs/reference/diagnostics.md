@@ -1662,9 +1662,9 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Name it in lowercase words joined by hyphens: figures/kmer-counts.yaml, `figure: kmer-counts`.
+**Fix.** Name it in lowercase words joined by hyphens: figures/kmer-counts.yaml, `figure: kmer-counts`. `new` is kept for a figure not yet written: choose another name.
 
-**Why.** One spelling for every name keeps placements and files matched (M6FG.1).
+**Why.** One spelling for every name keeps placements and files matched (M6FG.1). An AI proposal for a figure not yet written targets `figure/new`, so no figure may be named `new` (#579).
 
 #### CS1023 — a figure file cannot be read, or reads two ways
 

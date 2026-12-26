@@ -360,3 +360,11 @@ def test_a_figure_whose_data_does_not_read_is_not_drawn() -> None:
     from code_schema.figures import drawable
 
     assert drawable("flow", FLOW.replace("LABEL", "on"), file="figures/flow.yaml") is None
+
+
+def test_the_stem_new_is_reserved_for_a_figure_not_yet_written() -> None:
+    """#579: a new figure's AI proposal targets `figure/new`; a figure so named would read as it."""
+    from code_schema.figures import NEW, parse_figures
+
+    _, problems = parse_figures({f"{NEW}.yaml": "component: table\n"}, where="n/")
+    assert [p.code for p in problems] == ["CS1022"]

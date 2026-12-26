@@ -17,7 +17,7 @@ from operator import or_
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, TypeGuard
 
 from code_schema.fields import Wrong, one_line, shown
-from code_schema.figures import STEM
+from code_schema.figures import stem_ok
 from code_schema.records import Entry, Field
 
 OPTIONS = (2, 5)
@@ -189,7 +189,7 @@ class Option:
             # At the field: an option has no line of its own until it has a key we know.
             option.field.problem("CS0325", f"an option of {question} has no text or figure")
             return None
-        if "figure" in item and (not isinstance(figure, str) or not STEM.match(figure)):
+        if "figure" in item and not stem_ok(figure):
             option.problem(
                 "CS1022",
                 f"{shown(figure)} is not a figure's name (lowercase words joined by hyphens)",
