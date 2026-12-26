@@ -385,7 +385,6 @@ export function ExamEditor({
             }
           >
             <TextArea
-              aria-label="Rationale"
               value={question.rationale}
               rows={2}
               onChange={(e) => set({ rationale: e.target.value })}

@@ -59,28 +59,37 @@ export function FieldLabel({
   );
 }
 
-/** The hint and the errors of the field they are in, with the ids its control names. */
-function Said({
+/** Whether there is a hint to say: nothing, null and false are none. */
+export const hasHint = (hint: ReactNode | undefined): boolean =>
+  hint !== undefined && hint !== null && hint !== false;
+
+const HINT = "text-[12.5px] text-ink-3";
+const ERROR = "text-[12.5px] text-open";
+
+/** The hint and the errors of the field they are in, with the ids its control names: `Field`'s,
+ * and a field its page lays out (with `FieldScope`) draws them with this. */
+export function FieldNotes({
   hint,
-  errors,
-  hintClassName,
-  errorClassName,
+  errors = [],
+  hintClassName = HINT,
+  errorClassName = ERROR,
 }: {
-  hint: ReactNode | undefined;
-  errors: readonly string[];
-  hintClassName: string;
-  errorClassName: string;
+  hint?: ReactNode | undefined;
+  errors?: readonly string[] | undefined;
+  hintClassName?: string | undefined;
+  errorClassName?: string | undefined;
 }) {
   const { id } = useFieldId();
   return (
     <>
-      {hint !== undefined && (
+      {hasHint(hint) && (
         <span id={`${id}-hint`} className={hintClassName}>
           {hint}
         </span>
       )}
       {errors.map((error, at) => (
-        <span key={error} id={`${id}-error-${at}`} className={errorClassName}>
+        // biome-ignore lint/suspicious/noArrayIndexKey: an error is its place; two may read alike
+        <span key={at} id={`${id}-error-${at}`} className={errorClassName}>
           {error}
         </span>
       ))}
@@ -94,8 +103,8 @@ export function Field({
   errors = [],
   className,
   labelClassName,
-  hintClassName = "text-[12.5px] text-ink-3",
-  errorClassName = "text-[12.5px] text-open",
+  hintClassName = HINT,
+  errorClassName = ERROR,
   children,
 }: {
   label: ReactNode;
@@ -109,11 +118,11 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <FieldScope hint={hint !== undefined} errors={errors.length}>
+    <FieldScope hint={hasHint(hint)} errors={errors.length}>
       <span className={className}>
         <FieldLabel className={labelClassName}>{label}</FieldLabel>
         {children}
-        <Said
+        <FieldNotes
           hint={hint}
           errors={errors}
           hintClassName={hintClassName}
@@ -124,23 +133,34 @@ export function Field({
   );
 }
 
-function useWired(): {
-  id: string;
-  "aria-describedby": string | undefined;
-  "aria-invalid": boolean;
-} {
+interface Wiring {
+  "aria-describedby"?: string | undefined;
+  "aria-invalid"?: ComponentProps<"input">["aria-invalid"];
+}
+
+/** A control's id, description and validity from its field, the caller's own description kept
+ * beside the field's and its own `aria-invalid` taken as said. */
+export function useWired<P extends Wiring>(
+  props: P,
+): P & { id: string; "aria-describedby": string | undefined } {
   const { id, describedBy, invalid } = useFieldId();
-  return { id, "aria-describedby": describedBy, "aria-invalid": invalid };
+  const described = [describedBy, props["aria-describedby"]].filter(Boolean).join(" ") || undefined;
+  return {
+    ...props,
+    id,
+    "aria-describedby": described,
+    "aria-invalid": props["aria-invalid"] ?? invalid,
+  };
 }
 
 export function TextInput(props: Omit<ComponentProps<"input">, "id">) {
-  return <input {...useWired()} {...props} />;
+  return <input {...useWired(props)} />;
 }
 
 export function TextArea(props: Omit<ComponentProps<"textarea">, "id">) {
-  return <textarea {...useWired()} {...props} />;
+  return <textarea {...useWired(props)} />;
 }
 
 export function Select(props: Omit<ComponentProps<"select">, "id">) {
-  return <select {...useWired()} {...props} />;
+  return <select {...useWired(props)} />;
 }

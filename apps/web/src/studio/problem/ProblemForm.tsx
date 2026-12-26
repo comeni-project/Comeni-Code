@@ -22,11 +22,18 @@ const BUTTON =
 
 type File = Record<string, unknown>;
 
+/** What the findings say of one key of the file and its items. */
+const said = (findings: readonly Finding[], path: string): string[] =>
+  findings.filter((f) => f.path === path || f.path.startsWith(`${path}[`)).map((f) => f.message);
+
+const ERROR = "text-[12.5px] font-normal text-open";
+
+/** A group's findings (its params, its hints), said under it: no one control holds them. */
 function Said({ findings, path }: { findings: readonly Finding[]; path: string }) {
-  const said = findings.filter((f) => f.path === path || f.path.startsWith(`${path}[`));
-  return said.map((f) => (
-    <span key={f.path + f.message} className="text-[12.5px] font-normal text-open">
-      {f.message}
+  return said(findings, path).map((message, at) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: a finding is its place; two may read alike
+    <span key={at} className={ERROR}>
+      {message}
     </span>
   ));
 }
@@ -55,19 +62,21 @@ export function ProblemForm({
   const set = (path: (string | number)[], value: string | number) => onText(setAt(fd, path, value));
   const text = (key: string) => (typeof file[key] === "string" ? (file[key] as string) : "");
   const field = (key: string, label: string, hint?: string) => (
-    <div className={LABEL}>
-      {label}
+    <Field
+      label={label}
+      hint={hint}
+      errors={said(findings, key)}
+      className={LABEL}
+      hintClassName={HINT}
+      errorClassName={ERROR}
+    >
       <TypedInput
-        aria-label={label}
         value={text(key)}
         onType={(typed) => set([key], typed)}
         disabled={disabled}
-        aria-invalid={findings.some((f) => f.path === key)}
         className={INPUT}
       />
-      {hint && <span className={HINT}>{hint}</span>}
-      <Said findings={findings} path={key} />
-    </div>
+    </Field>
   );
   const hints = Array.isArray(file.hints) ? (file.hints as string[]) : [];
   const mapped = (file.mistakes ?? {}) as Record<string, string>;
@@ -88,9 +97,15 @@ export function ProblemForm({
       <div className={CARD}>
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[minmax(0,1fr)_260px]">
           {field("title", "Title")}
-          <Field label="Rung" className={LABEL}>
+          <Field
+            label="Rung"
+            hint="the kit’s rung; change it only with a reason"
+            errors={said(findings, "rung")}
+            className={LABEL}
+            hintClassName={HINT}
+            errorClassName={ERROR}
+          >
             <Select
-              aria-label="Rung"
               value={String(file.rung ?? kit.rung)}
               onChange={(e) => set(["rung"], Number(e.target.value))}
               disabled={disabled}
@@ -100,12 +115,15 @@ export function ProblemForm({
                 <option key={rung} value={rung}>{`${rung} · ${RUNGS[rung]}`}</option>
               ))}
             </Select>
-            <span className={HINT}>the kit’s rung; change it only with a reason</span>
-            <Said findings={findings} path="rung" />
           </Field>
         </div>
         {disabled ? (
-          <Field label="Statement" className={LABEL}>
+          <Field
+            label="Statement"
+            errors={said(findings, "statement")}
+            className={LABEL}
+            errorClassName={ERROR}
+          >
             <TextArea
               value={text("statement")}
               disabled
@@ -118,9 +136,9 @@ export function ProblemForm({
             label="Statement"
             value={text("statement")}
             onChange={(value) => set(["statement"], value)}
+            errors={said(findings, "statement")}
           />
         )}
-        <Said findings={findings} path="statement" />
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
           {field("given", "Given", "one line")}
           {field("return", "Return", "one line")}
@@ -134,9 +152,8 @@ export function ProblemForm({
             each learner’s file is made from these, with a seed of their own
           </span>
         </div>
-        <Field label="Kit" className={LABEL}>
+        <Field label="Kit" hint={kit.about} className={LABEL} hintClassName={HINT}>
           <Select
-            aria-label="Kit"
             value={kit.name}
             onChange={(e) => setNextKit(kits.find((k) => k.name === e.target.value) ?? null)}
             disabled={disabled}
@@ -148,7 +165,6 @@ export function ProblemForm({
               </option>
             ))}
           </Select>
-          <span className={HINT}>{kit.about}</span>
         </Field>
         {nextKit !== null && nextKit.name !== kit.name && (
           <div
@@ -327,17 +343,21 @@ export function ProblemForm({
       </div>
 
       <div className={CARD}>
-        <Field label="Rationale" className={LABEL}>
+        <Field
+          label="Rationale"
+          hint="shown to a learner only once they are right"
+          errors={said(findings, "rationale")}
+          className={LABEL}
+          hintClassName={HINT}
+          errorClassName={ERROR}
+        >
           <TextArea
-            aria-label="Rationale"
             value={text("rationale")}
             onChange={(e) => set(["rationale"], e.target.value)}
             disabled={disabled}
             rows={2}
             className={`${INPUT} h-auto py-2`}
           />
-          <span className={HINT}>shown to a learner only once they are right</span>
-          <Said findings={findings} path="rationale" />
         </Field>
       </div>
     </div>
