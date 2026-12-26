@@ -460,6 +460,7 @@ function Panel({
                   {(["human", "model", "base"] as const).map((choice) => (
                     <label key={choice} className="my-2 block text-[13px]">
                       <input
+                        // own control: which of two texts to keep, each shown whole
                         type="radio"
                         name={`conflict-${String(c.path)}`}
                         checked={

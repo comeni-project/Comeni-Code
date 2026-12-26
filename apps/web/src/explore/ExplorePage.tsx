@@ -69,6 +69,7 @@ function Level({
   return (
     <button
       type="button"
+      // own control: the level filter's cards, each with its count
       aria-pressed={on}
       onClick={onPick}
       className={`flex h-[38px] shrink-0 items-center gap-[7px] rounded-pill border px-3.5 text-[13.5px] ${

@@ -92,6 +92,7 @@ export function Picks({
           type="button"
           data-kmer={box.id}
           data-next={view.next.includes(box.id) ? "" : undefined}
+          // own control: a figure's parts, each toggled on its own
           aria-pressed={view.selection.includes(box.id)}
           aria-label={box.id}
           onClick={() => onPick(box.id)}

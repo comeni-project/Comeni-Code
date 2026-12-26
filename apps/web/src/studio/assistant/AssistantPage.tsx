@@ -76,6 +76,7 @@ function SessionList({
           <li key={session.public_id}>
             <button
               type="button"
+              // own control: a list of chats to pick from
               aria-pressed={selected === session.public_id}
               onClick={() => onChoose(session.public_id)}
               className={`w-full rounded-control border px-3 py-2 text-left text-[13px] ${

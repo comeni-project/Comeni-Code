@@ -84,6 +84,7 @@ export function Choose({
               <button
                 key={component}
                 type="button"
+                // own control: a list of figures to pick from
                 aria-pressed={chosen === component}
                 aria-label={`${component}: ${what}`}
                 onClick={() => onChoose(component)}

@@ -148,6 +148,7 @@ export function TracksPage() {
                 <button
                   type="button"
                   className={`${SECONDARY} w-full justify-start`}
+                  // own control: a list of tracks to pick from
                   aria-pressed={entry.key === item.key}
                   onClick={() => setParams({ bundle: id, text: entry.key })}
                 >

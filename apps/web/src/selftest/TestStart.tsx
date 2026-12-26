@@ -48,6 +48,7 @@ export function TestStart({
       >
         Test yourself
       </h1>
+      {/* own control: choice cards for the kinds of question */}
       <div role="radiogroup" aria-labelledby="cover" className="flex flex-col gap-2.5">
         {scopes.map((one) => (
           <label
@@ -59,6 +60,7 @@ export function TestStart({
             }`}
           >
             <input
+              // own control: choice cards for the kinds of question
               type="radio"
               name="scope"
               checked={one === scope}

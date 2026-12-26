@@ -84,6 +84,7 @@ export function Interaction({ copy, component }: { copy: WorkingCopy; component:
             }`}
           >
             <input
+              // own control: what a learner does with a figure, each with its words
               type="radio"
               name={group}
               checked={current === name}

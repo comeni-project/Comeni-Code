@@ -180,6 +180,7 @@ export function VerdictPanel({ draft, item }: { draft: QueuedDraftOut; item: Rev
             {([true, false] as const).map((answer) => (
               <label key={String(answer)} className="flex items-center gap-1.5">
                 <input
+                  // own control: a verdict, each with its words
                   type="radio"
                   name={`score-agreement-${item.key}`}
                   checked={scoreAgreement === answer}
