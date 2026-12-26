@@ -5,6 +5,7 @@ answer, each logged as a review event; and a bundle's generated texts, logged as
 from collections.abc import Mapping
 
 from code_api.accounts.services import User
+from code_api.tracks._flags import flags
 from code_api.tracks.models import ConnectingText, RouteBundle, TextReviewEvent
 
 
@@ -39,6 +40,10 @@ def _generated(bundle: RouteBundle, values: dict[str, str]) -> None:
     """The model's texts for a bundle, each ready for review."""
     for item in bundle.connecting_texts.all():
         text = values[item.key]
-        flags = ["Contains an external link"] if "http" in text.lower() else []
-        changes = {"text": text, "origin": "model", "state": "ready", "flags": flags}
+        changes = {
+            "text": text,
+            "origin": "model",
+            "state": "ready",
+            "flags": flags(text, item.context),
+        }
         _restored(item, changes)

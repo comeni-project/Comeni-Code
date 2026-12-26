@@ -114,6 +114,29 @@ def test_a_successful_worker_runs_once_and_marks_every_text_unreviewed(
     assert call.user_id is None
 
 
+def test_the_models_texts_are_flagged_as_an_edit_would_be(
+    indexed: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #593: generated text had only the link flag; edits run every flag.
+    connection = Connection.objects.create(
+        name="Local", kind="self-hosted", endpoint="http://local/v1"
+    )
+    SiteSetting.objects.create(
+        site="default", same_as_default=False, connection=connection, model="openai/test"
+    )
+
+    def answer(route: Any, messages: Any) -> Completion:
+        contexts = json.loads(messages[-1]["content"])
+        texts = [{"key": item["key"], "text": "Too short."} for item in contexts]
+        return Completion(json.dumps({"texts": texts}), 1, 1, None)
+
+    monkeypatch.setattr(gateway, "transport", answer)
+    bundle = connecting.request(["dna-and-genes"])
+    connecting.generate(str(bundle.public_id))
+    assert all("Very short connecting text" in item.flags for item in bundle.connecting_texts.all())
+
+
 def ago(minutes: int) -> Any:
     return timezone.now() - timedelta(minutes=minutes)
 

@@ -175,3 +175,12 @@ def test_params_that_do_not_fit_are_named(kit: str, params: dict[str, Any], path
     found = params_findings(QUESTION_KITS[kit], params)
     assert {finding.code for finding in found} == {"CS0828"}
     assert path in {finding.path for finding in found}
+
+
+def test_every_kit_says_what_it_is_in_whole_sentences() -> None:
+    """#592: a description cut by a misplaced parenthesis read as a sentence half said."""
+    from code_problems.kit import Kit
+    from code_problems.questions.kit import QuestionKit
+
+    for kit in [*QuestionKit.KITS.values(), *Kit.KITS.values()]:
+        assert kit.about.strip().endswith((".", ")")), f"{kit.name}: {kit.about!r}"
