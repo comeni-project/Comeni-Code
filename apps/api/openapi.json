@@ -91,19 +91,27 @@
         "title": "AccountOut",
         "type": "object"
       },
-      "AddFigureIn": {
-        "description": "A new figure: its whole file (`text`, from the composer, M6CO.2), or a `component` and\n`alt` for its starter; never both. Its block's caption either way. Placed at `at` in the\nbody, or made for a `question` it answers instead, with no block (M6.6b spec, M6FA.7).",
+      "AddExamQuestion": {
         "properties": {
-          "ai_proposal": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FigureAssociationIn"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "kind": {
+            "const": "add-exam-question",
+            "default": "add-exam-question",
+            "title": "Kind",
+            "type": "string"
           },
+          "question": {
+            "$ref": "#/components/schemas/ExamQuestion"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AddExamQuestion",
+        "type": "object"
+      },
+      "AddFigure": {
+        "description": "A new figure and its block at `at`: the file's whole text (the composer, M6CO.2), or a\ncomponent's starter data with its alt text. Its stem is free, after its component.\n\nMade for a `question` instead (M6.6b spec, M6FA.7), it is placed by no block: it answers that\nquestion, as a try's figure or as the one figure in an exam question's stem.",
+        "properties": {
           "alt": {
             "anyOf": [
               {
@@ -142,6 +150,12 @@
             ],
             "title": "Component"
           },
+          "kind": {
+            "const": "add-figure",
+            "default": "add-figure",
+            "title": "Kind",
+            "type": "string"
+          },
           "question": {
             "anyOf": [
               {
@@ -152,10 +166,6 @@
               }
             ],
             "title": "Question"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
           },
           "text": {
             "anyOf": [
@@ -169,10 +179,36 @@
             "title": "Text"
           }
         },
+        "title": "AddFigure",
+        "type": "object"
+      },
+      "AddImage": {
+        "description": "An image's record and its block at `at`, one save (M6IM.4); its file comes with the save.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "caption": {
+            "title": "Caption",
+            "type": "string"
+          },
+          "kind": {
+            "const": "add-image",
+            "default": "add-image",
+            "title": "Kind",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/ImageRecord"
+          }
+        },
         "required": [
-          "revision"
+          "at",
+          "record",
+          "caption"
         ],
-        "title": "AddFigureIn",
+        "title": "AddImage",
         "type": "object"
       },
       "AnswerIn": {
@@ -599,6 +635,39 @@
           "entries"
         ],
         "title": "BatchIn",
+        "type": "object"
+      },
+      "Binding": {
+        "description": "An item's receipts, bound to the item as it is by its fingerprint.",
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "receipts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Receipts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "receipts"
+        ],
+        "title": "Binding",
         "type": "object"
       },
       "BuildOut": {
@@ -1431,6 +1500,45 @@
         "title": "DecisionOut",
         "type": "object"
       },
+      "DeleteBlock": {
+        "description": "The block at `at` removed; a `try` block takes its question with it. The problem's block\ngoes only with its problem (`RemoveProblem`), never alone (M6PR.6).",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "delete-block",
+            "default": "delete-block",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "title": "DeleteBlock",
+        "type": "object"
+      },
+      "DeleteExamQuestion": {
+        "properties": {
+          "kind": {
+            "const": "delete-exam-question",
+            "default": "delete-exam-question",
+            "title": "Kind",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id"
+        ],
+        "title": "DeleteExamQuestion",
+        "type": "object"
+      },
       "Display": {
         "enum": [
           "embed",
@@ -1544,14 +1652,12 @@
           "provenance": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Provenance"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Provenance"
+            ]
           },
           "questions": {
             "items": {
@@ -1803,6 +1909,112 @@
           "reason"
         ],
         "title": "EarlierOut",
+        "type": "object"
+      },
+      "EditIn": {
+        "properties": {
+          "edit": {
+            "discriminator": {
+              "mapping": {
+                "add-exam-question": "#/components/schemas/AddExamQuestion",
+                "add-figure": "#/components/schemas/AddFigure",
+                "add-image": "#/components/schemas/AddImage",
+                "delete-block": "#/components/schemas/DeleteBlock",
+                "delete-exam-question": "#/components/schemas/DeleteExamQuestion",
+                "insert-block": "#/components/schemas/InsertBlock",
+                "move-block": "#/components/schemas/MoveBlock",
+                "remove-figure": "#/components/schemas/RemoveFigure",
+                "remove-image": "#/components/schemas/RemoveImage",
+                "remove-problem": "#/components/schemas/RemoveProblem",
+                "set-fields": "#/components/schemas/SetFields",
+                "set-figure": "#/components/schemas/SetFigure",
+                "set-image-record": "#/components/schemas/SetImageRecord",
+                "set-links": "#/components/schemas/SetLinks",
+                "set-problem": "#/components/schemas/SetProblem",
+                "set-resources": "#/components/schemas/SetResources",
+                "update-block": "#/components/schemas/UpdateBlock",
+                "update-exam-question": "#/components/schemas/UpdateExamQuestion"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SetFields"
+              },
+              {
+                "$ref": "#/components/schemas/SetLinks"
+              },
+              {
+                "$ref": "#/components/schemas/SetResources"
+              },
+              {
+                "$ref": "#/components/schemas/SetImageRecord"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveImage"
+              },
+              {
+                "$ref": "#/components/schemas/AddFigure"
+              },
+              {
+                "$ref": "#/components/schemas/SetFigure"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveFigure"
+              },
+              {
+                "$ref": "#/components/schemas/SetProblem"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveProblem"
+              },
+              {
+                "$ref": "#/components/schemas/InsertBlock"
+              },
+              {
+                "$ref": "#/components/schemas/AddImage"
+              },
+              {
+                "$ref": "#/components/schemas/DeleteBlock"
+              },
+              {
+                "$ref": "#/components/schemas/UpdateBlock"
+              },
+              {
+                "$ref": "#/components/schemas/MoveBlock"
+              },
+              {
+                "$ref": "#/components/schemas/AddExamQuestion"
+              },
+              {
+                "$ref": "#/components/schemas/UpdateExamQuestion"
+              },
+              {
+                "$ref": "#/components/schemas/DeleteExamQuestion"
+              }
+            ],
+            "title": "Edit"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FigureAssociationIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "edit"
+        ],
+        "title": "EditIn",
         "type": "object"
       },
       "EvaluationOut": {
@@ -2066,23 +2278,6 @@
         "title": "EvidenceRefusedOut",
         "type": "object"
       },
-      "ExamIn": {
-        "properties": {
-          "question": {
-            "$ref": "#/components/schemas/ExamQuestion"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "revision",
-          "question"
-        ],
-        "title": "ExamIn",
-        "type": "object"
-      },
       "ExamPoolOut": {
         "description": "A node's exam pool, its answers included: exam answers are not a secret in v1, so the\nbrowser grades (M4E.6, M8.3 P5). With the figures and images its stems and options place.",
         "properties": {
@@ -2313,73 +2508,6 @@
         "title": "ExploreTopicOut",
         "type": "object"
       },
-      "FieldsIn": {
-        "properties": {
-          "claim": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Claim"
-          },
-          "level": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Level"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Minutes"
-          },
-          "region": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Region"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          }
-        },
-        "required": [
-          "revision"
-        ],
-        "title": "FieldsIn",
-        "type": "object"
-      },
       "FigureAnswer": {
         "description": "Answered by working its figure (M6.6b spec, M6FA.3): right when the k-mers picked, in\norder, are one of `accept`, which the figure's component computes and the folder's read fills.\nIn a try `figure` is the question's own; in the exam pool, the one figure its stem places.",
         "properties": {
@@ -2544,34 +2672,6 @@
           "title"
         ],
         "title": "FigureSource",
-        "type": "object"
-      },
-      "FigureTextIn": {
-        "properties": {
-          "ai_proposal": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FigureAssociationIn"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "text"
-        ],
-        "title": "FigureTextIn",
         "type": "object"
       },
       "FileChangeOut": {
@@ -2739,45 +2839,6 @@
         "title": "ImageRecord",
         "type": "object"
       },
-      "ImageRecordIn": {
-        "properties": {
-          "alt": {
-            "title": "Alt",
-            "type": "string"
-          },
-          "author": {
-            "title": "Author",
-            "type": "string"
-          },
-          "licence": {
-            "title": "Licence",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source"
-          }
-        },
-        "required": [
-          "revision",
-          "alt",
-          "author",
-          "licence"
-        ],
-        "title": "ImageRecordIn",
-        "type": "object"
-      },
       "IndexOut": {
         "properties": {
           "behind": {
@@ -2851,7 +2912,8 @@
         "title": "IndexOut",
         "type": "object"
       },
-      "InsertBlockIn": {
+      "InsertBlock": {
+        "description": "`block` at position `at`; a `try` block brings its question in with it.",
         "properties": {
           "at": {
             "title": "At",
@@ -2889,6 +2951,12 @@
             ],
             "title": "Block"
           },
+          "kind": {
+            "const": "insert-block",
+            "default": "insert-block",
+            "title": "Kind",
+            "type": "string"
+          },
           "question": {
             "anyOf": [
               {
@@ -2898,18 +2966,13 @@
                 "type": "null"
               }
             ]
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
           }
         },
         "required": [
-          "revision",
           "at",
           "block"
         ],
-        "title": "InsertBlockIn",
+        "title": "InsertBlock",
         "type": "object"
       },
       "InviteIn": {
@@ -3324,27 +3387,6 @@
         "title": "LinkTargetOut",
         "type": "object"
       },
-      "LinksIn": {
-        "properties": {
-          "links": {
-            "items": {
-              "$ref": "#/components/schemas/Link"
-            },
-            "title": "Links",
-            "type": "array"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "revision",
-          "links"
-        ],
-        "title": "LinksIn",
-        "type": "object"
-      },
       "MappedMistakeOut": {
         "properties": {
           "callout": {
@@ -3478,11 +3520,18 @@
         "title": "Message",
         "type": "object"
       },
-      "MoveBlockIn": {
+      "MoveBlock": {
+        "description": "The block at `at` moved to position `to`. The questions list stays as it is: node.yaml's\norder is the author's, and the body's markers say where each is asked (#173).",
         "properties": {
-          "revision": {
-            "title": "Revision",
+          "at": {
+            "title": "At",
             "type": "integer"
+          },
+          "kind": {
+            "const": "move-block",
+            "default": "move-block",
+            "title": "Kind",
+            "type": "string"
           },
           "to": {
             "title": "To",
@@ -3490,10 +3539,10 @@
           }
         },
         "required": [
-          "revision",
+          "at",
           "to"
         ],
-        "title": "MoveBlockIn",
+        "title": "MoveBlock",
         "type": "object"
       },
       "NamedTrackOut": {
@@ -3718,14 +3767,12 @@
           "provenance": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Provenance"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Provenance"
+            ]
           },
           "providers": {
             "items": {
@@ -4116,24 +4163,6 @@
         "title": "ProblemBlock",
         "type": "object"
       },
-      "ProblemIn": {
-        "properties": {
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "text"
-        ],
-        "title": "ProblemIn",
-        "type": "object"
-      },
       "ProblemKitOut": {
         "description": "A problem kit as the builder offers it (M6PB.4).",
         "properties": {
@@ -4425,6 +4454,36 @@
           "created_at"
         ],
         "title": "ProposalOut",
+        "type": "object"
+      },
+      "Provenance": {
+        "description": "What provenance.json holds: public receipts, and the items each is bound to. Items are keyed\nby the ref as written (`block/3`), as the file and the API hold them.",
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Binding"
+            },
+            "title": "Items",
+            "type": "object"
+          },
+          "receipts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "title": "Receipts",
+            "type": "object"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipts",
+          "items"
+        ],
+        "title": "Provenance",
         "type": "object"
       },
       "ProviderOut": {
@@ -4719,6 +4778,54 @@
         "title": "ReadyDraftOut",
         "type": "object"
       },
+      "Receipt": {
+        "description": "Which model wrote an item, by which prompt and settings, from which sources.",
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_id": {
+            "title": "Prompt Id",
+            "type": "string"
+          },
+          "settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Settings",
+            "type": "object"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model",
+          "prompt_id",
+          "settings",
+          "sources"
+        ],
+        "title": "Receipt",
+        "type": "object"
+      },
       "ReceiptOut": {
         "properties": {
           "node_id": {
@@ -4807,6 +4914,59 @@
           "version"
         ],
         "title": "RegionTargetIn",
+        "type": "object"
+      },
+      "RemoveFigure": {
+        "description": "A figure gone whole: its file, every block that places it on the page and in each exam\nstem, and every try question's `figure` naming it (M6FG.5; #356's lesson).",
+        "properties": {
+          "kind": {
+            "const": "remove-figure",
+            "default": "remove-figure",
+            "title": "Kind",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stem"
+        ],
+        "title": "RemoveFigure",
+        "type": "object"
+      },
+      "RemoveImage": {
+        "description": "An image gone whole: its record and every block that places it, on the page and in each\nexam stem (M6IM.3, #356). Its file goes with its record, in the save.",
+        "properties": {
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "const": "remove-image",
+            "default": "remove-image",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "RemoveImage",
+        "type": "object"
+      },
+      "RemoveProblem": {
+        "description": "The node's problem gone whole: its file and its block.",
+        "properties": {
+          "kind": {
+            "const": "remove-problem",
+            "default": "remove-problem",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "RemoveProblem",
         "type": "object"
       },
       "RenameIn": {
@@ -5059,27 +5219,6 @@
           "exercise"
         ],
         "type": "string"
-      },
-      "ResourcesIn": {
-        "properties": {
-          "resources": {
-            "items": {
-              "$ref": "#/components/schemas/Resource"
-            },
-            "title": "Resources",
-            "type": "array"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "revision",
-          "resources"
-        ],
-        "title": "ResourcesIn",
-        "type": "object"
       },
       "ResultOut": {
         "description": "A candidate as the Start board's *Is this what you mean?* panel shows it (L1).",
@@ -5463,14 +5602,12 @@
           "provenance": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Provenance"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Provenance"
+            ]
           },
           "revision": {
             "title": "Revision",
@@ -6119,6 +6256,186 @@
         "title": "SequenceBlock",
         "type": "object"
       },
+      "SetFields": {
+        "description": "The given fields changed, the rest kept.",
+        "properties": {
+          "claim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim"
+          },
+          "kind": {
+            "const": "set-fields",
+            "default": "set-fields",
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "SetFields",
+        "type": "object"
+      },
+      "SetFigure": {
+        "description": "A figure's file replaced by `text`, kept as written; refused unless it validates.",
+        "properties": {
+          "kind": {
+            "const": "set-figure",
+            "default": "set-figure",
+            "title": "Kind",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stem",
+          "text"
+        ],
+        "title": "SetFigure",
+        "type": "object"
+      },
+      "SetImageRecord": {
+        "description": "An image's record added, or replaced where its file is already recorded (M6IM.1).",
+        "properties": {
+          "kind": {
+            "const": "set-image-record",
+            "default": "set-image-record",
+            "title": "Kind",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/ImageRecord"
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "title": "SetImageRecord",
+        "type": "object"
+      },
+      "SetLinks": {
+        "description": "One kind of link replaced whole: the lists are short, and CS0111 reads across kinds.",
+        "properties": {
+          "kind": {
+            "const": "set-links",
+            "default": "set-links",
+            "title": "Kind",
+            "type": "string"
+          },
+          "link_kind": {
+            "$ref": "#/components/schemas/LinkKind"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "title": "Links",
+            "type": "array"
+          }
+        },
+        "required": [
+          "link_kind",
+          "links"
+        ],
+        "title": "SetLinks",
+        "type": "object"
+      },
+      "SetProblem": {
+        "description": "The node's problem replaced by `text`, kept as written; its block added at the body's end\nwhen it has none. Refused unless the file validates against this node's callouts.",
+        "properties": {
+          "kind": {
+            "const": "set-problem",
+            "default": "set-problem",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SetProblem",
+        "type": "object"
+      },
+      "SetResources": {
+        "properties": {
+          "kind": {
+            "const": "set-resources",
+            "default": "set-resources",
+            "title": "Kind",
+            "type": "string"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/Resource"
+            },
+            "title": "Resources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "resources"
+        ],
+        "title": "SetResources",
+        "type": "object"
+      },
       "SideCardOut": {
         "description": "A neighbour on the node page, with its time: the L5 side column's *level · N min*.",
         "properties": {
@@ -6635,6 +6952,53 @@
           "parts"
         ],
         "title": "SkeletonScoreOut",
+        "type": "object"
+      },
+      "Source": {
+        "description": "A source a model was given, by its hash; what is public of it, when it is.",
+        "properties": {
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "hash"
+        ],
+        "title": "Source",
         "type": "object"
       },
       "SourceIn": {
@@ -7228,8 +7592,13 @@
         "title": "TryQuestion",
         "type": "object"
       },
-      "UpdateBlockIn": {
+      "UpdateBlock": {
+        "description": "The block at `at` replaced in place. A `try` block's question is edited through it: a try\nreplacing a try replaces its question where it is listed; a try replacing another block brings\nits question in; another block replacing a try takes the old question out.",
         "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
           "block": {
             "anyOf": [
               {
@@ -7262,6 +7631,12 @@
             ],
             "title": "Block"
           },
+          "kind": {
+            "const": "update-block",
+            "default": "update-block",
+            "title": "Kind",
+            "type": "string"
+          },
           "question": {
             "anyOf": [
               {
@@ -7271,17 +7646,36 @@
                 "type": "null"
               }
             ]
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
           }
         },
         "required": [
-          "revision",
+          "at",
           "block"
         ],
-        "title": "UpdateBlockIn",
+        "title": "UpdateBlock",
+        "type": "object"
+      },
+      "UpdateExamQuestion": {
+        "properties": {
+          "kind": {
+            "const": "update-exam-question",
+            "default": "update-exam-question",
+            "title": "Kind",
+            "type": "string"
+          },
+          "question": {
+            "$ref": "#/components/schemas/ExamQuestion"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "question"
+        ],
+        "title": "UpdateExamQuestion",
         "type": "object"
       },
       "UsageOut": {
@@ -10312,342 +10706,6 @@
         ]
       }
     },
-    "/api/studio/drafts/{public_id}/blocks": {
-      "post": {
-        "operationId": "code_api_studio_api_insert",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InsertBlockIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Insert a block",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/blocks/{at}": {
-      "delete": {
-        "operationId": "code_api_studio_api_delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "at",
-            "required": true,
-            "schema": {
-              "title": "At",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "revision",
-            "required": true,
-            "schema": {
-              "title": "Revision",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Delete a block",
-        "tags": [
-          "studio"
-        ]
-      },
-      "put": {
-        "operationId": "code_api_studio_api_update",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "at",
-            "required": true,
-            "schema": {
-              "title": "At",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateBlockIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Update a block",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/blocks/{at}/move": {
-      "post": {
-        "operationId": "code_api_studio_api_move",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "at",
-            "required": true,
-            "schema": {
-              "title": "At",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MoveBlockIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Move a block",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
     "/api/studio/drafts/{public_id}/checklist": {
       "get": {
         "operationId": "code_api_studio_api_checklist",
@@ -10764,6 +10822,84 @@
         ]
       }
     },
+    "/api/studio/drafts/{public_id}/edits": {
+      "post": {
+        "operationId": "code_api_studio_api_edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Edit a draft",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
     "/api/studio/drafts/{public_id}/events": {
       "get": {
         "operationId": "code_api_studio_api_events",
@@ -10811,255 +10947,6 @@
           }
         ],
         "summary": "The draft's log",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/exam": {
-      "post": {
-        "operationId": "code_api_studio_api_exam_add",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExamIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Add an exam question",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/exam/{question_id}": {
-      "delete": {
-        "operationId": "code_api_studio_api_exam_delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "question_id",
-            "required": true,
-            "schema": {
-              "title": "Question Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "revision",
-            "required": true,
-            "schema": {
-              "title": "Revision",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Delete an exam question",
-        "tags": [
-          "studio"
-        ]
-      },
-      "put": {
-        "operationId": "code_api_studio_api_exam_update",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "question_id",
-            "required": true,
-            "schema": {
-              "title": "Question Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExamIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Update an exam question",
         "tags": [
           "studio"
         ]
@@ -11143,338 +11030,9 @@
         ]
       }
     },
-    "/api/studio/drafts/{public_id}/fields": {
-      "patch": {
-        "operationId": "code_api_studio_api_edit_fields",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FieldsIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Set fields",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/figures": {
-      "post": {
-        "description": "The figure's file under a free stem, and its block at `at`, as one save.",
-        "operationId": "code_api_studio_api_add_a_figure",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddFigureIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Add a figure",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/figures/{stem}": {
-      "delete": {
-        "description": "The figure whole: its file, its blocks, a try question's figure and each stem's.",
-        "operationId": "code_api_studio_api_remove_a_figure",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "stem",
-            "required": true,
-            "schema": {
-              "title": "Stem",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "revision",
-            "required": true,
-            "schema": {
-              "title": "Revision",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Remove a figure",
-        "tags": [
-          "studio"
-        ]
-      },
-      "put": {
-        "operationId": "code_api_studio_api_set_a_figure",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "stem",
-            "required": true,
-            "schema": {
-              "title": "Stem",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FigureTextIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Set a figure's file",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
     "/api/studio/drafts/{public_id}/images": {
       "post": {
-        "description": "An uploaded image: its file, its record and its block at `at`, as one save (M6IM.4); a\nname the draft already holds takes the next free one, so nothing is replaced (#355).",
+        "description": "An uploaded file and `body`, its edit as JSON (`{revision, edit}`), as one save (M6IM.4):\nan add-image places a new image, under the next free name if the draft holds its name (#355);\na set-image-record gives a recorded image a new file, which a reviewer sees as changed.",
         "operationId": "code_api_studio_api_add_image",
         "parameters": [
           {
@@ -11493,44 +11051,9 @@
             "multipart/form-data": {
               "schema": {
                 "properties": {
-                  "alt": {
-                    "title": "Alt",
+                  "body": {
+                    "title": "Body",
                     "type": "string"
-                  },
-                  "at": {
-                    "title": "At",
-                    "type": "integer"
-                  },
-                  "author": {
-                    "title": "Author",
-                    "type": "string"
-                  },
-                  "caption": {
-                    "title": "Caption",
-                    "type": "string"
-                  },
-                  "file": {
-                    "title": "File",
-                    "type": "string"
-                  },
-                  "licence": {
-                    "title": "Licence",
-                    "type": "string"
-                  },
-                  "revision": {
-                    "title": "Revision",
-                    "type": "integer"
-                  },
-                  "source": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "title": "Source"
                   },
                   "upload": {
                     "format": "binary",
@@ -11540,13 +11063,7 @@
                 },
                 "required": [
                   "upload",
-                  "revision",
-                  "file",
-                  "at",
-                  "caption",
-                  "alt",
-                  "author",
-                  "licence"
+                  "body"
                 ],
                 "title": "MultiPartBodyParams",
                 "type": "object"
@@ -11688,91 +11205,6 @@
       }
     },
     "/api/studio/drafts/{public_id}/images/{file}": {
-      "delete": {
-        "description": "The image whole: its block, its record and its file, as one save (M6IM.3).",
-        "operationId": "code_api_studio_api_delete_image",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "file",
-            "required": true,
-            "schema": {
-              "title": "File",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "revision",
-            "required": true,
-            "schema": {
-              "title": "Revision",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Remove an image",
-        "tags": [
-          "studio"
-        ]
-      },
       "get": {
         "description": "The latest revision's file, for Studio's preview (M6IM.3).",
         "operationId": "code_api_studio_api_image_file",
@@ -11818,518 +11250,6 @@
           }
         ],
         "summary": "An image's file",
-        "tags": [
-          "studio"
-        ]
-      },
-      "put": {
-        "operationId": "code_api_studio_api_edit_image",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "file",
-            "required": true,
-            "schema": {
-              "title": "File",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImageRecordIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Edit an image's record",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/images/{file}/file": {
-      "post": {
-        "operationId": "code_api_studio_api_replace_image_file",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "file",
-            "required": true,
-            "schema": {
-              "title": "File",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "revision": {
-                    "title": "Revision",
-                    "type": "integer"
-                  },
-                  "upload": {
-                    "format": "binary",
-                    "title": "Upload",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "upload",
-                  "revision"
-                ],
-                "title": "MultiPartBodyParams",
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Replace an image's file",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/links/{kind}": {
-      "put": {
-        "operationId": "code_api_studio_api_edit_links",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "kind",
-            "required": true,
-            "schema": {
-              "enum": [
-                "needs",
-                "goes-deeper",
-                "related"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LinksIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Replace a link list",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/problem": {
-      "delete": {
-        "description": "problem.yaml and its block, gone together.",
-        "operationId": "code_api_studio_api_remove_the_problem",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "revision",
-            "required": true,
-            "schema": {
-              "title": "Revision",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Remove the problem",
-        "tags": [
-          "studio"
-        ]
-      },
-      "put": {
-        "description": "problem.yaml whole, kept as written, its block added when the body has none (M6PR.6).",
-        "operationId": "code_api_studio_api_set_the_problem",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProblemIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Set the node's problem",
-        "tags": [
-          "studio"
-        ]
-      }
-    },
-    "/api/studio/drafts/{public_id}/resources": {
-      "put": {
-        "operationId": "code_api_studio_api_edit_resources",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResourcesIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Replace the resources",
         "tags": [
           "studio"
         ]
@@ -14680,6 +13600,25 @@
       "sequence": "letters",
       "text": "markdown",
       "try": null
+    },
+    "itemRefs": {
+      "block": {
+        "at": "place"
+      },
+      "exam": {
+        "question": "name"
+      },
+      "figure": {
+        "stem": "name"
+      },
+      "node": {},
+      "problem": {},
+      "resource": {
+        "at": "place"
+      },
+      "try": {
+        "question": "name"
+      }
     },
     "limits": {
       "examQuestions": 4,

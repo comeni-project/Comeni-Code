@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self
 
 from code_schema.fields import Wrong
 from code_schema.math import inline_formulas
+from code_schema.refs import BlockRef, ItemRef, TryRef
 from code_schema.vocabulary import CALLOUT_KINDS, CalloutKind
 
 _LETTERS = pattern(r"^[A-Za-z\s]*$")
@@ -74,9 +75,9 @@ class Block(ABC):
         """Each formula in it, with the line of `text` it starts on (M6MX.3)."""
         return inline_formulas(self.text)
 
-    def key(self, at: int) -> str:
+    def key(self, at: int) -> ItemRef:
         """What names it in its node, at place `at`: verdicts, scores and origins hold to it."""
-        return f"block/{at}"
+        return BlockRef(at)
 
     @property
     def figures(self) -> tuple[str, ...]:
@@ -217,8 +218,8 @@ class TryBlock(Block):
     def argument(self) -> str:
         return self.question
 
-    def key(self, at: int) -> str:
-        return f"try/{self.question}"
+    def key(self, at: int) -> ItemRef:
+        return TryRef(self.question)
 
     @property
     def label(self) -> str:

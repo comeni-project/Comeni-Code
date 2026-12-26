@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from allauth.socialaccount.models import SocialAccount
+from changed import NOTHING, Changed
 from django.utils import timezone
 from fake_github import FakeGitHub
 from places import SALMON
@@ -16,7 +17,7 @@ from code_api.content.models import IndexBuild
 from code_api.studio import drafts, landing
 from code_api.studio.log import history, record
 from code_api.studio.models import Draft, DraftEvent, Landing
-from code_schema.edits import set_fields
+from code_schema.edits import SetFields
 
 pytestmark = pytest.mark.django_db
 
@@ -37,9 +38,8 @@ def approved(node_id: str, author: User, judge: User, *, reason: str = "") -> Dr
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: set_fields(n, minutes=n.minutes + 1),
+        edit=Changed(lambda n: SetFields(minutes=n.minutes + 1).run(n)),
         by=author,
-        change="a minute more",
     )
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(
@@ -333,9 +333,8 @@ def test_a_replaced_image_lands_as_its_bytes(
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: n,
+        edit=NOTHING,
         by=ada,
-        change="redrawn",
         images={"kmers-in-a-row.png": redrawn},
     )
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)

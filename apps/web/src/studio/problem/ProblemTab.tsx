@@ -287,8 +287,9 @@ function Builder({
         <span className="flex-1" />
         {!unsaved &&
           edit.isSuccess &&
-          edit.variables?.method === "PUT" &&
-          edit.variables.path === "problem" && (
+          edit.variables !== undefined &&
+          "edit" in edit.variables &&
+          edit.variables.edit.kind === "set-problem" && (
             <span role="status" className="text-[12.5px] font-medium text-ink-2">
               Self-test · passed on the sample and seeds 0–19.
             </span>

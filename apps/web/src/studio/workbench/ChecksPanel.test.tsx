@@ -44,7 +44,7 @@ const bench = (checks: ChecklistOut = FAILING, extra: Record<string, Answer> = {
     "GET /api/me": signedInAs("author"),
     "GET /api/studio/drafts/d-1": { body: DRAFT },
     [CHECKS]: { body: checks },
-    "PUT /api/studio/drafts/d-1/blocks/0": {
+    "POST /api/studio/drafts/d-1/edits update-block": {
       body: { draft: { ...DRAFT, revision: 4 }, warnings: [] },
     },
     ...extra,
@@ -67,13 +67,15 @@ describe("Checks", () => {
     const fake = bench();
     await screen.findByRole("heading", { level: 1 });
     await saveBlock();
-    await vi.waitFor(() => expect(fake.mock.calls.some(([, i]) => i?.method === "PUT")).toBe(true));
+    await vi.waitFor(() =>
+      expect(fake.mock.calls.some(([, i]) => i?.method === "POST")).toBe(true),
+    );
     expect(asked(fake)).toBe(0);
   });
 
   it("asks nothing on Reload once hidden again (#255)", async () => {
     const fake = bench(FAILING, {
-      "PUT /api/studio/drafts/d-1/blocks/0": {
+      "POST /api/studio/drafts/d-1/edits update-block": {
         status: 409,
         body: { detail: "This draft has moved on to revision 4.", code: "CA0203" },
       },

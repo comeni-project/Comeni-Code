@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
+from changed import Changed
 from django.test import Client
 
 from code_api.accounts.models import User
@@ -13,7 +14,7 @@ from code_api.studio import drafts, review
 from code_api.studio.models import Draft
 from code_schema.answers import FigureAnswer
 from code_schema.blocks import TryBlock
-from code_schema.edits import insert_block
+from code_schema.edits import InsertBlock
 from code_schema.figures import read_figure
 from code_schema.node import Node
 from code_schema.questions import TryQuestion
@@ -48,12 +49,12 @@ def with_trace(node: Node) -> Node:
         figure="trace-path",
     )
     added = replace(node, figures=tuple(sorted((*node.figures, figure), key=lambda f: f.name)))
-    return insert_block(added, 0, TryBlock("trace-the-path"), question)
+    return InsertBlock(at=0, block=TryBlock("trace-the-path"), question=question).run(added)
 
 
 def submitted(ready: Ready, ada: User) -> Draft:
     draft = ready(ada)
-    drafts.save(draft, based_on=2, edit=with_trace, by=ada, change="a trace")
+    drafts.save(draft, based_on=2, edit=Changed(with_trace), by=ada)
     return review.submit(draft, revision=3, by=ada)
 
 

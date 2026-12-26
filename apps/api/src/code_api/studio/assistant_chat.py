@@ -31,7 +31,7 @@ from code_api.studio.models import (
     AssistantTurn,
     Draft,
 )
-from code_schema import Node
+from code_schema import BlockRef, Node
 
 PROMPT_ID = "author-assistant@1"
 MAX_TURNS = 20
@@ -58,7 +58,7 @@ def _context(node: Node, revision: int) -> tuple[dict[str, Any], dict[str, str]]
     blocks: list[dict[str, str]] = []
     allowed: dict[str, str] = {}
     for at in range(min(len(node.blocks), MAX_BLOCKS)):
-        target = f"block/{at}"
+        target = str(BlockRef(at))
         try:
             current = payload(node, target)
         except DraftingError:

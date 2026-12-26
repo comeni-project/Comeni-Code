@@ -51,9 +51,9 @@ def test_a_draft_starts_with_its_problem_and_sends_it(client: Client, ada: User)
 def test_a_problem_is_saved_whole_and_reads_back(client: Client, ada: User) -> None:
     draft = opened(ada)
     changed = PROBLEM.replace("Construct a de Bruijn graph", "Build a de Bruijn graph")
-    saved = client.put(
-        f"/api/studio/drafts/{draft}/problem",
-        {"revision": 1, "text": changed},
+    saved = client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "set-problem", "text": changed}},
         content_type="application/json",
     )
     assert saved.status_code == 200, saved.content
@@ -65,9 +65,15 @@ def test_a_problem_is_saved_whole_and_reads_back(client: Client, ada: User) -> N
 
 def test_a_failing_problem_is_refused_with_its_codes(client: Client, ada: User) -> None:
     draft = opened(ada)
-    refused = client.put(
-        f"/api/studio/drafts/{draft}/problem",
-        {"revision": 1, "text": PROBLEM.replace("kit: de-bruijn-edges", "kit: walk")},
+    refused = client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {
+            "revision": 1,
+            "edit": {
+                "kind": "set-problem",
+                "text": PROBLEM.replace("kit: de-bruijn-edges", "kit: walk"),
+            },
+        },
         content_type="application/json",
     )
     assert refused.status_code == 422
@@ -79,7 +85,11 @@ def test_a_failing_problem_is_refused_with_its_codes(client: Client, ada: User) 
 
 def test_a_problem_is_removed_with_its_block(client: Client, ada: User) -> None:
     draft = opened(ada)
-    gone = client.delete(f"/api/studio/drafts/{draft}/problem?revision=1")
+    gone = client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "remove-problem"}},
+        content_type="application/json",
+    )
     assert gone.status_code == 200, gone.content
     node = at(client, draft)["node"]
     assert node["problem"] is None
@@ -91,11 +101,15 @@ def test_the_problem_block_is_not_deleted_through_blocks(client: Client, ada: Us
     draft = opened(ada)
     blocks = at(client, draft)["node"]["blocks"]
     place = blocks.index({"kind": "problem"})
-    refused = client.delete(f"/api/studio/drafts/{draft}/blocks/{place}?revision=1")
+    refused = client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "delete-block", "at": place}},
+        content_type="application/json",
+    )
     assert refused.status_code == 422 and refused.json()["code"] == "CA0205"
     moved = client.post(
-        f"/api/studio/drafts/{draft}/blocks/{place}/move",
-        {"revision": 1, "to": 0},
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "move-block", "at": place, "to": 0}},
         content_type="application/json",
     )
     assert moved.status_code == 200, moved.content
@@ -118,15 +132,19 @@ def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User
     draft = Draft.objects.get(public_id=draft_id)
     folder = draft.folder
     changed = PROBLEM.replace("Construct", "Build")
-    client.put(
-        f"/api/studio/drafts/{draft_id}/problem",
-        {"revision": 1, "text": changed},
+    client.post(
+        f"/api/studio/drafts/{draft_id}/edits",
+        {"revision": 1, "edit": {"kind": "set-problem", "text": changed}},
         content_type="application/json",
     )
     entry = SimpleNamespace(draft=draft, revision=2)
     files = landing._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] == changed
-    client.delete(f"/api/studio/drafts/{draft_id}/problem?revision=2")
+    client.post(
+        f"/api/studio/drafts/{draft_id}/edits",
+        {"revision": 2, "edit": {"kind": "remove-problem"}},
+        content_type="application/json",
+    )
     entry = SimpleNamespace(draft=draft, revision=3)
     files = landing._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] is None

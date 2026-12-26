@@ -10,7 +10,7 @@ from code_api.content import live
 from code_api.studio import drafts, review
 from code_api.studio.log import history
 from code_api.studio.models import Draft
-from code_schema.edits import set_fields
+from code_schema.edits import SetFields
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -84,7 +84,7 @@ def test_an_authors_own_approval_is_refused(ada: User, ready: Ready) -> None:
 
 def test_a_reviewer_who_contributed_may_not_approve(ada: User, grace: User, ready: Ready) -> None:
     draft = ready(ada)
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=grace, change="m")
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=grace)
     review.submit(draft, revision=3, by=ada)
     with pytest.raises(review.Contributor):
         review.approve(draft, revision=3, reason="", by=grace)
@@ -121,7 +121,7 @@ def test_answers_to_an_earlier_submission_do_not_count(
     draft = review.submit(ready(ada), revision=2, by=ada)
     approved_all(draft, grace)
     review.withdraw(draft, by=ada)
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=ada)
     review.submit(draft, revision=3, by=ada)
     with pytest.raises(review.NotSubmittedRevision):
         review.approve(draft, revision=2, reason="", by=grace)
@@ -145,7 +145,7 @@ def test_an_approved_draft_cannot_be_edited_in_place(ada: User, grace: User, rea
     approved_all(draft, grace)
     review.approve(draft, revision=2, reason="", by=grace)
     with pytest.raises(drafts.WrongState):
-        drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
+        drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=ada)
 
 
 def test_a_second_approval_finds_it_approved(

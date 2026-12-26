@@ -15,7 +15,15 @@ import { ErrorNotice } from "../../layout/ErrorNotice";
 import { endLine } from "../../node/blockText";
 import { lineOf, pathParts, writeFile } from "../../yaml/document";
 import { DraftAI, type FigureUse } from "../drafting/DraftAI";
-import { addFigureFile, addFigureFor, type Edit, setFigure, updateBlock } from "../workbench/edits";
+import { figureRef, refText } from "../refs";
+import {
+  addFigureFile,
+  addFigureFor,
+  type Edit,
+  setFigure,
+  updateBlock,
+  withProposal,
+} from "../workbench/edits";
 import { useDraftEdit } from "../workbench/useDraftEdit";
 import { ChecksList } from "./ChecksList";
 import { Choose } from "./Choose";
@@ -29,6 +37,9 @@ import { headline } from "./summary";
 import { ThisFigure } from "./ThisFigure";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { useWorkingCopy } from "./useWorkingCopy";
+
+/** What a proposal for a figure not yet made is asked for: its stem is free only once made. */
+const NEW_FIGURE = "new";
 
 type Step = "data" | "interaction";
 
@@ -235,8 +246,7 @@ function Composer({
         question === null
           ? addFigureFile(at, copy.text, endLine(caption ?? ""))
           : addFigureFor(question, copy.text);
-      if (aiProposal) add.body = { ...add.body, ai_proposal: aiProposal };
-      edit.mutate(add, { onSuccess: back });
+      edit.mutate(aiProposal ? withProposal(add, aiProposal) : add, { onSuccess: back });
       return;
     }
     // One after another, each sent only once the one before it is saved: a refused file keeps
@@ -244,8 +254,7 @@ function Composer({
     const saves: Edit[] = [];
     if (copy.changed || aiProposal) {
       const file = setFigure(stem, copy.text);
-      if (aiProposal) file.body = { ...file.body, ai_proposal: aiProposal };
-      saves.push(file);
+      saves.push(aiProposal ? withProposal(file, aiProposal) : file);
     }
     if (block !== null && captionChanged) {
       saves.push(
@@ -404,7 +413,7 @@ function Composer({
               <DraftAI
                 draftId={draft.public_id}
                 kind="figure"
-                target={`figure/${stem ?? "new"}`}
+                target={refText(figureRef(stem ?? NEW_FIGURE))}
                 copyText={copy.text}
                 {...(stem === null && question === null ? { figureAt: at } : {})}
                 {...(question === null ? {} : { figureQuestion: question })}

@@ -105,9 +105,9 @@ def test_the_checklist(budget: Any, ada: User, tpm: Draft) -> None:
 def test_a_save(budget: Any, ada: User, tpm: Draft) -> None:
     client = signed_in(ada)
     with budget(queries=30, reads=60):
-        answer = client.patch(
-            url(tpm, "/fields"),
-            {"revision": drafts.latest(tpm).number, "minutes": 21},
+        answer = client.post(
+            url(tpm, "/edits"),
+            {"revision": drafts.latest(tpm).number, "edit": {"kind": "set-fields", "minutes": 21}},
             content_type="application/json",
         )
     assert answer.status_code == 200, answer.content

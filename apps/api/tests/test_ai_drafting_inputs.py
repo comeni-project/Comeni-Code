@@ -4,7 +4,7 @@ import pytest
 from places import SALMON
 
 from code_api.studio.ai_context import build_messages
-from code_api.studio.ai_edits import apply_candidate, payload
+from code_api.studio.ai_edits import candidate_edit, payload
 from code_api.studio.ai_refusals import DraftingError
 from code_schema import Level, Node, blocks_of
 
@@ -16,9 +16,9 @@ NODE = Node(
 def test_block_adapter_refuses_an_operation_or_kind_change() -> None:
     assert payload(NODE, "block/0") == {"kind": "text", "markdown": "Two windows.\n"}
     with pytest.raises(DraftingError):
-        apply_candidate(NODE, "block/0", {"kind": "image", "file": "secret.png"})
+        candidate_edit(NODE, "block/0", {"kind": "image", "file": "secret.png"})
     with pytest.raises(DraftingError):
-        apply_candidate(NODE, "block/0", {"kind": "text", "markdown": "ok", "publish": True})
+        candidate_edit(NODE, "block/0", {"kind": "text", "markdown": "ok", "publish": True})
 
 
 def test_messages_contain_only_selected_context_and_a_versioned_prompt() -> None:
@@ -53,7 +53,7 @@ def test_every_supported_fixture_item_can_use_its_typed_edit_adapter() -> None:
             targets.append("problem")
         for target in targets:
             current = payload(node, target)
-            changed = apply_candidate(node, target, current)
+            changed = candidate_edit(node, target, current).run(node)
             assert payload(changed, target) == current
             seen.add(target.split("/")[0])
     assert seen == {"block", "try", "exam", "problem"}

@@ -50,21 +50,17 @@ export function useAfterSaves(id: string) {
 
 /** Where block `at` is after `edits` landed; null when one of them deleted it. */
 export function follow(at: number | null, edits: Edit[]): number | null {
-  return edits.reduce<number | null>((place, edit) => {
-    if (place === null) return null;
-    const [what, index, how] = edit.path.split("/");
-    if (what !== "blocks") return place;
-    if (edit.method === "POST" && index === undefined) {
-      const added = Number(edit.body?.at);
-      return added <= place ? place + 1 : place;
+  return edits.reduce<number | null>((place, change) => {
+    if (place === null || !("edit" in change)) return place;
+    const edit = change.edit;
+    if (edit.kind === "insert-block") return edit.at <= place ? place + 1 : place;
+    if (edit.kind === "delete-block") {
+      return edit.at === place ? null : edit.at < place ? place - 1 : place;
     }
-    const from = Number(index);
-    if (edit.method === "DELETE") return from === place ? null : from < place ? place - 1 : place;
-    if (how === "move") {
-      const to = Number(edit.body?.to);
-      if (from === place) return to;
-      if (from < place && to >= place) return place - 1;
-      if (from > place && to <= place) return place + 1;
+    if (edit.kind === "move-block") {
+      if (edit.at === place) return edit.to;
+      if (edit.at < place && edit.to >= place) return place - 1;
+      if (edit.at > place && edit.to <= place) return place + 1;
     }
     return place;
   }, at);

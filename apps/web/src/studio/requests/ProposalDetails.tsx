@@ -1,4 +1,5 @@
 import type { ContentRequestOut, SkeletonScoreOut, StubProposal } from "../../api/schema";
+import { readScoreKey } from "../refs";
 export function ProposalDetails({ proposal }: { proposal: ContentRequestOut["proposal"] }) {
   const stub = proposal?.stub as StubProposal | undefined;
   if (!stub) return null;
@@ -30,13 +31,12 @@ export function ProposalDetails({ proposal }: { proposal: ContentRequestOut["pro
         ))}
       </ul>
       {scores
-        .filter(
-          (score) => score.key === `stub/${stub.id}` || score.key.startsWith(`need/${stub.id}/`),
-        )
+        .filter((score) => readScoreKey(score.key)?.stub === stub.id)
         .map((score) => (
           <details key={score.key}>
             <summary className="cursor-pointer text-sm">
-              {score.key.startsWith("stub/") ? "Stub" : "Need"} · {score.score}/5 · {score.reason}
+              {readScoreKey(score.key)?.kind === "stub" ? "Stub" : "Need"} · {score.score}/5 ·{" "}
+              {score.reason}
             </summary>
             <ul>
               {Object.entries(score.parts ?? {}).map(([part, value]) => (

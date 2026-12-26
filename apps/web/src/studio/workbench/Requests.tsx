@@ -3,16 +3,21 @@
 import { useSearchParams } from "react-router";
 import { useDraft } from "../../api/queries";
 import type { DraftOut } from "../../api/schema";
+import { type ItemRef, readItemRef } from "../refs";
+
+/** The tab each kind of item is edited in: a kind left out does not compile. */
+const TABS: Record<ItemRef["kind"], string> = {
+  node: "settings",
+  block: "content",
+  try: "content",
+  figure: "content",
+  problem: "content",
+  resource: "resources",
+  exam: "exam",
+};
 
 /** The tab a key is edited in. */
-export const tabOf = (key: string) =>
-  key.startsWith("resource/")
-    ? "resources"
-    : key.startsWith("exam/")
-      ? "exam"
-      : key === "node"
-        ? "settings"
-        : "content";
+export const tabOf = (key: string) => TABS[readItemRef(key)?.kind ?? "block"];
 
 export function RequestsBanner({ draft }: { draft: DraftOut }) {
   const [, setParams] = useSearchParams();

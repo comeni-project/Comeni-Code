@@ -2,11 +2,12 @@
 OpenAPI document as `x-vocabulary`, which `npm run api-types` turns into
 apps/web/src/api/vocabulary.ts (one-representation spec, N4)."""
 
+from dataclasses import fields
 from typing import Any
 
 from code_api.accounts.roles import Role
 from code_api.config.limits import MAX_GOALS, MIN_PASSWORD
-from code_schema import Block, Level
+from code_schema import Block, ItemRef, Level
 from code_schema.answers import STEPS
 from code_schema.exam import MIN_EXAM
 from code_schema.images import MAX_IMAGE_BYTES, OFFERED_LICENCES
@@ -28,6 +29,11 @@ LISTS: dict[str, tuple[str, list[str]]] = {
 }
 # The field each kind of block carries its text in.
 BLOCK_TEXT = {kind: block.carries for kind, block in Block.KINDS.items()}
+# Each kind of item a ref names, by kind: its fields, a place in a list or a name (part 7 spec, E2).
+ITEM_REFS = {
+    kind: {each.name: "place" if each.type in ("int", int) else "name" for each in fields(ref)}
+    for kind, ref in ItemRef.KINDS.items()
+}
 LIMITS = {
     "minutes": MAX_MINUTES,
     "hints": MAX_HINTS,
@@ -44,5 +50,6 @@ OPENAPI: dict[str, Any] = {
         "lists": {name: {"type": of, "words": words} for name, (of, words) in LISTS.items()},
         "limits": LIMITS,
         "blockText": BLOCK_TEXT,
+        "itemRefs": ITEM_REFS,
     }
 }

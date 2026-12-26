@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftNodeOut, StudioFigureOut } from "../../api/schema";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, FLOW, FLOW_TEXT, NODE } from "../workbench/fixtures";
 import { ComposerPage } from "./ComposerPage";
 
@@ -28,13 +28,16 @@ function composer(path: string, extra: Record<string, Answer> = {}, node = WITH_
 const writes = (fake: ReturnType<typeof answering>) =>
   fake.mock.calls
     .filter(([, init]) => (init?.method ?? "GET") !== "GET")
-    .map(([url, init]) => [`${init?.method} ${url}`, JSON.parse(String(init?.body))]);
+    .map(([url, init]) => {
+      const sent = sentEdit(init);
+      return [`${init?.method} ${url}${"kind" in sent ? ` ${sent.kind}` : ""}`, sent];
+    });
 const edited = (text: string): StudioFigureOut => ({ ...FLOW, text });
 
 describe("the figure composer (M6.5)", () => {
   it("adds a chart by Choose, Data, Describe and one save", async () => {
     const fake = composer("/studio/drafts/d-1/figures/new?at=2", {
-      "POST /api/studio/drafts/d-1/figures": saved(),
+      "POST /api/studio/drafts/d-1/edits add-figure": saved(),
     });
     await userEvent.click(await screen.findByRole("button", { name: /^chart/ }));
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -47,7 +50,7 @@ describe("the figure composer (M6.5)", () => {
       expect(screen.getByTestId("where")).toHaveTextContent("/studio/drafts/d-1"),
     );
     const [[call, body]] = writes(fake) as [[string, Record<string, unknown>]];
-    expect(call).toBe("POST /api/studio/drafts/d-1/figures");
+    expect(call).toBe("POST /api/studio/drafts/d-1/edits add-figure");
     expect(body.at).toBe(2);
     expect(body.caption).toBe("K-mers by k.\n");
     expect(String(body.text)).toMatch(/^component: chart\nalt: Bars by k\.\ndata:\n/);
@@ -70,7 +73,7 @@ describe("the figure composer (M6.5)", () => {
 
   it("sends a changed cell as its one line", async () => {
     const fake = composer(`/studio/drafts/d-1/figures/flow?block=${AT}`, {
-      "PUT /api/studio/drafts/d-1/figures/flow": saved(),
+      "POST /api/studio/drafts/d-1/edits set-figure": saved(),
     });
     const cell = await screen.findByRole("textbox", { name: "Nodes row 2 label" });
     await userEvent.clear(cell);
@@ -78,7 +81,7 @@ describe("the figure composer (M6.5)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
     await waitFor(() => expect(writes(fake)).toHaveLength(1));
     const [[call, body]] = writes(fake) as [[string, { text: string }]];
-    expect(call).toBe("PUT /api/studio/drafts/d-1/figures/flow");
+    expect(call).toBe("POST /api/studio/drafts/d-1/edits set-figure");
     const before = FLOW_TEXT.split("\n");
     const after = body.text.split("\n");
     expect(after.filter((line, n) => line !== before[n])).toEqual([
@@ -136,7 +139,7 @@ describe("the figure composer (M6.5)", () => {
 
   it("keeps the copy when the server refuses the save", async () => {
     composer(`/studio/drafts/d-1/figures/flow?block=${AT}`, {
-      "PUT /api/studio/drafts/d-1/figures/flow": {
+      "POST /api/studio/drafts/d-1/edits set-figure": {
         status: 422,
         body: {
           detail: "The figure's file would not validate.",
@@ -162,7 +165,7 @@ describe("the figure composer (M6.5)", () => {
 
   it("sends the caption only once the file is saved, and stays when the file is refused (#390)", async () => {
     const fake = composer(`/studio/drafts/d-1/figures/flow?block=${AT}`, {
-      "PUT /api/studio/drafts/d-1/figures/flow": {
+      "POST /api/studio/drafts/d-1/edits set-figure": {
         status: 422,
         body: {
           detail: "No.",
@@ -170,7 +173,7 @@ describe("the figure composer (M6.5)", () => {
           problems: [{ file: "f", code: "CS1007", message: "x" }],
         },
       },
-      [`PUT /api/studio/drafts/d-1/blocks/${AT}`]: saved(),
+      "POST /api/studio/drafts/d-1/edits update-block": saved(),
     });
     await userEvent.type(await screen.findByRole("textbox", { name: "Nodes row 2 label" }), "s");
     await userEvent.type(screen.getByLabelText("Caption"), " Again.");
@@ -178,20 +181,24 @@ describe("the figure composer (M6.5)", () => {
     expect(
       await within(screen.getByRole("region", { name: "Checks" })).findByText("x"),
     ).toBeInTheDocument();
-    expect(writes(fake).map(([call]) => call)).toEqual(["PUT /api/studio/drafts/d-1/figures/flow"]);
+    expect(writes(fake).map(([call]) => call)).toEqual([
+      "POST /api/studio/drafts/d-1/edits set-figure",
+    ]);
     expect(screen.queryByTestId("where")).not.toBeInTheDocument();
   });
 
   it("sends a changed caption alone as its block", async () => {
     const fake = composer(`/studio/drafts/d-1/figures/flow?block=${AT}`, {
-      [`PUT /api/studio/drafts/d-1/blocks/${AT}`]: saved(),
+      "POST /api/studio/drafts/d-1/edits update-block": saved(),
     });
     await userEvent.type(await screen.findByLabelText("Caption"), " Again.");
     await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
     await waitFor(() => expect(writes(fake)).toHaveLength(1));
     expect(writes(fake)[0]).toEqual([
-      `PUT /api/studio/drafts/d-1/blocks/${AT}`,
+      "POST /api/studio/drafts/d-1/edits update-block",
       {
+        kind: "update-block",
+        at: AT,
         block: { kind: "figure", file: "flow", caption: "Reads become k-mers. Again.\n" },
         question: null,
         revision: 3,
@@ -301,7 +308,7 @@ describe("the Interaction step (M6.6b spec, M6FA.6)", () => {
 describe("a figure made for a question (M6.6b spec, M6FA.7)", () => {
   it("offers only kits with tasks, opens Interaction, and saves the figure for the question", async () => {
     const fake = composer("/studio/drafts/d-1/figures/new?for=trace-the-path", {
-      "POST /api/studio/drafts/d-1/figures": saved(),
+      "POST /api/studio/drafts/d-1/edits add-figure": saved(),
     });
     const tiles = await screen.findAllByRole("button", { name: /:/ });
     expect(tiles.map((t) => t.getAttribute("aria-label")?.split(":")[0])).toEqual([
@@ -315,7 +322,7 @@ describe("a figure made for a question (M6.6b spec, M6FA.7)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save to the page" }));
     await waitFor(() => expect(writes(fake)).toHaveLength(1));
     const [[call, body]] = writes(fake) as [[string, Record<string, unknown>]];
-    expect(call).toBe("POST /api/studio/drafts/d-1/figures");
+    expect(call).toBe("POST /api/studio/drafts/d-1/edits add-figure");
     expect(body.question).toBe("trace-the-path");
     expect(body.at).toBeUndefined();
     expect(String(body.text)).toContain("interact:\n  task: trace\n");

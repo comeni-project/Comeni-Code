@@ -8,7 +8,7 @@ a stale one is refused (optimistic concurrency, M4W.0).
 """
 
 import hashlib
-from collections.abc import Callable, Container, Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -19,13 +19,12 @@ from code_api.accounts.roles import Role
 from code_api.content import live
 from code_api.content.index import INDEX_LOCK
 from code_api.errors import DomainError, ItemOut, sentence
-from code_api.studio.ai_origins import require_mapping
 from code_api.studio.ai_origins import snapshot as origin_snapshot
 from code_api.studio.log import record
 from code_api.studio.models import LIVE_STATES, Asset, Draft, DraftEvent, Revision
 from code_schema import Level, Node, NodeFiles, Problem, TextBlock, parse_node_files
 from code_schema.advice import advice
-from code_schema.edits import EditError, Unfaithful, without_unplaced_figures
+from code_schema.edits import Edit, EditError, Unfaithful
 from code_schema.exam import MIN_EXAM
 from code_schema.files import NODE_FILE
 from code_schema.graph import graph_problems
@@ -33,8 +32,6 @@ from code_schema.images import sniff
 from code_schema.links import locate_links
 from code_schema.question_rules import question_checks
 from code_schema.writer import node_texts, write_node_yaml
-
-Edit = Callable[[Node], Node]
 
 
 class NoSuchDraft(DomainError):
@@ -324,8 +321,7 @@ def open_new(
 def _edited(node: Node, edit: Edit) -> Node:
     """The edit applied, what `code-schema` refuses in it said as a refusal of the save."""
     try:
-        edited = edit(node)
-        require_mapping(node, edited)
+        edited = edit.run(node)
     except Unfaithful:
         raise Garbled() from None
     except EditError as wrong:
@@ -341,11 +337,12 @@ def save(
     based_on: int,
     edit: Edit,
     by: User,
-    change: str,
-    images: Mapping[str, bytes | None] | None = None,
+    images: Mapping[str, bytes] | None = None,
 ) -> Saved:
     """One edit, one revision — or none, if the edit's files have errors or `based_on` is stale.
-    `images` changes the image files with the edit: a file by name, or None to remove it (M6IM.3).
+    `images` are the files the edit brings, by name (M6IM.3); a file no record names any more goes
+    with its record, so removing an image needs no bytes (part 7 spec, E3). The change line is the
+    edit's own.
 
     The draft row is locked for the save, so two saves on one draft run one after the other, and
     the second sees the first's revision.
@@ -358,13 +355,9 @@ def save(
             raise Stale(current)
         node = readable(locked, current)
         edited = _edited(node, edit)
-        edited = without_unplaced_figures(edited)
-        held = images_of(current)
-        for name, data in (images or {}).items():
-            if data is None:
-                held.pop(name, None)
-            else:
-                held[name] = data
+        recorded = {record.file for record in edited.images}
+        brought = {**images_of(current), **(images or {})}
+        held = {name: data for name, data in brought.items() if name in recorded}
         files = NodeFiles(node_texts(edited), held)
         again, problems = read(locked.node_id, locked.folder, files)
         if any(problem.refuses for problem in problems):
@@ -380,7 +373,7 @@ def save(
             images=_stored(held),
             origins=origin_snapshot(edited),
             saved_by=by,
-            change=change,
+            change=edit.describe(),
         )
     return Saved(revision=revision, warnings=problems)
 

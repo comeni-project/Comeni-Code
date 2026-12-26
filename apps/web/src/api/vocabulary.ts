@@ -14,3 +14,5 @@ export const ROLES = ["author","reviewer","operator"] as const satisfies readonl
 export const LIMITS = {"examQuestions":4,"goals":3,"hints":3,"imageBytes":2097152,"minutes":600,"password":10,"peers":4,"steps":{"least":3,"most":8}} as const;
 /** The field each kind of block carries its text in; null for one that only places something. */
 export const BLOCK_TEXT = {"callout":"markdown","example":"markdown","figure":"caption","image":"caption","math":"tex","problem":null,"sequence":"letters","text":"markdown","try":null} as const satisfies Record<BlockKind, string | null>;
+/** Each kind of item a ref names (`block/3`): its fields, a place in a list or a name. */
+export const ITEM_REFS = {"block":{"at":"place"},"exam":{"question":"name"},"figure":{"stem":"name"},"node":{},"problem":{},"resource":{"at":"place"},"try":{"question":"name"}} as const;

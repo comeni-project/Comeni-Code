@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from changed import Changed
 from django.test import Client
 from fake_github import FakeGitHub
 from places import SALMON
@@ -16,7 +17,7 @@ from code_api.studio import drafts, landing
 from code_api.studio.log import record
 from code_api.studio.models import Draft, DraftEvent
 from code_schema import NodeFiles
-from code_schema.edits import add_figure, set_figure
+from code_schema.edits import AddFigure, SetFigure
 
 pytestmark = pytest.mark.django_db
 
@@ -108,9 +109,8 @@ def _approved_with(ada: User, grace: User, text: str) -> Draft:
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: set_figure(n, "kmers-by-k", text),
+        edit=SetFigure(stem="kmers-by-k", text=text),
         by=ada,
-        change="the chart, retitled",
     )
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=grace, revision=2, answered=0, wrong=0)
@@ -164,9 +164,12 @@ def test_an_added_figure_lands_as_its_file_and_the_index_serves_it(
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: add_figure(n, len(n.blocks), "flow", alt="A flow.", caption="Steps."),
+        edit=Changed(
+            lambda n: AddFigure(
+                at=len(n.blocks), component="flow", alt="A flow.", caption="Steps."
+            ).run(n)
+        ),
         by=ada,
-        change="a flow",
     )
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=grace, revision=2, answered=0, wrong=0)

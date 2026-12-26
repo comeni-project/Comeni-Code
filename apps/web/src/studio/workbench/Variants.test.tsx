@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExamPoolOut, ExamQuestion, QuestionKitOut } from "../../api/schema";
-import type { answering } from "../../test-kit";
+import { type answering, sentEdit } from "../../test-kit";
 import { renderPool } from "./examKit";
 import { DRAFT, examQuestion, NODE } from "./fixtures";
 
@@ -75,9 +75,10 @@ const saved = (exam: ExamQuestion[]) => ({
 });
 const leave = () => userEvent.click(screen.getByRole("heading", { level: 1 }));
 const sentBy = async (fake: ReturnType<typeof answering>) => {
-  const put = () => fake.mock.calls.filter(([, init]) => init?.method === "PUT").at(-1);
+  const put = () =>
+    fake.mock.calls.filter(([, init]) => init?.method === "POST" && init.body).at(-1);
   await vi.waitFor(() => expect(put()).toBeDefined());
-  return JSON.parse(String(put()?.[1]?.body)).question;
+  return sentEdit(put()?.[1]).question;
 };
 
 describe("varying a question (M8.6 V6)", () => {
@@ -85,7 +86,7 @@ describe("varying a question (M8.6 V6)", () => {
     const a = examQuestion("a", "draft", "number");
     const fake = renderPool([a], {
       ...API,
-      "PUT /api/studio/drafts/d-1/exam/a": saved([varied("a")]),
+      "POST /api/studio/drafts/d-1/edits update-exam-question": saved([varied("a")]),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Vary this question" }));
     expect(screen.getByLabelText("Kit")).toHaveValue("kmer-count");
@@ -123,7 +124,10 @@ describe("varying a question (M8.6 V6)", () => {
       ...examQuestion("a", "draft", "number"),
       answer: { kind: "number", value: 42 },
     };
-    const fake = renderPool([a], { ...API, "PUT /api/studio/drafts/d-1/exam/a": saved([a]) });
+    const fake = renderPool([a], {
+      ...API,
+      "POST /api/studio/drafts/d-1/edits update-exam-question": saved([a]),
+    });
     await userEvent.click(await screen.findByRole("button", { name: "Vary this question" }));
     await userEvent.click(screen.getByRole("button", { name: "Write the answer instead" }));
     expect(screen.getByLabelText("Answer")).toHaveValue("42");

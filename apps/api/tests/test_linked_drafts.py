@@ -1,14 +1,13 @@
 """Verify sees every live draft (M6.1 spec, M6LD.1–M6LD.2). Needs Compose's Postgres."""
 
-from dataclasses import replace
-
 import pytest
 
 from code_api.accounts.models import User
 from code_api.studio import drafts
 from code_api.studio.models import Draft
 from code_schema import Level, Link, Problem
-from code_schema.edits import set_links
+from code_schema.edits import SetFields, SetLinks
+from code_schema.vocabulary import LinkKind
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -25,15 +24,14 @@ def new(node_id: str, by: User) -> Draft:
     )
 
 
-def link(draft: Draft, kind: str, *targets: str, by: User) -> None:
+def link(draft: Draft, kind: LinkKind, *targets: str, by: User) -> None:
     links = [Link(target, f"A reason to reach {target} for the test.") for target in targets]
     number = drafts.latest(draft).number
     drafts.save(
         draft,
         based_on=number,
-        edit=lambda node: set_links(node, kind, links),
+        edit=SetLinks(link_kind=kind, links=tuple(links)),
         by=by,
-        change=f"links {kind}",
     )
 
 
@@ -64,9 +62,8 @@ def test_a_goes_deeper_link_is_worded_with_a_space(ada: User) -> None:
     drafts.save(  # goes deeper never points down: raise node-a above node-b
         a,
         based_on=1,
-        edit=lambda node: replace(node, level=Level.ADVANCED),
+        edit=SetFields(level=Level.ADVANCED),
         by=ada,
-        change="level",
     )
     b = new("node-b", ada)
     link(b, "goes-deeper", "node-a", by=ada)

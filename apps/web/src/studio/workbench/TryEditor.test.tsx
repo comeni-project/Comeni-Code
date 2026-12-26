@@ -4,7 +4,7 @@ import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftNodeOut, FigureOut, StudioFigureOut } from "../../api/schema";
 import { OPTIONS, TRACE_PATH } from "../../figures/answer/answers.fixture";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, NODE } from "./fixtures";
 import { WorkbenchPage } from "./WorkbenchPage";
 
@@ -34,8 +34,8 @@ const bench = () => {
   const fake = answering({
     "GET /api/me": signedInAs("author"),
     "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: WITH_TRY } },
-    "PUT /api/studio/drafts/d-1/blocks/1": saved,
-    "POST /api/studio/drafts/d-1/blocks": saved,
+    "POST /api/studio/drafts/d-1/edits update-block": saved,
+    "POST /api/studio/drafts/d-1/edits insert-block": saved,
   });
   renderAt("/studio/drafts/d-1", <Route path="/studio/drafts/:id" element={<WorkbenchPage />} />);
   return fake;
@@ -43,7 +43,7 @@ const bench = () => {
 const sent = async (fake: ReturnType<typeof answering>) => {
   const writes = () => fake.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET");
   await vi.waitFor(() => expect(writes()).toHaveLength(1));
-  return JSON.parse(String(writes()[0]?.[1]?.body));
+  return sentEdit(writes()[0]?.[1]);
 };
 
 describe("TryEditor", () => {
@@ -106,14 +106,14 @@ describe("TryEditor", () => {
     await userEvent.type(screen.getByLabelText("Option C"), "95");
     await userEvent.click(screen.getByRole("heading", { level: 1 }));
     await vi.waitFor(() =>
-      expect(fake.mock.calls.filter(([, i]) => i?.method === "PUT")).toHaveLength(1),
+      expect(fake.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(1),
     );
     await userEvent.click(await screen.findByRole("button", { name: "Edit block 2" }));
     await userEvent.click(screen.getByRole("button", { name: "+ Option" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove option A" }));
     await userEvent.click(screen.getByRole("heading", { level: 1 }));
     await vi.waitFor(() =>
-      expect(fake.mock.calls.filter(([, i]) => i?.method === "PUT")).toHaveLength(2),
+      expect(fake.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(2),
     );
   });
 
@@ -159,7 +159,7 @@ describe("TryEditor", () => {
     const fake = answering({
       "GET /api/me": signedInAs("author"),
       "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: order } },
-      "PUT /api/studio/drafts/d-1/blocks/1": saved,
+      "POST /api/studio/drafts/d-1/edits update-block": saved,
     });
     renderAt("/studio/drafts/d-1", <Route path="/studio/drafts/:id" element={<WorkbenchPage />} />);
     await userEvent.click(await screen.findByRole("button", { name: "Edit block 2" }));
@@ -181,7 +181,7 @@ describe("a try answered by a figure (M6.6b spec, M6FA.7)", () => {
     const fake = answering({
       "GET /api/me": signedInAs("author"),
       "GET /api/studio/drafts/d-1": { body: { ...DRAFT, node: WITH_FIGURES } },
-      "PUT /api/studio/drafts/d-1/blocks/1": saved,
+      "POST /api/studio/drafts/d-1/edits update-block": saved,
     });
     renderAt("/studio/drafts/d-1", <Route path="/studio/drafts/:id" element={<WorkbenchPage />} />);
     return fake;

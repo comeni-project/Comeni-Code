@@ -1,0 +1,17 @@
+{
+  "needs": {
+    "read": [
+      {"text": "node/tpm", "target": {"kind": "node", "id": "tpm"}},
+      {"text": "stub/s1", "target": {"kind": "stub", "id": "s1"}}
+    ],
+    "refused": ["", "node", "node/", "stub/", "node/a/b", "request/x", "tpm", " node/tpm"]
+  },
+  "scores": {
+    "read": [
+      {"text": "stub/s1", "key": {"kind": "stub", "stub": "s1"}},
+      {"text": "need/s1/node/tpm", "key": {"kind": "need", "stub": "s1", "target": "node/tpm"}},
+      {"text": "need/s2/stub/s1", "key": {"kind": "need", "stub": "s2", "target": "stub/s1"}}
+    ],
+    "refused": ["", "stub", "stub/", "need/s1", "need/s1/", "need/s1/tpm", "node/tpm", "stub/a/b"]
+  }
+}

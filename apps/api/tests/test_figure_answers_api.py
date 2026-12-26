@@ -109,12 +109,16 @@ def save_question(client: Client, draft: str, question: dict[str, Any], revision
     at = next(
         i for i, b in enumerate(page["node"]["blocks"]) if b.get("question") == "trace-the-path"
     )
-    return client.put(
-        f"/api/studio/drafts/{draft}/blocks/{at}",
+    return client.post(
+        f"/api/studio/drafts/{draft}/edits",
         {
             "revision": revision,
-            "block": {"kind": "try", "question": question["id"]},
-            "question": question,
+            "edit": {
+                "kind": "update-block",
+                "at": at,
+                "block": {"kind": "try", "question": question["id"]},
+                "question": question,
+            },
         },
         content_type="application/json",
     )
@@ -172,8 +176,11 @@ def test_a_figure_is_made_for_a_question(client: Client, ada: User) -> None:
     rebuild_index(SALMON)
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
     added = client.post(
-        f"/api/studio/drafts/{draft.public_id}/figures",
-        {"revision": 1, "text": TRACE, "question": "spell-the-path"},
+        f"/api/studio/drafts/{draft.public_id}/edits",
+        {
+            "revision": 1,
+            "edit": {"kind": "add-figure", "text": TRACE, "question": "spell-the-path"},
+        },
         content_type="application/json",
     )
     assert added.status_code == 200, added.content

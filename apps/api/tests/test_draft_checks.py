@@ -78,7 +78,10 @@ def test_a_link_to_a_node_nowhere_is_reported(client: Client) -> None:
     draft = opened(client, {"node_id": "tpm"})
     links = [{"node": "no-such-node", "reason": "A reason for the test."}]
     saved = call(
-        client, "put", f"/api/studio/drafts/{draft}/links/needs", {"revision": 1, "links": links}
+        client,
+        "post",
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "set-links", "link_kind": "needs", "links": links}},
     )
     assert saved.status_code == 200, saved.content
     body = call(client, "get", f"/api/studio/drafts/{draft}/verify").json()
@@ -91,7 +94,12 @@ def test_a_needs_cycle_the_draft_makes_is_reported(client: Client) -> None:
     draft = opened(client, {"node_id": "tpm"})
     current = call(client, "get", f"/api/studio/drafts/{draft}").json()["node"]["needs"]
     links = [*current, {"node": "salmon", "reason": "A reason that closes a ring."}]
-    call(client, "put", f"/api/studio/drafts/{draft}/links/needs", {"revision": 1, "links": links})
+    call(
+        client,
+        "post",
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "set-links", "link_kind": "needs", "links": links}},
+    )
     body = call(client, "get", f"/api/studio/drafts/{draft}/verify").json()
     assert body["clean"] is False
     assert any(
@@ -103,13 +111,21 @@ def test_the_checklist_wants_four_exam_questions(client: Client) -> None:
     draft = opened(client, {"node_id": "tpm"})
     call(
         client,
-        "put",
-        f"/api/studio/drafts/{draft}/resources",
-        {"revision": 1, "resources": [RESOURCE]},
+        "post",
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "set-resources", "resources": [RESOURCE]}},
     )
     # TPM's pool holds six since M4.8c: three go, leaving three.
     for revision, question in enumerate(("tpm-of-a", "tpm-steps", "tpm-unit-name"), start=2):
-        call(client, "delete", f"/api/studio/drafts/{draft}/exam/{question}?revision={revision}")
+        call(
+            client,
+            "post",
+            f"/api/studio/drafts/{draft}/edits",
+            {
+                "revision": revision,
+                "edit": {"kind": "delete-exam-question", "question_id": question},
+            },
+        )
     three = call(client, "get", f"/api/studio/drafts/{draft}/checklist").json()
     assert three["passed"] is False
     (failed,) = [item for item in three["items"] if not item["passed"]]
@@ -117,8 +133,8 @@ def test_the_checklist_wants_four_exam_questions(client: Client) -> None:
     added = call(
         client,
         "post",
-        f"/api/studio/drafts/{draft}/exam",
-        {"revision": 5, "question": exam_question(1)},
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 5, "edit": {"kind": "add-exam-question", "question": exam_question(1)}},
     )
     assert added.status_code == 200, added.content
     four = call(client, "get", f"/api/studio/drafts/{draft}/checklist").json()
@@ -151,46 +167,39 @@ def test_a_new_node_built_only_through_the_api_validates_beside_the_content(
     }
     draft = opened(client, new)
     revision = 1
-    steps: list[tuple[str, str, dict[str, Any]]] = [
-        (
-            "put",
-            "links/needs",
-            {"links": [{"node": "tpm", "reason": "Effective length is what TPM divides by."}]},
-        ),
-        (
-            "put",
-            "resources",
-            {
-                "resources": [
-                    {
-                        "kind": "reading",
-                        "provider": "openstax",
-                        "url": "https://openstax.org/books/biology-2e/pages/17-1",
-                        "video": "",
-                        "part": "",
-                        "covers": "How fragments are read from transcripts.",
-                        "licence": "CC BY 4.0",
-                        "display": "link",
-                        "level": "foundations",
-                    }
-                ]
-            },
-        ),
-        (
-            "post",
-            "blocks",
-            {
-                "at": 1,
-                "block": {"kind": "text", "markdown": "\nA fragment starts anywhere it fits.\n"},
-            },
-        ),
+    steps: list[dict[str, Any]] = [
+        {
+            "kind": "set-links",
+            "link_kind": "needs",
+            "links": [{"node": "tpm", "reason": "Effective length is what TPM divides by."}],
+        },
+        {
+            "kind": "set-resources",
+            "resources": [
+                {
+                    "kind": "reading",
+                    "provider": "openstax",
+                    "url": "https://openstax.org/books/biology-2e/pages/17-1",
+                    "video": "",
+                    "part": "",
+                    "covers": "How fragments are read from transcripts.",
+                    "licence": "CC BY 4.0",
+                    "display": "link",
+                    "level": "foundations",
+                }
+            ],
+        },
+        {
+            "kind": "insert-block",
+            "at": 1,
+            "block": {"kind": "text", "markdown": "\nA fragment starts anywhere it fits.\n"},
+        },
     ]
-    steps += [("post", "exam", {"question": exam_question(n)}) for n in range(1, 5)]
-    for method, path, body in steps:
-        response = call(
-            client, method, f"/api/studio/drafts/{draft}/{path}", body | {"revision": revision}
-        )
-        assert response.status_code == 200, (path, response.content)
+    steps += [{"kind": "add-exam-question", "question": exam_question(n)} for n in range(1, 5)]
+    for step in steps:
+        body = {"revision": revision, "edit": step}
+        response = call(client, "post", f"/api/studio/drafts/{draft}/edits", body)
+        assert response.status_code == 200, (step["kind"], response.content)
         revision += 1
     assert call(client, "get", f"/api/studio/drafts/{draft}/checklist").json()["passed"] is True
 
@@ -227,7 +236,12 @@ def test_the_checklist_carries_verifys_problems(client: Client) -> None:
     # One request for the workbench's Checks (M4K.6): the items and the problems behind them.
     draft = opened(client, {"node_id": "tpm"})
     links = [{"node": "no-such-node", "reason": "A reason for the test."}]
-    call(client, "put", f"/api/studio/drafts/{draft}/links/needs", {"revision": 1, "links": links})
+    call(
+        client,
+        "post",
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "set-links", "link_kind": "needs", "links": links}},
+    )
     body = call(client, "get", f"/api/studio/drafts/{draft}/checklist").json()
     verified = call(client, "get", f"/api/studio/drafts/{draft}/verify").json()
     assert body["problems"] == verified["problems"]
@@ -257,7 +271,10 @@ def test_a_warning_fails_one_item_of_one_question(client: Client) -> None:
     draft = opened(client, {"node_id": "tpm"})
     far = exam_question(1) | {"level": "advanced"}  # TPM is introductory: two steps (CS0814)
     added = call(
-        client, "post", f"/api/studio/drafts/{draft}/exam", {"revision": 1, "question": far}
+        client,
+        "post",
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "add-exam-question", "question": far}},
     )
     assert added.status_code == 200, added.content
     body = call(client, "get", f"/api/studio/drafts/{draft}/checklist").json()

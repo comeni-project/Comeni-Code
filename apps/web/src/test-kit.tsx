@@ -20,7 +20,8 @@ export function answering(
     // A pool is listed without its seed, which is drawn anew each time (M8.6).
     // A self-test names its topics in an order the seed decides: its question is listed bare.
     const asked = url.replace(/(\/exam)\?seed=\d+$/, "$1").replace(/^(\/api\/exam)\?.*$/, "$1");
-    const found = answers[`${init?.method ?? "GET"} ${asked}`];
+    const key = `${init?.method ?? "GET"} ${asked}`;
+    const found = answers[`${key} ${editKind(init)}`] ?? answers[key];
     if (found === undefined) return new Promise<Response>(() => {});
     const { status = 200, body = {} } = typeof found === "function" ? found(init, url) : found;
     const text = status === 204 ? null : JSON.stringify(body);
@@ -30,6 +31,17 @@ export function answering(
   return fake;
 }
 
+/** The kind of edit a request to `…/edits` sends (part 7 spec, E4): one endpoint takes every
+ * edit, so a test answers `POST …/edits set-fields` apart from `POST …/edits move-block`. */
+function editKind(init: RequestInit | undefined): string {
+  if (typeof init?.body !== "string") return "";
+  try {
+    return String(JSON.parse(init.body)?.edit?.kind ?? "");
+  } catch {
+    return "";
+  }
+}
+
 /** Holds the first request to `key` until the returned function answers it: for what happens
  * while a save is still in flight. */
 export function holding(fake: ReturnType<typeof answering>, key: string) {
@@ -37,7 +49,10 @@ export function holding(fake: ReturnType<typeof answering>, key: string) {
   const through = fake.getMockImplementation();
   let held = false;
   fake.mockImplementation((url, init) => {
-    if (held || `${init?.method ?? "GET"} ${url}` !== key) return through?.(url, init) as never;
+    const asked = `${init?.method ?? "GET"} ${url}`;
+    if (held || (asked !== key && `${asked} ${editKind(init)}` !== key)) {
+      return through?.(url, init) as never;
+    }
     held = true;
     return answer.promise;
   });
@@ -83,3 +98,12 @@ export const signedInAs = (role: string, name = "Ada"): Answer => ({
     user: { public_id: "u-1", email: "ada@example.org", name, role },
   } satisfies MeOut,
 });
+
+/** What a request sent, as one flat value: to `…/edits`, its revision and its edit's fields, kind
+ * included, and an AI proposal when one came with it; any other body as it is. */
+export function sentEdit(init: RequestInit | undefined): ReturnType<typeof JSON.parse> {
+  const body = JSON.parse(String(init?.body));
+  if (typeof body.edit !== "object" || body.edit === null) return body;
+  const { edit, proposal, revision } = body;
+  return { revision, ...edit, ...(proposal ? { proposal } : {}) };
+}

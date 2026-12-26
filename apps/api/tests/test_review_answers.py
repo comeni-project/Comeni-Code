@@ -9,7 +9,7 @@ from code_api.accounts.models import User
 from code_api.content import live
 from code_api.studio import drafts, review
 from code_api.studio.models import Draft
-from code_schema.edits import set_fields
+from code_schema.edits import SetFields
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -89,7 +89,7 @@ def test_a_resubmission_starts_a_fresh_review(ada: User, grace: User, ready: Rea
     draft = review.submit(ready(ada), revision=2, by=ada)
     review.answer(draft, "tpm-or-count", 0, by=grace)
     review.withdraw(draft, by=ada)
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=ada, change="m")
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=ada)
     review.submit(draft, revision=3, by=ada)
     assert all(a.given is None for a in answers(draft, grace))
 

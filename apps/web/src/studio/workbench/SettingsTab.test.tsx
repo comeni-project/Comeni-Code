@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftOut } from "../../api/schema";
-import { type Answer, answering, holding, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, holding, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, NODE } from "./fixtures";
 import { WorkbenchPage } from "./WorkbenchPage";
 
@@ -34,7 +34,7 @@ const writes = (fake: ReturnType<typeof answering>) =>
 describe("SettingsTab", () => {
   it("saves a changed field when you leave it, and only that field", async () => {
     const fake = bench(DRAFT, {
-      "PATCH /api/studio/drafts/d-1/fields": {
+      "POST /api/studio/drafts/d-1/edits set-fields": {
         body: {
           draft: { ...DRAFT, revision: 4, node: { ...NODE, title: "k-mers, counted" } },
           warnings: [],
@@ -45,8 +45,9 @@ describe("SettingsTab", () => {
     await userEvent.type(title, ", counted");
     await userEvent.click(screen.getByLabelText("Claim"));
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    expect(writes(fake)[0]?.[0]).toBe("/api/studio/drafts/d-1/fields");
-    expect(JSON.parse(String(writes(fake)[0]?.[1]?.body))).toEqual({
+    expect(writes(fake)[0]?.[0]).toBe("/api/studio/drafts/d-1/edits");
+    expect(sentEdit(writes(fake)[0]?.[1])).toEqual({
+      kind: "set-fields",
       title: "k-mers, counted",
       revision: 3,
     });
@@ -54,7 +55,7 @@ describe("SettingsTab", () => {
 
   it("keeps what you typed while an earlier save was in flight, and sends it (#255)", async () => {
     const fake = bench();
-    const release = holding(fake, "PATCH /api/studio/drafts/d-1/fields");
+    const release = holding(fake, "POST /api/studio/drafts/d-1/edits set-fields");
     const title = await screen.findByLabelText("Title");
     await userEvent.type(title, ", counted");
     await userEvent.click(screen.getByLabelText("Claim"));
@@ -67,7 +68,8 @@ describe("SettingsTab", () => {
       },
     });
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(2));
-    expect(JSON.parse(String(writes(fake)[1]?.[1]?.body))).toEqual({
+    expect(sentEdit(writes(fake)[1]?.[1])).toEqual({
+      kind: "set-fields",
       title: "k-mers, counted twice",
       revision: 4,
     });
@@ -92,7 +94,7 @@ describe("SettingsTab", () => {
 
   it("sends minutes as a number and the region chosen", async () => {
     const fake = bench(DRAFT, {
-      "PATCH /api/studio/drafts/d-1/fields": {
+      "POST /api/studio/drafts/d-1/edits set-fields": {
         body: { draft: { ...DRAFT, revision: 4 }, warnings: [] },
       },
     });
@@ -100,7 +102,8 @@ describe("SettingsTab", () => {
     await userEvent.selectOptions(screen.getByLabelText("Region"), "biology");
     await userEvent.click(screen.getByLabelText("Title"));
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    expect(JSON.parse(String(writes(fake)[0]?.[1]?.body))).toEqual({
+    expect(sentEdit(writes(fake)[0]?.[1])).toEqual({
+      kind: "set-fields",
       region: "biology",
       revision: 3,
     });

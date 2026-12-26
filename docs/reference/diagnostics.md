@@ -2406,6 +2406,22 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Each reviewer records their own agreement with a score so later Quality reporting can compare judge and human decisions (M5.3 spec, T8.3).
 
+#### CA0228 — an AI figure proposal came with an edit that does not place a figure
+
+*Refuses.*
+
+**Fix.** Keep a figure proposal with the edit that adds the figure or sets its file: use the composer's Save to the page.
+
+**Why.** A figure proposal's receipt is attached to the figure it made, in the same save (M5); one endpoint takes every edit, so the proposal must come with a figure's (part 7 spec, E4).
+
+#### CA0229 — an uploaded image came with an edit that does not place or record one
+
+*Refuses.*
+
+**Fix.** Send a new image with an add-image edit naming its record, place and caption; a new file for a recorded image with a set-image-record edit.
+
+**Why.** An image's file and its record are saved together, so a file is never kept without the record that credits it (M6.3 spec, M6IM.4; part 7 spec, E4).
+
 ### CA0300–CA0399 · landing
 
 #### CA0301 — landing is not configured

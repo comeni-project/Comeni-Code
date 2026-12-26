@@ -76,8 +76,7 @@ export function BlockEditor({ draftId, at, insert, initial, question, onClose }:
       const saves: Edit[] = [];
       if (JSON.stringify(block) !== JSON.stringify(initial)) saves.push(updateBlock(at, sent));
       if (record !== undefined && altChanged) {
-        const { file: _file, ...credit } = record;
-        saves.push(editImageRecord(record.file, { ...credit, alt: alt.trim() }));
+        saves.push(editImageRecord({ ...record, alt: alt.trim() }));
       }
       saves.forEach((save, n) => {
         edit.mutate(save, n === saves.length - 1 ? { onSuccess: onClose } : {});

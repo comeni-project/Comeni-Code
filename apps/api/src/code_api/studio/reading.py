@@ -13,11 +13,12 @@ from code_api.studio.models import Draft, DraftScore, Revision
 from code_schema import FigureBlock, Node
 from code_schema.problems import Problem
 from code_schema.provenance import digest
+from code_schema.refs import FigureRef
 
 
 def _target(key: Key) -> str:
     """What a score names: a figure block is judged by its file."""
-    return f"figure/{key.content.file}" if isinstance(key.content, FigureBlock) else key.key
+    return str(FigureRef(key.content.file)) if isinstance(key.content, FigureBlock) else key.key
 
 
 @dataclass(frozen=True)

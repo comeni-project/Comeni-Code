@@ -20,6 +20,15 @@ from code_api.content import live
 from code_api.content.models import Region
 from code_api.errors import DomainError
 from code_api.studio.models import ContentRequest, SkeletonImport
+from code_api.studio.targets import (
+    NeedKey,
+    NeedTarget,
+    NodeTarget,
+    StubKey,
+    StubTarget,
+    need_target,
+    score_key,
+)
 from code_graph import rings
 from code_schema import Level
 
@@ -158,20 +167,28 @@ def validate(reply: SkeletonReply, context: dict[str, Any]) -> None:
         targets = [need.target for need in stub.needs]
         if len(set(targets)) != len(targets) or any(not need.reason.strip() for need in stub.needs):
             raise SkeletonError("Needs must be distinct and have reasons.")
-        for target in targets:
-            if target.startswith("stub/") and target[5:] in ids and target[5:] != stub.id:
+        read = [_need(target) for target in targets]
+        for target in read:
+            if isinstance(target, StubTarget) and target.id in ids and target.id != stub.id:
                 continue
-            if target.startswith("node/") and target[5:] in context["nodes"]:
+            if isinstance(target, NodeTarget) and target.id in context["nodes"]:
                 continue
             raise SkeletonError("A proposed need names an unknown or self target.")
-        edges[stub.id] = [target[5:] for target in targets if target.startswith("stub/")]
+        edges[stub.id] = [target.id for target in read if isinstance(target, StubTarget)]
     if rings(edges):
         raise SkeletonError("The proposed needs contain a cycle.")
 
 
+def _need(target: str) -> NeedTarget:
+    try:
+        return need_target(target)
+    except ValueError:
+        raise SkeletonError("A proposed need names an unknown or self target.") from None
+
+
 def score_keys(reply: SkeletonReply) -> set[str]:
-    return {f"stub/{stub.id}" for stub in reply.stubs} | {
-        f"need/{stub.id}/{need.target}" for stub in reply.stubs for need in stub.needs
+    return {str(StubKey(stub.id)) for stub in reply.stubs} | {
+        str(NeedKey(stub.id, _need(need.target))) for stub in reply.stubs for need in stub.needs
     }
 
 
@@ -252,7 +269,7 @@ def generate(identity: str) -> None:
             set(score.parts)
             != (
                 {"accuracy", "scope", "level"}
-                if score.key.startswith("stub/")
+                if isinstance(score_key(score.key), StubKey)
                 else {"necessity", "reason"}
             )
             for score in judge.value.scores
@@ -294,11 +311,12 @@ def send(
             raise SkeletonError("An existing/merge mapping must name a current indexed node.")
         if mapping.action == "new":
             for need in stubs[key].needs:
-                if need.target.startswith("node/"):
-                    if need.target[5:] not in live.current().nodes:
+                found = _need(need.target)
+                if isinstance(found, NodeTarget):
+                    if found.id not in live.current().nodes:
                         raise SkeletonError("A prerequisite left the index; remap it.")
                 else:
-                    target = need.target[5:]
+                    target = found.id
                     mapped = combined.get(target)
                     if mapped is None or (
                         mapped["action"] == "new"

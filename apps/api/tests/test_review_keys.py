@@ -9,7 +9,7 @@ from code_api.studio import drafts
 from code_api.studio.keys import review_keys
 from code_api.studio.models import Draft
 from code_schema import Node, NumberAnswer, TryBlock, TryQuestion
-from code_schema.edits import insert_block
+from code_schema.edits import InsertBlock
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -56,7 +56,9 @@ def test_a_try_block_is_keyed_by_its_question_and_holds_it(
         hints=("Slide the window one base at a time.",),
         rationale="12 − 5 + 1 = 8.",
     )
-    node = insert_block(tpm(ada, ready), 1, TryBlock(question="count-kmers"), question)
+    node = InsertBlock(at=1, block=TryBlock(question="count-kmers"), question=question).run(
+        tpm(ada, ready)
+    )
     keys = review_keys(node)
     assert [(k.key, k.kind) for k in keys[:5]] == [
         ("node", "node"),

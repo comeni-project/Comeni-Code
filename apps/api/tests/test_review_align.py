@@ -15,7 +15,13 @@ from code_schema import (
     read_node,
     read_regions,
 )
-from code_schema.edits import delete_block, insert_block, move_block, set_resources, update_block
+from code_schema.edits import (
+    DeleteBlock,
+    InsertBlock,
+    MoveBlock,
+    SetResources,
+    UpdateBlock,
+)
 
 
 def tpm() -> Node:
@@ -42,7 +48,7 @@ CAVEAT = CalloutBlock(callout="caveat", title="Mind the length", markdown="Short
 def with_caveat() -> Node:
     """TPM with a caveat after its first block: text, caveat, misconception, text. Callouts, since
     text blocks side by side are joined into one (#258)."""
-    return insert_block(tpm(), 1, CAVEAT)
+    return InsertBlock(at=1, block=CAVEAT).run(tpm())
 
 
 def test_an_inserted_block_is_new_and_the_rest_keep_their_match() -> None:
@@ -54,7 +60,7 @@ def test_an_inserted_block_is_new_and_the_rest_keep_their_match() -> None:
 
 def test_a_deleted_block_leaves_the_rest_matched() -> None:
     node = with_caveat()
-    found = matched(node, delete_block(node, 1))
+    found = matched(node, DeleteBlock(at=1).run(node))
     assert (found["block/0"], found["block/1"], found["block/2"]) == (
         "block/0",
         "block/2",
@@ -64,7 +70,7 @@ def test_a_deleted_block_leaves_the_rest_matched() -> None:
 
 def test_an_edited_block_is_paired_and_differs() -> None:
     node = tpm()
-    later = update_block(node, 0, TextBlock(markdown="Shorter now.\n"))
+    later = UpdateBlock(at=0, block=TextBlock(markdown="Shorter now.\n")).run(node)
     found = matched(node, later)
     assert found["block/0"] == "block/0"
     old = {k.key: k for k in review_keys(node)}["block/0"]
@@ -75,7 +81,7 @@ def test_an_edited_block_is_paired_and_differs() -> None:
 def test_a_moved_block_keeps_its_match() -> None:
     # Review Focus 1.
     node = with_caveat()
-    found = matched(node, move_block(node, 1, 2))
+    found = matched(node, MoveBlock(at=1, to=2).run(node))
     assert (found["block/1"], found["block/2"]) == ("block/2", "block/1")
 
 
@@ -89,11 +95,11 @@ def test_questions_by_id_and_resources_by_url() -> None:
         display="link",
         level=tpm().level,
     )
-    node = set_resources(tpm(), [reading])
+    node = SetResources(resources=tuple([reading])).run(tpm())
     question = TryQuestion(
         id="count-kmers", ask="How many?", answer=NumberAnswer(value=8), hints=(), rationale="8."
     )
-    later = insert_block(node, 0, TryBlock(question="count-kmers"), question)
+    later = InsertBlock(at=0, block=TryBlock(question="count-kmers"), question=question).run(node)
     found = matched(node, later)
     assert found["resource/0"] == "resource/0"
     assert found["exam/tpm-of-a"] == "exam/tpm-of-a"
@@ -108,7 +114,10 @@ def test_a_new_node_matches_nothing() -> None:
 def test_node_compares_its_fields_only() -> None:
     node = tpm()
     keyed = {k.key: k for k in review_keys(node)}
-    edited = {k.key: k for k in review_keys(update_block(node, 0, TextBlock(markdown="Other.\n")))}
+    edited = {
+        k.key: k
+        for k in review_keys(UpdateBlock(at=0, block=TextBlock(markdown="Other.\n")).run(node))
+    }
     assert same(keyed["node"], edited["node"])
 
 

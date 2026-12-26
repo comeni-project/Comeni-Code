@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftNodeOut } from "../../api/schema";
-import { type Answer, answering, holding, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, holding, renderAt, sentEdit, signedInAs } from "../../test-kit";
 import { DRAFT, NODE } from "./fixtures";
 import { WorkbenchPage } from "./WorkbenchPage";
 
@@ -23,13 +23,12 @@ const bench = (extra: Record<string, Answer> = {}, blocks = NODE.blocks) => {
 };
 const writes = (fake: ReturnType<typeof answering>) =>
   fake.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET");
-const sent = (fake: ReturnType<typeof answering>, n = 0) =>
-  JSON.parse(String(writes(fake)[n]?.[1]?.body));
+const sent = (fake: ReturnType<typeof answering>, n = 0) => sentEdit(writes(fake)[n]?.[1]);
 
 describe("ContentTab", () => {
   it("saves a changed block when you leave it, once", async () => {
     const fake = bench({
-      "PUT /api/studio/drafts/d-1/blocks/0": saved(4, [
+      "POST /api/studio/drafts/d-1/edits update-block": saved(4, [
         { kind: "text", markdown: "Slide a window of width k." },
       ]),
     });
@@ -40,6 +39,8 @@ describe("ContentTab", () => {
     await userEvent.click(screen.getByRole("heading", { level: 1 })); // focus leaves the block
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
     expect(sent(fake)).toEqual({
+      kind: "update-block",
+      at: 0,
       block: { kind: "text", markdown: "Slide a window of width k.\n" }, // its last line ended (#256)
       question: null,
       revision: 3,
@@ -63,7 +64,7 @@ describe("ContentTab", () => {
       title: "Mind k",
       markdown: "Pick k.\n",
     } as const;
-    const fake = bench({ "POST /api/studio/drafts/d-1/blocks": saved(4) }, [caveat]);
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits insert-block": saved(4) }, [caveat]);
     const add = () => screen.getAllByRole("button", { name: "Add a text block" })[0] as HTMLElement;
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(add());
@@ -74,6 +75,7 @@ describe("ContentTab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
     expect(sent(fake)).toEqual({
+      kind: "insert-block",
       at: 0,
       block: { kind: "text", markdown: "First words.\n" },
       question: null,
@@ -82,7 +84,7 @@ describe("ContentTab", () => {
   });
 
   it("adds a callout with its kind and title", async () => {
-    const fake = bench({ "POST /api/studio/drafts/d-1/blocks": saved(4) });
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits insert-block": saved(4) });
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(
       screen.getAllByRole("button", { name: "Add a callout" })[1] as HTMLElement,
@@ -102,7 +104,7 @@ describe("ContentTab", () => {
   });
 
   it("adds a math block, drawn as you type it (M6MX.4)", async () => {
-    const fake = bench({ "POST /api/studio/drafts/d-1/blocks": saved(4) });
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits insert-block": saved(4) });
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(
       screen.getAllByRole("button", { name: "Add a math block" })[1] as HTMLElement,
@@ -116,7 +118,7 @@ describe("ContentTab", () => {
   });
 
   it("adds an example with its title (M6MX.4)", async () => {
-    const fake = bench({ "POST /api/studio/drafts/d-1/blocks": saved(4) });
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits insert-block": saved(4) });
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(
       screen.getAllByRole("button", { name: "Add an example" })[1] as HTMLElement,
@@ -206,29 +208,33 @@ describe("ContentTab", () => {
     await userEvent.type(screen.getByLabelText("Caption"), "My drawing.");
     await userEvent.type(screen.getByLabelText("Author"), "Ada");
     await userEvent.selectOptions(screen.getByLabelText("Licence"), "CC BY 4.0");
-    // A source is optional (#360): left empty, it is not sent.
+    // A source is optional (#360): left empty, it is sent as none.
     expect(screen.getByLabelText("Source (optional)")).toHaveValue("");
     await userEvent.click(screen.getByRole("button", { name: "Add the image" }));
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
     const form = writes(fake)[0]?.[1]?.body as FormData;
     expect(form).toBeInstanceOf(FormData);
-    expect(Object.fromEntries([...form.entries()].filter(([k]) => k !== "upload"))).toEqual({
-      file: "my-graph.png",
-      at: "1",
-      alt: "A graph.",
-      caption: "My drawing.",
-      author: "Ada",
-      licence: "CC BY 4.0",
-      revision: "3",
+    expect(JSON.parse(String(form.get("body")))).toEqual({
+      revision: 3,
+      edit: {
+        kind: "add-image",
+        at: 1,
+        caption: "My drawing.",
+        record: {
+          file: "my-graph.png",
+          alt: "A graph.",
+          author: "Ada",
+          source: null,
+          licence: "CC BY 4.0",
+        },
+      },
     });
     expect(form.get("upload")).toBeInstanceOf(File);
   });
 
   it("names an image by its file in the outline, and deletes it whole", async () => {
     const image = { kind: "image", file: "kmers.png", caption: "Three reads.\n" } as const;
-    const fake = bench({ "DELETE /api/studio/drafts/d-1/images/kmers.png?revision=3": saved(4) }, [
-      image,
-    ]);
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits remove-image": saved(4) }, [image]);
     const outline = await screen.findByRole("navigation", { name: "Outline" });
     expect(outline).toHaveTextContent("imagekmers.png");
     await userEvent.click(screen.getByRole("button", { name: "Delete block 1" }));
@@ -251,7 +257,7 @@ describe("ContentTab", () => {
         "GET /api/studio/drafts/d-1": {
           body: { ...DRAFT, node: { ...NODE, blocks: [image], images: [record] } },
         },
-        "PUT /api/studio/drafts/d-1/images/kmers.png": saved(4, [image]),
+        "POST /api/studio/drafts/d-1/edits set-image-record": saved(4, [image]),
       },
       [image],
     );
@@ -261,12 +267,10 @@ describe("ContentTab", () => {
     await userEvent.type(alt, "Three reads cut into k-mers.");
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    expect(writes(fake)[0]?.[0]).toBe("/api/studio/drafts/d-1/images/kmers.png");
+    expect(writes(fake)[0]?.[0]).toBe("/api/studio/drafts/d-1/edits");
     expect(sent(fake)).toEqual({
-      alt: "Three reads cut into k-mers.",
-      author: "Jane Doe",
-      source: "https://commons.wikimedia.org/wiki/File:Kmers.png",
-      licence: "CC BY-SA 4.0",
+      kind: "set-image-record",
+      record: { ...record, alt: "Three reads cut into k-mers." },
       revision: 3,
     });
   });
@@ -276,7 +280,7 @@ describe("ContentTab", () => {
     const beta = { kind: "text", markdown: "Beta." } as const;
     const added = { kind: "text", markdown: "New." } as const;
     const fake = bench({}, [alpha, beta]);
-    const release = holding(fake, "POST /api/studio/drafts/d-1/blocks");
+    const release = holding(fake, "POST /api/studio/drafts/d-1/edits insert-block");
     const [top] = await screen.findAllByRole("button", { name: "Add a text block" });
     await userEvent.click(top as HTMLElement);
     await userEvent.type(screen.getByLabelText("Markdown"), "New.");
@@ -286,12 +290,12 @@ describe("ContentTab", () => {
     await userEvent.type(screen.getByLabelText("Markdown"), " More.");
     await userEvent.click(screen.getByRole("heading", { level: 1 }));
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(2));
-    expect(writes(fake)[1]?.[0]).toBe("/api/studio/drafts/d-1/blocks/2");
+    expect(sent(fake, 1)).toMatchObject({ kind: "update-block", at: 2 });
   });
 
   it("stays on a block whose save was refused when you pick another tab (#255)", async () => {
     bench({
-      "PUT /api/studio/drafts/d-1/blocks/0": {
+      "POST /api/studio/drafts/d-1/edits update-block": {
         status: 409,
         body: { detail: "This draft has moved on to revision 4.", code: "CA0203" },
       },
@@ -307,7 +311,7 @@ describe("ContentTab", () => {
   });
 
   it("goes to the tab you picked once the block's save lands", async () => {
-    bench({ "PUT /api/studio/drafts/d-1/blocks/0": saved(4) });
+    bench({ "POST /api/studio/drafts/d-1/edits update-block": saved(4) });
     await userEvent.click(await screen.findByRole("button", { name: /Edit block 1/ }));
     await userEvent.type(screen.getByLabelText("Markdown"), " More.");
     await userEvent.click(screen.getByRole("tab", { name: "Resources" }));
@@ -334,7 +338,9 @@ describe("ContentTab", () => {
   it("edits a sequence block's letters and saves them on leaving", async () => {
     const fake = bench(
       {
-        "PUT /api/studio/drafts/d-1/blocks/0": saved(4, [{ kind: "sequence", letters: "ACGTA\n" }]),
+        "POST /api/studio/drafts/d-1/edits update-block": saved(4, [
+          { kind: "sequence", letters: "ACGTA\n" },
+        ]),
       },
       [{ kind: "sequence", letters: "ACGT\n" }],
     );
@@ -349,7 +355,7 @@ describe("ContentTab", () => {
 
   it("keeps the text and offers Reload when someone else saved first", async () => {
     bench({
-      "PUT /api/studio/drafts/d-1/blocks/0": {
+      "POST /api/studio/drafts/d-1/edits update-block": {
         status: 409,
         body: { detail: "This draft has moved on to revision 4.", code: "CA0203" },
       },
@@ -366,7 +372,7 @@ describe("ContentTab", () => {
 
   it("names the problems a refused save would have made", async () => {
     bench({
-      "PUT /api/studio/drafts/d-1/blocks/0": {
+      "POST /api/studio/drafts/d-1/edits update-block": {
         status: 422,
         body: {
           detail: "The draft would not read.",
@@ -393,19 +399,19 @@ describe("ContentTab", () => {
   });
 
   it("moves a block with one request", async () => {
-    const fake = bench({ "POST /api/studio/drafts/d-1/blocks/1/move": saved(4) }, [
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits move-block": saved(4) }, [
       ...NODE.blocks,
       { kind: "text", markdown: "Second." },
     ]);
     expect(await screen.findByRole("button", { name: "Move block 1 up" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Move block 2 up" }));
     await vi.waitFor(() => expect(writes(fake)).toHaveLength(1));
-    expect(writes(fake).map(([url]) => url)).toEqual(["/api/studio/drafts/d-1/blocks/1/move"]);
-    expect(sent(fake)).toEqual({ to: 0, revision: 3 });
+    expect(writes(fake).map(([url]) => url)).toEqual(["/api/studio/drafts/d-1/edits"]);
+    expect(sent(fake)).toEqual({ kind: "move-block", at: 1, to: 0, revision: 3 });
   });
 
   it("deletes a block after confirming in place", async () => {
-    const fake = bench({ "DELETE /api/studio/drafts/d-1/blocks/0?revision=3": saved(4, []) });
+    const fake = bench({ "POST /api/studio/drafts/d-1/edits delete-block": saved(4, []) });
     await userEvent.click(await screen.findByRole("button", { name: "Delete block 1" }));
     expect(screen.getByText("Delete this block?")).toBeInTheDocument();
     expect(writes(fake)).toHaveLength(0);

@@ -3,9 +3,9 @@
 from dataclasses import replace
 from typing import Any
 
-from code_schema import CalloutBlock, Level, Node, TextBlock
-from code_schema.edits import delete_block, insert_block, move_block, update_block
-from code_schema.provenance import fingerprints, read_provenance, write_provenance
+from code_schema import BlockRef, CalloutBlock, Level, Node, TextBlock
+from code_schema.edits import DeleteBlock, InsertBlock, MoveBlock, UpdateBlock
+from code_schema.provenance import Provenance, fingerprints, read_provenance, write_provenance
 
 R = "12345678-1234-4234-8234-123456789abc"
 
@@ -27,28 +27,28 @@ def tracked() -> Node:
                 "sources": [],
             }
         },
-        "items": {"block/2": {"fingerprint": fingerprints(node)["block/2"], "receipts": [R]}},
+        "items": {"block/2": {"fingerprint": fingerprints(node)[BlockRef(2)], "receipts": [R]}},
     }
-    return replace(node, provenance=public)
+    return replace(node, provenance=Provenance.of(public))
 
 
 def test_an_identical_block_moved_keeps_only_its_own_origin() -> None:
-    node = move_block(tracked(), 2, 0)
+    node = MoveBlock(at=2, to=0).run(tracked())
     assert node.provenance is not None
     # Moving makes the two text blocks adjacent: canonical normalization combines them.
-    assert list(node.provenance["items"]) == ["block/0"]
+    assert list(node.provenance.items) == ["block/0"]
     assert read_provenance(write_provenance(node.provenance), node)[1] == []
 
 
 def test_deleting_between_text_preserves_the_combined_origin() -> None:
-    node = delete_block(tracked(), 1)
+    node = DeleteBlock(at=1).run(tracked())
     assert node.provenance is not None
-    assert list(node.provenance["items"]) == ["block/0"]
+    assert list(node.provenance.items) == ["block/0"]
 
 
 def test_a_human_update_and_insert_keep_the_original_receipt() -> None:
-    node = update_block(tracked(), 2, TextBlock("Corrected.\n"))
-    node = insert_block(node, 0, CalloutBlock("before", "Before.\n", "caveat"))
+    node = UpdateBlock(at=2, block=TextBlock("Corrected.\n")).run(tracked())
+    node = InsertBlock(at=0, block=CalloutBlock("before", "Before.\n", "caveat")).run(node)
     assert node.provenance is not None
-    assert list(node.provenance["items"]) == ["block/3"]
-    assert node.provenance["items"]["block/3"]["receipts"] == [R]
+    assert list(node.provenance.items) == ["block/3"]
+    assert node.provenance.items["block/3"].receipts == (R,)

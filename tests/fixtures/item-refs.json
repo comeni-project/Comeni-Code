@@ -1,0 +1,16 @@
+{
+  "read": [
+    {"text": "node", "ref": {"kind": "node"}},
+    {"text": "block/0", "ref": {"kind": "block", "at": 0}},
+    {"text": "block/12", "ref": {"kind": "block", "at": 12}},
+    {"text": "try/reads-map", "ref": {"kind": "try", "question": "reads-map"}},
+    {"text": "exam/tpm-or-count", "ref": {"kind": "exam", "question": "tpm-or-count"}},
+    {"text": "resource/2", "ref": {"kind": "resource", "at": 2}},
+    {"text": "figure/table-2", "ref": {"kind": "figure", "stem": "table-2"}},
+    {"text": "problem", "ref": {"kind": "problem"}}
+  ],
+  "refused": [
+    "", "block", "block/", "block/01", "block/-1", "block/x", "block/3/4", "exam/", "figure",
+    "try/a/b", "stub/x", "node/x", "problem/1", "Block/3", " block/3", "resource/1.5"
+  ]
+}

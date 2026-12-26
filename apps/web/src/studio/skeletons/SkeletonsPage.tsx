@@ -6,6 +6,7 @@ import { skeletonMoved, useLinkTargets, useSkeleton, useSkeletons } from "../../
 import type { SkeletonOut, SkeletonScoreOut, StubMapping } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { scoreText } from "../refs";
 
 const FIELD = "w-full rounded-control border border-border-2 bg-bg p-2 text-sm";
 function ScoreDetails({ score }: { score: SkeletonScoreOut }) {
@@ -209,7 +210,9 @@ export function SkeletonsPage() {
                 {made.result?.stubs.map((stub) => {
                   const mapping: StubMapping = mappings[stub.id] ??
                     made.mappings[stub.id] ?? { action: "new", target: "" };
-                  const score = made.scores.find((score) => score.key === `stub/${stub.id}`);
+                  const score = made.scores.find(
+                    (score) => score.key === scoreText({ kind: "stub", stub: stub.id }),
+                  );
                   return (
                     <li key={stub.id} className="rounded-panel border border-border bg-surface p-5">
                       <div className="flex flex-wrap items-start gap-3">
@@ -244,7 +247,9 @@ export function SkeletonsPage() {
                       <ul className="my-3 flex flex-col gap-2">
                         {(stub.needs ?? []).map((need) => {
                           const scored = made.scores.find(
-                            (score) => score.key === `need/${stub.id}/${need.target}`,
+                            (score) =>
+                              score.key ===
+                              scoreText({ kind: "need", stub: stub.id, target: need.target }),
                           );
                           return (
                             <li key={need.target} className="text-sm">

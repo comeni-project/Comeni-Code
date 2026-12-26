@@ -12,6 +12,7 @@ from code_figures import derived
 from code_schema import ExamQuestion, ImageRecord, Level, Region, Resource, TryQuestion
 from code_schema.blocks import AnyBlock
 from code_schema.figures import FigureFile, FigureSource
+from code_schema.provenance import Provenance
 
 
 class NeighbourOut(Schema):
@@ -110,7 +111,7 @@ class AnswerOut(Schema):
 
 
 class NodeOut(Schema):
-    provenance: dict[str, Any] | None = None
+    provenance: Provenance | None = None
 
     id: str
     title: str

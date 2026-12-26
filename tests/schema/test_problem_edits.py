@@ -11,11 +11,11 @@ from schema.test_problem_file import PROBLEM
 from code_schema import read_content
 from code_schema.blocks import ProblemBlock
 from code_schema.edits import (
+    DeleteBlock,
     EditError,
-    delete_block,
-    insert_block,
-    remove_problem,
-    set_problem,
+    InsertBlock,
+    RemoveProblem,
+    SetProblem,
 )
 from code_schema.node import Node
 
@@ -30,27 +30,26 @@ def reread(node: Node) -> Node:
 def test_a_problem_is_set_with_its_block_and_reads_back() -> None:
     from code_schema.blocks import CalloutBlock
 
-    node = insert_block(
-        TPM,
-        len(TPM.blocks),
-        CalloutBlock(
+    node = InsertBlock(
+        at=len(TPM.blocks),
+        block=CalloutBlock(
             "Every edge appears once", "A pair read twice is one edge.\n", "misconception"
         ),
-    )
-    once = reread(set_problem(node, PROBLEM))
+    ).run(TPM)
+    once = reread(SetProblem(text=PROBLEM).run(node))
     assert once.problem is not None and once.problem.text == PROBLEM
     assert sum(isinstance(b, ProblemBlock) for b in once.blocks) == 1
     assert isinstance(once.blocks[-1], ProblemBlock)
-    twice = reread(set_problem(once, PROBLEM.replace("Construct", "Build")))
+    twice = reread(SetProblem(text=PROBLEM.replace("Construct", "Build")).run(once))
     assert twice.problem is not None and twice.problem.title == "Build a de Bruijn graph"
     assert sum(isinstance(b, ProblemBlock) for b in twice.blocks) == 1
-    gone = reread(remove_problem(twice))
+    gone = reread(RemoveProblem().run(twice))
     assert gone.problem is None and not any(isinstance(b, ProblemBlock) for b in gone.blocks)
 
 
 def test_a_failing_problem_is_refused_with_its_problems() -> None:
     with pytest.raises(EditError) as refused:
-        set_problem(TPM, PROBLEM.replace("kit: de-bruijn-edges", "kit: walk"))
+        SetProblem(text=PROBLEM.replace("kit: de-bruijn-edges", "kit: walk")).run(TPM)
     assert [p.code for p in refused.value.problems] == ["CS1106"]
 
 
@@ -58,7 +57,7 @@ def test_the_problem_block_is_not_deleted_alone() -> None:
     dbg = CONTENT.nodes["de-bruijn-graphs"]
     at = next(i for i, b in enumerate(dbg.blocks) if isinstance(b, ProblemBlock))
     with pytest.raises(EditError, match="problem"):
-        delete_block(dbg, at)
+        DeleteBlock(at=at).run(dbg)
 
 
 def test_the_fixture_problem_runs_its_self_test_in_under_a_second() -> None:

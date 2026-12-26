@@ -11,7 +11,7 @@ from django.test import Client
 from code_api.accounts.models import User
 from code_api.studio import drafts, review
 from code_api.studio.ai_context import build_messages
-from code_api.studio.ai_edits import apply_candidate, payload
+from code_api.studio.ai_edits import candidate_edit, payload
 from code_api.studio.ai_refusals import DraftingError
 
 PARAMS = {"length": [10, 40], "k": [3, 8]}
@@ -43,8 +43,8 @@ def opened(client: Client, node: str) -> str:
 
 def add(client: Client, draft: str, question: dict[str, Any]) -> Any:
     return client.post(
-        f"/api/studio/drafts/{draft}/exam",
-        {"revision": 1, "question": question},
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": 1, "edit": {"kind": "add-exam-question", "question": question}},
         content_type="application/json",
     )
 
@@ -152,12 +152,12 @@ def test_a_redraft_may_change_the_words_and_never_the_kit(ada: User) -> None:
     assert node is not None
     target = "exam/kmers-of-a-read"
     current = payload(node, target)
-    reworded = apply_candidate(node, target, current | {"title": "Count the k-mers"})
+    reworded = candidate_edit(node, target, current | {"title": "Count the k-mers"}).run(node)
     assert next(q for q in reworded.exam if q.id == "kmers-of-a-read").title == "Count the k-mers"
     written = {"kind": "number", "value": 8}
     for answer in (written, current["answer"] | {"params": PARAMS}):
         with pytest.raises(DraftingError) as refused:
-            apply_candidate(node, target, current | {"answer": answer})
+            candidate_edit(node, target, current | {"answer": answer})
         assert refused.value.code == "CA0500"
 
 
@@ -183,9 +183,16 @@ def test_a_review_reads_when_the_landed_question_s_kit_is_gone(
         id="kmers-of-a-read", answer={"kind": "number", "value": 6}, rationale="8 − 3 + 1 = 6."
     )
     written["stem"] = [{"kind": "text", "markdown": "How many 3-mers in 8 bases?\n"}]
-    saved = client.put(
-        f"/api/studio/drafts/{draft}/exam/kmers-of-a-read",
-        {"revision": 1, "question": written},
+    saved = client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {
+            "revision": 1,
+            "edit": {
+                "kind": "update-exam-question",
+                "question_id": "kmers-of-a-read",
+                "question": written,
+            },
+        },
         content_type="application/json",
     )
     assert saved.status_code == 200, saved.content

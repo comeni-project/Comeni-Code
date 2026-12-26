@@ -69,11 +69,12 @@ interface Vocabulary {
   lists: Record<string, { type: string; words: string[] }>;
   limits: Record<string, unknown>;
   blockText: Record<string, string | null>;
+  itemRefs: Record<string, Record<string, "place" | "name">>;
 }
 
 /** The lists and limits Python holds, as constants (code_api/vocabulary.py). */
 export function renderVocabulary(openapi: { "x-vocabulary": Vocabulary }): string {
-  const { lists, limits, blockText } = openapi["x-vocabulary"];
+  const { lists, limits, blockText, itemRefs } = openapi["x-vocabulary"];
   const types = [...new Set(Object.values(lists).map((list) => list.type))].filter(
     (type) => type !== "string",
   );
@@ -92,6 +93,8 @@ export function renderVocabulary(openapi: { "x-vocabulary": Vocabulary }): strin
     `export const LIMITS = ${JSON.stringify(limits)} as const;`,
     "/** The field each kind of block carries its text in; null for one that only places something. */",
     `export const BLOCK_TEXT = ${JSON.stringify(blockText)} as const satisfies Record<BlockKind, string | null>;`,
+    "/** Each kind of item a ref names (`block/3`): its fields, a place in a list or a name. */",
+    `export const ITEM_REFS = ${JSON.stringify(itemRefs)} as const;`,
     "",
   ].join("\n");
 }

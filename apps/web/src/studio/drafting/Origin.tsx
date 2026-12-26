@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useProposalReceipt } from "../../api/queries";
+import type { Provenance } from "../../api/schema";
 /** Public receipts survive reindexing; private proposal history is optional. */
 export function Origin({
   provenance,
@@ -7,22 +8,12 @@ export function Origin({
   reviewed = false,
   draftId,
 }: {
-  provenance: unknown;
+  provenance: Provenance | null | undefined;
   target?: string;
   reviewed?: boolean;
   draftId?: string;
 }) {
-  const p = provenance as {
-    receipts?: Record<
-      string,
-      {
-        model: string;
-        prompt_id: string;
-        sources?: { hash: string; title?: string; url?: string; licence?: string }[];
-      }
-    >;
-    items?: Record<string, { receipts: string[] }>;
-  } | null;
+  const p = provenance ?? null;
   const ids =
     target === undefined ? Object.keys(p?.receipts ?? {}) : (p?.items?.[target]?.receipts ?? []);
   const [selected, setSelected] = useState<string | null>(null);

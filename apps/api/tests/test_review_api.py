@@ -12,7 +12,7 @@ from code_api.content import live
 from code_api.studio import drafts
 from code_api.studio.ai_edits import payload
 from code_api.studio.models import Draft, DraftProposal, DraftScore
-from code_schema.edits import set_fields
+from code_schema.edits import SetFields
 from code_schema.provenance import digest
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -220,7 +220,7 @@ def test_an_order_shows_its_written_steps_once_answered(
 
 def test_a_reviewer_who_contributed_is_ca0213(ada: User, grace: User, ready: Ready) -> None:
     draft = ready(ada)
-    drafts.save(draft, based_on=2, edit=lambda n: set_fields(n, minutes=9), by=grace, change="m")
+    drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=grace)
     call(ada, "post", at(draft, "/submit"), {"revision": 3})
     answer_all(draft, grace)
     given = [{"key": "node", "verdict": "approved"}]
@@ -402,7 +402,8 @@ def test_the_review_of_a_node_that_no_longer_reads_is_ca0208(
 
 def test_an_edit_or_a_discard_on_a_submitted_draft_is_ca0211(ada: User, ready: Ready) -> None:
     draft = submitted(ada, ready)
-    edit = call(ada, "patch", at(draft, "/fields"), {"revision": 2, "minutes": 9})
+    sent = {"revision": 2, "edit": {"kind": "set-fields", "minutes": 9}}
+    edit = call(ada, "post", at(draft, "/edits"), sent)
     assert code_of(edit) == (409, "CA0211")
     assert "submitted" in edit.json()["detail"]
     assert code_of(call(ada, "post", at(draft, "/discard"))) == (409, "CA0211")

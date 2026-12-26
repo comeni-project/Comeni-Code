@@ -1,6 +1,7 @@
 """A draft's images (M6.3 spec, M6IM.3–M6IM.4): added, replaced, removed and served, each one save.
 Needs Compose's Postgres."""
 
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -41,19 +42,34 @@ def opened(client: Client) -> str:
     return str(answer.json()["public_id"])
 
 
+def upload(client: Client, draft: str, revision: int, edit: dict[str, Any], data: bytes) -> Any:
+    """A file and its edit, as Studio sends them: the edit as JSON beside the file."""
+    name = edit["record"]["file"]
+    body = json.dumps({"revision": revision, "edit": edit})
+    form = {"body": body, "upload": SimpleUploadedFile(name, data)}
+    return client.post(f"/api/studio/drafts/{draft}/images", form)
+
+
+def placed(name: str = "knots.png", caption: str = "Where the paths meet.", **credit: Any) -> Any:
+    record = {"file": name, **CREDIT, **credit}
+    return {"kind": "add-image", "at": 0, "caption": caption, "record": record}
+
+
 def add(
     client: Client, draft: str, data: bytes = PNG, name: str = "knots.png", **extra: Any
 ) -> Any:
-    form = {
-        "revision": 1,
-        "file": name,
-        "at": 0,
-        "caption": "Where the paths meet.",
-        **CREDIT,
-        **extra,
-        "upload": SimpleUploadedFile(name, data),
-    }
-    return client.post(f"/api/studio/drafts/{draft}/images", form)
+    return upload(client, draft, 1, placed(name, **extra), data)
+
+
+def edit(client: Client, draft: str, revision: int, sent: dict[str, Any]) -> Any:
+    return client.post(
+        f"/api/studio/drafts/{draft}/edits",
+        {"revision": revision, "edit": sent},
+        content_type="application/json",
+    )
+
+
+RENEWED = {"kind": "set-image-record", "record": {"file": "knots.png", **CREDIT}}
 
 
 def test_an_upload_adds_the_file_its_record_and_its_block(client: Client) -> None:
@@ -95,10 +111,7 @@ def test_a_replaced_file_is_a_new_revision_with_a_new_sha(client: Client) -> Non
     draft = opened(client)
     add(client, draft)
     before = drafts.latest(Draft.objects.get(public_id=draft)).images["knots.png"]
-    answer = client.post(
-        f"/api/studio/drafts/{draft}/images/knots.png/file",
-        {"revision": 2, "upload": SimpleUploadedFile("knots.png", PNG2)},
-    )
+    answer = upload(client, draft, 2, RENEWED, PNG2)
     assert answer.status_code == 200, answer.content
     latest = drafts.latest(Draft.objects.get(public_id=draft))
     assert (latest.number, latest.images["knots.png"] != before) == (3, True)
@@ -108,11 +121,8 @@ def test_a_replaced_file_is_a_new_revision_with_a_new_sha(client: Client) -> Non
 def test_a_record_is_edited_alone(client: Client) -> None:
     draft = opened(client)
     add(client, draft)
-    answer = client.put(
-        f"/api/studio/drafts/{draft}/images/knots.png",
-        {"revision": 2, **CREDIT, "alt": "Grey paths meeting at three knots."},
-        content_type="application/json",
-    )
+    record = {"file": "knots.png", **CREDIT, "alt": "Grey paths meeting at three knots."}
+    answer = edit(client, draft, 2, {"kind": "set-image-record", "record": record})
     assert answer.status_code == 200, answer.content
     assert (
         answer.json()["draft"]["node"]["images"][0]["alt"] == "Grey paths meeting at three knots."
@@ -122,7 +132,7 @@ def test_a_record_is_edited_alone(client: Client) -> None:
 def test_removing_an_image_takes_its_block_record_and_file(client: Client) -> None:
     draft = opened(client)
     add(client, draft)
-    answer = client.delete(f"/api/studio/drafts/{draft}/images/knots.png?revision=2")
+    answer = edit(client, draft, 2, {"kind": "remove-image", "file": "knots.png"})
     assert answer.status_code == 200, answer.content
     node = answer.json()["draft"]["node"]
     assert node["images"] == []
@@ -145,10 +155,7 @@ def test_an_image_is_a_review_key_and_a_new_file_changes_it(client: Client) -> N
 
     before = image_key()
     assert before.content.record.licence == "CC BY 4.0"
-    client.post(
-        f"/api/studio/drafts/{draft}/images/knots.png/file",
-        {"revision": 2, "upload": SimpleUploadedFile("knots.png", PNG2)},
-    )
+    upload(client, draft, 2, RENEWED, PNG2)
     assert not same(before, image_key())
 
 
@@ -273,15 +280,7 @@ def test_a_second_image_of_the_same_name_gets_a_free_name(client: Client) -> Non
     # #355: clipboard pastes are all image.png; neither replaces the other.
     draft = opened(client)
     add(client, draft)
-    form = {
-        "revision": 2,
-        "file": "knots.png",
-        "at": 0,
-        "caption": "Another.",
-        **CREDIT,
-        "upload": SimpleUploadedFile("knots.png", PNG2),
-    }
-    answer = client.post(f"/api/studio/drafts/{draft}/images", form)
+    answer = upload(client, draft, 2, placed(caption="Another."), PNG2)
     assert answer.status_code == 200, answer.content
     files = [image["file"] for image in answer.json()["draft"]["node"]["images"]]
     assert files == ["knots.png", "knots-2.png"]
@@ -311,21 +310,10 @@ def test_a_landed_image_is_the_same_in_review(client: Client) -> None:
 def test_an_upload_needs_no_source(client: Client) -> None:
     """#360: author and licence are the credit; a source is optional."""
     draft = opened(client)
-    form = {key: value for key, value in CREDIT.items() if key != "source"}
-    answer = client.post(
-        f"/api/studio/drafts/{draft}/images",
-        {
-            "revision": 1,
-            "file": "knots.png",
-            "at": 0,
-            "caption": "Where the paths meet.",
-            **form,
-            "upload": SimpleUploadedFile("knots.png", PNG),
-        },
-    )
+    answer = add(client, draft, source=None)
     assert answer.status_code == 200, answer.content
     assert answer.json()["draft"]["node"]["images"] == [
-        {"file": "knots.png", **form, "source": None}
+        {"file": "knots.png", **CREDIT, "source": None}
     ]
 
 

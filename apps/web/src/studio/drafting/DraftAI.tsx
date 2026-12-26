@@ -7,6 +7,7 @@ import { refusalOf } from "../../api/refusal";
 import type { CreateProposalIn, ProposalOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { blockRef, readItemRef, refText } from "../refs";
 import { follow, useAfterSaves, useDraftEdit } from "../workbench/useDraftEdit";
 
 export type FigureUse = {
@@ -54,13 +55,12 @@ export function DraftAI(props: Props) {
           disabled={props.disabled}
           onClick={() =>
             after((draft, landed) => {
-              const at = props.target.startsWith("block/")
-                ? follow(Number(props.target.slice(6)), landed)
-                : undefined;
+              const ref = readItemRef(props.target);
+              const at = ref?.kind === "block" ? follow(ref.at, landed) : undefined;
               if (at === null) return;
               setOpened({
                 revision: draft.revision,
-                target: at === undefined ? props.target : `block/${at}`,
+                target: at === undefined ? props.target : refText(blockRef(at)),
               });
             })
           }
@@ -220,9 +220,11 @@ function Panel({
         close();
       } else {
         await edit.mutateAsync({
-          method: "POST",
-          path: `ai/proposals/${proposal.public_id}/accept`,
-          body: { based_on: proposal.base_revision, resolutions: chosen },
+          accept: {
+            proposal: proposal.public_id,
+            based_on: proposal.base_revision,
+            resolutions: chosen,
+          },
         });
         await client.invalidateQueries({
           queryKey: queryKeys.proposal(draftId, proposal.public_id),

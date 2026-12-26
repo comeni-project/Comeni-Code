@@ -12,6 +12,7 @@ import {
 import type { DecisionIn } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { mergeText, readMergeTarget } from "../refs";
 import { SavedViews } from "../SavedViews";
 import { ProposalDetails } from "./ProposalDetails";
 
@@ -51,6 +52,7 @@ export function RequestsPage() {
   const invalidate = () => requestsChanged(client);
   async function decide(action: DecisionIn["action"] | "region") {
     if (busy || picked.length === 0) return;
+    const merged = readMergeTarget(target);
     setBusy(true);
     setError(null);
     try {
@@ -68,9 +70,8 @@ export function RequestsPage() {
                 version: row.version,
                 action,
                 reason,
-                node_id: action === "merge" && target.startsWith("node/") ? target.slice(5) : "",
-                target_request:
-                  action === "merge" && target.startsWith("request/") ? target.slice(8) : null,
+                node_id: action === "merge" && merged?.kind === "node" ? merged.id : "",
+                target_request: action === "merge" && merged?.kind === "request" ? merged.id : null,
                 until: action === "snooze" && until ? new Date(until).toISOString() : null,
               })),
             },
@@ -347,7 +348,12 @@ export function RequestsPage() {
                       type="button"
                       className={SECONDARY}
                       onClick={() => {
-                        setTarget(`${String(suggestion.kind)}/${String(suggestion.target)}`);
+                        setTarget(
+                          mergeText({
+                            kind: suggestion.kind === "node" ? "node" : "request",
+                            id: String(suggestion.target),
+                          }),
+                        );
                         setReason(String(suggestion.reason));
                       }}
                     >
@@ -424,7 +430,7 @@ export function RequestsPage() {
                     {(targets.data ?? [])
                       .filter((node) => !node.draft)
                       .map((node) => (
-                        <option key={node.id} value={`node/${node.id}`}>
+                        <option key={node.id} value={mergeText({ kind: "node", id: node.id })}>
                           {node.title}
                         </option>
                       ))}
@@ -439,7 +445,7 @@ export function RequestsPage() {
                       .map((suggestion) => (
                         <option
                           key={String(suggestion.target)}
-                          value={`request/${String(suggestion.target)}`}
+                          value={mergeText({ kind: "request", id: String(suggestion.target) })}
                         >
                           {String(suggestion.title ?? suggestion.target)}
                         </option>
@@ -451,7 +457,10 @@ export function RequestsPage() {
                           ["requested", "snoozed", "accepted", "implementing"].includes(row.state),
                       )
                       .map((row) => (
-                        <option key={row.public_id} value={`request/${row.public_id}`}>
+                        <option
+                          key={row.public_id}
+                          value={mergeText({ kind: "request", id: row.public_id })}
+                        >
                           {row.title}
                         </option>
                       ))}

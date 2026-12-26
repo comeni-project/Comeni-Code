@@ -36,6 +36,7 @@ from code_schema import (
 from code_schema.answers import AnswerKind
 from code_schema.blocks import AnyBlock
 from code_schema.problem_file import ProblemFile
+from code_schema.provenance import Provenance
 
 log = logging.getLogger(__name__)
 
@@ -109,7 +110,7 @@ class ProblemKitOut(Schema):
 
 
 class DraftNodeOut(Schema):
-    provenance: dict[str, Any] | None = None
+    provenance: Provenance | None = None
 
     title: str
     claim: str
@@ -407,7 +408,7 @@ class QueuedDraftOut(Schema):
 
 
 class ReviewOut(Schema):
-    provenance: dict[str, Any] | None = None
+    provenance: Provenance | None = None
     revision: int
     items: list[ReviewItemOut]
 

@@ -5,6 +5,7 @@ import uuid
 from typing import Any
 
 import pytest
+from changed import Changed, both
 from django.test import Client
 from places import SALMON
 
@@ -209,7 +210,7 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     from code_api.studio.keys import review_keys
     from code_schema import Resource
     from code_schema.content import read_content
-    from code_schema.edits import set_resources
+    from code_schema.edits import SetResources
 
     receipt = post(
         client,
@@ -251,11 +252,11 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     drafts.save(
         draft,
         based_on=1,
-        edit=lambda n: set_resources(
-            replace(n, blocks=tpm.blocks, exam=tpm.exam, figures=tpm.figures), [reading]
+        edit=both(
+            Changed(lambda n: replace(n, blocks=tpm.blocks, exam=tpm.exam, figures=tpm.figures)),
+            SetResources(resources=(reading,)),
         ),
         by=ada,
-        change="write it",
     )
     assert all(entry.passed for entry in drafts.checklist(draft))
 

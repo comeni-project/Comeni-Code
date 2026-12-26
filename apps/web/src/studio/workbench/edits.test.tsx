@@ -8,6 +8,7 @@ import type { DraftOut, ExamQuestion } from "../../api/schema";
 import { answering } from "../../test-kit";
 import {
   addExam,
+  addImageUpload,
   deleteBlock,
   deleteExam,
   fields,
@@ -23,39 +24,52 @@ afterEach(() => vi.unstubAllGlobals());
 const draft = (revision: number) => ({ public_id: "d-1", revision }) as DraftOut;
 
 describe("edit commands", () => {
-  it("adds the revision to the body", async () => {
+  it("sends the edit itself, with the revision, to the one endpoint", async () => {
     const fake = answering({
-      "PATCH /api/studio/drafts/d-1/fields": { body: { draft: draft(4) } },
+      "POST /api/studio/drafts/d-1/edits set-fields": { body: { draft: draft(4) } },
     });
     await sendEdit("d-1", 3, fields({ title: "k-mers" }));
-    expect(fake.mock.calls[0]?.[1]?.body).toBe('{"title":"k-mers","revision":3}');
-  });
-
-  it("puts a delete's revision in the query", async () => {
-    const fake = answering({
-      "DELETE /api/studio/drafts/d-1/blocks/2?revision=5": { body: { draft: draft(6) } },
+    expect(fake.mock.calls[0]?.[0]).toBe("/api/studio/drafts/d-1/edits");
+    expect(JSON.parse(String(fake.mock.calls[0]?.[1]?.body))).toEqual({
+      revision: 3,
+      edit: { kind: "set-fields", title: "k-mers" },
+      proposal: null,
     });
-    await sendEdit("d-1", 5, deleteBlock(2));
-    expect(fake).toHaveBeenCalledOnce();
   });
 
-  it("names an exam question in the path", () => {
+  it("sends an upload as its file beside the edit, as JSON", async () => {
+    const fake = answering({ "POST /api/studio/drafts/d-1/images": { body: { draft: draft(4) } } });
+    const record = { file: "a.png", alt: "A.", author: "Ada", source: null, licence: "CC0 1.0" };
+    await sendEdit("d-1", 3, addImageUpload(1, new Blob(["png"]), record, "A caption."));
+    const form = fake.mock.calls[0]?.[1]?.body as FormData;
+    expect(JSON.parse(String(form.get("body")))).toEqual({
+      revision: 3,
+      edit: { kind: "add-image", at: 1, record, caption: "A caption." },
+    });
+    expect(form.get("upload")).toBeInstanceOf(Blob);
+  });
+
+  it("names an exam question by its id", () => {
     const q = { id: "k-mers-q1" } as ExamQuestion;
-    expect(addExam(q)).toEqual({ method: "POST", path: "exam", body: { question: q } });
+    expect(addExam(q)).toEqual({ edit: { kind: "add-exam-question", question: q } });
     expect(updateExam("k-mers-q1", q)).toEqual({
-      method: "PUT",
-      path: "exam/k-mers-q1",
-      body: { question: q },
+      edit: { kind: "update-exam-question", question_id: "k-mers-q1", question: q },
     });
-    expect(deleteExam("k-mers-q1")).toEqual({ method: "DELETE", path: "exam/k-mers-q1" });
+    expect(deleteExam("k-mers-q1")).toEqual({
+      edit: { kind: "delete-exam-question", question_id: "k-mers-q1" },
+    });
   });
 
-  it("names a block's place in the path", () => {
-    expect(moveBlock(1, 3)).toEqual({ method: "POST", path: "blocks/1/move", body: { to: 3 } });
+  it("names a block by its place", () => {
+    expect(moveBlock(1, 3)).toEqual({ edit: { kind: "move-block", at: 1, to: 3 } });
+    expect(deleteBlock(2)).toEqual({ edit: { kind: "delete-block", at: 2 } });
     expect(insertBlock(0, { kind: "text", markdown: "Hi" })).toEqual({
-      method: "POST",
-      path: "blocks",
-      body: { at: 0, block: { kind: "text", markdown: "Hi" }, question: null },
+      edit: {
+        kind: "insert-block",
+        at: 0,
+        block: { kind: "text", markdown: "Hi" },
+        question: null,
+      },
     });
   });
 });
@@ -71,7 +85,7 @@ describe("useDraftEdit", () => {
     const client = new QueryClient();
     client.setQueryData(queryKeys.draft("d-1"), draft(3));
     const fake = answering({
-      "PATCH /api/studio/drafts/d-1/fields": (init) => ({
+      "POST /api/studio/drafts/d-1/edits set-fields": (init) => ({
         body: { draft: draft(JSON.parse(String(init?.body)).revision + 1), warnings: [] },
       }),
     });
@@ -82,14 +96,14 @@ describe("useDraftEdit", () => {
     expect(fake.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).revision)).toEqual([
       3, 4,
     ]);
-    expect(fake.mock.calls.every(([url]) => url.endsWith("/fields"))).toBe(true);
+    expect(fake.mock.calls.every(([url]) => url.endsWith("/edits"))).toBe(true);
   });
 
   it("runs two saves left at once one after another, the second on the first's revision (#255)", async () => {
     const client = new QueryClient();
     client.setQueryData(queryKeys.draft("d-1"), draft(3));
     const fake = answering({
-      "PATCH /api/studio/drafts/d-1/fields": (init) => ({
+      "POST /api/studio/drafts/d-1/edits set-fields": (init) => ({
         body: { draft: draft(JSON.parse(String(init?.body)).revision + 1), warnings: [] },
       }),
     });
@@ -111,7 +125,7 @@ describe("useDraftEdit", () => {
     const client = new QueryClient();
     client.setQueryData(queryKeys.draft("d-1"), draft(3));
     answering({
-      "PATCH /api/studio/drafts/d-1/fields": {
+      "POST /api/studio/drafts/d-1/edits set-fields": {
         status: 409,
         body: { detail: "This draft has moved on.", code: "CA0203" },
       },

@@ -5,13 +5,18 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable, Iterable
-from dataclasses import fields, is_dataclass, replace
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import TYPE_CHECKING, Any
 
-from code_schema.blocks import FigureBlock, ImageBlock, ProblemBlock, TextBlock, TryBlock
+from code_schema.blocks import (
+    Block,
+    TextBlock,
+    TryBlock,
+)
 from code_schema.files import PROVENANCE_FILE
 from code_schema.problems import Problem
+from code_schema.refs import ExamRef, FigureRef, ItemRef, NodeRef, ProblemRef, ResourceRef
 
 if TYPE_CHECKING:
     from code_schema.node import Node
@@ -40,7 +45,103 @@ def _plain(value: Any) -> Any:
     return value
 
 
-def items(node: Node) -> dict[str, Any]:
+VERSION = 1
+Setting = int | float | str | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Source:
+    """A source a model was given, by its hash; what is public of it, when it is."""
+
+    hash: str
+    title: str | None = None
+    url: str | None = None
+    licence: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Receipt:
+    """Which model wrote an item, by which prompt and settings, from which sources."""
+
+    model: str
+    prompt_id: str
+    # A mapping, not fields: an absent setting and a null one are written differently.
+    settings: Mapping[str, Setting]
+    sources: tuple[Source, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Binding:
+    """An item's receipts, bound to the item as it is by its fingerprint."""
+
+    fingerprint: str
+    receipts: tuple[str, ...]
+    baseline: str | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Provenance:
+    """What provenance.json holds: public receipts, and the items each is bound to. Items are keyed
+    by the ref as written (`block/3`), as the file and the API hold them."""
+
+    receipts: Mapping[str, Receipt]
+    items: Mapping[str, Binding]
+    version: int = VERSION
+
+    def binding(self, ref: ItemRef) -> Binding | None:
+        return self.items.get(str(ref))
+
+    @staticmethod
+    def of(value: Mapping[str, Any]) -> Provenance:
+        """The classes from the file's JSON, already checked by `read_provenance`'s rules."""
+        return Provenance(
+            receipts={
+                identity: Receipt(
+                    receipt["model"],
+                    receipt["prompt_id"],
+                    dict(receipt["settings"]),
+                    tuple(Source(**source) for source in receipt["sources"]),
+                )
+                for identity, receipt in value["receipts"].items()
+            },
+            items={
+                key: Binding(
+                    fingerprint=binding["fingerprint"],
+                    receipts=tuple(binding["receipts"]),
+                    baseline=binding.get("baseline"),
+                )
+                for key, binding in value["items"].items()
+            },
+        )
+
+    def json(self) -> dict[str, Any]:
+        """As the file writes it: a source's absent fields left out."""
+        return {
+            "version": self.version,
+            "receipts": {
+                identity: {
+                    "model": r.model,
+                    "prompt_id": r.prompt_id,
+                    "settings": dict(r.settings),
+                    "sources": [
+                        {k: v for k, v in _plain(source).items() if v is not None}
+                        for source in r.sources
+                    ],
+                }
+                for identity, r in self.receipts.items()
+            },
+            "items": {
+                key: {
+                    "fingerprint": b.fingerprint,
+                    "receipts": list(b.receipts),
+                    "baseline": b.baseline,
+                }
+                for key, b in self.items.items()
+            },
+        }
+
+
+def items(node: Node) -> dict[ItemRef, Any]:
     """Canonical content identities, shared by validation and explicit Studio origin transforms.
 
     File identities supplement Review's placed keys: a shared figure is still one editable file.
@@ -48,8 +149,8 @@ def items(node: Node) -> dict[str, Any]:
     """
     figures = {f.stem: f.text for f in node.figures}
     questions = {q.id: q for q in node.questions}
-    result: dict[str, Any] = {
-        "node": {
+    result: dict[ItemRef, Any] = {
+        NodeRef(): {
             k: _plain(getattr(node, k))
             for k in (
                 "title",
@@ -73,154 +174,118 @@ def items(node: Node) -> dict[str, Any]:
     for at, block in enumerate(node.blocks):
         held = questions[block.question] if isinstance(block, TryBlock) else block
         result[block.key(at)] = shown(held, held.figures)
-    result.update({f"resource/{at}": _plain(r) for at, r in enumerate(node.resources)})
+    result.update({ResourceRef(at): _plain(r) for at, r in enumerate(node.resources)})
     for asked in node.exam:
-        result[f"exam/{asked.id}"] = shown(asked, asked.figures)
-    result.update({f"figure/{stem}": text for stem, text in figures.items()})
+        result[ExamRef(asked.id)] = shown(asked, asked.figures)
+    result.update({FigureRef(stem): text for stem, text in figures.items()})
     if node.problem is not None:
-        result["problem"] = node.problem.text
+        result[ProblemRef()] = node.problem.text
     return result
 
 
-def fingerprints(node: Node) -> dict[str, str]:
+def fingerprints(node: Node) -> dict[ItemRef, str]:
     return {key: digest(value) for key, value in items(node).items()}
 
 
-def remap(
-    before: Node, after: Node, operation: str, args: tuple[Any, ...], kwargs: dict[str, Any]
-) -> Node:
-    """Transform origin labels with the operation, then the same adjacent-text normalization.
+Labels = list[tuple[Block, list[ItemRef]]]
+"""A node's blocks after an edit, each with the refs it had before; a new block has none."""
 
-    This is not a content-similarity match: identical blocks retain their distinct old labels.
-    """
+
+def labels_of(node: Node) -> Labels:
+    return [(block, [block.key(at)]) for at, block in enumerate(node.blocks)]
+
+
+def carry_origins(
+    before: Node,
+    after: Node,
+    labels: Labels,
+    renamed: Mapping[ItemRef, ItemRef] | None = None,
+) -> Node:
+    """`after`, its receipts carried from `before` by `labels`: how the edit moved each block.
+    Adjacent texts merge as the body reads them, keeping both labels; a resource follows its URL; an
+    exam question follows `renamed`; any other item keeps its ref. Not a content-similarity match:
+    identical blocks keep their own labels."""
     if before.provenance is None:
         return after
-    tagged = [(b, [b.key(i)]) for i, b in enumerate(before.blocks)]
-
-    def argument(index: int, name: str) -> Any:
-        return args[index] if index < len(args) else kwargs.get(name)
-
-    if operation == "insert_block":
-        tagged.insert(argument(0, "at"), (argument(1, "block"), []))
-    elif operation == "delete_block":
-        tagged.pop(argument(0, "at"))
-    elif operation == "update_block":
-        at = argument(0, "at")
-        tagged[at] = (argument(1, "block"), tagged[at][1])
-    elif operation == "move_block":
-        tagged.insert(argument(1, "to"), tagged.pop(argument(0, "at")))
-    elif operation in ("remove_image", "remove_figure", "remove_problem"):
-        cls = {
-            "remove_image": ImageBlock,
-            "remove_figure": FigureBlock,
-            "remove_problem": ProblemBlock,
-        }[operation]
-        tagged = [
-            (b, ids)
-            for b, ids in tagged
-            if not (
-                isinstance(b, cls)
-                and (
-                    operation == "remove_problem"
-                    or getattr(b, "file", None)
-                    == argument(0, "file" if operation == "remove_image" else "stem")
-                )
-            )
-        ]
-    elif operation == "add_figure" and kwargs.get("question") is None:
-        at = argument(0, "at")
-        tagged.insert(at, (after.blocks[at], []))
-    elif operation == "set_problem" and before.problem is None:
-        tagged.append((after.blocks[-1], []))
-    groups: list[tuple[Any, list[str]]] = []
-    for block, labels in tagged:
+    groups: Labels = []
+    for block, held in labels:
         if groups and isinstance(block, TextBlock) and isinstance(groups[-1][0], TextBlock):
-            groups[-1][1].extend(labels)
+            groups[-1][1].extend(held)
         else:
-            groups.append((block, list(labels)))
-    if len(groups) != len(after.blocks):
-        raise ValueError("AI origins need an explicit mapping for this edit")
-    mapping: dict[str, list[str]] = {}
-    for at, (block, (_, labels)) in enumerate(zip(after.blocks, groups, strict=True)):
-        mapping[block.key(at)] = labels
+            groups.append((block, list(held)))
+    assert len(groups) == len(after.blocks), "an edit's labels must follow its blocks"
+    mapping: dict[ItemRef, list[ItemRef]] = {
+        block.key(at): held
+        for at, (block, (_, held)) in enumerate(zip(after.blocks, groups, strict=True))
+    }
     for at, resource in enumerate(after.resources):
-        mapping[f"resource/{at}"] = [
-            f"resource/{i}" for i, r in enumerate(before.resources) if r.url == resource.url
+        mapping[ResourceRef(at)] = [
+            ResourceRef(i) for i, r in enumerate(before.resources) if r.url == resource.url
         ]
-    for key in items(after):
-        if key not in mapping:
-            mapping[key] = [key]
-    if operation == "update_exam_question":
-        mapping[f"exam/{argument(1, 'question').id}"] = [f"exam/{argument(0, 'question_id')}"]
-    return _mapped(before.provenance, after, mapping)
+    for new, old in (renamed or {}).items():
+        mapping[new] = [old]
+    return _bound(before.provenance, after, mapping)
 
 
-def _mapped(public: dict[str, Any], node: Node, mapping: dict[str, list[str]]) -> Node:
+def _bound(public: Provenance, node: Node, mapping: Mapping[ItemRef, list[ItemRef]]) -> Node:
+    """Each item of `node` bound to the receipts its labels held, by its fingerprint now."""
     current = items(node)
-    old = public["items"]
-    bound: dict[str, Any] = {}
-    for key, labels in mapping.items():
+    old = public.items
+    bound: dict[str, Binding] = {}
+    for ref, value in current.items():
+        labels = [str(label) for label in mapping.get(ref, [ref])]
         ids = list(
-            dict.fromkeys(i for label in labels for i in old.get(label, {}).get("receipts", []))
+            dict.fromkeys(i for label in labels if label in old for i in old[label].receipts)
         )
         baselines = {
-            old[label].get(
-                "baseline", old[label]["receipts"][0] if len(old[label]["receipts"]) == 1 else None
-            )
+            old[label].baseline
+            if old[label].baseline is not None or len(old[label].receipts) != 1
+            else old[label].receipts[0]
             for label in labels
             if label in old
         }
         # A shared file's origin is shown at every placement, including a question's figure.
-        value = current.get(key)
         if isinstance(value, dict):
             for stem in value.get("figures", {}):
-                ids += [
-                    i for i in old.get(f"figure/{stem}", {}).get("receipts", []) if i not in ids
-                ]
-        if ids and key in current:
-            bound[key] = {
-                "fingerprint": digest(value),
-                "receipts": ids,
-                "baseline": next(iter(baselines)) if len(baselines) == 1 else None,
-            }
-    used = {i for binding in bound.values() for i in binding["receipts"]}
-    result = {
-        "version": 1,
-        "receipts": {i: r for i, r in public["receipts"].items() if i in used},
-        "items": bound,
-    }
-    return replace(node, provenance=result if bound else None, origin_mapped=True)
+                held = old.get(str(FigureRef(stem)))
+                ids += [i for i in (held.receipts if held else ()) if i not in ids]
+        if ids:
+            bound[str(ref)] = Binding(
+                fingerprint=digest(value),
+                receipts=tuple(ids),
+                baseline=next(iter(baselines)) if len(baselines) == 1 else None,
+            )
+    used = {i for binding in bound.values() for i in binding.receipts}
+    result = Provenance(
+        receipts={i: r for i, r in public.receipts.items() if i in used}, items=bound
+    )
+    return replace(node, provenance=result if bound else None)
 
 
-def attach(node: Node, key: str, identity: str, receipt: dict[str, Any]) -> Node:
+def attach(node: Node, ref: ItemRef, identity: str, receipt: Receipt) -> Node:
     """Attach a validated public receipt after a deliberate author acceptance."""
-    public = node.provenance or {"version": 1, "receipts": {}, "items": {}}
-    public = {
-        **public,
-        "receipts": {**public["receipts"], identity: receipt},
-        "items": {**public["items"]},
-    }
-    ids = [*public["items"].get(key, {}).get("receipts", []), identity]
-    public["items"][key] = {
-        "fingerprint": fingerprints(node)[key],
-        "receipts": list(dict.fromkeys(ids)),
-        "baseline": identity,
-    }
-    return _mapped(public, node, {k: [k] for k in items(node)})
+    public = node.provenance or Provenance(receipts={}, items={})
+    key = str(ref)
+    held = public.items.get(key)
+    with_receipt = Provenance(
+        receipts={**public.receipts, identity: receipt},
+        items={
+            **public.items,
+            key: Binding(
+                fingerprint="",
+                receipts=tuple(dict.fromkeys([*(held.receipts if held else ()), identity])),
+                baseline=identity,
+            ),
+        },
+    )
+    return _bound(with_receipt, node, {})
 
 
-def tracked(function: Callable[..., Node]) -> Callable[..., Node]:
-    def applied(node: Node, *args: Any, **kwargs: Any) -> Node:
-        result = function(node, *args, **kwargs)
-        return remap(node, result, function.__name__, args, kwargs)
-
-    applied.__name__ = function.__name__
-    applied.__doc__ = function.__doc__
-    return applied
-
-
-def write_provenance(value: dict[str, Any]) -> str:
-    return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+def write_provenance(provenance: Provenance) -> str:
+    return (
+        json.dumps(provenance.json(), sort_keys=True, ensure_ascii=False, allow_nan=False, indent=2)
+        + "\n"
+    )
 
 
 def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -245,7 +310,7 @@ def _closed(value: Any, required: set[str], optional: set[str] | None = None) ->
 
 def read_provenance(
     text: str | None, node: Node, *, file: str = PROVENANCE_FILE
-) -> tuple[dict[str, Any] | None, list[Problem]]:
+) -> tuple[Provenance | None, list[Problem]]:
     if text is None:
         return None, []
     try:
@@ -291,7 +356,7 @@ def read_provenance(
                     raise ValueError("invalid source hash")
                 if not all(isinstance(v, str) for v in source.values()):
                     raise ValueError("invalid public source reference")
-        actual = fingerprints(node)
+        actual = {str(ref): value for ref, value in fingerprints(node).items()}
         for key, binding in value["items"].items():
             _closed(binding, {"fingerprint", "receipts"}, {"baseline"})
             code = "CS1202"
@@ -308,6 +373,6 @@ def read_provenance(
                 or len(ids) != len(set(ids))
             ):
                 raise ValueError("unknown or repeated receipt reference")
-        return value, []
+        return Provenance.of(value), []
     except (ValueError, TypeError, KeyError, RecursionError) as error:
         return None, [Problem(file=file, code=code, message=str(error))]
