@@ -77,7 +77,7 @@ class ImageElsewhere(DomainError):
 
 
 class NoSuchExamQuestion(DomainError):
-    code, status = "CA0201", 404
+    code, status = "CA0230", 404
 
     def __init__(self, question_id: str) -> None:
         super().__init__(f"This draft has no exam question {question_id}.")

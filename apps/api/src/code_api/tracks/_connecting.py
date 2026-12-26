@@ -68,7 +68,7 @@ class NoSuchBundle(DomainError):
 
 
 class GoalGone(DomainError):
-    code, status = "CA0602", 404
+    code, status = "CA0604", 404
     says = "A route goal is no longer in the index."
 
 

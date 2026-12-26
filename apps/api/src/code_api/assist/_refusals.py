@@ -60,7 +60,7 @@ class NoSuchPrompt(DraftingError):
 
 
 class NoSuchProposal(DomainError):
-    code, status = "CA0201", 404
+    code, status = "CA0411", 404
     says = "No proposal in this draft has that id."
 
 

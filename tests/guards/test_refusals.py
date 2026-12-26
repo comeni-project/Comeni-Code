@@ -44,3 +44,68 @@ def test_no_route_builds_an_error_answer() -> None:
         and (lines := by_hand(path.read_text(encoding="utf-8")))
     }
     assert left == {}
+
+
+# Codes two classes share on purpose, each with why.
+SHARED = {
+    # A discarded draft is gone for every step (M4.4): it says so, under no draft's code.
+    frozenset({"NoSuchDraft", "Discarded"}),
+}
+
+
+def codes_set(source: str) -> list[tuple[str, str, tuple[str, ...]]]:
+    """Each class that sets its own code: (class, code, its bases' names)."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        bases = tuple(base.id for base in node.bases if isinstance(base, ast.Name))
+        for statement in node.body:
+            if not isinstance(statement, ast.Assign):
+                continue
+            for target in statement.targets:
+                names = target.elts if isinstance(target, ast.Tuple) else [target]
+                values = (
+                    statement.value.elts
+                    if isinstance(statement.value, ast.Tuple)
+                    else [statement.value]
+                )
+                for name, value in zip(names, values, strict=False):
+                    if (
+                        isinstance(name, ast.Name)
+                        and name.id == "code"
+                        and isinstance(value, ast.Constant)
+                        and isinstance(value.value, str)
+                    ):
+                        found.append((node.name, value.value, bases))
+    return found
+
+
+def shared_codes(sources: list[str]) -> list[str]:
+    """Codes set by two classes, neither the other's subclass, and not named in SHARED."""
+    by_code: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
+    for source in sources:
+        for name, code, bases in codes_set(source):
+            by_code.setdefault(code, []).append((name, bases))
+    found = []
+    for code, holders in sorted(by_code.items()):
+        for at, (one, one_bases) in enumerate(holders):
+            for other, other_bases in holders[at + 1 :]:
+                related = one in other_bases or other in one_bases
+                if not related and frozenset({one, other}) not in SHARED:
+                    found.append(f"{code}: {one} and {other}")
+    return found
+
+
+def test_the_guard_sees_a_code_two_classes_share() -> None:
+    planted = (
+        'class A(DomainError):\n    code, status = "CA0999", 404\n'
+        'class B(DomainError):\n    code = "CA0999"\n'
+        'class C(A):\n    code = "CA0999"\n'
+    )
+    assert shared_codes([planted]) == ["CA0999: A and B", "CA0999: B and C"]
+
+
+def test_each_code_is_one_refusal() -> None:
+    """N4: one class per code, with its sentence (the second audit found five sharing CA0201)."""
+    assert shared_codes([path.read_text(encoding="utf-8") for path in modules()]) == []

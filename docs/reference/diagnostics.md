@@ -2422,6 +2422,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** An image's file and its record are saved together, so a file is never kept without the record that credits it (M6.3 spec, M6IM.4; part 7 spec, E4).
 
+#### CA0230 — the draft has no exam question with this id
+
+*Refuses.*
+
+**Fix.** Use an exam question id from the draft's Exam pool.
+
+**Why.** An exam question is named by its id within its draft's pool; its own code keeps it apart from a missing draft (the second audit).
+
 ### CA0300–CA0399 · landing
 
 #### CA0301 — landing is not configured
@@ -2610,6 +2618,22 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Author conversations have idempotent turns, one in-flight response, and a 20-turn limit so the assistant cannot create an unbounded call chain (M5.5 spec).
 
+#### CA0411 — the draft has no proposal with this id
+
+*Refuses.*
+
+**Fix.** Use a proposal id from the draft's proposals; a discarded or accepted one is still named.
+
+**Why.** A proposal is named by its public id within its draft (M5.2); its own code keeps it apart from a missing draft (the second audit).
+
+#### CA0412 — no assistant session of yours has this id
+
+*Refuses.*
+
+**Fix.** Open the session from your list of conversations, or start a new one.
+
+**Why.** A session is found only by its owner (M5.5), so another author's reads as missing; its own code keeps it apart from a missing draft (the second audit).
+
 ### CA0500–CA0599 · drafting
 
 #### CA0500 — unsupported drafting target or operation
@@ -2717,3 +2741,19 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Check the allowed source, proposal references, current mapping version and human review note.
 
 **Why.** Outlines propose bounded stubs and links; only a person maps them into Requests, and no imported proposal bypasses normal content review (M7.6).
+
+#### CA0604 — a route goal is no longer in the index
+
+*Refuses.*
+
+**Fix.** Refresh the route from the goals the index still holds.
+
+**Why.** A bundle is keyed by its goals; one that left the index cannot be woven again. Its own code keeps it apart from a missing bundle (the second audit).
+
+#### CA0605 — request grouping is unavailable
+
+*Warns; never blocks.*
+
+**Fix.** Triage the request by hand, or ask for grouping again; grouping only suggests.
+
+**Why.** Grouping asks a model for duplicate suggestions (M7); when it cannot run, the request is triaged as it is. It had borrowed a drafting code and a decision's code (the second audit).

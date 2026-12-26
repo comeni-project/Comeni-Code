@@ -44,7 +44,8 @@ def test_author_routes_are_draft_scoped_and_usage_stays_operator_only(
     identity = result.json()["public_id"]
     assert len(client.get(base).json()) == 1
     foreign = f"/api/studio/drafts/{second.public_id}/ai/proposals/{identity}"
-    assert client.get(foreign).status_code == 404
+    missing = client.get(foreign)
+    assert (missing.status_code, missing.json()["code"]) == (404, "CA0411")
     assert client.post(foreign + "/discard", {}, content_type="application/json").status_code == 404
     assert (
         client.post(

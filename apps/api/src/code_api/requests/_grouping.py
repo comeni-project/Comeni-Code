@@ -54,7 +54,7 @@ def schedule(item: ContentRequest) -> None:
         try:
             enqueue(identity)
         except Exception:  # noqa: BLE001 — duplicate grouping is advisory, never a queue prerequisite
-            lifecycle.fail_unclaimed(job, "CA0600", "Grouping could not be queued.")
+            lifecycle.fail_unclaimed(job, "CA0605", "Grouping could not be queued.")
 
     transaction.on_commit(send)
 
@@ -132,7 +132,7 @@ def generate(identity: str) -> None:
                 pk=source.pk, version=source.version, state__in=["requested", "snoozed"]
             ).update(suggestions=suggestions)
             if not written:  # it changed while it was grouped: these suggestions are for another
-                ending, code = Job.State.FAILED, "CA0600"
+                ending, code = Job.State.FAILED, "CA0605"
         if not lifecycle.finish_if_running(job, ending, code):
             transaction.set_rollback(True)  # past its deadline or cancelled: nothing it found stays
 

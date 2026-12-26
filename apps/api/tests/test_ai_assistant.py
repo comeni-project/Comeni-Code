@@ -160,7 +160,7 @@ def test_sessions_are_private_to_their_creator(
     session = create_session(client, opened)
     client.force_login(grace)
     response = client.get(f"/api/studio/assistant/sessions/{session['public_id']}")
-    assert response.status_code == 404
+    assert (response.status_code, response.json()["code"]) == (404, "CA0412")
     assert AssistantSession.objects.count() == 1
     # Nor can anyone else write to it (#590's review).
     assert send(client, session["public_id"]).status_code == 404
