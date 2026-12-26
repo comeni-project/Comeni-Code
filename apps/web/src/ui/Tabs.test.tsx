@@ -24,6 +24,20 @@ describe("Tabs", () => {
     expect(onSelect).toHaveBeenCalledWith("c");
   });
 
+  it("points only the chosen tab at a panel, the one that is drawn", () => {
+    render(
+      <>
+        <Tabs id="t" label="Things" look="page" tabs={TABS} value="b" onSelect={() => {}} />
+        <TabPanel tabsId="t" tab="b">
+          The second
+        </TabPanel>
+      </>,
+    );
+    const controls = screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-controls"));
+    expect(controls).toEqual([null, "t-panel-b", null]);
+    expect(document.getElementById("t-panel-b")).not.toBeNull();
+  });
+
   it("is one tab stop, the chosen tab", () => {
     render(<Tabs id="t" label="Things" look="panel" tabs={TABS} value="b" onSelect={() => {}} />);
     const tabIndex = screen.getAllByRole("tab").map((tab) => tab.getAttribute("tabindex"));

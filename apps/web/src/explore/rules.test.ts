@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import shared from "../../../../tests/fixtures/needs-cases.json";
+import type { ExploreTopicOut } from "../api/schema";
 import { Catalogue, columns, levelCounts, narrowTopics, narrowTracks, standing } from "./rules";
 import { TOPICS, track } from "./topics.fixture";
 
@@ -99,4 +101,40 @@ describe("columns", () => {
     ]);
     expect(laid.flat().flatMap((subject) => subject.topics)).toHaveLength(9);
   });
+});
+
+describe("standing, on the cases the weaver runs (N5)", () => {
+  interface Case {
+    name: string;
+    topics: { id: string; needs: { node: string }[] }[];
+    goals: string[];
+    known: string[];
+    forgotten: string[];
+    stops: string[];
+  }
+  for (const one of shared.cases as Case[]) {
+    it(one.name, () => {
+      const topics = one.topics.map(
+        (t) =>
+          ({
+            id: t.id,
+            needs: t.needs.map((n) => n.node),
+            title: t.id,
+            claim: "",
+            minutes: 1,
+            level: "introductory",
+            region: { id: "core", name: "Core" },
+          }) as ExploreTopicOut,
+      );
+      const at = standing(
+        track("T", ...one.goals),
+        new Catalogue(topics),
+        new Set(one.known),
+        new Set(one.forgotten),
+      );
+      const left = one.stops.filter((id) => !one.known.includes(id));
+      expect(at.total - at.done).toBe(left.length);
+      expect(at.minutes).toBe(left.length);
+    });
+  }
 });

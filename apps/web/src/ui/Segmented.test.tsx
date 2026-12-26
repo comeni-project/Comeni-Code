@@ -43,6 +43,27 @@ describe("Segmented", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("skips a disabled option with the arrow keys", async () => {
+    const onChange = vi.fn();
+    render(
+      <Segmented
+        label="Kind"
+        options={[
+          { key: "a", label: "A" },
+          { key: "b", label: "B" },
+          { key: "c", label: "C" },
+        ]}
+        value="a"
+        onChange={onChange}
+        disabled={(key) => key === "b"}
+      />,
+    );
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenCalledWith("c");
+    expect(onChange).not.toHaveBeenCalledWith("b");
+  });
+
   it("takes boolean and number keys, and a label of whether it is chosen", async () => {
     const onChange = vi.fn();
     const { rerender } = render(

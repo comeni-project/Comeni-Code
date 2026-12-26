@@ -77,7 +77,7 @@ export function Tabs<T extends string>({
             type="button"
             role="tab"
             aria-selected={on}
-            aria-controls={panelId(id, tab.key)}
+            aria-controls={on ? panelId(id, tab.key) : undefined}
             tabIndex={on ? 0 : -1}
             onClick={() => onSelect(tab.key)}
             onKeyDown={(event) => onKeyDown(event, at)}

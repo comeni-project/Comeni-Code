@@ -61,9 +61,9 @@ export function standing(
   known: Ids,
   forgotten: Ids,
 ): Standing {
-  const { graph } = all;
-  const whole = [...graph.below(track.goals)];
-  const left = [...graph.stops(track.goals, known, forgotten)].filter((id) => !known.has(id));
+  const route = all.graph.route(track.goals, known, forgotten);
+  const whole = [...route.whole];
+  const left = [...route.stops].filter((id) => !known.has(id));
   const ranks = whole.map((id) => rankOf(all.get(id)?.level ?? ""));
   return {
     total: whole.length,
