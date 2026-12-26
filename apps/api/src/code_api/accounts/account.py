@@ -5,12 +5,13 @@ from typing import Any
 
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
+from celery import shared_task
 from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
+from code_api.accounts._personal import personal
 from code_api.accounts.models import Invite, User
-from code_api.learning import evidence
 
 UNVERIFIED_FOR = timedelta(days=7)
 
@@ -56,7 +57,7 @@ def export(user: User) -> dict[str, Any]:
             for invite in accepted
             if invite.accepted_at is not None
         ],
-        "evidence": [evidence.as_entry(row) for row in user.evidence.order_by("seq")],
+        **{held.key: held.export(user) for held in personal()},
     }
 
 
@@ -67,7 +68,8 @@ def anonymise(user: User) -> None:
     end: the password hash changes and the account is inactive."""
     EmailAddress.objects.filter(user=user).delete()
     SocialAccount.objects.filter(user=user).delete()
-    user.evidence.all().delete()  # the learner's record goes with them (M8.2 D4)
+    for held in personal():  # the learner's record goes with them (M8.2 D4)
+        held.forget(user)
     user.email = f"deleted-{user.public_id}@invalid"
     user.name = ""
     user.role = ""
@@ -75,3 +77,14 @@ def anonymise(user: User) -> None:
     user.deleted_at = timezone.now()
     user.set_unusable_password()
     user.save()
+
+
+@shared_task(name="code_api.accounts.account.prune_unverified")
+def prune_unverified() -> int:
+    """Delete accounts left unverified for seven days, so an address someone claimed and never
+    proved is free again (D1). Returns how many were deleted."""
+    deleted = 0
+    for user in unverified():
+        user.delete()
+        deleted += 1
+    return deleted

@@ -110,13 +110,13 @@ form is in [the archive](journal/archive/).
   to a draft of a new node is CA0224, a warning. A draft is shown the problems in its folder and
   those gone without it (two graph runs, compared without wording, #340). **The checklist** wants it
   clean, a level, a resource and four exam questions, with each question's checks. (10-05 to 10-16)
-- **Review** (`review.py`): submitting needs the checklist and the latest revision and freezes the draft
-  (409 CA0211). A reviewer gives a **verdict per key** (`keys.py`: the node, each block, try, resource and
+- **Review** (`code_api/review/_steps.py`): submitting needs the checklist and the latest revision and freezes the draft
+  (409 CA0211). A reviewer gives a **verdict per key** (`code_api/review/_keys.py`: the node, each block, try, resource and
   exam question; `Verdict` rows), approves the draft once every key is approved and every question answered,
   or **sends it back** with requests per block or a reason; reject is gone. Each transition takes the row
   lock; `DraftEvent`, the append-only log, replays to `Draft.state`. (2026-10-06, 10-14)
 
-## Landing (`code_api/studio/landing.py`)
+## Landing (`code_api/landing/_batch.py`)
 
 - **An operator lands approved drafts as one commit and one pull request**, opened by the GitHub App
   through the Git Data API with **no checkout anywhere**: checked in place against the index, landed
@@ -127,7 +127,7 @@ form is in [the archive](journal/archive/).
 - **A batch carries every draft its links need**, else CA0312; Ready rows name what they `needs`.
   **The App is `comeni-code-studio`**; the content repository holds its login (*studio-app*). (10-16)
 
-## Following `main` (`code_api/studio/follow.py`)
+## Following `main` (`code_api/landing/_follow.py`)
 
 - **One reconciler, `follow(source)`**: if `main`'s head differs from the live build, build from its
   tarball; merged landings in the live build mark their drafts **`landed`**. One try-lock. Sources:

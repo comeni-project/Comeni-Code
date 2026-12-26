@@ -5,6 +5,7 @@ import uuid
 from typing import Any
 
 import pytest
+import work
 from changed import Changed, both
 from django.test import Client
 from places import SALMON
@@ -15,11 +16,20 @@ from code_api.ai.gateway import Completion
 from code_api.ai.models import Connection, SiteSetting
 from code_api.content.index import rebuild_index
 from code_api.content.models import Region
-from code_api.studio import implementing, request_grouping, requests
-from code_api.studio.models import ContentRequest
-from code_api.studio.request_api import out
-from code_api.studio.requests import RequestError
+from code_api.errors import RequestError
+from code_api.requests import _grouping as request_grouping
+from code_api.requests import _implementing as implementing
+from code_api.requests import services as requests
+from code_api.requests.api import out
+from code_api.requests.services import ContentRequest
 from code_schema import Level
+
+
+def _made(title: str, description: str, **kwargs: object) -> ContentRequest:  # noqa: D103
+    from code_api.requests.services import open_request
+
+    return open_request(title, description, **kwargs)[0]  # type: ignore[arg-type]
+
 
 pytestmark = pytest.mark.django_db
 
@@ -74,7 +84,7 @@ def test_merge_receipts_follow_surviving_request_and_later_disposition(
         answer = client.get(f"/api/requests/{receipt['receipt']}").json()
         assert answer["state"] == "declined" and answer["reason"] == "Covered by a planned page."
     with pytest.raises(RequestError, match="live request"):
-        other = requests.create("DNA", "Explain DNA.")
+        other = _made("DNA", "Explain DNA.")
         requests.decide(
             other.public_id,
             "merge",
@@ -111,8 +121,8 @@ def test_missing_goals_keep_available_stops_and_count_actual_route_attempts(
 def test_grouping_ignores_invented_targets_and_never_decides(
     indexed: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source = requests.create("DNA pairing", "Explain DNA bases.")
-    target = requests.create("Base pairs", "Complementary DNA bases.")
+    source = _made("DNA pairing", "Explain DNA bases.")
+    target = _made("Base pairs", "Complementary DNA bases.")
     connection = Connection.objects.create(
         name="Local", kind="self-hosted", endpoint="http://local/v1"
     )
@@ -149,7 +159,7 @@ def test_grouping_ignores_invented_targets_and_never_decides(
 
 
 def test_region_assignment_is_version_checked(indexed: None, ada: Any) -> None:
-    item = requests.create("DNA", "Explain bases.")
+    item = _made("DNA", "Explain bases.")
     region = Region.objects.earliest("position")
     requests.set_region(item.public_id, 1, region.id, by=ada)
     with pytest.raises(RequestError, match="changed"):
@@ -167,9 +177,9 @@ def test_reviewer_assignment_and_receipt_progress_follow_the_real_draft(
     item = ContentRequest.objects.get()
     requests.decide(item.public_id, "accept", expected_version=1, by=ada)
     with pytest.raises(RequestError, match="Assign an active reviewer"):
-        implementing.assign(item.public_id, 2, ada.public_id, by=ada, reviewing=True)
-    implementing.assign(item.public_id, 2, grace.public_id, by=ada, reviewing=True)
-    made = implementing.start(
+        work.assign(item.public_id, 2, ada.public_id, by=ada, reviewing=True)
+    work.assign(item.public_id, 2, grace.public_id, by=ada, reviewing=True)
+    made = work.start(
         item.public_id,
         3,
         by=ada,
@@ -208,8 +218,9 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     reviewer's verdicts and approval. Approval is not landing; the receipt never says live."""
     from dataclasses import replace
 
-    from code_api.studio import drafts, review
-    from code_api.studio.keys import review_keys
+    from code_api.drafts import services as drafts
+    from code_api.review import services as review
+    from code_api.review._keys import review_keys
     from code_schema import Resource
     from code_schema.content import read_content
     from code_schema.edits import SetResources
@@ -224,11 +235,9 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
 
     item = requests.decide(item.public_id, "accept", expected_version=1, by=ada)
     assert item.draft is None  # accepting makes no draft
-    item = implementing.assign(item.public_id, item.version, ada.public_id, by=ada)
-    item = implementing.assign(
-        item.public_id, item.version, grace.public_id, by=ada, reviewing=True
-    )
-    item = implementing.start(
+    item = work.assign(item.public_id, item.version, ada.public_id, by=ada)
+    item = work.assign(item.public_id, item.version, grace.public_id, by=ada, reviewing=True)
+    item = work.start(
         item.public_id,
         item.version,
         by=ada,
@@ -260,7 +269,7 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
         ),
         by=ada,
     )
-    assert all(entry.passed for entry in drafts.checklist(draft))
+    assert all(entry.passed for entry in drafts.Look(draft).checklist)
 
     revision = drafts.latest(draft).number
     review.submit(draft, revision=revision, by=ada)
@@ -291,7 +300,7 @@ def test_a_grouping_whose_request_changed_mid_run_reads_unavailable(
     indexed: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """#583: suggestions for a request since changed are not written, and the run says so."""
-    source = requests.create("DNA pairing", "Explain DNA bases.")
+    source = _made("DNA pairing", "Explain DNA bases.")
     connection = Connection.objects.create(
         name="Local", kind="self-hosted", endpoint="http://local/v1"
     )

@@ -5,18 +5,35 @@ from typing import Any
 
 import pytest
 from django.core.cache import cache
+from django.db import connection
 from django.test import override_settings
 from places import SALMON
+from writes import Guard
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts
-from code_api.studio.models import Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_schema import Level, Resource
 from code_schema.edits import SetResources
 
 LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
+@pytest.fixture(autouse=True)
+def _each_table_written_by_its_app(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Part 10 spec, A6: a write to another app's table fails the test that made it."""
+    planted = request.node.get_closest_marker("plants_a_foreign_write")
+    if planted or (
+        "db" not in request.fixturenames and not request.node.get_closest_marker("django_db")
+    ):
+        yield
+        return
+    guard = Guard()
+    with connection.execute_wrapper(guard):
+        yield
+    assert guard.found == [], guard.found
 
 
 @pytest.fixture(autouse=True)

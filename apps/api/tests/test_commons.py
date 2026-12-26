@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 import requests
 
-from code_api.studio import commons
-from code_api.studio.commons import CommonsError, fetch, look_up, title_of
+from code_api.drafts import _commons as commons
+from code_api.drafts._commons import CommonsError, fetch, look_up, title_of
 
 LINK = "https://commons.wikimedia.org/wiki/File:De_Bruijn_graph-for_binary_sequence_of_order_4.svg"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64

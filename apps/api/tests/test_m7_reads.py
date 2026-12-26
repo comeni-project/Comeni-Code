@@ -16,14 +16,24 @@ from runs import ran, stored
 from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_api.jobs.models import Job
-from code_api.studio import connecting, requests, tracks
-from code_api.studio.models import ContentRequest, NamedTrack, RequestSubmission, RouteBundle
+from code_api.requests import services as requests
+from code_api.requests.services import ContentRequest, RequestSubmission
+from code_api.tracks import _connecting as connecting
+from code_api.tracks import services as tracks
+from code_api.tracks.models import NamedTrack, RouteBundle
+
+
+def _made(title: str, description: str, **kwargs: object) -> ContentRequest:  # noqa: D103
+    from code_api.requests.services import open_request
+
+    return open_request(title, description, **kwargs)[0]  # type: ignore[arg-type]
+
 
 pytestmark = pytest.mark.django_db
 
 
 def asked(title: str, times: int, goals: list[str] | None = None) -> ContentRequest:
-    item = requests.create(title, "Explain it.")
+    item = _made(title, "Explain it.")
     for _ in range(times):
         RequestSubmission.objects.create(
             request=item,
@@ -68,10 +78,8 @@ def test_the_request_queue_takes_the_same_queries_for_more_rows(client: Client, 
 
 
 def test_a_staff_read_writes_no_grouping_state(client: Client, ada: Any) -> None:
-    from code_api.studio import request_grouping
 
     item = asked("Topic", 0)
-    request_grouping.schedule(item)
     # Part 9 spec, J4: a grouping past its job's deadline reads unavailable, writing nothing.
     assert item.grouping_job_id is not None
     ran(item.grouping_job_id, Job.State.RUNNING, stuck=True)
@@ -87,12 +95,11 @@ def test_a_stuck_grouping_can_be_asked_again(
     django_capture_on_commit_callbacks: Callable[..., Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from code_api.studio import request_grouping
+    from code_api.requests import _grouping as request_grouping
 
     sent: list[str] = []
     monkeypatch.setattr(request_grouping, "enqueue", sent.append)
     item = asked("Topic", 0)
-    request_grouping.schedule(item)
     assert item.grouping_job_id is not None
     stuck = item.grouping_job_id
     ran(stuck, Job.State.RUNNING, stuck=True)
@@ -147,8 +154,8 @@ def test_the_track_catalogue_loads_the_index_once(
         bundle = connecting.request([goal])
         ran(bundle.job_id, Job.State.REFUSED)
         bundle.refresh_from_db()
-        for item in bundle.texts.all():
-            edited = tracks.review(
+        for item in bundle.connecting_texts.all():
+            edited = tracks.review_text(
                 bundle.public_id,
                 item.key,
                 item.version,
@@ -156,7 +163,7 @@ def test_the_track_catalogue_loads_the_index_once(
                 by=grace,
                 text="Connect the permitted claims to this learning goal.",
             )
-            tracks.review(bundle.public_id, item.key, edited.version, "approve", by=otto)
+            tracks.review_text(bundle.public_id, item.key, edited.version, "approve", by=otto)
         tracks.publish(bundle.public_id, goal, by=grace)
     # As a model-written bundle reads: its word from its job, not by hand.
     for bundle in RouteBundle.objects.all():
@@ -188,11 +195,10 @@ def test_asking_again_cancels_a_grouping_still_queued(
     client: Client, ada: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """#583: the old job is not left queued to go stuck."""
-    from code_api.studio import request_grouping
+    from code_api.requests import _grouping as request_grouping
 
     monkeypatch.setattr(request_grouping, "enqueue", lambda identity: None)
     item = asked("Topic", 0)
-    request_grouping.schedule(item)
     first = item.grouping_job_id
     assert first is not None
     client.force_login(ada)

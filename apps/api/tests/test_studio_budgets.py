@@ -13,8 +13,8 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts
-from code_api.studio.models import Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_schema import body, edits, exam, node
 
 pytestmark = pytest.mark.django_db
@@ -76,14 +76,14 @@ def submitted(ada: User, tpm: Draft) -> Draft:
 
 def test_opening_a_review(budget: Any, grace: User, submitted: Draft) -> None:
     client = signed_in(grace)
-    with budget(queries=22, reads=30):
+    with budget(queries=13, reads=30):
         assert client.get(url(submitted, "/review")).status_code == 200
 
 
 def test_approving_one_block(budget: Any, grace: User, submitted: Draft) -> None:
     client = signed_in(grace)
     body = {"revision": 2, "verdicts": [{"key": "block/0", "verdict": "approved"}]}
-    with budget(queries=38, reads=30):
+    with budget(queries=30, reads=30):
         answer = client.put(
             url(submitted, "/review/verdicts"), body, content_type="application/json"
         )
@@ -92,13 +92,13 @@ def test_approving_one_block(budget: Any, grace: User, submitted: Draft) -> None
 
 def test_the_queue(budget: Any, grace: User, submitted: Draft) -> None:
     client = signed_in(grace)
-    with budget(queries=13, reads=25):
+    with budget(queries=10, reads=25):
         assert client.get("/api/studio/review").status_code == 200
 
 
 def test_the_checklist(budget: Any, ada: User, tpm: Draft) -> None:
     client = signed_in(ada)
-    with budget(queries=24, reads=32):
+    with budget(queries=7, reads=32):
         assert client.get(url(tpm, "/checklist")).status_code == 200
 
 
@@ -145,3 +145,10 @@ def test_a_problem_dry_run(budget: Any, ada: User, graphs: Draft) -> None:
     with budget(queries=30, reads=60):
         answer = _dry(client, graphs, {"kind": "set-problem", "text": node.problem.text})
     assert answer.status_code == 200 and answer.json()["saves"] is True, answer.content
+
+
+def test_a_drafts_page(budget: Any, ada: User, tpm: Draft) -> None:
+    """Drafts, review and landing on one page (part 10 spec, A4): its revisions read once."""
+    client = signed_in(ada)
+    with budget(queries=8, reads=10):
+        assert client.get(url(tpm)).status_code == 200

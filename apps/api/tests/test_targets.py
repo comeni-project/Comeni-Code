@@ -6,7 +6,14 @@ from typing import Any
 import pytest
 from places import FIXTURES
 
-from code_api.studio.targets import NeedKey, NodeTarget, StubKey, StubTarget, need_target, score_key
+from code_api.requests.targets import (
+    NeedKey,
+    NodeTarget,
+    StubKey,
+    StubTarget,
+    need_target,
+    score_key,
+)
 
 CASES: dict[str, Any] = json.loads((FIXTURES / "targets.json").read_text())
 

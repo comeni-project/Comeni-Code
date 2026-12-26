@@ -2,7 +2,7 @@
 
 from places import SALMON
 
-from code_api.studio.keys import Key, align, label, review_keys, same
+from code_api.review._keys import Key, align, label, review_keys, same
 from code_schema import (
     CalloutBlock,
     ExamQuestion,

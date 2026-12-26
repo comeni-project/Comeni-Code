@@ -5,7 +5,7 @@ from typing import Literal
 from django.http import HttpRequest, HttpResponse
 from ninja import Router, Schema, Status
 
-from code_api.ai.resolve import ai_configured
+from code_api.ai.services import ai_configured
 from code_api.health import checks
 
 router = Router(tags=["health"])

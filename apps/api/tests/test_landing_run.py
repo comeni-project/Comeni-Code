@@ -9,14 +9,16 @@ from allauth.socialaccount.models import SocialAccount
 from changed import NOTHING, Changed
 from django.utils import timezone
 from fake_github import FakeGitHub
+from logged import fresh, record
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
 from code_api.content.models import IndexBuild
-from code_api.studio import drafts, landing
-from code_api.studio.log import history, record
-from code_api.studio.models import Draft, DraftEvent, Landing
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent, history
+from code_api.landing import services as landing
+from code_api.landing.services import Landing
 from code_schema.edits import SetFields
 
 pytestmark = pytest.mark.django_db
@@ -30,7 +32,7 @@ def _indexed(settings: Any) -> None:
 
 @pytest.fixture
 def queued(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
+    monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
 
 
 def approved(node_id: str, author: User, judge: User, *, reason: str = "") -> Draft:
@@ -62,7 +64,7 @@ Ready = Callable[..., Landing]
 def batch(otto: User, ada: User, grace: User, queued: None) -> Ready:
     def make(*node_ids: str) -> Landing:
         made = [approved(node_id, ada, grace) for node_id in node_ids]
-        return landing.start([draft.public_id for draft in made], by=otto)
+        return landing.start(made, by=otto)
 
     return make
 
@@ -90,7 +92,7 @@ def test_two_drafts_are_one_commit_one_branch_one_pull_request(batch: Ready) -> 
     assert list(fake.pulls) == [landed.pull_number] and fake.auto_merged == {1}
     assert landed.pull_url == "https://github.test/pull/1"
     assert [event.kind for event in history(tpm)][-1] == "landing"
-    assert history(tpm)[-1].landing == landed
+    assert history(tpm)[-1].kind == DraftEvent.Kind.LANDING
     assert tpm.state == "approved"  # M4.7 moves it on
 
 
@@ -119,7 +121,7 @@ def test_the_provenance_names_people_never_their_email(
 def test_a_self_approval_is_said_with_its_reason(otto: User, queued: None) -> None:
     draft = approved("salmon", otto, otto, reason="Alone on the team this week.")
     fake = FakeGitHub()
-    landing.run(landing.start([draft.public_id], by=otto), fake)
+    landing.run(landing.start(fresh(draft), by=otto), fake)
     body = fake.pulls[1][2]
     assert "**Self-approved**: Alone on the team this week." in body
 
@@ -128,7 +130,7 @@ def test_a_draft_whose_node_changed_on_main_is_dropped_and_the_rest_land(batch: 
     fake = FakeGitHub(since={"base-1": {"transcriptomics/tpm/body.md"}})
     landed = landing.run(batch("tpm", "salmon"), fake)
     assert landed.state == "open"
-    dropped = landed.entries.get(draft__node_id="tpm")
+    dropped = landed.batch_entries.get(draft__node_id="tpm")
     assert (dropped.live, dropped.dropped_code) == (False, "CA0306")
     assert "changed on main" in dropped.dropped_reason
     assert set(fake.commits["commit-1"][1]) == {
@@ -142,7 +144,7 @@ def test_a_draft_without_a_starting_commit_is_dropped(batch: Ready) -> None:
     IndexBuild.objects.update(commit="")  # as a local rebuild records it, before M4.7
     landed = landing.run(made, FakeGitHub())
     assert landed.state == "refused"
-    assert landed.entries.get().dropped_code == "CA0308"
+    assert landed.batch_entries.get().dropped_code == "CA0308"
     assert "every draft was dropped" in landed.reason
 
 
@@ -160,10 +162,10 @@ def test_a_new_nodes_folder_that_exists_on_main_is_dropped(otto: User, queued: N
     )
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=otto, revision=1, reason="r", self_approved=True)
-    made = landing.start([draft.public_id], by=otto)
+    made = landing.start(fresh(draft), by=otto)
     fake = FakeGitHub(files={"transcriptomics/rpkm/node.yaml": "id: rpkm\n"})
     landed = landing.run(made, fake)
-    assert landed.entries.get().dropped_code == "CA0307"
+    assert landed.batch_entries.get().dropped_code == "CA0307"
     assert landed.state == "refused"
     assert fake.commits == {}
 
@@ -180,7 +182,7 @@ def test_a_github_error_refuses_the_landing_in_words_and_frees_its_drafts(batch:
     landed = landing.run(made, fake)
     assert landed.state == "refused"
     assert landed.reason == "GitHub answered 422: Reference already exists."
-    assert not landed.entries.filter(live=True).exists()
+    assert not landed.batch_entries.filter(live=True).exists()
 
 
 def test_a_landing_run_twice_runs_once(batch: Ready) -> None:
@@ -198,7 +200,7 @@ def test_auto_merge_refused_leaves_the_landing_failed_holding_its_drafts(batch: 
     landed = landing.run(made, fake)
     assert (landed.state, landed.reason) == ("failed", "GitHub did not turn on auto-merge: off.")
     assert landed.pull_number == 1 and list(fake.pulls) == [1]
-    assert landed.entries.filter(live=True).count() == 1
+    assert landed.batch_entries.filter(live=True).count() == 1
 
 
 # ── #203: every failure ends the landing, and leaves nothing behind it cannot close ─────────────
@@ -211,7 +213,7 @@ def test_a_crash_after_the_branch_deletes_it_and_refuses(batch: Ready) -> None:
     assert landed.state == "refused"
     assert "RuntimeError" in landed.reason
     assert fake.branches == {}
-    assert not landed.entries.filter(live=True).exists()
+    assert not landed.batch_entries.filter(live=True).exists()
 
 
 def test_a_pull_request_made_despite_an_error_leaves_the_landing_failed(batch: Ready) -> None:
@@ -222,7 +224,7 @@ def test_a_pull_request_made_despite_an_error_leaves_the_landing_failed(batch: R
     landed = landing.run(made, fake)
     assert (landed.state, landed.pull_number) == ("failed", 1)
     assert landed.reason == "GitHub did not answer within 10 seconds."
-    assert landed.entries.filter(live=True).count() == 1
+    assert landed.batch_entries.filter(live=True).count() == 1
     assert history(Draft.objects.get(node_id="salmon", state="approved"))[-1].kind == "landing"
 
 
@@ -252,17 +254,16 @@ def test_an_interrupted_landing_without_one_is_refused_and_its_branch_deleted(ba
     landed = landing.run(Landing.objects.get(pk=made.pk), fake)
     assert landed.state == "refused"
     assert fake.branches == {}
-    assert not landed.entries.filter(live=True).exists()
+    assert not landed.batch_entries.filter(live=True).exists()
 
 
 def test_a_worker_without_the_app_refuses_the_landing(
     batch: Ready, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from code_api.studio import tasks
 
     made = batch("salmon")
-    monkeypatch.setattr("code_api.studio.github.from_settings", lambda: None)
-    tasks.land(str(made.public_id))
+    monkeypatch.setattr("code_api.landing._github.from_settings", lambda: None)
+    landing.land(str(made.public_id))
     refused = Landing.objects.get(pk=made.pk)
     assert refused.state == "refused"
     assert "not configured on the worker" in refused.reason
@@ -278,7 +279,7 @@ def _taken_over(made: Landing) -> Callable[[], None]:
         Landing.objects.filter(pk=made.pk).update(
             claimed_at=timezone.now() + timedelta(seconds=1), state="refused", reason="recovered"
         )
-        made.entries.update(live=False)
+        made.batch_entries.update(live=False)
 
     return happen
 
@@ -340,6 +341,6 @@ def test_a_replaced_image_lands_as_its_bytes(
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=grace, revision=2, answered=0, wrong=0)
     fake = FakeGitHub()
-    landing.run(landing.start([draft.public_id], by=otto), fake)
+    landing.run(landing.start(fresh(draft), by=otto), fake)
     _, files, _ = fake.commits["commit-1"]
     assert files[IMAGE] == redrawn

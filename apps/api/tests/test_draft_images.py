@@ -13,8 +13,8 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts
-from code_api.studio.models import Asset, Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Asset, Draft
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -141,7 +141,7 @@ def test_removing_an_image_takes_its_block_record_and_file(client: Client) -> No
 
 
 def test_an_image_is_a_review_key_and_a_new_file_changes_it(client: Client) -> None:
-    from code_api.studio.keys import review_keys, same
+    from code_api.review._keys import review_keys, same
 
     draft = opened(client)
     add(client, draft)
@@ -165,7 +165,7 @@ COMMONS = "https://commons.wikimedia.org/wiki/File:Kmers.png"
 
 
 def credited(licence: str = "CC BY-SA 4.0") -> Any:
-    from code_api.studio.commons import Credit
+    from code_api.drafts._commons import Credit
 
     return Credit(
         title="File:Kmers.png",
@@ -181,7 +181,7 @@ def credited(licence: str = "CC BY-SA 4.0") -> Any:
 def test_a_commons_link_is_looked_up_before_saving(
     client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("code_api.studio.commons.look_up", lambda link: credited())
+    monkeypatch.setattr("code_api.drafts._commons.look_up", lambda link: credited())
     answer = client.get("/api/studio/drafts/commons", {"link": COMMONS})
     assert answer.status_code == 200, answer.content
     assert answer.json() == {
@@ -196,9 +196,9 @@ def test_a_commons_link_is_looked_up_before_saving(
 def test_an_image_from_commons_comes_with_its_credit(
     client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from code_api.studio.commons import Fetched
+    from code_api.drafts._commons import Fetched
 
-    monkeypatch.setattr("code_api.studio.commons.fetch", lambda link: Fetched(credited(), PNG))
+    monkeypatch.setattr("code_api.drafts._commons.fetch", lambda link: Fetched(credited(), PNG))
     draft = opened(client)
     answer = client.post(
         f"/api/studio/drafts/{draft}/images/commons",
@@ -221,7 +221,7 @@ def test_an_image_from_commons_comes_with_its_credit(
 
 
 def test_commons_refusing_is_said_in_words(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
-    from code_api.studio.commons import CommonsError
+    from code_api.drafts._commons import CommonsError
 
     def refuse(link: str) -> Any:
         raise CommonsError(
@@ -229,7 +229,7 @@ def test_commons_refusing_is_said_in_words(client: Client, monkeypatch: pytest.M
             "CC BY or CC BY-SA."
         )
 
-    monkeypatch.setattr("code_api.studio.commons.fetch", refuse)
+    monkeypatch.setattr("code_api.drafts._commons.fetch", refuse)
     draft = opened(client)
     answer = client.post(
         f"/api/studio/drafts/{draft}/images/commons",
@@ -259,8 +259,8 @@ def test_a_draft_without_that_image_is_404(client: Client) -> None:
 
 def test_review_shows_every_block_kind_and_an_images_record(client: Client) -> None:
     # #350: math and example blocks reached review with nothing to read; an image brings its record.
-    from code_api.studio.keys import review_keys
-    from code_api.studio.schemas import _content
+    from code_api.review._keys import review_keys
+    from code_api.review.schemas import _content
 
     answer = client.post(
         "/api/studio/drafts", {"node_id": "de-bruijn-graphs"}, content_type="application/json"
@@ -291,7 +291,7 @@ def test_a_second_image_of_the_same_name_gets_a_free_name(client: Client) -> Non
 def test_a_landed_image_is_the_same_in_review(client: Client) -> None:
     # #354: the live node's keys carry the landed files' sha256, so an untouched image is same.
     from code_api.content import live
-    from code_api.studio.keys import review_keys, same
+    from code_api.review._keys import review_keys, same
 
     answer = client.post(
         "/api/studio/drafts", {"node_id": "de-bruijn-graphs"}, content_type="application/json"

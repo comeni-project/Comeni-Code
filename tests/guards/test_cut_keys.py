@@ -8,7 +8,7 @@ from guards.cut_keys import cuts
 
 HOMES = {
     "packages/code-schema/src/code_schema/refs.py",
-    "apps/api/src/code_api/studio/targets.py",
+    "apps/api/src/code_api/requests/targets.py",
     "apps/web/src/studio/refs.ts",
 }
 

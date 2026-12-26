@@ -10,8 +10,9 @@ from django.test import Client
 
 from code_api.accounts.models import User
 from code_api.content import live
-from code_api.studio import drafts, review
-from code_api.studio.models import Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
+from code_api.review import services as review
 from code_schema.answers import FigureAnswer
 from code_schema.blocks import TryBlock
 from code_schema.edits import InsertBlock
@@ -106,7 +107,7 @@ def test_the_review_sends_the_figure_and_once_answered_its_path(
 
 def test_a_question_key_carries_its_option_figures() -> None:
     """A reviewer sees the figures an option is (M6FA.3), as a key shows a try's figure."""
-    from code_api.studio.keys import review_keys
+    from code_api.review._keys import review_keys
     from code_schema.answers import ChoiceAnswer, Option
 
     node = live.node("de-bruijn-graphs")

@@ -7,11 +7,12 @@ from typing import Any
 import pytest
 from changed import both
 from django.test import Client
+from logged import record
 
 from code_api.accounts.models import User
-from code_api.studio import drafts, review
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.review import services as review
 from code_schema import CalloutBlock, Level, TextBlock
 from code_schema.edits import InsertBlock, UpdateBlock, UpdateExamQuestion
 

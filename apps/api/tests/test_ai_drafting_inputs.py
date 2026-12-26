@@ -3,9 +3,9 @@
 import pytest
 from places import SALMON
 
-from code_api.studio.ai_context import build_messages
-from code_api.studio.ai_edits import candidate_edit, payload
-from code_api.studio.ai_refusals import DraftingError
+from code_api.assist._context import build_messages
+from code_api.assist._edits import candidate_edit, payload
+from code_api.assist._refusals import DraftingError
 from code_schema import Level, Node, blocks_of
 
 NODE = Node(

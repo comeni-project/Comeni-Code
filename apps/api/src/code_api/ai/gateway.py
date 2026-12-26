@@ -14,12 +14,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 from code_api.ai import chatgpt
 from code_api.ai.models import AICall
 from code_api.ai.resolve import CHATGPT_PREFIX, Refused, Route, cap_of, resolve
 from code_api.ai.sites import site as declared
-from code_api.jobs.models import Job
+from code_api.jobs.services import Job
 
 DEFAULT_TIMEOUT = 60
 # LiteLLM fills a missing key from the host (`api_key or … get_secret("OPENAI_API_KEY")`), so a

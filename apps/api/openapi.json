@@ -8330,7 +8330,7 @@
     },
     "/api/account/evidence": {
       "get": {
-        "operationId": "code_api_learning_evidence_api_fetch",
+        "operationId": "code_api_learning_api_fetch",
         "parameters": [
           {
             "in": "query",
@@ -8366,7 +8366,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_learning_evidence_api_send",
+        "operationId": "code_api_learning_api_send",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -8516,7 +8516,7 @@
     "/api/explore": {
       "get": {
         "description": "What there is to learn (M8.9 spec, X5); what is known of it is added in the browser.",
-        "operationId": "code_api_studio_tracks_api_explore",
+        "operationId": "code_api_tracks_api_explore",
         "parameters": [],
         "responses": {
           "200": {
@@ -8548,7 +8548,7 @@
     },
     "/api/goals/suggest": {
       "post": {
-        "operationId": "code_api_content_goals_goals_suggest",
+        "operationId": "code_api_content_api_goals_goals_suggest",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9139,7 +9139,7 @@
     },
     "/api/requests": {
       "post": {
-        "operationId": "code_api_studio_request_api_submit",
+        "operationId": "code_api_requests_api_submit",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9201,7 +9201,7 @@
     },
     "/api/requests/{identity}": {
       "get": {
-        "operationId": "code_api_studio_request_api_status",
+        "operationId": "code_api_requests_api_status",
         "parameters": [
           {
             "in": "path",
@@ -9244,7 +9244,7 @@
     },
     "/api/routes": {
       "get": {
-        "operationId": "code_api_content_routes_route",
+        "operationId": "code_api_content_api_routes_route",
         "parameters": [
           {
             "in": "query",
@@ -9337,7 +9337,7 @@
     },
     "/api/routes/text": {
       "post": {
-        "operationId": "code_api_studio_connecting_api_create",
+        "operationId": "code_api_tracks_api_create",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9389,7 +9389,7 @@
     },
     "/api/routes/text/{identity}": {
       "get": {
-        "operationId": "code_api_studio_connecting_api_read",
+        "operationId": "code_api_tracks_api_read",
         "parameters": [
           {
             "in": "path",
@@ -9432,7 +9432,7 @@
     },
     "/api/search": {
       "get": {
-        "operationId": "code_api_content_search_search",
+        "operationId": "code_api_content_api_search_search",
         "parameters": [
           {
             "in": "query",
@@ -9496,7 +9496,7 @@
     },
     "/api/studio/ai/chatgpt/sign-in": {
       "get": {
-        "operationId": "code_api_ai_settings_api_poll_sign_in",
+        "operationId": "code_api_ai_api_poll_sign_in",
         "parameters": [],
         "responses": {
           "200": {
@@ -9531,7 +9531,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_ai_settings_api_start_sign_in",
+        "operationId": "code_api_ai_api_start_sign_in",
         "parameters": [],
         "responses": {
           "200": {
@@ -9568,7 +9568,7 @@
     },
     "/api/studio/ai/connections": {
       "post": {
-        "operationId": "code_api_ai_settings_api_add_connection",
+        "operationId": "code_api_ai_api_add_connection",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9615,7 +9615,7 @@
     },
     "/api/studio/ai/connections/{connection_id}": {
       "delete": {
-        "operationId": "code_api_ai_settings_api_remove_connection",
+        "operationId": "code_api_ai_api_remove_connection",
         "parameters": [
           {
             "in": "path",
@@ -9650,7 +9650,7 @@
         ]
       },
       "put": {
-        "operationId": "code_api_ai_settings_api_change_connection",
+        "operationId": "code_api_ai_api_change_connection",
         "parameters": [
           {
             "in": "path",
@@ -9708,7 +9708,7 @@
     "/api/studio/ai/connections/{connection_id}/test": {
       "post": {
         "description": "One short call through the connection's first model, recorded (M5G.3).",
-        "operationId": "code_api_ai_settings_api_test_connection",
+        "operationId": "code_api_ai_api_test_connection",
         "parameters": [
           {
             "in": "path",
@@ -9745,7 +9745,7 @@
     },
     "/api/studio/ai/settings": {
       "get": {
-        "operationId": "code_api_ai_settings_api_read_settings",
+        "operationId": "code_api_ai_api_read_settings",
         "parameters": [],
         "responses": {
           "200": {
@@ -9772,7 +9772,7 @@
     },
     "/api/studio/ai/sites/{key}": {
       "put": {
-        "operationId": "code_api_ai_settings_api_set_site",
+        "operationId": "code_api_ai_api_set_site",
         "parameters": [
           {
             "in": "path",
@@ -9849,7 +9849,7 @@
     },
     "/api/studio/ai/usage": {
       "get": {
-        "operationId": "code_api_ai_settings_api_usage",
+        "operationId": "code_api_ai_api_usage",
         "parameters": [
           {
             "in": "query",
@@ -9887,7 +9887,7 @@
     },
     "/api/studio/assistant/sessions": {
       "get": {
-        "operationId": "code_api_studio_assistant_api_sessions",
+        "operationId": "code_api_assist_api_sessions",
         "parameters": [],
         "responses": {
           "200": {
@@ -9916,7 +9916,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_assistant_api_create_session",
+        "operationId": "code_api_assist_api_create_session",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9993,7 +9993,7 @@
     },
     "/api/studio/assistant/sessions/{identity}": {
       "get": {
-        "operationId": "code_api_studio_assistant_api_read_session",
+        "operationId": "code_api_assist_api_read_session",
         "parameters": [
           {
             "in": "path",
@@ -10041,7 +10041,7 @@
     },
     "/api/studio/assistant/sessions/{identity}/turns": {
       "post": {
-        "operationId": "code_api_studio_assistant_api_send_turn",
+        "operationId": "code_api_assist_api_send_turn",
         "parameters": [
           {
             "in": "path",
@@ -10130,7 +10130,7 @@
     "/api/studio/drafts": {
       "get": {
         "description": "Open drafts by default; `?state=submitted` is the review queue (M4R.6).",
-        "operationId": "code_api_studio_api_open_drafts",
+        "operationId": "code_api_drafts_api_open_drafts",
         "parameters": [
           {
             "in": "query",
@@ -10181,7 +10181,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_api_open_draft",
+        "operationId": "code_api_drafts_api_open_draft",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -10248,7 +10248,7 @@
     },
     "/api/studio/drafts/commons": {
       "get": {
-        "operationId": "code_api_studio_api_commons_credit",
+        "operationId": "code_api_drafts_api_commons_credit",
         "parameters": [
           {
             "in": "query",
@@ -10295,7 +10295,7 @@
     },
     "/api/studio/drafts/{draft_id}/ai/proposals": {
       "get": {
-        "operationId": "code_api_studio_ai_api_list_proposals",
+        "operationId": "code_api_assist_api_list_proposals",
         "parameters": [
           {
             "in": "path",
@@ -10355,7 +10355,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_ai_api_create_proposal",
+        "operationId": "code_api_assist_api_create_proposal",
         "parameters": [
           {
             "in": "path",
@@ -10443,7 +10443,7 @@
     },
     "/api/studio/drafts/{draft_id}/ai/proposals/{identity}": {
       "get": {
-        "operationId": "code_api_studio_ai_api_read_proposal",
+        "operationId": "code_api_assist_api_read_proposal",
         "parameters": [
           {
             "in": "path",
@@ -10501,7 +10501,7 @@
     },
     "/api/studio/drafts/{draft_id}/ai/proposals/{identity}/accept": {
       "post": {
-        "operationId": "code_api_studio_ai_api_accept_proposal",
+        "operationId": "code_api_assist_api_accept_proposal",
         "parameters": [
           {
             "in": "path",
@@ -10599,7 +10599,7 @@
     },
     "/api/studio/drafts/{draft_id}/ai/proposals/{identity}/discard": {
       "post": {
-        "operationId": "code_api_studio_ai_api_discard_proposal",
+        "operationId": "code_api_assist_api_discard_proposal",
         "parameters": [
           {
             "in": "path",
@@ -10687,7 +10687,7 @@
     },
     "/api/studio/drafts/{public_id}": {
       "get": {
-        "operationId": "code_api_studio_api_read_draft",
+        "operationId": "code_api_drafts_api_read_draft",
         "parameters": [
           {
             "in": "path",
@@ -10735,7 +10735,7 @@
     },
     "/api/studio/drafts/{public_id}/approve": {
       "post": {
-        "operationId": "code_api_studio_api_approve",
+        "operationId": "code_api_review_api_approve",
         "parameters": [
           {
             "in": "path",
@@ -10823,7 +10823,7 @@
     },
     "/api/studio/drafts/{public_id}/checklist": {
       "get": {
-        "operationId": "code_api_studio_api_checklist",
+        "operationId": "code_api_drafts_api_checklist",
         "parameters": [
           {
             "in": "path",
@@ -10871,7 +10871,7 @@
     },
     "/api/studio/drafts/{public_id}/discard": {
       "post": {
-        "operationId": "code_api_studio_api_discard",
+        "operationId": "code_api_drafts_api_discard",
         "parameters": [
           {
             "in": "path",
@@ -10939,7 +10939,7 @@
     },
     "/api/studio/drafts/{public_id}/edits": {
       "post": {
-        "operationId": "code_api_studio_api_edit",
+        "operationId": "code_api_drafts_api_edit",
         "parameters": [
           {
             "in": "path",
@@ -11025,7 +11025,7 @@
     },
     "/api/studio/drafts/{public_id}/events": {
       "get": {
-        "operationId": "code_api_studio_api_events",
+        "operationId": "code_api_drafts_api_events",
         "parameters": [
           {
             "in": "path",
@@ -11078,7 +11078,7 @@
     "/api/studio/drafts/{public_id}/exam/{question_id}/drawn": {
       "get": {
         "description": "The saved question (M8.6 spec, V6), in the shape a learner's page gets a pool in.",
-        "operationId": "code_api_studio_api_exam_drawn",
+        "operationId": "code_api_drafts_api_exam_drawn",
         "parameters": [
           {
             "in": "path",
@@ -11156,7 +11156,7 @@
     "/api/studio/drafts/{public_id}/images": {
       "post": {
         "description": "An uploaded file and `body`, its edit as JSON (`{revision, edit}`), as one save (M6IM.4):\nan add-image places a new image, under the next free name if the draft holds its name (#355);\na set-image-record gives a recorded image a new file, which a reviewer sees as changed.",
-        "operationId": "code_api_studio_api_add_image",
+        "operationId": "code_api_drafts_api_add_image",
         "parameters": [
           {
             "in": "path",
@@ -11259,7 +11259,7 @@
     "/api/studio/drafts/{public_id}/images/commons": {
       "post": {
         "description": "The file and its credit from Commons, the author's alt text and caption, and its block,\nas one save (M6IM.4).",
-        "operationId": "code_api_studio_api_add_from_commons",
+        "operationId": "code_api_drafts_api_add_from_commons",
         "parameters": [
           {
             "in": "path",
@@ -11338,7 +11338,7 @@
     "/api/studio/drafts/{public_id}/images/{file}": {
       "get": {
         "description": "The latest revision's file, for Studio's preview (M6IM.3).",
-        "operationId": "code_api_studio_api_image_file",
+        "operationId": "code_api_drafts_api_image_file",
         "parameters": [
           {
             "in": "path",
@@ -11388,7 +11388,7 @@
     },
     "/api/studio/drafts/{public_id}/review": {
       "get": {
-        "operationId": "code_api_studio_api_your_review",
+        "operationId": "code_api_review_api_your_review",
         "parameters": [
           {
             "in": "path",
@@ -11466,7 +11466,7 @@
     },
     "/api/studio/drafts/{public_id}/review/answers/{question_id}": {
       "put": {
-        "operationId": "code_api_studio_api_answer",
+        "operationId": "code_api_review_api_answer",
         "parameters": [
           {
             "in": "path",
@@ -11563,7 +11563,7 @@
     },
     "/api/studio/drafts/{public_id}/review/verdicts": {
       "put": {
-        "operationId": "code_api_studio_api_set_verdicts",
+        "operationId": "code_api_review_api_set_verdicts",
         "parameters": [
           {
             "in": "path",
@@ -11651,7 +11651,7 @@
     },
     "/api/studio/drafts/{public_id}/revisions": {
       "get": {
-        "operationId": "code_api_studio_api_revisions",
+        "operationId": "code_api_drafts_api_revisions",
         "parameters": [
           {
             "in": "path",
@@ -11703,7 +11703,7 @@
     },
     "/api/studio/drafts/{public_id}/revisions/{number}": {
       "get": {
-        "operationId": "code_api_studio_api_revision_files",
+        "operationId": "code_api_drafts_api_revision_files",
         "parameters": [
           {
             "in": "path",
@@ -11760,7 +11760,7 @@
     },
     "/api/studio/drafts/{public_id}/send-back": {
       "post": {
-        "operationId": "code_api_studio_api_send_back",
+        "operationId": "code_api_review_api_send_back",
         "parameters": [
           {
             "in": "path",
@@ -11848,7 +11848,7 @@
     },
     "/api/studio/drafts/{public_id}/submit": {
       "post": {
-        "operationId": "code_api_studio_api_submit",
+        "operationId": "code_api_review_api_submit",
         "parameters": [
           {
             "in": "path",
@@ -11936,7 +11936,7 @@
     },
     "/api/studio/drafts/{public_id}/verify": {
       "get": {
-        "operationId": "code_api_studio_api_verify",
+        "operationId": "code_api_drafts_api_verify",
         "parameters": [
           {
             "in": "path",
@@ -11984,7 +11984,7 @@
     },
     "/api/studio/drafts/{public_id}/withdraw": {
       "post": {
-        "operationId": "code_api_studio_api_withdraw",
+        "operationId": "code_api_review_api_withdraw",
         "parameters": [
           {
             "in": "path",
@@ -12062,7 +12062,7 @@
     },
     "/api/studio/figure-kits": {
       "get": {
-        "operationId": "code_api_studio_kits_api_figure_kits",
+        "operationId": "code_api_content_api_kits_figure_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -12093,7 +12093,7 @@
     },
     "/api/studio/implementing": {
       "get": {
-        "operationId": "code_api_studio_implementing_api_queue",
+        "operationId": "code_api_requests_api_work_queue",
         "parameters": [
           {
             "in": "query",
@@ -12135,7 +12135,7 @@
     },
     "/api/studio/implementing/assign": {
       "post": {
-        "operationId": "code_api_studio_implementing_api_assign",
+        "operationId": "code_api_requests_api_assign",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -12186,7 +12186,7 @@
     },
     "/api/studio/implementing/team": {
       "get": {
-        "operationId": "code_api_studio_implementing_api_team",
+        "operationId": "code_api_requests_api_team",
         "parameters": [],
         "responses": {
           "200": {
@@ -12217,7 +12217,7 @@
     },
     "/api/studio/implementing/{identity}/start": {
       "post": {
-        "operationId": "code_api_studio_implementing_api_start",
+        "operationId": "code_api_requests_api_start",
         "parameters": [
           {
             "in": "path",
@@ -12275,7 +12275,7 @@
     },
     "/api/studio/index": {
       "get": {
-        "operationId": "code_api_studio_index_api_index",
+        "operationId": "code_api_landing_api_index",
         "parameters": [],
         "responses": {
           "200": {
@@ -12303,7 +12303,7 @@
     "/api/studio/index/nodes": {
       "get": {
         "description": "Every indexed node, and each live draft of a node the index does not have that still\nreads, its title from its latest revision; by id (M6.1 spec, M6LD.4).",
-        "operationId": "code_api_studio_index_api_link_targets",
+        "operationId": "code_api_landing_api_link_targets",
         "parameters": [],
         "responses": {
           "200": {
@@ -12334,7 +12334,7 @@
     },
     "/api/studio/landings": {
       "get": {
-        "operationId": "code_api_studio_landing_api_landings",
+        "operationId": "code_api_landing_api_landings",
         "parameters": [],
         "responses": {
           "200": {
@@ -12363,7 +12363,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_landing_api_start",
+        "operationId": "code_api_landing_api_start",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -12440,7 +12440,7 @@
     },
     "/api/studio/landings/ready": {
       "get": {
-        "operationId": "code_api_studio_landing_api_ready_drafts",
+        "operationId": "code_api_landing_api_ready_drafts",
         "parameters": [],
         "responses": {
           "200": {
@@ -12471,7 +12471,7 @@
     },
     "/api/studio/landings/{public_id}": {
       "get": {
-        "operationId": "code_api_studio_landing_api_read",
+        "operationId": "code_api_landing_api_read",
         "parameters": [
           {
             "in": "path",
@@ -12519,7 +12519,7 @@
     },
     "/api/studio/landings/{public_id}/close": {
       "post": {
-        "operationId": "code_api_studio_landing_api_close",
+        "operationId": "code_api_landing_api_close",
         "parameters": [
           {
             "in": "path",
@@ -12597,7 +12597,7 @@
     },
     "/api/studio/problem-kits": {
       "get": {
-        "operationId": "code_api_studio_kits_api_problem_kits",
+        "operationId": "code_api_content_api_kits_problem_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -12628,7 +12628,7 @@
     },
     "/api/studio/question-kits": {
       "get": {
-        "operationId": "code_api_studio_kits_api_question_kits",
+        "operationId": "code_api_content_api_kits_question_kits",
         "parameters": [],
         "responses": {
           "200": {
@@ -12659,7 +12659,7 @@
     },
     "/api/studio/requests": {
       "get": {
-        "operationId": "code_api_studio_request_api_queue",
+        "operationId": "code_api_requests_api_queue",
         "parameters": [
           {
             "in": "query",
@@ -12771,7 +12771,7 @@
     },
     "/api/studio/requests/decisions": {
       "post": {
-        "operationId": "code_api_studio_request_api_decisions",
+        "operationId": "code_api_requests_api_decisions",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -12822,7 +12822,7 @@
     },
     "/api/studio/requests/facets": {
       "get": {
-        "operationId": "code_api_studio_request_api_facets",
+        "operationId": "code_api_requests_api_facets",
         "parameters": [],
         "responses": {
           "200": {
@@ -12849,7 +12849,7 @@
     },
     "/api/studio/requests/region": {
       "post": {
-        "operationId": "code_api_studio_request_api_assign_region",
+        "operationId": "code_api_requests_api_assign_region",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -12900,7 +12900,7 @@
     },
     "/api/studio/requests/{identity}/grouping": {
       "post": {
-        "operationId": "code_api_studio_request_api_group",
+        "operationId": "code_api_requests_api_group",
         "parameters": [
           {
             "in": "path",
@@ -12948,7 +12948,7 @@
     },
     "/api/studio/review": {
       "get": {
-        "operationId": "code_api_studio_review_api_queue",
+        "operationId": "code_api_review_api_queue",
         "parameters": [],
         "responses": {
           "200": {
@@ -12979,7 +12979,7 @@
     },
     "/api/studio/skeletons": {
       "get": {
-        "operationId": "code_api_studio_skeleton_api_imports",
+        "operationId": "code_api_requests_api_imports",
         "parameters": [],
         "responses": {
           "200": {
@@ -13008,7 +13008,7 @@
         ]
       },
       "post": {
-        "operationId": "code_api_studio_skeleton_api_create",
+        "operationId": "code_api_requests_api_create",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -13055,7 +13055,7 @@
     },
     "/api/studio/skeletons/{identity}": {
       "get": {
-        "operationId": "code_api_studio_skeleton_api_read",
+        "operationId": "code_api_requests_api_read",
         "parameters": [
           {
             "in": "path",
@@ -13103,7 +13103,7 @@
     },
     "/api/studio/skeletons/{identity}/send": {
       "post": {
-        "operationId": "code_api_studio_skeleton_api_send",
+        "operationId": "code_api_requests_api_send",
         "parameters": [
           {
             "in": "path",
@@ -13161,7 +13161,7 @@
     },
     "/api/studio/tracks": {
       "get": {
-        "operationId": "code_api_studio_tracks_api_queue",
+        "operationId": "code_api_tracks_api_queue",
         "parameters": [],
         "responses": {
           "200": {
@@ -13192,7 +13192,7 @@
     },
     "/api/studio/tracks/{identity}": {
       "get": {
-        "operationId": "code_api_studio_tracks_api_read",
+        "operationId": "code_api_tracks_api_read_weave",
         "parameters": [
           {
             "in": "path",
@@ -13240,7 +13240,7 @@
     },
     "/api/studio/tracks/{identity}/publish": {
       "post": {
-        "operationId": "code_api_studio_tracks_api_publish",
+        "operationId": "code_api_tracks_api_publish",
         "parameters": [
           {
             "in": "path",
@@ -13308,7 +13308,7 @@
     },
     "/api/studio/tracks/{identity}/refresh": {
       "post": {
-        "operationId": "code_api_studio_tracks_api_refresh",
+        "operationId": "code_api_tracks_api_refresh",
         "parameters": [
           {
             "in": "path",
@@ -13356,7 +13356,7 @@
     },
     "/api/studio/tracks/{identity}/review": {
       "post": {
-        "operationId": "code_api_studio_tracks_api_review",
+        "operationId": "code_api_tracks_api_review",
         "parameters": [
           {
             "in": "path",
@@ -13700,7 +13700,7 @@
     "/api/topics": {
       "get": {
         "description": "What a learner knows, named, for the page that lists it (M8.8 spec, H5).",
-        "operationId": "code_api_content_search_topics",
+        "operationId": "code_api_content_api_search_topics",
         "parameters": [
           {
             "in": "query",

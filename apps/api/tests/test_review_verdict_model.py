@@ -4,11 +4,12 @@ from collections.abc import Callable
 
 import pytest
 from django.db import IntegrityError
+from logged import record
 
 from code_api.accounts.models import User
-from code_api.studio import review
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent, Review, Verdict
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.review import services as review
+from code_api.review.services import Review, Verdict
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 

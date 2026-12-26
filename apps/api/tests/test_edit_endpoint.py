@@ -16,8 +16,8 @@ from django.test import Client
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.codec import as_json
-from code_api.studio import drafts
-from code_api.studio.models import Draft, Revision
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, Revision
 from code_schema.edits import Edit
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]

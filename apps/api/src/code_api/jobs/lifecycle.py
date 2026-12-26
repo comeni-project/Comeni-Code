@@ -9,11 +9,12 @@ running never finishes, so a late answer for a cancelled or stuck job is dropped
 
 from datetime import timedelta
 
+from celery import shared_task
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 from code_api.jobs.kinds import kind as kind_of
 from code_api.jobs.models import Job
 
@@ -33,28 +34,19 @@ def start(kind: str, *, by: User | None, attempt: int = 1) -> Job:
     )
 
 
-def claim(job: Job, *, runs: timedelta | None = None) -> bool:
+def claim(job: Job, *, runs: timedelta) -> bool:
     """Queued to running, once, under the row's lock; False if it was not queued or is stuck.
-    `runs`: how long this run may take when not the kind's (drafting's grows with redrafts)."""
+    `runs`: how long this run may take, which the gateway knows (`ai.services.claim`)."""
     with transaction.atomic():
         held = Job.objects.select_for_update().get(pk=job.pk)
         if state_now(held) != Job.State.QUEUED:
             return False
         now = timezone.now()
         held.state, held.started_at = Job.State.RUNNING, now
-        held.deadline_at = now + (runs or bound(held.kind))
+        held.deadline_at = now + runs
         held.save(update_fields=["state", "started_at", "deadline_at"])
     job.refresh_from_db()
     return True
-
-
-def bound(name: str) -> timedelta:
-    """How long a run of this kind may take: its kind's bound, or longer when its site's timeout
-    lets each of its calls take longer."""
-    from code_api.ai.gateway import time_for  # the gateway records calls for jobs: imports them
-
-    declared = kind_of(name)
-    return max(declared.runs, time_for(declared.site, declared.calls))
 
 
 def finish_if_running(job: Job, state: Job.State, code: str = "", detail: str = "") -> bool:
@@ -114,6 +106,7 @@ def going(through: str = "") -> Q:
     return Q(**{f"{at}state__in": UNFINISHED, f"{at}deadline_at__gte": timezone.now()})
 
 
+@shared_task(name="code_api.jobs.lifecycle.mark_stuck")
 def mark_stuck() -> int:
     """Writes stuck for every unfinished job past its deadline; the beat runs it every minute."""
     now = timezone.now()
@@ -122,6 +115,7 @@ def mark_stuck() -> int:
     )
 
 
+@shared_task(name="code_api.jobs.lifecycle.prune")
 def prune(days: int = 30) -> int:
     """Deletes jobs older than `days` that no subject points to: superseded attempts. A call keeps
     its record (`AICall.job` is set null), so what a run cost is never lost."""

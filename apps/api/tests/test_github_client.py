@@ -16,8 +16,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from code_api.config.landing import GitHubApp
-from code_api.studio import github
-from code_api.studio.github import Client, GitHubError, Pull
+from code_api.landing import _github as github
+from code_api.landing._github import Client, GitHubError, Pull
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PEM = KEY.private_bytes(

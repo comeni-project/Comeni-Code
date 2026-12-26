@@ -7,9 +7,10 @@ import pytest
 from code_api.accounts.access import RoleTooLow
 from code_api.accounts.models import User
 from code_api.content import live
-from code_api.studio import drafts, review
-from code_api.studio.log import history
-from code_api.studio.models import Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, history
+from code_api.review import services as review
+from code_api.review.services import Review
 from code_schema.edits import SetFields
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -73,7 +74,8 @@ def test_a_reviewer_who_answered_everything_approves(ada: User, grace: User, rea
         False,
     )
     assert (event.answered, event.wrong, event.blocks) == (6, 1, 11)
-    assert event.review is not None and event.review.reviewer == grace
+    decided = Review.objects.get(decision=event)  # its review is the review's (part 10, A2)
+    assert decided.reviewer == grace
 
 
 def test_an_authors_own_approval_is_refused(ada: User, ready: Ready) -> None:

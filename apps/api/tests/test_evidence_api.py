@@ -192,7 +192,7 @@ def test_anonymise_deletes_the_evidence(ada: Client) -> None:
 def test_pruning_an_unverified_account_deletes_its_evidence() -> None:
     from test_prune_unverified import account
 
-    from code_api.accounts.tasks import prune_unverified
+    from code_api.accounts.services import prune_unverified
 
     stale = account("stale@example.org", days=8)
     Evidence.objects.create(

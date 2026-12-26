@@ -8,9 +8,9 @@ from django.test import Client
 from edit_body import edit_body
 
 from code_api.accounts.models import User
-from code_api.studio import drafts
-from code_api.studio.keys import review_keys
-from code_api.studio.models import Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
+from code_api.review._keys import review_keys
 from code_schema import NodeFiles
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -211,7 +211,7 @@ def test_a_try_questions_figure_is_part_of_its_key(client: Client) -> None:
 
 
 def test_review_draws_a_figure_with_its_file(client: Client) -> None:
-    from code_api.studio.schemas import _content
+    from code_api.review.schemas import _content
 
     draft = opened(client)
     add(client, draft)

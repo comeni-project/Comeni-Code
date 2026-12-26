@@ -4,7 +4,10 @@ Reads and writes go through these two functions, so redis-py's loose return type
 annotation for its sync and async clients) are narrowed in one place.
 """
 
+import time
 from typing import cast
+
+from celery import shared_task
 
 from code_api import redis
 
@@ -23,3 +26,8 @@ def write_heartbeat(at: float) -> None:
 def last_heartbeat() -> float | None:
     raw = cast(bytes | None, redis.client().get(HEARTBEAT_KEY))
     return None if raw is None else float(raw)
+
+
+@shared_task(name="code_api.health.heartbeat.heartbeat")
+def heartbeat() -> None:
+    write_heartbeat(time.time())

@@ -8,11 +8,12 @@ from django.test import Client
 
 from code_api.accounts.models import User
 from code_api.ai.models import AICall
+from code_api.assist._edits import payload
+from code_api.assist.services import DraftProposal, DraftScore
 from code_api.content import live
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_api.jobs import lifecycle
-from code_api.studio import drafts
-from code_api.studio.ai_edits import payload
-from code_api.studio.models import Draft, DraftProposal, DraftScore
 from code_schema.edits import SetFields
 from code_schema.provenance import digest
 

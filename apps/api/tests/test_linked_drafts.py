@@ -3,8 +3,8 @@
 import pytest
 
 from code_api.accounts.models import User
-from code_api.studio import drafts
-from code_api.studio.models import Draft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_schema import Level, Link, Problem
 from code_schema.edits import SetFields, SetLinks
 from code_schema.vocabulary import LinkKind
@@ -48,7 +48,7 @@ def test_a_link_to_a_live_draft_is_a_warning(ada: User) -> None:
     new("node-a", ada)
     b = new("node-b", ada)
     link(b, "needs", "node-a", by=ada)
-    problems = drafts.verify(b)
+    problems = drafts.Look(b).problems
     [warning] = [problem for problem in problems if problem.code == "CA0224"]
     assert warning.message == "needs node-a, a draft that has not landed"
     assert warning.file == "transcriptomics/node-b/node.yaml"
@@ -67,7 +67,7 @@ def test_a_goes_deeper_link_is_worded_with_a_space(ada: User) -> None:
     )
     b = new("node-b", ada)
     link(b, "goes-deeper", "node-a", by=ada)
-    messages = [p.message for p in drafts.verify(b) if p.code == "CA0224"]
+    messages = [p.message for p in drafts.Look(b).problems if p.code == "CA0224"]
     assert messages == ["goes deeper node-a, a draft that has not landed"]
 
 
@@ -76,8 +76,8 @@ def test_another_drafts_own_problem_does_not_show(ada: User) -> None:
     link(a, "goes-deeper", "no-such-node", by=ada)
     b = new("node-b", ada)
     link(b, "needs", "node-a", by=ada)
-    assert "CS0501" not in codes(drafts.verify(b))
-    assert "CS0501" in codes(drafts.verify(a))
+    assert "CS0501" not in codes(drafts.Look(b).problems)
+    assert "CS0501" in codes(drafts.Look(a).problems)
 
 
 def test_a_problem_a_draft_causes_elsewhere_shows_on_it(ada: User) -> None:
@@ -85,7 +85,7 @@ def test_a_problem_a_draft_causes_elsewhere_shows_on_it(ada: User) -> None:
     # written half is now the one alone: CS0502, filed on salmon's file.
     kallisto = drafts.open_existing("kallisto", by=ada)
     link(kallisto, "related", by=ada)
-    [problem] = [p for p in drafts.verify(kallisto) if p.code == "CS0502"]
+    [problem] = [p for p in drafts.Look(kallisto).problems if p.code == "CS0502"]
     assert problem.file == "transcriptomics/salmon/node.yaml"
 
 
@@ -93,8 +93,8 @@ def test_a_cycle_of_two_drafts_shows_on_both(ada: User) -> None:
     a, b = new("node-a", ada), new("node-b", ada)
     link(a, "needs", "node-b", by=ada)
     link(b, "needs", "node-a", by=ada)
-    assert "CS0504" in codes(drafts.verify(a))
-    assert "CS0504" in codes(drafts.verify(b))
+    assert "CS0504" in codes(drafts.Look(a).problems)
+    assert "CS0504" in codes(drafts.Look(b).problems)
 
 
 def test_a_discarded_draft_is_not_a_node(ada: User) -> None:
@@ -102,7 +102,7 @@ def test_a_discarded_draft_is_not_a_node(ada: User) -> None:
     b = new("node-b", ada)
     link(b, "needs", "node-a", by=ada)
     drafts.discard(a, by=ada)
-    found = drafts.verify(b)
+    found = drafts.Look(b).problems
     assert "CS0501" in codes(found)
     assert "CA0224" not in codes(found)
 
@@ -111,7 +111,7 @@ def test_a_live_draft_of_an_indexed_node_is_just_a_node(ada: User) -> None:
     drafts.open_existing("tpm", by=ada)
     b = new("node-b", ada)
     link(b, "needs", "tpm", by=ada)
-    assert about_links(drafts.verify(b)) == []
+    assert about_links(drafts.Look(b).problems) == []
 
 
 def test_a_draft_that_does_not_read_stays_out(ada: User) -> None:
@@ -121,7 +121,7 @@ def test_a_draft_that_does_not_read_stays_out(ada: User) -> None:
     latest = drafts.latest(a)
     latest.texts["node.yaml"] = "title: [\n"
     latest.save(update_fields=["texts"])
-    found = drafts.verify(b)
+    found = drafts.Look(b).problems
     assert "CS0501" in codes(found)
 
 
@@ -129,7 +129,7 @@ def test_the_checklist_passes_verify_with_a_warning(ada: User) -> None:
     new("node-a", ada)
     b = new("node-b", ada)
     link(b, "needs", "node-a", by=ada)
-    [clean] = [item for item in drafts.checklist(b) if item.rule == "verifies clean"]
+    [clean] = [item for item in drafts.Look(b).checklist if item.rule == "verifies clean"]
     assert clean.passed
 
 
@@ -139,8 +139,8 @@ def test_another_drafts_typo_never_blocks_this_one(ada: User) -> None:
     zebra = new("zebra-reads", ada)
     other = new("other-node", ada)
     link(other, "goes-deeper", "zebra-read", by=ada)
-    assert "closest is `zebra-reads`" in " ".join(p.message for p in drafts.verify(other))
-    assert about_links(drafts.verify(zebra)) == []
+    assert "closest is `zebra-reads`" in " ".join(p.message for p in drafts.Look(other).problems)
+    assert about_links(drafts.Look(zebra).problems) == []
 
 
 def test_a_draft_that_does_not_read_is_no_target(ada: User) -> None:
@@ -151,4 +151,4 @@ def test_a_draft_that_does_not_read_is_no_target(ada: User) -> None:
     latest = drafts.latest(a)
     latest.texts["node.yaml"] = "title: [\n"
     latest.save(update_fields=["texts"])
-    assert codes(drafts.verify(b)) == ["CS0501"]
+    assert codes(drafts.Look(b).problems) == ["CS0501"]

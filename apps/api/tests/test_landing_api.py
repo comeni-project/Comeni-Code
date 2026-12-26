@@ -6,13 +6,14 @@ from typing import Any
 import pytest
 from django.test import Client
 from fake_github import FakeGitHub
+from logged import fresh, record
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts, landing
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.landing import services as landing
 
 pytestmark = pytest.mark.django_db
 
@@ -23,7 +24,7 @@ BASE = "/api/studio/landings"
 def _ready(settings: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     rebuild_index(SALMON, commit="base-1")
     settings.CODE_GITHUB_APP = object()
-    monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
+    monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
 
 
 def approved(node_id: str, by: User) -> Draft:
@@ -81,7 +82,7 @@ def test_a_refused_batch_names_its_code(
         ids = [str(drafts.open_existing("salmon", by=otto).public_id)]
     elif case == "twice":
         draft = approved("salmon", otto)
-        landing.start([draft.public_id], by=otto)
+        landing.start(fresh(draft), by=otto)
         ids = [str(draft.public_id)]
     elif case == "unknown":
         ids = [str(uuid.uuid4())]
@@ -111,7 +112,7 @@ def test_a_batch_that_fails_in_place_lists_its_problems(otto: User) -> None:
 
 
 def test_a_landing_reads_back_with_its_dropped_drafts(otto: User) -> None:
-    made = landing.start([approved("salmon", otto).public_id], by=otto)
+    made = landing.start([approved("salmon", otto)], by=otto)
     landing.run(made, FakeGitHub(since={"base-1": {"transcriptomics/salmon/node.yaml"}}))
     body = signed_in(otto).get(f"{BASE}/{made.public_id}").json()
     assert body["state"] == "refused"
@@ -123,8 +124,8 @@ def test_a_landing_reads_back_with_its_dropped_drafts(otto: User) -> None:
 
 def test_closing_answers_for_each_state(otto: User, monkeypatch: pytest.MonkeyPatch) -> None:
     fake = FakeGitHub()
-    monkeypatch.setattr("code_api.studio.github.from_settings", lambda: fake)
-    made = landing.run(landing.start([approved("salmon", otto).public_id], by=otto), fake)
+    monkeypatch.setattr("code_api.landing._github.from_settings", lambda: fake)
+    made = landing.run(landing.start([approved("salmon", otto)], by=otto), fake)
     answer = signed_in(otto).post(f"{BASE}/{made.public_id}/close")
     assert (answer.status_code, answer.json()["code"]) == (409, "CA0309")
     fake.checks[made.pull_number or 0] = (("validate", "https://ci.test/1"),)
@@ -139,7 +140,7 @@ def test_closing_answers_for_each_state(otto: User, monkeypatch: pytest.MonkeyPa
 
 def test_sending_back_a_draft_in_a_landing_is_ca0303(otto: User) -> None:
     draft = approved("salmon", otto)
-    landing.start([draft.public_id], by=otto)
+    landing.start(fresh(draft), by=otto)
     answer = signed_in(otto).post(
         f"/api/studio/drafts/{draft.public_id}/send-back",
         {"reason": "not yet"},

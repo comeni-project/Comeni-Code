@@ -5,13 +5,15 @@ from typing import Any
 
 import pytest
 from django.db import connection
+from logged import fresh, record
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts, landing
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent, LandingDraft
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.landing import services as landing
+from code_api.landing.services import LandingDraft
 
 
 @pytest.mark.django_db(transaction=True)
@@ -27,7 +29,7 @@ def test_two_landings_racing_for_one_draft_leave_one(otto: User, settings: Any) 
     def ask() -> None:
         try:
             barrier.wait()
-            landing.start([draft.public_id], by=otto)
+            landing.start(fresh(draft), by=otto)
             outcomes.append("started")
         except landing.AlreadyLanding:
             outcomes.append("found it landing")

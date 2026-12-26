@@ -10,13 +10,14 @@ from places import SALMON
 from runs import ran
 
 from code_api.ai import gateway
+from code_api.ai import services as ai
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
+from code_api.assist.services import AssistantAction, AssistantSession, AssistantTurn, DraftProposal
 from code_api.content.index import rebuild_index
+from code_api.drafts import services as drafts
 from code_api.jobs import lifecycle
 from code_api.jobs.models import Job
-from code_api.studio import ai_drafting, drafts
-from code_api.studio.models import AssistantAction, AssistantSession, AssistantTurn, DraftProposal
 
 pytestmark = pytest.mark.django_db
 
@@ -94,7 +95,9 @@ def test_an_assistant_turn_creates_a_normal_proposal_once(
         )
 
     monkeypatch.setattr(gateway, "transport", answer)
-    monkeypatch.setattr(ai_drafting, "enqueue", lambda identity: queued.append(identity))
+    monkeypatch.setattr(
+        "code_api.assist._running.enqueue", lambda identity: queued.append(identity)
+    )
     session = create_session(client, opened)
     request_id = uuid.uuid4()
     with django_capture_on_commit_callbacks(execute=True):
@@ -191,7 +194,7 @@ def test_only_one_turn_can_run_per_session(
 def running(session: Any) -> AssistantTurn:
     """A first turn whose run is still going, as a slow call leaves it."""
     job = lifecycle.start("assistant-turn", by=None)
-    lifecycle.claim(job)
+    ai.claim(job)
     return AssistantTurn.objects.create(
         session=AssistantSession.objects.get(public_id=session["public_id"]),
         number=1,
@@ -230,7 +233,7 @@ def test_a_turn_whose_call_raises_ends_failed(
     def broken(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("the network went away")
 
-    monkeypatch.setattr(gateway, "call", broken)
+    monkeypatch.setattr("code_api.ai.services.call", broken)
     with pytest.raises(RuntimeError):
         send(client, session["public_id"])
     [turn] = AssistantTurn.objects.all()

@@ -12,7 +12,7 @@ from edit_body import edit_body
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.studio.models import Revision
+from code_api.drafts.services import Revision
 from code_schema.vocabulary import LINK_KINDS
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]

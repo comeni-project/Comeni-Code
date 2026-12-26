@@ -6,7 +6,7 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts
+from code_api.drafts import services as drafts
 from code_schema import BlockRef, TextBlock
 from code_schema.edits import UpdateBlock
 from code_schema.provenance import Receipt, attach

@@ -8,7 +8,8 @@ from cryptography.fernet import Fernet
 from django.test import Client
 
 from code_api.accounts.models import User
-from code_api.ai import gateway, settings_api
+from code_api.ai import api as settings_api
+from code_api.ai import gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.ai.resolve import Route

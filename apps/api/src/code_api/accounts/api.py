@@ -22,8 +22,9 @@ from code_api.accounts.access import member, studio
 from code_api.accounts.adapter import AGE_KEY
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
+from code_api.accounts.schemas import MemberOut
 from code_api.errors import DomainError, Message
-from code_api.learning import evidence
+from code_api.learning import services as evidence
 
 router = Router(tags=["accounts"])
 
@@ -44,19 +45,6 @@ class AgeNeedsCsrf(DomainError):
 class SignInToAccept(DomainError):
     code, status = "CA0111", 401
     says = "Sign in, or create an account, with the invite's address to accept it."
-
-
-class MemberOut(Schema):
-    """A member, named by public id; the integer key never leaves the database (M4A.1)."""
-
-    public_id: UUID
-    email: str
-    name: str
-    role: str
-
-    @staticmethod
-    def of(user: User) -> MemberOut:
-        return MemberOut(public_id=user.public_id, email=user.email, name=user.name, role=user.role)
 
 
 class MeOut(Schema):

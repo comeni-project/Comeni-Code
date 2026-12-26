@@ -7,8 +7,8 @@ from django.db import connection
 from places import SALMON
 
 from code_api.content.models import IndexBuild
-from code_api.studio import follow
-from code_api.studio.follow import FolderSource
+from code_api.landing import services as follow
+from code_api.landing.services import FolderSource
 
 
 @pytest.mark.django_db(transaction=True)

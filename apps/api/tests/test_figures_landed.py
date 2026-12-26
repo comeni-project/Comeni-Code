@@ -8,14 +8,15 @@ import pytest
 from changed import Changed
 from django.test import Client
 from fake_github import FakeGitHub
+from logged import fresh, record
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content import live
 from code_api.content.index import rebuild_index
-from code_api.studio import drafts, landing
-from code_api.studio.log import record
-from code_api.studio.models import Draft, DraftEvent
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft, DraftEvent
+from code_api.landing import services as landing
 from code_schema import NodeFiles
 from code_schema.edits import AddFigure, SetFigure
 
@@ -120,14 +121,14 @@ def _approved_with(ada: User, grace: User, text: str) -> Draft:
 def test_a_changed_figure_lands_as_its_text_and_an_unchanged_one_as_it_was(
     otto: User, ada: User, grace: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
+    monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     text = (SALMON / FIGURE).read_text().replace("title: distinct k-mers", "title: k-mers")
     draft = _approved_with(ada, grace, text)
     assert ("figures/kmers-by-k.yaml", "changed") in landing.changes(
         draft.revisions.get(number=1), drafts.latest(draft)
     )
     fake = FakeGitHub()
-    landing.run(landing.start([draft.public_id], by=otto), fake)
+    landing.run(landing.start(fresh(draft), by=otto), fake)
     _, files, _ = fake.commits["commit-1"]
     assert files[FIGURE] == text
     steps = "algorithms/de-bruijn-graphs/figures/salmon-steps.yaml"
@@ -159,7 +160,7 @@ def test_an_added_figure_lands_as_its_file_and_the_index_serves_it(
 ) -> None:
     """Done when 4 (M6FG.7): an author's new flow lands as figures/flow.yaml, placed in body.md,
     and once the folder is indexed again the API serves it."""
-    monkeypatch.setattr("code_api.studio.tasks.land.delay", lambda public_id: None)
+    monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     draft = drafts.open_existing("de-bruijn-graphs", by=ada)
     drafts.save(
         draft,
@@ -174,7 +175,7 @@ def test_an_added_figure_lands_as_its_file_and_the_index_serves_it(
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=grace, revision=2, answered=0, wrong=0)
     fake = FakeGitHub()
-    landing.run(landing.start([draft.public_id], by=otto), fake)
+    landing.run(landing.start(fresh(draft), by=otto), fake)
     _, files, _ = fake.commits["commit-1"]
     written = files["algorithms/de-bruijn-graphs/figures/flow.yaml"]
     assert written == drafts.latest(draft).texts["figures/flow.yaml"]

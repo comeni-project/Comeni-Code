@@ -9,8 +9,18 @@ from runs import ran
 
 from code_api.accounts.models import User
 from code_api.jobs.models import Job
-from code_api.studio import connecting, requests, skeletons
-from code_api.studio.models import ContentRequest, RouteBundle, SkeletonImport
+from code_api.requests import _skeletons as skeletons
+from code_api.requests import services as requests
+from code_api.requests.services import ContentRequest, SkeletonImport
+from code_api.tracks import _connecting as connecting
+from code_api.tracks.models import RouteBundle
+
+
+def _made(title: str, description: str, **kwargs: object) -> ContentRequest:  # noqa: D103
+    from code_api.requests.services import open_request
+
+    return open_request(title, description, **kwargs)[0]  # type: ignore[arg-type]
+
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -57,7 +67,7 @@ def refused(answer: Any, code: str, says: str, status: int = 409) -> None:
 
 @pytest.fixture
 def accepted(ada: User) -> ContentRequest:
-    item = requests.create("Base pairing", "Which base pairs with which?")
+    item = _made("Base pairing", "Which base pairs with which?")
     return requests.decide(item.public_id, "accept", expected_version=1, by=ada)
 
 
@@ -129,7 +139,7 @@ def test_what_implementing_refuses(ada: User, accepted: ContentRequest) -> None:
 @pytest.fixture
 def bundle() -> RouteBundle:
     made = connecting.request(["dna-and-genes"])
-    made.texts.update(text="What comes next, and why.", state="ready")
+    made.connecting_texts.update(text="What comes next, and why.", state="ready")
     ran(made.job_id, Job.State.SUCCEEDED)
     return RouteBundle.objects.get(pk=made.pk)
 

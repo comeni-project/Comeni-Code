@@ -10,8 +10,8 @@ from fake_github import FakeGitHub
 from places import SALMON
 
 from code_api.accounts.models import User
-from code_api.studio import follow
-from code_api.studio.follow import GitHubSource
+from code_api.landing import services as follow
+from code_api.landing.services import GitHubSource
 
 pytestmark = pytest.mark.django_db
 
@@ -68,13 +68,12 @@ def test_the_index_route_lists_the_regions_in_order(ada: User) -> None:
 
 
 def test_the_index_route_says_how_often_main_is_followed(ada: User, settings: Any) -> None:
-    settings.FOLLOW_SECONDS = 300
     assert signed_in(ada).get("/api/studio/index").json()["follow_seconds"] == 300
 
 
 def test_link_targets_list_nodes_and_drafts(ada: User) -> None:
     from code_api.content.index import rebuild_index
-    from code_api.studio import drafts
+    from code_api.drafts import services as drafts
     from code_schema import Level
 
     rebuild_index(SALMON)

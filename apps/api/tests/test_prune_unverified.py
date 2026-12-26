@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.accounts.tasks import prune_unverified
+from code_api.accounts.services import prune_unverified
+from code_api.celery import beat
 
 pytestmark = pytest.mark.django_db
 
@@ -37,6 +38,6 @@ def test_accounts_unverified_for_seven_days_are_deleted() -> None:
 
 
 def test_pruning_is_scheduled_daily(settings: Any) -> None:
-    entry = settings.CELERY_BEAT_SCHEDULE["accounts-prune-unverified"]
-    assert entry["task"] == "code_api.accounts.tasks.prune_unverified"
+    entry = beat()["accounts-prune-unverified"]
+    assert entry["task"] == "code_api.accounts.account.prune_unverified"
     assert entry["schedule"] == 24 * 60 * 60

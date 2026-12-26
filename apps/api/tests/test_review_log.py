@@ -5,9 +5,8 @@ from django.db import IntegrityError
 
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
-from code_api.studio import drafts
-from code_api.studio.log import AFTER, history, replay
-from code_api.studio.models import Draft, DraftEvent
+from code_api.drafts import services as drafts
+from code_api.drafts.services import AFTER, Draft, DraftEvent, history, replay
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 

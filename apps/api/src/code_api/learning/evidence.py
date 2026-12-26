@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Max
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from code_api.accounts.models import User
+from code_api.accounts.services import User
 from code_api.errors import DomainError, Message
 from code_api.learning.models import Evidence
 
