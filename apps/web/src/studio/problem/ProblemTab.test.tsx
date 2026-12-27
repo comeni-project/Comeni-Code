@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import type { DraftNodeOut, DraftOut, NodeProblemOut } from "../../api/schema";
 import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
-import { DRAFT, NODE } from "../workbench/fixtures";
+import { DRAFT, NODE } from "../workbench/draft.fixture";
 import { WorkbenchPage } from "../workbench/WorkbenchPage";
 import { KITS, PROBLEM_TEXT } from "./kits.fixture";
 

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { DraftNodeOut } from "../../api/schema";
-import { NODE } from "./fixtures";
+import { NODE } from "./draft.fixture";
 import { NodePreview } from "./PreviewPanel";
 
 const WITH_PROBLEM: DraftNodeOut = {

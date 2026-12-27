@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { answering, renderAt } from "../../test-kit";
-import { INDEX, landingOf, READY, renderLand } from "./landKit";
+import { INDEX, landingOf, READY, renderLand } from "./landKit.fixture";
 import { ReadyTable } from "./ReadyTable";
 
 afterEach(() => vi.unstubAllGlobals());

@@ -12,7 +12,7 @@ from code_graph import rings
 class GraphError(ValueError):
     """The graph is wrong. Every problem, as (code, message), in a fixed order; printed one per
     line as `CODE message`. The codes are CW codes declared in code-schema's registry (spec M4D.4);
-    they are written here as literals so the weaver does not import code-schema.
+    the weave itself imports nothing of code-schema, though its command line reads content with it.
     """
 
     def __init__(self, problems: Sequence[tuple[str, str]]) -> None:

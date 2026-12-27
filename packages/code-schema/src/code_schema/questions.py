@@ -5,7 +5,7 @@ hints one at a time on request, and shows its rationale after either answer. Exa
 (T7.1) are a different thing and are not these.
 
 `kind` is written rather than inferred from which of options/answer is present, so a refusal can
-name what is wrong — and so `kind: figure` can be refused by name until figures arrive in M6.
+name what is wrong.
 """
 
 from __future__ import annotations

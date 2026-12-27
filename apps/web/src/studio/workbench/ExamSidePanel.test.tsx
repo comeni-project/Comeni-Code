@@ -2,8 +2,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChecklistOut } from "../../api/schema";
-import { renderPool } from "./examKit";
-import { DRAFT, examQuestion, FLOW, NODE } from "./fixtures";
+import { DRAFT, examQuestion, FLOW, NODE } from "./draft.fixture";
+import { renderPool } from "./examKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 

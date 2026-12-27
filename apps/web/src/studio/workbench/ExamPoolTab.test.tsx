@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderPool } from "./examKit";
-import { examQuestion } from "./fixtures";
+import { examQuestion } from "./draft.fixture";
+import { renderPool } from "./examKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 

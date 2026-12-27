@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import type { NodeProblemOut, QueuedDraftOut, ReviewItemOut } from "../../api/schema";
 import { KITS, PROBLEM_TEXT } from "../problem/kits.fixture";
-import { QUEUE, REVIEW, renderReview } from "./reviewKit";
+import { QUEUE, REVIEW, renderReview } from "./reviewKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 

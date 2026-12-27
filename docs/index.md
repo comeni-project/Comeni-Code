@@ -10,7 +10,7 @@ how it was reached.
 | [Plans](superpowers/plans/) | One implementation plan per part of a phase; finished ones in `archive/`. | the newest in [its archive](superpowers/plans/archive/) |
 | [Design](design/) | How the screens are drawn, rebuilt and published. | [design/README.md](design/README.md) |
 | [Reference](reference/) | Every diagnostic code Code reports, generated from its registry. | [reference/diagnostics.md](reference/diagnostics.md) |
-| [Internals](internals/) | How work is run: issues, labels and decisions. | [internals/walking.md](internals/walking.md) |
+| [Internals](internals/) | How work is run: issues, labels and decisions; the first real landing's walk. | [internals/walking.md](internals/walking.md); [first-real-landing.md](internals/first-real-landing.md) |
 | [Notes](notes/) | What is true now, the append-only journal, and the research decisions rest on. | [now.md](notes/now.md); [research](notes/research/) |
 
 **When two documents disagree, the newer spec wins**, and the older one says so where it has been

@@ -40,7 +40,7 @@ import { afterEach, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
 import type { ProposalOut } from "../../api/schema";
 import { answering, holding } from "../../test-kit";
-import { DRAFT } from "../workbench/fixtures";
+import { DRAFT } from "../workbench/draft.fixture";
 import { DraftAI, resolved } from "./DraftAI";
 
 afterEach(() => vi.unstubAllGlobals());

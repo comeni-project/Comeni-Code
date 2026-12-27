@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { expect, it } from "vitest";
 import { queryKeys } from "../../api/queries";
 import type { DraftNodeOut } from "../../api/schema";
-import { DRAFT, NODE } from "../workbench/fixtures";
+import { DRAFT, NODE } from "../workbench/draft.fixture";
 import { KITS, PROBLEM_TEXT } from "./kits.fixture";
 import { ProblemTab } from "./ProblemTab";
 
