@@ -53,14 +53,32 @@ SHARED = {
 }
 
 
+def _base(node: ast.expr) -> str | None:
+    """A base's own name, written bare or through a module (`errors.DomainError`)."""
+    if isinstance(node, ast.Name):
+        return node.id
+    return node.attr if isinstance(node, ast.Attribute) else None
+
+
 def codes_set(source: str) -> list[tuple[str, str, tuple[str, ...]]]:
-    """Each class that sets its own code: (class, code, its bases' names)."""
+    """Each class that sets its own code: (class, code, its bases' names). Classes only: a code
+    a job or a call passes as a literal is not a refusal's, and is not held here."""
     found = []
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.ClassDef):
             continue
-        bases = tuple(base.id for base in node.bases if isinstance(base, ast.Name))
+        bases = tuple(said for base in node.bases if (said := _base(base)) is not None)
         for statement in node.body:
+            if isinstance(statement, ast.AnnAssign):
+                given = statement.value
+                if (
+                    isinstance(statement.target, ast.Name)
+                    and statement.target.id == "code"
+                    and isinstance(given, ast.Constant)
+                    and isinstance(given.value, str)
+                ):
+                    found.append((node.name, given.value, bases))
+                continue
             if not isinstance(statement, ast.Assign):
                 continue
             for target in statement.targets:
@@ -82,16 +100,30 @@ def codes_set(source: str) -> list[tuple[str, str, tuple[str, ...]]]:
 
 
 def shared_codes(sources: list[str]) -> list[str]:
-    """Codes set by two classes, neither the other's subclass, and not named in SHARED."""
+    """Codes set by two classes, neither descending from the other, and not named in SHARED."""
     by_code: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
+    parents: dict[str, set[str]] = {}
     for source in sources:
         for name, code, bases in codes_set(source):
             by_code.setdefault(code, []).append((name, bases))
+            parents.setdefault(name, set()).update(bases)
+
+    def descends(child: str, parent: str) -> bool:
+        waiting: list[str] = [child]
+        met: set[str] = set()
+        while waiting:
+            for base in parents.get(waiting.pop(), set()) - met:
+                if base == parent:
+                    return True
+                met.add(base)
+                waiting.append(base)
+        return False
+
     found = []
     for code, holders in sorted(by_code.items()):
-        for at, (one, one_bases) in enumerate(holders):
-            for other, other_bases in holders[at + 1 :]:
-                related = one in other_bases or other in one_bases
+        for at, (one, _) in enumerate(holders):
+            for other, _ in holders[at + 1 :]:
+                related = descends(one, other) or descends(other, one)
                 if not related and frozenset({one, other}) not in SHARED:
                     found.append(f"{code}: {one} and {other}")
     return found
@@ -100,10 +132,11 @@ def shared_codes(sources: list[str]) -> list[str]:
 def test_the_guard_sees_a_code_two_classes_share() -> None:
     planted = (
         'class A(DomainError):\n    code, status = "CA0999", 404\n'
-        'class B(DomainError):\n    code = "CA0999"\n'
+        'class B(errors.DomainError):\n    code: str = "CA0999"\n'
         'class C(A):\n    code = "CA0999"\n'
+        'class D(C):\n    code = "CA0999"\n'
     )
-    assert shared_codes([planted]) == ["CA0999: A and B", "CA0999: B and C"]
+    assert shared_codes([planted]) == ["CA0999: A and B", "CA0999: B and C", "CA0999: B and D"]
 
 
 def test_each_code_is_one_refusal() -> None:

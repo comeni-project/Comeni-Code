@@ -1,6 +1,8 @@
 """The content format's classes as JSON, and back (one-representation spec, N2): the one codec the
 database and the API share. The classes are the schema, and Pydantic reads them as they are."""
 
+import hashlib
+import json
 import typing
 from dataclasses import is_dataclass
 from typing import Any
@@ -13,12 +15,14 @@ from code_schema import edits
 _OURS = ("code_schema", "code_figures", "code_problems")
 
 
-def _close(kind: object, seen: set[int]) -> None:
+def _close(kind: object, seen: list[object]) -> None:
     """Make every content class reachable from `kind` closed: a key it does not have is refused,
-    at any depth (#579), wherever Pydantic reads it (this codec and the API's request bodies)."""
-    if id(kind) in seen:
+    at any depth (#579), wherever Pydantic reads it (this codec and the API's request bodies).
+    `seen` holds each type met, alive: an alias `get_type_hints` made is freed at once, and an id
+    alone would be given to the next and skip it."""
+    if any(kind is met for met in seen):
         return
-    seen.add(id(kind))
+    seen.append(kind)
     for arg in typing.get_args(kind):
         _close(arg, seen)
     if not isinstance(kind, type) or not kind.__module__.startswith(_OURS):
@@ -32,9 +36,10 @@ def _close(kind: object, seen: set[int]) -> None:
 
 
 # Before anything reads one: the format's public classes and its edits, and all they hold.
-_closed: set[int] = set()
+_closed: list[object] = []
 for _name in (*code_schema.__all__, *dir(edits)):
     _close(getattr(code_schema, _name, None) or getattr(edits, _name, None), _closed)
+
 
 _ADAPTERS: dict[type, TypeAdapter[Any]] = {}
 
@@ -43,6 +48,12 @@ def _adapter(kind: type) -> TypeAdapter[Any]:
     if kind not in _ADAPTERS:
         _ADAPTERS[kind] = TypeAdapter(kind)
     return _ADAPTERS[kind]
+
+
+def shape(kind: type) -> str:
+    """A short digest of how `kind` is read and written: it changes when any field it holds does."""
+    schema = json.dumps(_adapter(kind).json_schema(), sort_keys=True)
+    return hashlib.sha256(schema.encode()).hexdigest()[:16]
 
 
 def as_json(value: object) -> Any:

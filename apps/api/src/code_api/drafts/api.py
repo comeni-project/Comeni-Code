@@ -11,7 +11,6 @@ from ninja import File, Form, Router, Schema, Status
 from ninja.files import UploadedFile
 from pydantic import Field
 
-from code_api import codec  # noqa: F401 — closes the content classes before EditIn reads them
 from code_api.accounts.access import member, studio
 from code_api.accounts.schemas import MemberOut
 from code_api.accounts.services import Role, User

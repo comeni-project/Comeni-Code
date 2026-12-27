@@ -641,6 +641,7 @@
         "type": "object"
       },
       "Binding": {
+        "additionalProperties": false,
         "description": "An item's receipts, bound to the item as it is by its fingerprint.",
         "properties": {
           "baseline": {

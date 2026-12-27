@@ -7,7 +7,6 @@ nothing else is evaluated. Braces mean nothing in a question without `variants`.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -54,16 +53,31 @@ def forget() -> None:
     _checked_by.cache_clear()
 
 
+class _Asked:
+    """One check's question, kept as written (the params exactly as `draw` reads them) and known
+    by their `repr`, which any params have (a key need not be a word)."""
+
+    def __init__(self, kit: QuestionKit, params: Mapping[str, object], name: str) -> None:
+        self.kit, self.params, self.name = kit, params, name
+        self._key = (kit, repr(params), name)
+
+    def __hash__(self) -> int:
+        return hash(self._key)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Asked) and self._key == other._key
+
+
 def _checked(kit: QuestionKit, params: Mapping[str, object], name: str) -> tuple[Finding, ...]:
-    return _checked_by(kit, json.dumps(params, sort_keys=True, default=str), name)
+    return _checked_by(_Asked(kit, params, name))
 
 
 @lru_cache(maxsize=256)
-def _checked_by(kit: QuestionKit, params: str, name: str) -> tuple[Finding, ...]:
+def _checked_by(asked: _Asked) -> tuple[Finding, ...]:
     """The check is deterministic: run once per kit, params and question (as a problem's is,
     M6PR.4), the latest few hundred kept (#594)."""
-    given = json.loads(params)
-    return tuple(params_findings(kit, given) or question_self_test(kit, given, name))
+    kit, params, name = asked.kit, asked.params, asked.name
+    return tuple(params_findings(kit, params) or question_self_test(kit, params, name))
 
 
 @dataclass(frozen=True)
