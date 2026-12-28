@@ -46,7 +46,7 @@ function useOwner(): string | null | undefined {
 
 export function useEvidence(): {
   entries: Entry[];
-  known: Set<string>;
+  known: ReadonlySet<string>;
   append(node: string, event: Event): void;
   /** Whether the log has been read: until then, nothing is known yet, whoever is here. */
   ready: boolean;

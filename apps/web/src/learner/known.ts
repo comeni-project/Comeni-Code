@@ -5,31 +5,41 @@ import { PROBLEM } from "./log";
 
 const KINDS = new Set(["answer", "shown", "known", "forgotten"]);
 
-/** Entries this version of the app reads, in the order they happened: time, then id. */
-function readable(entries: readonly Entry[]): Entry[] {
-  return entries
+/** What each log was read as: a log is the same array until it changes, so every page and hook
+ * that asks of one shares one reading (the second audit: each sorted it again). */
+const READ = new WeakMap<
+  readonly Entry[],
+  { inOrder: readonly Entry[]; known: ReadonlySet<string>; forgotten: ReadonlySet<string> }
+>();
+
+function reading(entries: readonly Entry[]) {
+  const kept = READ.get(entries);
+  if (kept !== undefined) return kept;
+  // Entries this version of the app reads, in the order they happened: time, then id.
+  const inOrder = entries
     .filter((entry) => entry.v === 1 && KINDS.has(entry.kind))
     .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1));
-}
-
-/** Each node's latest word: true when known, false when forgotten. */
-function latestOf(entries: readonly Entry[]): Map<string, boolean> {
+  // Each node's latest word: true when known, false when forgotten.
   const latest = new Map<string, boolean>();
-  for (const entry of readable(entries)) {
+  for (const entry of inOrder) {
     if (entry.kind === "known") latest.set(entry.node, true);
     else if (entry.kind === "forgotten") latest.set(entry.node, false);
   }
-  return latest;
+  const told = (word: boolean) =>
+    new Set([...latest].filter(([, isKnown]) => isKnown === word).map(([node]) => node));
+  const made = { inOrder, known: told(true), forgotten: told(false) };
+  READ.set(entries, made);
+  return made;
 }
 
-const told = (entries: readonly Entry[], word: boolean): Set<string> =>
-  new Set([...latestOf(entries)].filter(([, isKnown]) => isKnown === word).map(([node]) => node));
+const readable = (entries: readonly Entry[]): readonly Entry[] => reading(entries).inOrder;
 
 /** The nodes whose latest `known` or `forgotten` entry is `known`. */
-export const known = (entries: readonly Entry[]): Set<string> => told(entries, true);
+export const known = (entries: readonly Entry[]): ReadonlySet<string> => reading(entries).known;
 
 /** Those whose latest is `forgotten`: a route takes them back (#549). */
-export const forgotten = (entries: readonly Entry[]): Set<string> => told(entries, false);
+export const forgotten = (entries: readonly Entry[]): ReadonlySet<string> =>
+  reading(entries).forgotten;
 
 /** Whether every one of `checks` has a right answer since the node was last forgotten. A check
  * whose answer was shown counts only once it is answered right after; hints are allowed. */

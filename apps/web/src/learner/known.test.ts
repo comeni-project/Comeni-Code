@@ -178,3 +178,14 @@ describe("checksOf", () => {
     expect(checksOf({ questions: [] })).toEqual([]);
   });
 });
+
+describe("a log read once (the second audit: each hook sorted it again)", () => {
+  it("answers the same set for the same log, and a new one once it changes", () => {
+    const log = [entryOf("tpm", { kind: "known", source: "checks" })];
+    expect(known(log)).toBe(known(log));
+    expect(forgotten(log)).toBe(forgotten(log));
+    const more = [...log, entryOf("tpm", { kind: "forgotten" })];
+    expect(known(more)).not.toBe(known(log));
+    expect([...known(more)]).toEqual([]);
+  });
+});

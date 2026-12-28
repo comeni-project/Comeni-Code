@@ -344,7 +344,20 @@ def read_node(
     root: Path | None = None,
     providers: dict[str, Provider] | None = None,
 ) -> tuple[Node | None, list[Problem]]:
-    """Read one node folder. The id is the folder's name (spec M1P1.2).
+    """Read one node folder (`read_node_files`, without the files it read)."""
+    node, problems, _ = read_node_files(folder, regions=regions, root=root, providers=providers)
+    return node, problems
+
+
+def read_node_files(
+    folder: Path,
+    *,
+    regions: Collection[str],
+    root: Path | None = None,
+    providers: dict[str, Provider] | None = None,
+) -> tuple[Node | None, list[Problem], NodeFiles | None]:
+    """Read one node folder, and the files it read, which the content reader finds link lines in
+    (so each file is read once). The id is the folder's name (spec M1P1.2).
 
     Paths in messages are relative to `root`, the content root; by default the folder's parent.
     """
@@ -371,18 +384,18 @@ def read_node(
         if not (folder / name).is_file():
             problems.append(Problem(file=where, code="CS0021", message=f"{name} is missing"))
     if problems:
-        return None, problems
+        return None, problems, None
 
     files, unread = NodeFiles.read(folder, where=where)
     if any(name not in files.texts for name in NEEDED):
-        return None, unread
+        return None, unread, files
     node, problems = parse_node_files(
         files, node_id=folder.name, regions=regions, providers=providers, where=where
     )
     problems = sorted(
         [*problems, *unread, *_near_misses_of_exam(folder, where)], key=Problem.sort_key
     )
-    return (None if any(problem.refuses for problem in problems) else node), problems
+    return (None if any(problem.refuses for problem in problems) else node), problems, files
 
 
 def parse_node_files(

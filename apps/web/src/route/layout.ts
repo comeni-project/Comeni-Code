@@ -206,7 +206,19 @@ const EMPTY: Layout["box"] = {
   height: MARGIN.top + MARGIN.bottom,
 };
 
+/** The layout each route was given: an answer is the same object until it changes, so the page
+ * and its map share one (the second audit: each made its own). */
+const LAID = new WeakMap<RouteOut, Layout>();
+
 export function layout(route: RouteOut): Layout {
+  const kept = LAID.get(route);
+  if (kept !== undefined) return kept;
+  const made = laidOut(route);
+  LAID.set(route, made);
+  return made;
+}
+
+function laidOut(route: RouteOut): Layout {
   const graph = RouteGraph.ofRoute(route);
   const column = (id: string) => (graph.has(id) ? graph.depth(id) : 0);
   const regionOf = new Map(route.stops.map((stop) => [stop.id, stop.region.id]));

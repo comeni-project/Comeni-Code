@@ -222,16 +222,25 @@ const NO_TOPICS: ExploreTopicOut[] = [];
 function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo: GoTo }) {
   const { words, level, put } = filters;
   const catalogue = useMemo(() => new Catalogue(all.topics), [all.topics]);
-  const counts = levelCounts(all.topics, words);
-  const topics = narrowTopics(all.topics, words, level);
+  // The words narrow once, as they change: the counts and the level's topics come from that, and
+  // nothing is narrowed again as the page redraws (the second audit).
+  const matching = useMemo(() => narrowTopics(all.topics, words, null), [all.topics, words]);
+  const counts = useMemo(() => levelCounts(matching, ""), [matching]);
+  const topics = useMemo(
+    () => (level === null ? matching : narrowTopics(matching, "", level)),
+    [matching, level],
+  );
   const shown = useMemo(
     () => narrowTracks(all.tracks, catalogue, words, level),
     [all.tracks, catalogue, words, level],
   );
+  const anyTrack = useMemo(
+    () => narrowTracks(all.tracks, catalogue, words, null).length > 0,
+    [all.tracks, catalogue, words],
+  );
   const total = counts.reduce((sum, count) => sum + count, 0);
   const none = topics.length + shown.length === 0;
-  const elsewhere =
-    level !== null && total + narrowTracks(all.tracks, catalogue, words, null).length > 0;
+  const elsewhere = level !== null && (total > 0 || anyTrack);
   const counted = (count: number) => (total === 0 ? null : count);
   return (
     <>
