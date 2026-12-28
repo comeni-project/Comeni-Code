@@ -28,7 +28,7 @@ from litellm.llms.chatgpt import common_utils as litellm_chatgpt
 from redis.exceptions import RedisError
 
 from code_api.ai.models import Connection
-from code_api.ai.resolve import Refused
+from code_api.ai.routes import Refused
 from code_api.redis import client as redis_client
 
 ATTEMPT = "ai:chatgpt:attempt"

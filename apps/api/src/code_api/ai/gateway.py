@@ -6,7 +6,7 @@ import json
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -15,7 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel, ValidationError
 
 from code_api.accounts.services import User
-from code_api.ai import chatgpt
+from code_api.ai.connections import TEST_TIMEOUT, ready
 from code_api.ai.models import AICall
 from code_api.ai.resolve import CHATGPT_PREFIX, Refused, Route, cap_of, resolve
 from code_api.ai.sites import site as declared
@@ -152,14 +152,12 @@ def call(
             )
             calls = "call" if cap == 1 else "calls"
             return Refused("CA0404", f"{site} reached its cap of {cap} {calls} today.", record.pk)
-    if route.model.startswith(CHATGPT_PREFIX):
-        # The gateway owns the plan's token, so LiteLLM never signs in inside a call (M5G.4).
-        token = chatgpt.fresh_token()
-        if isinstance(token, Refused):
-            record = _record(
-                site, by, route, prompt_id, outcome="refused", code=token.code, draft=draft, job=job
-            )
-            return Refused(token.code, token.sentence, record.pk)
+    token = ready(route)
+    if token is not None:
+        record = _record(
+            site, by, route, prompt_id, outcome="refused", code=token.code, draft=draft, job=job
+        )
+        return Refused(token.code, token.sentence, record.pk)
     started = time.monotonic()
     try:
         done = transport(route, messages)
@@ -212,3 +210,33 @@ def call(
         job=job,
     )
     return Reply(done.text, value, record.pk)
+
+
+TEST_ASK = [{"role": "user", "content": "say ok"}]
+
+
+def test(route: Route, *, by: User) -> str:
+    """A connection's Test: one short call, recorded as every call is, at the default site with
+    prompt `connection-test`: "ok", or why not in the provider's words (M5G.3)."""
+    route = replace(route, timeout=TEST_TIMEOUT)
+    token = ready(route)
+    if token is not None:
+        return token.sentence
+    started = time.monotonic()
+    try:
+        done = transport(route, TEST_ASK)
+    except Exception as error:  # noqa: BLE001 — the provider's words
+        _record("default", by, route, "connection-test", outcome="failed", code="CA0405")
+        return str(error)[:300] or type(error).__name__
+    _record(
+        "default",
+        by,
+        route,
+        "connection-test",
+        outcome="answered",
+        tokens_in=done.tokens_in,
+        tokens_out=done.tokens_out,
+        cost=done.cost,
+        duration_ms=round((time.monotonic() - started) * 1000),
+    )
+    return "ok"

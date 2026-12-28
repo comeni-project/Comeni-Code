@@ -61,3 +61,30 @@ def test_the_guard_sees_a_kind_asked(tmp_path: Path) -> None:
         'if block.kind == "text":\n    pass\n'
     )
     assert asked(planted) == [1, 3, 4]
+
+
+AI = REPO / "apps/api/src/code_api/ai"
+CONNECTION_WORDS = {"chatgpt", "self-hosted", "hosted"}
+
+
+def compared(source: str, words: set[str]) -> list[int]:
+    """Each line comparing a kind with one of `words` (a lookup's `kind=` is not a comparison)."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Compare):
+            sides = [node.left, *node.comparators]
+            said = any(isinstance(s, ast.Constant) and s.value in words for s in sides)
+            if said and any(_kind(s) for s in sides):
+                found.append(node.lineno)
+    return found
+
+
+def test_no_module_but_the_connections_asks_a_connections_kind() -> None:
+    left = [
+        f"{path.name}:{line}"
+        for path in sorted(AI.glob("*.py"))
+        if path.name != "connections.py"
+        for line in compared(path.read_text(encoding="utf-8"), CONNECTION_WORDS)
+    ]
+    assert left == [], "ask the connection's kind class (ConnectionKind.of)"
+    assert compared('if row.kind == "hosted":\n    pass\n', CONNECTION_WORDS) == [1]

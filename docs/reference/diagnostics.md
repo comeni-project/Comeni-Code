@@ -2536,15 +2536,15 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Fix.** Add a connection on the AI page, or choose a model for the site; with none, Code calls no model and every page still works.
 
-**Why.** A call site resolves to a model through its setting or the default (M5.1 spec, M5G.3). With no connection, or one that was removed, there is none.
+**Why.** A call site resolves to a model through its setting or the default (M5.1 spec, M5G.3). With no connection, or one that was removed, there is none. A key that is not a call site is CA0413.
 
-#### CA0401 — a model not in provider/model form
+#### CA0401 — a model the ChatGPT plan does not answer
 
 *Refuses.*
 
-**Fix.** Write the model as provider/model, as LiteLLM names it, such as openai/gpt-6.1 or ollama_chat/qwen2.5:7b.
+**Fix.** Choose a chatgpt/… model for a site on the ChatGPT plan's connection.
 
-**Why.** A hosted provider lists no models, so its model is typed; LiteLLM routes by the provider before the slash (M5G.3).
+**Why.** Any other provider would be sent with no key, and LiteLLM fills one from the host (#453); a model not written as provider/model is CA0414 (the second audit).
 
 #### CA0402 — a key without CODE_SETTINGS_KEY
 
@@ -2633,6 +2633,30 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Open the session from your list of conversations, or start a new one.
 
 **Why.** A session is found only by its owner (M5.5), so another author's reads as missing; its own code keeps it apart from a missing draft (the second audit).
+
+#### CA0413 — no call site has this key
+
+*Refuses.*
+
+**Fix.** Choose one of the call sites the AI page lists.
+
+**Why.** The call sites are declared (invariant 7); a site that is not one is refused with its own code, apart from a site with no model (CA0400) (the second audit).
+
+#### CA0414 — a model not in provider/model form
+
+*Refuses.*
+
+**Fix.** Write the model as provider/model, as LiteLLM names it, such as openai/gpt-6.1 or ollama_chat/qwen2.5:7b.
+
+**Why.** A hosted provider lists no models, so its model is typed; LiteLLM routes by the provider before the slash (M5G.3).
+
+#### CA0415 — no connection has this id
+
+*Refuses.*
+
+**Fix.** Reload the AI page: the connection may have been removed.
+
+**Why.** A connection is found by its id; one that is not there is refused with its own code and sentence, as every refusal is (the second audit).
 
 ### CA0500–CA0599 · drafting
 
