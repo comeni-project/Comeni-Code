@@ -3,6 +3,7 @@
 from django.http import HttpRequest
 from ninja import Router
 
+from code_api import rates
 from code_api.content import reads
 from code_api.content.goals import MAX_QUERY_LENGTH, suggest
 from code_api.content.schemas import GoalSuggestIn, SearchOut
@@ -18,10 +19,11 @@ class GoalTooLong(DomainError):
 
 @router.post(
     "/suggest",
-    response={200: SearchOut, 422: Message, 503: Message},
+    response={200: SearchOut, 422: Message, 429: Message, 503: Message},
     summary="Suggest existing goals for a learner's words",
 )
 def goals_suggest(request: HttpRequest, body: GoalSuggestIn) -> SearchOut:
+    rates.limit(request, "goal-suggestions")
     query = body.query.strip()
     if not query:
         raise reads.BlankSearch()

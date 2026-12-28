@@ -147,11 +147,22 @@ def call(
     if cap is not None:
         used = AICall.objects.filter(site=site, outcome="answered", at__gte=_today()).count()
         if used >= cap:
-            record = _record(
-                site, by, route, prompt_id, outcome="capped", code="CA0404", draft=draft, job=job
-            )
+            # A learners' site past its cap writes nothing: anyone may ask it (#595).
+            record = None
+            if declared(site).who != "learners":
+                record = _record(
+                    site,
+                    by,
+                    route,
+                    prompt_id,
+                    outcome="capped",
+                    code="CA0404",
+                    draft=draft,
+                    job=job,
+                )
             calls = "call" if cap == 1 else "calls"
-            return Refused("CA0404", f"{site} reached its cap of {cap} {calls} today.", record.pk)
+            said = f"{site} reached its cap of {cap} {calls} today."
+            return Refused("CA0404", said, None if record is None else record.pk)
     token = ready(route)
     if token is not None:
         record = _record(

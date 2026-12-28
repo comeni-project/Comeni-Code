@@ -9,7 +9,14 @@ from django.utils.crypto import salted_hmac
 from code_api.errors import DomainError
 
 # Hourly bounds per scope: (per person, site-wide). Each scope counts only its own calls (#501).
-BOUNDS = {"requests": (20, 500), "route-text": (240, 5000)}
+# Goal suggestion asks a model for anyone (#595); the problem routes make and check datasets,
+# counted together.
+BOUNDS = {
+    "requests": (20, 500),
+    "route-text": (240, 5000),
+    "goal-suggestions": (20, 500),
+    "problems": (20, 5000),
+}
 
 
 class TooMany(DomainError):
