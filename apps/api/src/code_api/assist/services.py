@@ -43,6 +43,7 @@ from code_api.assist.models import (
     AssistantTurn,
     DraftProposal,
     DraftScore,
+    ProposalState,
 )
 from code_api.drafts.services import Draft
 from code_schema import Node
@@ -61,6 +62,7 @@ __all__ = [
     "CannotTurn",
     "CopyChanged",
     "DraftProposal",
+    "ProposalState",
     "DraftScore",
     "DraftingError",
     "InvalidEdit",

@@ -609,6 +609,7 @@
           },
           "state": {
             "enum": [
+              "queued",
               "running",
               "ready",
               "refused",

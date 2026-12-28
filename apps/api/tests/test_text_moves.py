@@ -66,3 +66,11 @@ def test_approving_what_is_not_written_is_refused(item: ConnectingText) -> None:
         moved(item, "approve", TextChange())
     item.refresh_from_db()
     assert (item.state, item.version) == ("pending", 1)
+
+
+def test_a_move_that_leaves_the_text_leaves_its_flags(item: ConnectingText) -> None:
+    # A refused generation leaves no text and no flags; rewriting it and failing keeps none.
+    moved(item, "rewrite", TextChange())
+    moved(item, "unrewritten", TextChange())
+    item.refresh_from_db()
+    assert (item.state, item.flags) == ("pending", [])

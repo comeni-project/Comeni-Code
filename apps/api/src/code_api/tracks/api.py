@@ -7,7 +7,7 @@ from uuid import UUID
 from django.db import transaction
 from django.http import HttpRequest
 from ninja import Router, Schema
-from pydantic import ConfigDict, Field
+from pydantic import AfterValidator, ConfigDict, Field
 
 from code_api import rates
 from code_api.accounts.access import member, studio
@@ -136,10 +136,16 @@ class WeaveReviewOut(Schema):
     history: list[dict[str, Any]]
 
 
+def _reviewed(action: TextAction) -> TextAction:
+    if action not in tracks.REVIEWED:
+        raise ValueError("Choose approve, edit or rewrite.")
+    return action
+
+
 class TextDecisionIn(Schema):
     key: str = Field(max_length=240)
     version: int = Field(ge=1)
-    action: TextAction  # approve, edit or rewrite; any other is refused as unknown
+    action: Annotated[TextAction, AfterValidator(_reviewed)]
     text: str = Field(default="", max_length=1000)
     note: str = Field(default="", max_length=4000)
 

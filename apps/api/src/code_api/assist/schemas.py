@@ -7,6 +7,9 @@ from uuid import UUID
 from ninja import Schema
 from pydantic import BaseModel, ConfigDict, Field
 
+from code_api.assist.models import ProposalState
+from code_api.jobs.services import JobWord
+
 
 class SourceIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -86,10 +89,6 @@ class EvaluationOut(Schema):
     judge_settings: dict[str, Any] | None = None
 
 
-# A proposal as Studio says it: its run's word (`jobs.WORDS`), or what a person did with it.
-ProposalState = Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"]
-
-
 class ProposalOut(Schema):
     public_id: UUID
     kind: Literal["block", "resource", "figure"]
@@ -137,7 +136,7 @@ class AssistantTurnOut(Schema):
     request_id: UUID
     user_text: str
     answer: str
-    state: Literal["running", "ready", "refused", "failed"]
+    state: JobWord
     code: str
     created_at: datetime
     actions: list[AssistantActionOut]

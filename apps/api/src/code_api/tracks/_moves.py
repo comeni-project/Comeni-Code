@@ -40,9 +40,14 @@ class TextMove:
     leaves: State | None
     logs: bool
     refusal: type[RequestError] = RequestError
+    # Whether it writes the text's flags as its text reads: a move that writes text, and an
+    # approval (which a flag needs a note for). A rewrite and its undoing leave them.
+    flags: bool = True
 
 
 APPROVABLE = frozenset({State.READY, State.APPROVED})
+# What a reviewer sends; self-approve and rewritten are what the server makes of two of them.
+REVIEWED = frozenset({TextAction.APPROVE, TextAction.EDIT, TextAction.REWRITE})
 REWRITING = frozenset({State.REWRITING})
 
 MOVES: dict[str, TextMove] = {
@@ -51,10 +56,10 @@ MOVES: dict[str, TextMove] = {
     TextAction.SELF_APPROVE: TextMove(
         APPROVABLE, State.APPROVED, logs=True, refusal=NothingToApprove
     ),
-    TextAction.REWRITE: TextMove(EVERY, State.REWRITING, logs=True),
+    TextAction.REWRITE: TextMove(EVERY, State.REWRITING, logs=True, flags=False),
     TextAction.REWRITTEN: TextMove(REWRITING, State.READY, logs=True, refusal=RewriteReplaced),
     "generated": TextMove(EVERY, State.READY, logs=False),
-    "unrewritten": TextMove(REWRITING, None, logs=False, refusal=RewriteReplaced),
+    "unrewritten": TextMove(REWRITING, None, logs=False, refusal=RewriteReplaced, flags=False),
 }
 
 
@@ -84,12 +89,13 @@ def moved(
     written = [field.name for field in fields(change) if getattr(change, field.name) is not UNSET]
     for name in written:
         setattr(item, name, getattr(change, name))
-    # Its flags follow its text and context, so each move writes them as they now read.
-    item.flags = flags(item.text, item.context)
+    if move.flags:
+        item.flags = flags(item.text, item.context)
     item.state = move.leaves or (State.READY if item.text else State.PENDING)
     if move.logs:
         item.version += 1
-    item.save(update_fields=[*written, "flags", "state", *(["version"] if move.logs else [])])
+    also = [*(["flags"] if move.flags else []), "state", *(["version"] if move.logs else [])]
+    item.save(update_fields=[*written, *also])
     if move.logs:
         TextReviewEvent.objects.create(
             text=item, actor=by, action=action, version=item.version, note=note, body=item.text

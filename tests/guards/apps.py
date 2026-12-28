@@ -179,6 +179,14 @@ def _ready_methods(tree: ast.Module) -> set[ast.AST]:
     }
 
 
+def _handed(node: ast.AST) -> bool:
+    """A dict, or a call that builds one or a row: what an outward module may key by state (an
+    answer's field, GitHub's). Partial: such a dict handed on to a writing helper is not seen."""
+    return isinstance(node, ast.Dict) or (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    )
+
+
 def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
     if isinstance(node, ast.Assign | ast.AugAssign | ast.AnnAssign):
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
@@ -199,6 +207,17 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
             if isinstance(key, ast.Constant) and key.value in fields:
                 yield str(key.value)
     makers = {"create", "update", "get_or_create", "update_or_create"}
+    # A row built with its state (`Draft(state=…)`), and a state handed over as `dict(state=…)`.
+    built = (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and (node.func.id == "dict" or node.func.id[:1].isupper())
+    )
+    if built:
+        assert isinstance(node, ast.Call)
+        for keyword in node.keywords:
+            if keyword.arg in fields:
+                yield keyword.arg
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
@@ -288,7 +307,7 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
                     # A field named by a variable, or spread in, is fine only in a writer; a
                     # state's key in a dict, only where the dict goes outward (OUTWARD).
                     allowed = WRITERS.get((app, written), ANY_WRITER)
-                    outward = isinstance(node, ast.Dict) and str(where).endswith(OUTWARD)
+                    outward = _handed(node) and str(where).endswith(OUTWARD)
                     if writer not in allowed and not outward:
                         found.writes.append(f"{where}:{line}: {written} in {function.name}")
                 made = _made_log(node)

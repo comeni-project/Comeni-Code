@@ -83,3 +83,28 @@ def test_a_field_named_by_a_variable_is_seen(tmp_path: Path) -> None:
         },
     )
     assert scan(root, HELD).writes != []
+
+
+def test_a_state_built_by_dict_or_a_model_is_seen(tmp_path: Path) -> None:
+    root = planted(
+        tmp_path,
+        {
+            "review/_x.py": (
+                "def f(d, write):\n    write(d, dict(state='open'))\n"
+                "def g():\n    Draft(state='open').save()\n"
+            )
+        },
+    )
+    assert len(scan(root, HELD).writes) == 2
+
+
+def test_a_write_in_an_outward_module_is_still_seen(tmp_path: Path) -> None:
+    root = planted(
+        tmp_path,
+        {
+            "review/api.py": (
+                "def f():\n    Draft.objects.create(state='open')\n    return {'state': 'open'}\n"
+            )
+        },
+    )
+    assert [found.split(": ", 1)[1] for found in scan(root, HELD).writes] == ["state in f"]

@@ -26,6 +26,7 @@ from code_api.requests._implementing import (
 )
 from code_api.requests._implementing import start as start_implementing
 from code_api.requests._intake import open_request, submit
+from code_api.requests._moves import TRIAGE_MOVES
 from code_api.requests._skeletons import (
     SOURCES,
     NoSuchImport,
@@ -59,6 +60,7 @@ __all__ = [
     "LIVE",
     "SOURCES",
     "STAGES",
+    "TRIAGE_MOVES",
     "TRIAGED",
     "WORKED",
     "BadRequest",

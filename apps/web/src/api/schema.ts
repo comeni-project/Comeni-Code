@@ -840,7 +840,7 @@ export interface AssistantTurnOut {
   created_at: string;
   number: number;
   request_id: string;
-  state: "running" | "ready" | "refused" | "failed";
+  state: "queued" | "running" | "ready" | "refused" | "failed";
   user_text: string;
 }
 export interface AssistantTurnIn {

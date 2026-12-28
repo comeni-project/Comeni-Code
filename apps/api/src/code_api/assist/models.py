@@ -1,7 +1,7 @@
 """Model help with a draft: proposals, their scores, and the assistant's sessions (M5)."""
 
 import uuid
-from typing import ClassVar
+from typing import ClassVar, Literal, cast
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -10,6 +10,9 @@ from django.utils import timezone
 
 from code_api.drafts.services import Draft, Revision
 from code_api.jobs import services as lifecycle
+
+# A proposal as Studio says it: its run's word (`jobs.WORDS`), or what a person did with it.
+ProposalState = Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"]
 
 
 class ProposalOutcome(models.TextChoices):
@@ -73,10 +76,10 @@ class DraftProposal(models.Model):
                 raise ValidationError("A proposal's revisions belong to its own draft.")
 
     @property
-    def state(self) -> str:
+    def state(self) -> ProposalState:
         """The word Studio shows (unchanged by part 9): what a person did with it, else its run's
         state, a stuck run reading as failed."""
-        return self.outcome or lifecycle.word(self.job)
+        return cast(ProposalState, self.outcome) if self.outcome else lifecycle.word(self.job)
 
     @property
     def code(self) -> str:
@@ -131,7 +134,7 @@ class AssistantTurn(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
 
     @property
-    def state(self) -> str:
+    def state(self) -> lifecycle.JobWord:
         """The word Studio shows (unchanged by part 9); a turn whose request died reads failed."""
         return lifecycle.word(self.job)
 

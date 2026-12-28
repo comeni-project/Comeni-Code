@@ -2,7 +2,7 @@
 staff queue and its decisions, implementing an accepted request, and skeleton imports."""
 
 from datetime import datetime, timedelta
-from typing import Any, Literal, cast
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from django.db import transaction
@@ -10,7 +10,7 @@ from django.db.models import Count, Exists, Max, OuterRef, Prefetch, Q, QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
 from ninja import Router, Schema
-from pydantic import Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
 from code_api import rates
 from code_api.accounts import services as accounts
@@ -24,6 +24,7 @@ from code_api.errors import Message
 from code_api.jobs.services import JobWord
 from code_api.requests import services as requests
 from code_api.requests.services import (
+    TRIAGE_MOVES,
     TRIAGED,
     WORKED,
     ContentRequest,
@@ -119,10 +120,17 @@ class ContentRequestOut(Schema):
     earlier: EarlierOut | None
 
 
+def _triaged(action: RequestAction) -> RequestAction:
+    """A decision's action is a triage move: any other is a request's work, not its triage."""
+    if action not in TRIAGE_MOVES:
+        raise ValueError("Choose a triage action.")
+    return action
+
+
 class DecisionIn(Schema):
     identity: UUID
     version: int = Field(ge=1)
-    action: RequestAction  # a triage move; any other is refused as not available
+    action: Annotated[RequestAction, AfterValidator(_triaged)]
     reason: str = Field(default="", max_length=4000)
     node_id: str = Field(default="", max_length=240)
     target_request: UUID | None = None
@@ -255,7 +263,7 @@ def status(request: HttpRequest, identity: UUID) -> Any:
 @staff.get("", response=list[ContentRequestOut])
 def queue(
     request: HttpRequest,
-    state: RequestState | None = None,
+    state: Annotated[RequestState | None, BeforeValidator(lambda given: given or None)] = None,
     q: str = "",
     offset: int = 0,
     region: str = "",

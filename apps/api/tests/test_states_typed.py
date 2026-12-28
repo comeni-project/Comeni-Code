@@ -2,6 +2,7 @@
 (states and writers spec, S3)."""
 
 import json
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -57,3 +58,31 @@ def test_the_queue_refuses_a_state_there_is_not(client: Client, ada: User) -> No
     assert client.get("/api/studio/requests?state=bogus").status_code == 422
     assert client.get("/api/studio/requests?state=snoozed").status_code == 200
     assert client.get("/api/studio/requests").status_code == 200
+
+
+@pytest.mark.django_db
+def test_an_empty_state_asks_for_every_state(client: Client, ada: User) -> None:
+    client.force_login(ada)
+    assert client.get("/api/studio/requests?state=").status_code == 200
+
+
+@pytest.mark.django_db
+def test_an_action_a_route_does_not_take_is_unprocessable(
+    client: Client, ada: User, grace: User
+) -> None:
+    client.force_login(ada)
+    decision = {"identity": str(uuid.uuid4()), "version": 1, "action": "start"}
+    sent = client.post(
+        "/api/studio/requests/decisions",
+        json.dumps({"decisions": [decision]}),
+        content_type="application/json",
+    )
+    assert sent.status_code == 422
+    client.force_login(grace)
+    text = {"key": "introduction", "version": 1, "action": "self-approve"}
+    sent = client.post(
+        f"/api/studio/tracks/{uuid.uuid4()}/review",
+        json.dumps(text),
+        content_type="application/json",
+    )
+    assert sent.status_code == 422

@@ -11,8 +11,8 @@ from code_api.accounts.services import Role, User, active
 from code_api.content import services as content
 from code_api.content import services as live
 from code_api.errors import RequestError
-from code_api.requests._moves import MOVES, REASONED, TRIAGE_MOVES, Change, decided
-from code_api.requests.models import LIVE, ContentRequest, RequestAction, RequestState
+from code_api.requests._moves import MOVES, REASONED, TRIAGE_MOVES, Change, NotAvailable, decided
+from code_api.requests.models import LIVE, ContentRequest, RequestAction
 
 
 class BadRequest(RequestError):
@@ -79,7 +79,7 @@ def decide(
     actor = active(by, Role.AUTHOR, "decide a request")
     _current(item, expected)
     if action not in TRIAGE_MOVES:
-        raise MOVES[RequestAction.RESUME].refused(RequestState.REQUESTED)()
+        raise NotAvailable()
     move = MOVES[RequestAction(action)]
     if item.state not in move.starts:
         raise move.refused(item.state)()
