@@ -104,11 +104,6 @@ def _evaluate(
         for source in proposal.sources
         if source.get("public")
     ]
-    judged = kind.judged(proposal, candidate)
-    if judged is None:
-        return None, None, "The selected resource is not in this proposal."
-    candidate, added = judged
-    public_sources += added
     messages = evaluation_messages(
         rubric=rubric,
         title=node.title,

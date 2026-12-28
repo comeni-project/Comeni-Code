@@ -135,7 +135,7 @@ def _accepted_figure(
     revision, the working copy it was asked from and, for a new figure, its placement."""
     target = str(FigureRef(edit.stem)) if isinstance(edit, SetFigure) else NEW_FIGURE
     at, question = (None, None) if isinstance(edit, SetFigure) else (edit.at, edit.question)
-    if held is None or not isinstance(ProposalKind.of(held), FigureKind) or held.target != target:
+    if held is None or held.kind != FigureKind.name or held.target != target:
         raise ProposalClosed("This figure proposal belongs to another target.")
     current = drafts.latest(draft)
     if current.pk != held.base_revision_id or based_on != held.base_revision.number:

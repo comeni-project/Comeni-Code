@@ -2728,9 +2728,9 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Read the drafting panel, resolve the indicated problem, and ask again or keep editing by hand.
+**Fix.** The prompt a call site sends is missing from the installation: reinstall Code, or report it. A drafting request can be asked again, or the work done by hand.
 
-**Why.** AI proposes an exact-revision validated edit; a failure never replaces human work (M5D.1–M5D.6).
+**Why.** Every call site's prompt is read by its id from ai/prompts (the second audit's part 3): drafting, the assistant, goal suggestions, grouping, skeletons and connecting text. The code kept its number from drafting, where it was first met; a failure never replaces human work.
 
 ### CA0600–CA0699 · requests
 

@@ -44,7 +44,6 @@ class each for **block**, **resource** and **figure**.
 - `candidates(...)`: its candidates (resource only);
 - `told(context, node, target, current)`: what its prompt is told beyond the shared context (the block's item schema
   and VARIES, the figure's component schema);
-- `judged(proposal, candidate)`: what is judged and the public sources added (the resource's chosen candidate);
 - `scored(proposal, node, value)`: the value scored after checking it (the figure's text and source, the
   resource's candidate, a block's payload);
 - `edit(proposal, node, value)`: the edit it makes;

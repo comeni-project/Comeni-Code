@@ -17,22 +17,33 @@ def _kind(node: ast.expr) -> bool:
     )
 
 
+def _said(node: ast.AST, words: set[str]) -> bool:
+    """A kind's word, or a tuple, list or set of them."""
+    if isinstance(node, ast.Constant):
+        return node.value in words
+    if isinstance(node, ast.Tuple | ast.List | ast.Set):
+        return any(_said(each, words) for each in node.elts)
+    return False
+
+
 def asked(source: str) -> list[int]:
-    """Each line comparing a kind with a proposal kind's word, or naming one as `kind=`."""
+    """Each line comparing a kind with a proposal kind's word (`==`, `in`, a `case`), keying a table
+    by a kind, or naming one as `kind=`."""
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Compare):
             sides = [node.left, *node.comparators]
-            words = any(isinstance(s, ast.Constant) and s.value in WORDS for s in sides)
-            if words and any(_kind(s) for s in sides):
+            if any(_said(s, WORDS) for s in sides) and any(_kind(s) for s in sides):
                 found.append(node.lineno)
+        elif isinstance(node, ast.Match) and _kind(node.subject):
+            found += [case.pattern.lineno for case in node.cases if _pattern(case.pattern)]
         elif (
             isinstance(node, ast.Subscript)
-            and isinstance(node.slice, ast.Attribute)
-            and node.slice.attr == "kind"
-            and isinstance(node.value, ast.Name)
+            and _kind(node.slice)
+            and not (isinstance(node.value, ast.Attribute) and node.value.attr == "KINDS")
         ):
-            found.append(node.lineno)  # SITES[proposal.kind]: a table beside the classes
+            # SITES[proposal.kind]: a table beside the classes (a registry's own KINDS is not).
+            found.append(node.lineno)
         elif (
             isinstance(node, ast.keyword)
             and node.arg == "kind"
@@ -43,10 +54,16 @@ def asked(source: str) -> list[int]:
     return sorted(found)
 
 
+def _pattern(pattern: ast.pattern) -> bool:
+    if isinstance(pattern, ast.MatchValue):
+        return _said(pattern.value, WORDS)
+    return isinstance(pattern, ast.MatchOr) and any(_pattern(p) for p in pattern.patterns)
+
+
 def test_no_module_but_the_kinds_asks_a_proposals_kind() -> None:
     left = [
         f"{path.name}:{line}"
-        for path in sorted(ASSIST.glob("*.py"))
+        for path in sorted(ASSIST.rglob("*.py"))
         if path.name != HOME
         for line in asked(path.read_text(encoding="utf-8"))
     ]
@@ -59,8 +76,11 @@ def test_the_guard_sees_a_kind_asked(tmp_path: Path) -> None:
         "site = SITES[proposal.kind]\n"
         'ask = Ask(kind="block")\n'
         'if block.kind == "text":\n    pass\n'
+        'if proposal.kind in ("resource", "figure"):\n    pass\n'
+        'match proposal.kind:\n    case "figure":\n        pass\n'
+        "site = self.SITES[held.kind]\n"
     )
-    assert asked(planted) == [1, 3, 4]
+    assert asked(planted) == [1, 3, 4, 7, 10, 12]
 
 
 AI = REPO / "apps/api/src/code_api/ai"
@@ -73,8 +93,7 @@ def compared(source: str, words: set[str]) -> list[int]:
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Compare):
             sides = [node.left, *node.comparators]
-            said = any(isinstance(s, ast.Constant) and s.value in words for s in sides)
-            if said and any(_kind(s) for s in sides):
+            if any(_said(s, words) for s in sides) and any(_kind(s) for s in sides):
                 found.append(node.lineno)
     return found
 
@@ -82,7 +101,7 @@ def compared(source: str, words: set[str]) -> list[int]:
 def test_no_module_but_the_connections_asks_a_connections_kind() -> None:
     left = [
         f"{path.name}:{line}"
-        for path in sorted(AI.glob("*.py"))
+        for path in sorted(AI.rglob("*.py"))
         if path.name != "connections.py"
         for line in compared(path.read_text(encoding="utf-8"), CONNECTION_WORDS)
     ]

@@ -92,13 +92,6 @@ class ProposalKind(ABC):
     def edit(self, proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Edit:
         return candidate_edit(node, proposal.target, value)
 
-    def judged(
-        self, proposal: DraftProposal, candidate: dict[str, Any]
-    ) -> tuple[dict[str, Any], list[dict[str, str]]] | None:
-        """What the judge scores and the public sources it adds; None when the candidate is not
-        among the proposal's own."""
-        return candidate, []
-
     @abstractmethod
     def scored(self, proposal: DraftProposal, node: Node, value: Context) -> Context:
         """A reply's value checked, and what of it is judged."""
@@ -201,18 +194,6 @@ class ResourceKind(ProposalKind):
         if chosen is None:
             raise BadSource("The resource was not among this request's candidates.")
         return add_candidate(node, chosen)
-
-    def judged(
-        self, proposal: DraftProposal, candidate: dict[str, Any]
-    ) -> tuple[dict[str, Any], list[dict[str, str]]] | None:
-        if not candidate.get("candidate_id"):
-            return candidate, []
-        chosen = self._chosen(proposal, candidate["candidate_id"])
-        if chosen is None:
-            return None
-        return chosen, [
-            {key: chosen[key] for key in ("title", "url", "licence") if chosen.get(key)}
-        ]
 
     def scored(self, proposal: DraftProposal, node: Node, value: Context) -> Context:
         validate(proposal.draft, proposal.base_revision, self.edit(proposal, node, value).run(node))

@@ -46,7 +46,7 @@ def test_a_prompt_there_is_not_is_refused(identity: str) -> None:
 
 
 def test_every_background_kind_says_why_it_could_not_be_queued() -> None:
-    assert all(len(kind.unqueued) == 2 for kind in KINDS.values() if kind.background)
+    assert all(all(kind.unqueued) for kind in KINDS.values() if kind.background)
 
 
 @pytest.mark.django_db(transaction=True)
