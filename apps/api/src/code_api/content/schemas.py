@@ -8,7 +8,6 @@ from typing import Any, Self
 
 from ninja import Schema
 
-from code_figures import derived
 from code_schema import ExamQuestion, ImageRecord, Level, Region, Resource, TryQuestion
 from code_schema.answers import AnswerKind
 from code_schema.blocks import AnyBlock
@@ -55,7 +54,7 @@ class FigureOut(Schema):
     def of(cls, figure: FigureFile, *, keyed: bool = True, **more: Any) -> Self:
         """`keyed`: with what a task makes right (`derived.answer`); a reviewer's question figure
         goes without it until they answer (#414)."""
-        computed = derived(figure.component, figure.data, figure.interact)
+        computed = dict(figure.derived)  # worked out as it was read (N3)
         if not keyed:
             computed.pop("answer", None)
         return cls(

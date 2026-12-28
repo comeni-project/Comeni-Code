@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, TypeGuard
 
 from code_problems import Draw
 
+from code_figures import derived
 from code_schema.fields import Wrong, one_line, shown
 from code_schema.figures import FigureFile, starter_text, stem_ok
 from code_schema.records import Entry, Field
@@ -316,7 +317,13 @@ class ChoiceAnswer(Answer):
                 # Two hyphens, which no figure's file can have, so a drawn one never hides one.
                 stem = f"{name}--{at}"
                 text = starter_text(figure.component, figure.alt, figure.data)
-                figures.append(FigureFile(stem, text, figure.component, figure.alt, figure.data))
+                # Drawn, not read: its derived values are worked out here, once.
+                computed = derived(figure.component, figure.data)
+                figures.append(
+                    FigureFile(
+                        stem, text, figure.component, figure.alt, figure.data, derived=computed
+                    )
+                )
             options.append(Option(option.text, option.right, plain=not option.right, figure=stem))
         return cls(tuple(options)), tuple(figures)
 
