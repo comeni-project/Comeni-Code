@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import type { ExamQuestion, FigureOut, TopicPoolOut } from "../api/schema";
-import { rightAnswer } from "../body/grading";
+import { givenOf, keyOf } from "../body/grading";
 import { componentsFor, Prose } from "../body/prose";
 import { Figure } from "../figures/Figure";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
@@ -48,22 +48,8 @@ function Answer({
   const drawn = (stem: string | null | undefined) =>
     stem ? pool.figures.find((figure) => figure.stem === stem) : undefined;
   const { answer } = question;
-  const options = answer.kind === "choice" ? answer.options : [];
-  const option = (at: number) => options[at];
-  const unit = answer.kind === "number" && answer.unit ? ` ${answer.unit}` : "";
-  const told = (given: Given) =>
-    answer.kind === "choice"
-      ? (option(Number(given))?.text ?? "")
-      : Array.isArray(given)
-        ? given.join(" → ")
-        : `${given}${unit}`;
-  const rightAt = options.findIndex((each) => each.right);
-  const right =
-    answer.kind === "choice"
-      ? (option(rightAt)?.text ?? "")
-      : answer.kind === "varied"
-        ? ""
-        : rightAnswer(answer);
+  const told = (given: Given) => givenOf(answer, given);
+  const key = keyOf(answer);
   return (
     <div className="flex flex-col gap-1 text-[14px] leading-normal">
       <div className="font-medium">
@@ -77,11 +63,11 @@ function Answer({
       <span className={one.right ? "text-ink-2" : "text-open"}>
         <Said
           label="You"
-          text={one.given === null ? "I don't know" : told(one.given)}
-          figure={one.given === null ? undefined : drawn(option(Number(one.given))?.figure)}
+          text={one.given === null ? "I don't know" : told(one.given).words}
+          figure={one.given === null ? undefined : drawn(told(one.given).figure)}
         />
       </span>
-      {!one.right && <Said label="Answer" text={right} figure={drawn(option(rightAt)?.figure)} />}
+      {!one.right && <Said label="Answer" text={key.words} figure={drawn(key.figure)} />}
       <div className="text-ink-2">
         <Prose markdown={question.rationale} components={componentsFor(false)} />
       </div>

@@ -3,7 +3,7 @@
 // an order's steps in their right order. In the exam pool a wrong option names a misconception or
 // says it is plain on purpose; a try option has neither (#257).
 
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { FormField } from "../../account/FormField";
 import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
@@ -33,17 +33,75 @@ const SMALL = "rounded-[6px] px-1.5 py-0.5 text-[12px] text-ink-2 hover:bg-bg di
 export const blankExamOptions = (): Option[] =>
   [0, 1, 2].map((at) => ({ text: "", right: at === 0, misconception: "", plain: false }));
 
-/** Each kind: what the switch calls it, and how a question of it starts. A number starts with no
- * value, which the API refuses until one is typed. */
-const KINDS: { [K in Kind]: { label: string; blank: (exam: boolean) => AnswerOf<K> } } = {
+interface Fields<K extends Kind> {
+  value: AnswerOf<K>;
+  onChange: (value: Answer) => void;
+  exam: boolean;
+  figures: FigureChoices | undefined;
+}
+
+/** Each kind: what the switch calls it, how a question of it starts, and the fields it is edited
+ * by, so a kind left out does not compile. A number starts with no value, which the API refuses
+ * until one is typed. */
+const KINDS: {
+  [K in Kind]: {
+    label: string;
+    blank: (exam: boolean) => AnswerOf<K>;
+    fields: (props: Fields<K>) => ReactNode;
+  };
+} = {
   choice: {
     label: "Choice",
     blank: (exam) => ({ kind: "choice", options: exam ? blankExamOptions() : blankOptions() }),
+    fields: ({ value, onChange, exam, figures }) => (
+      <Options
+        options={value.options}
+        exam={exam}
+        figures={figures?.plain ?? []}
+        onChange={(options) => onChange({ ...value, options })}
+      />
+    ),
   },
-  number: { label: "Number", blank: () => ({ kind: "number", value: Number.NaN }) },
-  sequence: { label: "Sequence", blank: () => ({ kind: "sequence", value: "" }) },
-  order: { label: "Order", blank: () => ({ kind: "order", steps: ["", "", ""] }) },
-  figure: { label: "Figure", blank: () => ({ kind: "figure", figure: "" }) },
+  number: {
+    label: "Number",
+    blank: () => ({ kind: "number", value: Number.NaN }),
+    fields: ({ value, onChange }) => (
+      <div className="grid gap-2.5 sm:grid-cols-3">
+        <NumberField
+          label="Answer"
+          value={Number.isNaN(value.value) ? null : value.value}
+          onChange={(read) => onChange({ ...value, value: read ?? Number.NaN })}
+        />
+        <FormField
+          label="Unit"
+          value={value.unit ?? ""}
+          onChange={(unit) => onChange({ ...value, unit })}
+        />
+        <NumberField
+          label="Tolerance"
+          value={value.tolerance ?? null}
+          onChange={(tolerance) => onChange({ ...value, tolerance })}
+        />
+      </div>
+    ),
+  },
+  sequence: {
+    label: "Sequence",
+    blank: () => ({ kind: "sequence", value: "" }),
+    fields: ({ value, onChange }) => <SequenceFields value={value} onChange={onChange} />,
+  },
+  order: {
+    label: "Order",
+    blank: () => ({ kind: "order", steps: ["", "", ""] }),
+    fields: ({ value, onChange }) => (
+      <Steps steps={value.steps} onChange={(steps) => onChange({ ...value, steps })} />
+    ),
+  },
+  figure: {
+    label: "Figure",
+    blank: () => ({ kind: "figure", figure: "" }),
+    fields: ({ figures }) => (figures === undefined ? null : <FigureKind figures={figures} />),
+  },
 };
 
 /** A new answer of `kind`: nothing of the other kind is kept (CS0337). */
@@ -66,40 +124,15 @@ export function AnswerEditor({
   return (
     <>
       {kinds && <KindSwitch value={value} onChange={onChange} exam={exam} />}
-      {value.kind === "choice" && (
-        <Options
-          options={value.options}
-          exam={exam}
-          figures={figures?.plain ?? []}
-          onChange={(options) => onChange({ ...value, options })}
-        />
-      )}
-      {value.kind === "number" && (
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          <NumberField
-            label="Answer"
-            value={Number.isNaN(value.value) ? null : value.value}
-            onChange={(read) => onChange({ ...value, value: read ?? Number.NaN })}
-          />
-          <FormField
-            label="Unit"
-            value={value.unit ?? ""}
-            onChange={(unit) => onChange({ ...value, unit })}
-          />
-          <NumberField
-            label="Tolerance"
-            value={value.tolerance ?? null}
-            onChange={(tolerance) => onChange({ ...value, tolerance })}
-          />
-        </div>
-      )}
-      {value.kind === "sequence" && <SequenceFields value={value} onChange={onChange} />}
-      {value.kind === "order" && (
-        <Steps steps={value.steps} onChange={(steps) => onChange({ ...value, steps })} />
-      )}
-      {value.kind === "figure" && figures !== undefined && <FigureKind figures={figures} />}
+      <KindFields value={value} onChange={onChange} exam={exam} figures={figures} />
     </>
   );
+}
+
+/** The kind's own fields, from the table. */
+function KindFields(props: Fields<Kind> & { value: Answer }) {
+  const draw = KINDS[props.value.kind].fields as (props: Fields<Kind>) => ReactNode;
+  return <>{draw(props)}</>;
 }
 
 /** Choice, Number, Sequence, Order or Figure; changing it starts the answer anew (CS0337). */

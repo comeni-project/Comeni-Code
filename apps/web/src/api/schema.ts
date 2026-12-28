@@ -1655,39 +1655,18 @@ export interface ReviewFieldsOut {
   title: string;
 }
 /**
- * One question of the submitted revision, as its reviewer sees it: the key and rationale only
- * once they have answered it (M4R.4). A choice is answered by its option's index.
+ * One question of the submitted revision, as its reviewer sees it: the question whole (the
+ * content classes, N1.4), its answer `hidden()` and its rationale held back until they have
+ * answered it (M4R.4; part 2 of the second audit, K3). A choice is answered by its option's
+ * index.
  */
 export interface ReviewQuestionOut {
-  ask: string;
-  figure?: string | null;
   given: unknown;
-  hints: string[];
   id: string;
-  kind: AnswerKind;
-  option_figures?: (string | null)[] | null;
-  options: string[] | null;
   pool: "try" | "exam";
-  rationale: string | null;
+  question: TryQuestion | ExamQuestion;
   right: boolean | null;
-  right_option: number | null;
-  right_selections?: string[][] | null;
-  right_steps: string[] | null;
-  stem: (
-    | TextBlock
-    | TryBlock
-    | CalloutBlock
-    | SequenceBlock
-    | MathBlock
-    | ExampleBlock
-    | ImageBlock
-    | FigureBlock
-    | ProblemBlock
-  )[];
-  steps: string[] | null;
-  tolerance: number | null;
-  unit: string;
-  value: number | string | null;
+  shown: boolean;
   variants?: Varied | null;
 }
 /**

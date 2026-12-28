@@ -8,12 +8,13 @@ import type {
   ReviewQuestionOut,
   StudioFigureOut,
 } from "../../api/schema";
+import { listed } from "../../body/grading";
 import { Body } from "../../node/Body";
 import { draftImageUrl, imageUrl } from "../../node/Picture";
 import { Segmented } from "../../ui/Segmented";
 import { ProblemReview } from "../problem/ProblemReview";
 import { wordDiff } from "./diff";
-import { drawnBy, ReviewQuestion, shownGiven, theKey } from "./ReviewQuestion";
+import { drawnBy, ReviewQuestion, reviewStem, shownGiven, theKey } from "./ReviewQuestion";
 
 function Links({ name, list }: { name: string; list: { node: string; reason: string }[] }) {
   if (list.length === 0) return null;
@@ -86,24 +87,17 @@ function Content({ content, url }: { content: ReviewContentOut; url: (file: stri
 
 /** A question as it reads, for Changes: its stem, options or steps; its key once answered. */
 function Asked({ question }: { question: ReviewQuestionOut }) {
-  const stem =
-    question.pool === "exam" ? question.stem : [{ kind: "text" as const, markdown: question.ask }];
+  const stem = reviewStem(question);
   return (
     <div className="flex flex-col gap-1.5 text-[14px]">
       <div className="font-semibold">
         <Body blocks={stem} questions={[]} />
       </div>
-      {(question.options ?? []).map((option, at) => (
-        <span key={option}>{`${"ABCDE"[at] ?? at + 1} · ${option}`}</span>
-      ))}
-      {(question.steps ?? []).map((step) => (
-        <span key={step}>{`· ${step}`}</span>
+      {listed(question.question.answer).map((line) => (
+        <span key={line}>{line}</span>
       ))}
       {question.variants && (
         <span className="font-mono text-[12px] text-ink-3">{drawnBy(question.variants)}</span>
-      )}
-      {question.kind === "number" && question.unit && (
-        <span className="text-ink-2">{`in ${question.unit}`}</span>
       )}
       {question.given !== null && (
         <span className="text-[13px] text-ink-2">

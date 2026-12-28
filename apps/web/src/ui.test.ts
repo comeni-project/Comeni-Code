@@ -118,6 +118,32 @@ describe("one of each control", () => {
   });
 });
 
+/** An answer's kind asked by its word: what the answer tables (body/grading, node/answering,
+ * TryQuestion's, the editors') are keyed by instead (part 2 of the second audit, K4). */
+const ANSWER_KIND = /\banswer\??\.kind\s*[!=]==\s*["'](choice|number|sequence|order|figure)["']/;
+
+function askedKinds(root: string): string[] {
+  const found: string[] = [];
+  for (const [path, code] of sources(root, "ui")) {
+    code.split("\n").forEach((line, at) => {
+      if (ANSWER_KIND.test(line)) found.push(`${path}:${at + 1}: asks an answer's kind`);
+    });
+  }
+  return found;
+}
+
+describe("one table per answer kind", () => {
+  it("sees an answer's kind asked by its word", () => {
+    expect(ANSWER_KIND.test('if (question.answer.kind === "choice") {')).toBe(true);
+    expect(ANSWER_KIND.test('answer.kind !== "figure"')).toBe(true);
+    expect(ANSWER_KIND.test('block.kind === "figure"')).toBe(false);
+  });
+
+  it("is asked of the tables, never by a kind's word", () => {
+    expect(askedKinds(SRC)).toEqual([]);
+  });
+});
+
 describe("one walk", () => {
   it("walks the needs only in graph/RouteGraph", () => {
     expect(walks(SRC)).toEqual([]);

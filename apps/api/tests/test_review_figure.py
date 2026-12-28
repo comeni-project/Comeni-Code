@@ -98,11 +98,8 @@ def test_the_review_sends_the_figure_and_once_answered_its_path(
         {"given": PATH},
         content_type="application/json",
     ).json()
-    assert (answered["kind"], answered["figure"], answered["right_selections"]) == (
-        "figure",
-        "trace-path",
-        [PATH],
-    )
+    key = answered["question"]["answer"]
+    assert (key["kind"], key["figure"], key["accept"]) == ("figure", "trace-path", [PATH])
 
 
 def test_a_question_key_carries_its_option_figures() -> None:

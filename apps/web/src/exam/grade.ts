@@ -1,7 +1,7 @@
 // Which exam question to ask about a topic, and whether an answer is right (M8.3 P1, P5). Exam
 // answers are not a secret in v1 (M4E.6), so the browser grades, by the rule a try question uses.
 import type { ExamQuestion } from "../api/schema";
-import { isRight } from "../body/grading";
+import { graded } from "../body/grading";
 import type { Entry, Given } from "../learner/log";
 import type { TestAsk } from "../node/TestQuestion";
 
@@ -32,33 +32,15 @@ export function pick(
   );
 }
 
-export function grade(
+/** As a test grades it: an option by its place; right, and the misconception a wrong one names. */
+export const grade = (
   question: ExamQuestion,
   given: Given,
-): { right: boolean; misconception: string | null } {
-  const { answer } = question;
-  if (answer.kind === "choice") {
-    const option = answer.options[Number(given)];
-    const right = option?.right === true;
-    return { right, misconception: right ? null : option?.misconception || null };
-  }
-  return {
-    right: isRight(answer, Array.isArray(given) ? given : String(given)),
-    misconception: null,
-  };
-}
+): { right: boolean; misconception: string | null } => graded(question.answer, given);
 
-/** What a self-test asks, of the kind the question is answered by. */
+/** What a self-test asks of the question: its stem and its answer, a varied one once drawn. */
 export function testAsk(question: ExamQuestion): TestAsk {
   const { answer } = question;
-  const options = answer.kind === "choice" ? answer.options : [];
-  return {
-    stem: question.stem,
-    kind: answer.kind === "varied" ? "choice" : answer.kind,
-    options: options.map((option) => option.text),
-    optionFigures: options.map((option) => option.figure ?? null),
-    unit: answer.kind === "number" ? (answer.unit ?? "") : "",
-    steps: answer.kind === "order" ? answer.steps : [],
-    figure: answer.kind === "figure" ? answer.figure : null,
-  };
+  if (answer.kind === "varied") throw new Error(`${question.id} is asked once drawn`);
+  return { stem: question.stem, answer };
 }

@@ -2,7 +2,7 @@
 // of whether the answer was right; the route gets shorter, or it does not.
 import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import type { ExamPoolOut, ExamQuestion } from "../api/schema";
-import { NOT_A_NUMBER, readings } from "../body/grading";
+import { asks, NOT_A_NUMBER, reads } from "../body/grading";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import type { Event, Given } from "../learner/log";
 import { imageUrl } from "../node/Picture";
@@ -40,7 +40,7 @@ export function Ask({
   const check = (submitted: FormEvent) => {
     submitted.preventDefault();
     if (given === null) return;
-    if (question.answer.kind === "number" && readings(String(given)).length === 0) {
+    if (!reads(asks(question.answer), given)) {
       setUnread(true);
       return;
     }

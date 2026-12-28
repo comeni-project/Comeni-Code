@@ -67,11 +67,15 @@ field-by-field `match` in `review/schemas.py` goes. The web asks it with the sam
 
 In `apps/web/src/node/answering.tsx`, one table per concern, each `{ [K in Kind]: … }`:
 
-- **`ASKING`**: the control a learner answers with, one interface for a try (checked as it is answered, with its
-  outcome drawn) and a test (collected, no feedback); `TryQuestion` and `TestQuestion` keep their frames (hints,
-  tries, rationale; a test's place) and draw the kind's control from it.
+- **`TRYING` and `TESTING`** (a ruling in the build, against the one `ASKING` first written here): the control a
+  learner answers with, one table for a try (checked as it is answered, each option's outcome drawn) and one for a
+  test (collected, no feedback). The two interact differently enough that one interface would be a rewrite of what a
+  learner sees; two exhaustive tables keep a kind one entry in each, with nothing drawn differently.
+  `TryQuestion` and `TestQuestion` keep their frames (hints, tries, rationale; a test's place). A test is asked from
+  the answer itself (hidden in review), so `testAsk`'s flattening goes.
 - **`WORDS`**: what a kind is called ("a choice", "a count"), typed by kind, a figure's by its task.
-- Grading's `SCORES` and `SAID` stay in `body/grading.ts`; a choice's misconception joins them there, so
+- Grading's `SCORES` and `SAID` stay in `body/grading.ts`, beside `KEY` (the key as review says it), `GIVEN` (an
+  answer given, in words) and `MISCONCEPTION` (what a wrong answer reveals); so
   `exam/grade.ts` grades by the table and `testAsk`'s flattening goes (a test is asked from the question itself).
 - **`EDITORS`** in `studio/workbench/AnswerEditor.tsx`: each kind's fields in the builders.
 - The self-test's results, the review question and the drawn preview read these tables.
@@ -87,7 +91,7 @@ differently.
 ## Rejected
 
 - **A view class per kind for review**: the reshaping again, in classes.
-- **A web component per kind with its own try and test modes**: two interfaces per kind; one interface with an
-  outcome is enough.
+- **One asking control for a try and a test**: the two differ in feedback and in how an answer is given; joining
+  them would redraw both (the build's ruling, K4).
 - **Renaming `problems.py`, `problem_file.py`, `fields.py`, `records.py`**: the layers say what each is.
 - **The ten-package split**: #596.

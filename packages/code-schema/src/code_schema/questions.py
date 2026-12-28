@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from code_schema.answers import Answer, AnyAnswer, FigureAnswer, answer_keys, read_answer
+from code_schema.answers import Answer, AnyAnswer, NeedsItsFigure, answer_keys, read_answer
 from code_schema.fields import one_line, one_of, one_sentence, shown, slug
 from code_schema.figures import stem_ok
 from code_schema.problems import Problem
@@ -149,10 +149,10 @@ def parse_questions(
                 key="figure",
             )
 
-        if kind == "figure" and entry.sound:
-            if isinstance(figure, str):
-                answer = FigureAnswer(figure=figure)
-            else:
+        if answer is not None and entry.sound:
+            try:
+                answer = answer.placed([figure] if isinstance(figure, str) else [])
+            except NeedsItsFigure:
                 entry.problem(
                     "CS0338",
                     f"the figure question {name} has no figure — name the figure it is answered by",

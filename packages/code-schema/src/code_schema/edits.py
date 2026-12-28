@@ -22,7 +22,7 @@ from operator import or_
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from code_figures import FigureKit
-from code_schema.answers import FigureAnswer
+from code_schema.answers import FigureAnswer, NeedsItsFigure
 from code_schema.blocks import (
     AnyBlock,
     Block,
@@ -192,26 +192,24 @@ def _with_blocks(node: Node, blocks: Sequence[Block], questions: Sequence[TryQue
     return replace(node, blocks=faithful(blocks), questions=tuple(questions))
 
 
+def _placed[Q: (TryQuestion, ExamQuestion)](question: Q, figures: Sequence[str]) -> Q:
+    """Its answer as the figures it shows place it (`Answer.placed`), for an edit."""
+    try:
+        answer = question.answer.placed(figures)
+    except NeedsItsFigure as error:
+        raise EditError("a figure question needs the figure it is answered by") from error
+    return question if answer is question.answer else replace(question, answer=answer)
+
+
 def _asked(question: TryQuestion) -> TryQuestion:
-    """A figure question is answered by the figure it shows (M6FA.3)."""
-    if not isinstance(question.answer, FigureAnswer) or question.answer.figure == question.figure:
-        return question
-    if question.figure is None:
-        raise EditError("a figure question needs the figure it is answered by")
-    return replace(question, answer=FigureAnswer(figure=question.figure))
+    """A try question as the figure it shows places its answer (M6FA.3)."""
+    return _placed(question, [] if question.figure is None else [question.figure])
 
 
 def _tested(question: ExamQuestion) -> ExamQuestion:
-    """Its stem as it will be read back; a figure question is answered by the one figure there."""
+    """Its stem as it will be read back, its answer as the figures there place it."""
     stem = faithful(question.stem, file="exam.yaml")
-    if not isinstance(question.answer, FigureAnswer):
-        return replace(question, stem=stem)
-    placed = [figure for block in stem for figure in block.figures]
-    if len(placed) != 1:
-        raise EditError("a figure question needs the figure it is answered by")
-    if question.answer.figure == placed[0]:
-        return replace(question, stem=stem)
-    return replace(question, stem=stem, answer=FigureAnswer(figure=placed[0]))
+    return _placed(replace(question, stem=stem), [f for block in stem for f in block.figures])
 
 
 def _question_for(

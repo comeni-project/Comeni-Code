@@ -84,14 +84,6 @@ describe("pick", () => {
   });
 });
 
-it("testAsk gives a question as TestQuestion draws it", () => {
-  expect(testAsk(choice)).toEqual({
-    stem: choice.stem,
-    kind: "choice" as const,
-    options: ["A share", "A count", "A length"],
-    optionFigures: [null, null, null],
-    unit: "",
-    steps: [],
-    figure: null,
-  });
+it("testAsk asks the question's own stem and answer", () => {
+  expect(testAsk(choice)).toEqual({ stem: choice.stem, answer: choice.answer });
 });

@@ -11,7 +11,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Literal, Self
+from typing import ClassVar, Literal, Self
 
 from code_problems import (
     QUESTION_KITS,
@@ -26,6 +26,7 @@ from code_schema.answers import (
     Answer,
     NotAnAnswer,
     OptionRules,
+    Rule,
     answer_keys,
 )
 from code_schema.fields import shown
@@ -78,6 +79,16 @@ class Varied(Answer, written_as_kind=False):
     params: Mapping[str, object]
     answers: str  # the kind of question its kit makes, which the file says too
     kind: Literal["varied"] = field(default="varied", kw_only=True)
+
+    # A varied question answers by its kit: these take the place of a written kind's rules.
+    rules: ClassVar[tuple[Rule, ...]] = (
+        Rule("A kit, its params and its values", frozenset({"CS0826", "CS0827", "CS0828"})),
+        Rule("One right answer over 20 seeds", frozenset({"CS0829", "CS0830"})),
+    )
+
+    def hidden(self) -> Self:
+        """Its kit and params are no key: a reviewer is asked its first drawing (M8.6)."""
+        return self
 
     @classmethod
     def read(cls, entry: Entry, name: str, rules: OptionRules = TRY_OPTIONS) -> Self | None:
@@ -158,5 +169,6 @@ def flag_slots(entry: Entry, name: str) -> None:
 
 
 def _told(kit: QuestionKit) -> bool:
-    """Whether the answer reads as text: a choice's is an option, drawn in no fixed place."""
-    return kit.kind != "choice"
+    """Whether the answer reads as text: as its kind says (a choice's is an option, drawn in no
+    fixed place)."""
+    return Answer.KINDS[kit.kind].told

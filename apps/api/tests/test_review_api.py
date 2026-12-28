@@ -105,39 +105,32 @@ def test_the_whole_walk_through_the_api(ada: User, grace: User, ready: Ready) ->
     sent = call(ada, "post", at(draft, "/submit"), {"revision": 2})
     assert (sent.json()["state"], sent.json()["submitted_revision"]) == ("submitted", 2)
     unanswered = [i["question"] for i in items(draft, grace) if i["question"]]
-    hidden = ("right_option", "value", "tolerance", "rationale")
-    assert all(q[key] is None for q in unanswered for key in hidden)  # #188: no key unanswered
-    assert unanswered[1] == {
+    # #188: no key unanswered. The question whole, its answer hidden and its rationale held (K3).
+    assert all(not q["shown"] and q["question"]["rationale"] == "" for q in unanswered)
+    choice = unanswered[1]
+    assert {k: choice[k] for k in ("id", "pool", "shown", "given", "right", "variants")} == {
         "id": "tpm-or-count",
         "pool": "exam",
-        "kind": "choice",
-        "ask": "What does a transcript's TPM tell you?",
-        "stem": [{"kind": "text", "markdown": "What does a transcript's TPM tell you?\n"}],
-        "options": [
-            "Its share of the transcript molecules in the sample",
-            "How many reads mapped to it",
-            "How long the transcript is",
-        ],
-        "option_figures": [None, None, None],
-        "figure": None,
-        "right_selections": None,
-        "unit": "",
-        "steps": None,
-        "hints": [],
+        "shown": False,
         "given": None,
         "right": None,
-        "right_option": None,
-        "right_steps": None,
-        "value": None,
-        "tolerance": None,
-        "rationale": None,
         "variants": None,
     }
+    asked = choice["question"]
+    assert asked["title"] == "What does a transcript's TPM tell you?"
+    assert [o["text"] for o in asked["answer"]["options"]] == [
+        "Its share of the transcript molecules in the sample",
+        "How many reads mapped to it",
+        "How long the transcript is",
+    ]
+    assert not any(o["right"] or o["misconception"] for o in asked["answer"]["options"])
     graded = call(grace, "put", at(draft, "/review/answers/tpm-or-count"), {"given": 1}).json()
-    assert (graded["given"], graded["right"], graded["right_option"]) == (1, False, 0)
-    assert graded["rationale"].startswith("TPM divides each transcript's reads")
+    assert (graded["given"], graded["right"], graded["shown"]) == (1, False, True)
+    assert [o["right"] for o in graded["question"]["answer"]["options"]] == [True, False, False]
+    assert graded["question"]["rationale"].startswith("TPM divides each transcript's reads")
     number = call(grace, "put", at(draft, "/review/answers/tpm-of-a"), {"given": 750000}).json()
-    assert (number["right"], number["value"], number["tolerance"], number["unit"]) == (
+    key = number["question"]["answer"]
+    assert (number["right"], key["value"], key["tolerance"], key["unit"]) == (
         True,
         750000,
         1,
@@ -214,10 +207,11 @@ def test_an_order_shows_its_written_steps_once_answered(
     steps = TPM_KEYS["tpm-steps"]
     assert isinstance(steps, list)
     before = question(draft, grace, "tpm-steps")
-    assert before["right_steps"] is None
+    # Before: its steps, but in no order they are answered in (alphabetical); after: as written.
+    assert before["question"]["answer"]["steps"] == sorted(steps, key=str.casefold)
     given = list(reversed(steps))
     after = call(grace, "put", at(draft, "/review/answers/tpm-steps"), {"given": given}).json()
-    assert (after["right"], after["right_steps"]) == (False, steps)
+    assert (after["right"], after["question"]["answer"]["steps"]) == (False, steps)
 
 
 def test_a_reviewer_who_contributed_is_ca0213(ada: User, grace: User, ready: Ready) -> None:
@@ -282,7 +276,8 @@ def test_the_review_carries_each_keys_content(ada: User, grace: User, ready: Rea
     assert shown["node"]["fields"]["title"] == "What TPM measures"
     assert shown["block/1"]["block"]["kind"] == "callout"
     assert shown["resource/0"]["resource"]["provider"] == "openstax"
-    assert shown["exam/tpm-of-a"]["question"]["value"] is None  # hidden until answered
+    hidden = shown["exam/tpm-of-a"]["question"]
+    assert (hidden["shown"], hidden["question"]["answer"]["value"]) == (False, 0)  # hidden
     assert all(i["verdict"] is None and i["note"] == "" for i in shown.values())
 
 

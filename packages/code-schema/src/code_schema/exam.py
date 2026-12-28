@@ -9,26 +9,22 @@ pools. The pool's own rules are here.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
-from code_problems import QUESTION_KITS, Draw, named
+from code_problems import QUESTION_KITS, named
 
 from code_schema.answers import (
+    Answer,
     AnyAnswer,
-    ChoiceAnswer,
-    FigureAnswer,
-    NumberAnswer,
-    Option,
+    NeedsItsFigure,
     OptionRules,
-    SequenceAnswer,
     answer_keys,
     read_answer,
 )
 from code_schema.blocks import AnyBlock, Block
 from code_schema.body import blocks_of, parse_blocks, write_blocks
 from code_schema.fields import one_line, one_of, shown
-from code_schema.figures import FigureFile, starter_text
+from code_schema.figures import FigureFile
 from code_schema.files import EXAM_FILE
 from code_schema.levels import Level
 from code_schema.problems import Problem
@@ -53,7 +49,6 @@ _OPTIONS = OptionRules(
     noun="an exam option",
     both="CS0825",
 )
-EXAM_OPTIONS = 3
 _level = one_of(tuple(Level), noun="level")
 _title = one_line(max_len=120)
 _claim = one_line(max_len=200)
@@ -209,11 +204,20 @@ def parse_exam(
         if VARIANTS not in written:
             flag_slots(entry, name)
         rationale = read_rationale(entry, name)
-        if isinstance(answer, FigureAnswer) and stem is not None:
-            answer = _stem_figure(entry, name, stem)
-
-        if isinstance(answer, ChoiceAnswer):
-            _check_options(entry, name, answer, written, misconceptions)
+        if answer is not None and stem is not None:
+            try:
+                answer = answer.placed([figure for block in stem for figure in block.figures])
+            except NeedsItsFigure:
+                placed = sum(len(block.figures) for block in stem)
+                entry.problem(
+                    "CS0824",
+                    f"the figure question {name} places {placed} figures in its stem "
+                    "— it is answered by one",
+                    key="stem",
+                )
+                answer = None
+        if answer is not None:
+            answer.checked_in_exam(entry, name, written, misconceptions)
         if try_ids is not None and name in try_ids:
             entry.problem(
                 "CS0811",
@@ -247,74 +251,6 @@ def parse_exam(
     return tuple(questions), problems
 
 
-def _stem_figure(entry: Entry, name: str, stem: Sequence[Block]) -> FigureAnswer | None:
-    """An exam question answered by its figure is answered by the one figure its stem places."""
-    placed = [figure for block in stem for figure in block.figures]
-    if len(placed) != 1:
-        entry.problem(
-            "CS0824",
-            f"the figure question {name} places {len(placed)} figures in its stem "
-            "— it is answered by one",
-            key="stem",
-        )
-        return None
-    return FigureAnswer(figure=placed[0])
-
-
-def _check_options(
-    entry: Entry,
-    name: str,
-    answer: ChoiceAnswer,
-    written: dict[object, object],
-    misconceptions: frozenset[str] | None,
-) -> None:
-    """An exam's choice: three options at least, and each wrong one names a misconception or says
-    it is plain on purpose (M4Q.3); a forgotten one is a warning, a contradiction a refusal."""
-    lines = entry.field.lines
-    if len(answer.options) < EXAM_OPTIONS:
-        entry.problem(
-            "CS0818",
-            f"the exam question {name} has {len(answer.options)} options "
-            f"(an exam's choice offers {EXAM_OPTIONS} to 5)",
-            key="options",
-        )
-    written_options = written["options"]
-    assert isinstance(written_options, list)  # a sound choice wrote a list of mappings
-    for item, option in zip(written_options, answer.options, strict=True):
-        if option.plain and option.misconception:
-            entry.problem(
-                "CS0819",
-                f"an option of {name} names a misconception and says plain — one or the other",
-                line=lines.of(item, "plain"),
-            )
-        elif option.plain and option.right:
-            entry.problem(
-                "CS0820", f"the right option of {name} says plain", line=lines.of(item, "plain")
-            )
-        elif option.misconception and option.right:
-            entry.problem(
-                "CS0810",
-                f"the right option of {name} names a misconception — only a wrong option can",
-                line=lines.of(item, "misconception"),
-            )
-        elif (
-            option.misconception
-            and misconceptions is not None
-            and option.misconception not in misconceptions
-        ):
-            entry.problem(
-                "CS0809",
-                f"`{option.misconception}` names no misconception callout in body.md",
-                line=lines.of(item, "misconception"),
-            )
-        elif not option.right and not option.plain and not option.misconception:
-            entry.flag(
-                "CS0821",
-                f"`{option.text}` in {name} names no misconception "
-                "— name one, or write plain: true",
-            )
-
-
 def _level_distance(entry: Entry, name: str, written: object, home: Level) -> None:
     """A warning for a question two or more levels from its node's (T10.1)."""
     if written is None:
@@ -342,7 +278,7 @@ def draw(question: ExamQuestion, seed: int) -> Drawn:
     if not isinstance(varied, Varied):
         return Drawn(question)
     made = QUESTION_KITS[varied.kit].draw(varied.params, named(seed, question.id))
-    answer, figures = _answer(made, question.id)
+    answer, figures = Answer.KINDS[QUESTION_KITS[varied.kit].kind].drawn(made, question.id)
     values = dict(made.values)
     if not isinstance(made.answer, tuple):
         values[ANSWER] = str(made.answer)
@@ -359,23 +295,3 @@ def draw(question: ExamQuestion, seed: int) -> Drawn:
         ),
         figures,
     )
-
-
-def _answer(
-    made: Draw, name: str
-) -> tuple[ChoiceAnswer | NumberAnswer | SequenceAnswer, tuple[FigureFile, ...]]:
-    if isinstance(made.answer, int):
-        return NumberAnswer(made.answer), ()
-    if isinstance(made.answer, str):
-        return SequenceAnswer(made.answer), ()
-    options: list[Option] = []
-    figures: list[FigureFile] = []
-    for at, option in enumerate(made.answer, start=1):
-        stem = None
-        if (figure := option.figure) is not None:
-            # Two hyphens, which no figure's file can have, so a drawn one never hides one.
-            stem = f"{name}--{at}"
-            text = starter_text(figure.component, figure.alt, figure.data)
-            figures.append(FigureFile(stem, text, figure.component, figure.alt, figure.data))
-        options.append(Option(option.text, option.right, plain=not option.right, figure=stem))
-    return ChoiceAnswer(tuple(options)), tuple(figures)

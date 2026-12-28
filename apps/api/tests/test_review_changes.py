@@ -90,8 +90,8 @@ def test_a_questions_before_hides_its_key_until_answered(
     review.submit(draft, revision=3, by=ada)
     before = items(draft, grace)["exam/tpm-of-a"]
     assert before["change"] == "changed"
-    assert before["before"]["question"]["value"] is None
-    assert before["question"]["value"] is None
+    assert before["before"]["question"]["question"]["answer"]["value"] == 0  # hidden
+    assert before["question"]["question"]["answer"]["value"] == 0
     review.answer(draft, "tpm-of-a", 750000, by=grace)
     after = items(draft, grace)["exam/tpm-of-a"]
-    assert after["before"]["question"]["value"] == 750000
+    assert after["before"]["question"]["question"]["answer"]["value"] == 750000

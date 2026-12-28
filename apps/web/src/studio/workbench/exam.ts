@@ -2,6 +2,7 @@
 // pools, and the stem as it is sent.
 import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
 import type { Block } from "../../body/body";
+import type { AnswerOf, Kind } from "../../body/grading";
 import { testAsk } from "../../exam/grade";
 import { ended, textOf, withText } from "../../node/blockText";
 import type { TestAsk } from "../../node/TestQuestion";
@@ -35,16 +36,37 @@ export function stemIn(stem: Block[]): Block[] {
   });
 }
 
+/** What the editor tidies of an answer, kind by kind: what it sends (no blank accepted form) and
+ * what its preview asks (no blank step, while one is being written). */
+const TIDIED: {
+  [K in Kind]: {
+    sent: (answer: AnswerOf<K>) => AnswerOf<K>;
+    asked: (answer: AnswerOf<K>) => AnswerOf<K>;
+  };
+} = {
+  choice: { sent: (a) => a, asked: (a) => a },
+  number: { sent: (a) => a, asked: (a) => a },
+  sequence: {
+    sent: (a) => ({ ...a, accept: (a.accept ?? []).filter((form) => form.trim() !== "") }),
+    asked: (a) => a,
+  },
+  order: {
+    sent: (a) => a,
+    asked: (a) => ({ ...a, steps: a.steps.filter((s) => s.trim() !== "") }),
+  },
+  figure: { sent: (a) => a, asked: (a) => a },
+};
+
+export const tidied = <K extends Kind>(answer: AnswerOf<K>, how: "sent" | "asked"): AnswerOf<K> =>
+  (TIDIED[answer.kind] as unknown as (typeof TIDIED)[K])[how](answer);
+
 /** The question as sent: its stem as `stemIn` makes it, and accepted answers without blank lines. */
 export function sent(question: ExamQuestion): ExamQuestion {
   const { answer } = question;
   return {
     ...question,
     stem: stemIn(question.stem),
-    answer:
-      answer.kind === "sequence"
-        ? { ...answer, accept: (answer.accept ?? []).filter((form) => form.trim() !== "") }
-        : answer,
+    answer: answer.kind === "varied" ? answer : tidied(answer, "sent"),
   };
 }
 
@@ -52,5 +74,5 @@ export function sent(question: ExamQuestion): ExamQuestion {
  * and the steps written so far. */
 export function testAskOf(question: ExamQuestion): TestAsk {
   const ask = testAsk(sent(question));
-  return { ...ask, steps: ask.steps.filter((step) => step.trim() !== "") };
+  return { ...ask, answer: tidied(ask.answer, "asked") };
 }
