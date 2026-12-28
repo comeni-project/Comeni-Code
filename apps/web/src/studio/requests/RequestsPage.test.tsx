@@ -60,3 +60,18 @@ it("shows an earlier decline of the same title, with its reason (#505)", async (
   await userEvent.click(await screen.findByRole("button", { name: "DNA" }));
   expect(screen.getByText("Asked before and declined: Covered already.")).toBeInTheDocument();
 });
+
+it("asks for the decided view with no state, which the queue would refuse empty", async () => {
+  const fake = answering({
+    "GET /api/studio/requests?q=&offset=0&view=decided": { body: [] },
+    "GET /api/studio/index/nodes": { body: [] },
+  });
+  renderAt(
+    "/studio/requests?state=&view=decided",
+    <Route path="/studio/requests" element={<RequestsPage />} />,
+  );
+  await screen.findAllByRole("radio");
+  const asked = fake.mock.calls.map(([url]) => String(url));
+  expect(asked.some((url) => url.includes("view=decided"))).toBe(true);
+  expect(asked.filter((url) => url.includes("state="))).toEqual([]);
+});

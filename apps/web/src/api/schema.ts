@@ -8,12 +8,43 @@ export type AnswerKind = "choice" | "number" | "sequence" | "order" | "figure";
 export type Display = "embed" | "link";
 export type ResourceKind = "video" | "reading" | "tutorial" | "exercise";
 export type DraftState = "open" | "submitted" | "approved" | "landed" | "discarded";
+/**
+ * What one decision did: a move of the request's table (`requests/_moves.py`).
+ */
+export type RequestAction =
+  | "accept"
+  | "decline"
+  | "merge"
+  | "snooze"
+  | "resume"
+  | "region"
+  | "assign"
+  | "assign_review"
+  | "start";
+/**
+ * A request's state; each label is the word its queue's tab says (S4).
+ */
+export type RequestState =
+  "requested" | "snoozed" | "accepted" | "implementing" | "merged" | "declined";
+/**
+ * What a learner asked for: a goal, or a node a route names and lacks.
+ */
+export type RequestType = "goal" | "node";
 export type LinkKind = "needs" | "goes-deeper" | "related";
 /**
  * In rank order: each role includes the ones before it.
  */
 export type Role = "author" | "reviewer" | "operator";
 export type LandingState = "pending" | "refused" | "open" | "failed" | "merged" | "closed";
+/**
+ * Where on a route a text stands: before it, at a stop, or between two.
+ */
+export type TextKind = "introduction" | "why" | "bridge";
+/**
+ * Who wrote the current text: the model, or a person through an edit (#500).
+ */
+export type TextOrigin = "model" | "person";
+export type TextState = "pending" | "ready" | "rewriting" | "approved";
 
 export interface ApiSchemas {
   AISettingsOut: AISettingsOut;
@@ -147,10 +178,13 @@ export interface ApiSchemas {
   RemoveImage: RemoveImage;
   RemoveProblem: RemoveProblem;
   RenameIn: RenameIn;
+  RequestAction: RequestAction;
   RequestFacetsOut: RequestFacetsOut;
   RequestIn: RequestIn;
   RequestOut: RequestOut;
   RequestRegionIn: RequestRegionIn;
+  RequestState: RequestState;
+  RequestType: RequestType;
   RequestsOut: RequestsOut;
   Resource: Resource;
   ResourceKind: ResourceKind;
@@ -203,6 +237,9 @@ export interface ApiSchemas {
   TextBlock: TextBlock;
   TextContextOut: TextContextOut;
   TextDecisionIn: TextDecisionIn;
+  TextKind: TextKind;
+  TextOrigin: TextOrigin;
+  TextState: TextState;
   TopicPoolOut: TopicPoolOut;
   TryBlock: TryBlock;
   TryQuestion: TryQuestion;
@@ -763,7 +800,8 @@ export interface AssistantActionOut {
   instruction: string;
   number: number;
   proposal_id: string | null;
-  proposal_state: string | null;
+  proposal_state:
+    ("queued" | "running" | "ready" | "refused" | "failed" | "accepted" | "discarded") | null;
   target: string;
 }
 export interface AssistantSessionCreateIn {
@@ -913,7 +951,7 @@ export interface ContentRequestOut {
   decisions: DecisionOut[];
   description: string;
   earlier: EarlierOut | null;
-  grouping_state: string;
+  grouping_state: "pending" | "running" | "ready" | "unavailable";
   merged_node_id: string;
   merged_request: string | null;
   proposal: {
@@ -921,9 +959,9 @@ export interface ContentRequestOut {
   };
   public_id: string;
   region: string;
-  request_type: string;
+  request_type: RequestType;
   snoozed_until: string | null;
-  state: string;
+  state: RequestState;
   submission_notes: string[];
   suggestions: {
     [k: string]: unknown;
@@ -933,7 +971,7 @@ export interface ContentRequestOut {
   version: number;
 }
 export interface DecisionOut {
-  action: string;
+  action: RequestAction;
   actor: string;
   created_at: string;
   reason: string;
@@ -942,7 +980,7 @@ export interface DecisionOut {
 export interface EarlierOut {
   public_id: string;
   reason: string;
-  state: string;
+  state: RequestState;
 }
 export interface CreateProposalIn {
   based_on: number;
@@ -1571,7 +1609,17 @@ export interface ReceiptOut {
   node_id: string;
   reason: string;
   receipt: string;
-  state: string;
+  state:
+    | "requested"
+    | "snoozed"
+    | "accepted"
+    | "merged"
+    | "declined"
+    | "implementing"
+    | "drafted"
+    | "approved"
+    | "live"
+    | "discarded";
   title: string;
 }
 export interface RegionTargetIn {
@@ -1718,16 +1766,16 @@ export interface RouteBundleOut {
   code: string;
   goals: string[];
   public_id: string;
-  state: string;
+  state: ("queued" | "running" | "ready" | "refused" | "failed") | "flagged";
   texts: RouteTextOut[];
 }
 export interface RouteTextOut {
   context: TextContextOut;
   flags: string[];
   key: string;
-  kind: string;
-  origin: string;
-  state: string;
+  kind: TextKind;
+  origin: TextOrigin;
+  state: TextState | "flagged";
   text: string;
   version: number;
 }
@@ -1735,7 +1783,7 @@ export interface TextContextOut {
   claims: RouteClaimOut[];
   goals: RouteClaimOut[];
   key: string;
-  kind: string;
+  kind: TextKind;
 }
 export interface RouteClaimOut {
   claim: string;
@@ -1842,7 +1890,7 @@ export interface SkeletonOut {
   source_kind: string;
   source_url: string;
   source_version: string;
-  state: string;
+  state: "queued" | "running" | "ready" | "refused" | "failed";
   version: number;
 }
 export interface SkeletonReply {
@@ -2188,7 +2236,7 @@ export interface WorkItemOut {
   reviewer: string;
   reviewer_id: string | null;
   routes_blocked: number;
-  stage: string;
+  stage: "accepted" | "writing" | "waiting for review" | "approved" | "live" | "discarded";
   stalled: boolean;
   stub: StubProposal | null;
   title: string;

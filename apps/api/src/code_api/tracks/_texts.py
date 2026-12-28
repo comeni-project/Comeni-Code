@@ -24,7 +24,7 @@ DECIDE = "decide connecting text"
 
 def writer(item: ConnectingText) -> int | None:
     """The account whose edit wrote the current text; None for model text."""
-    if item.origin != "person":
+    if item.origin != ConnectingText.Origin.PERSON:
         return None
     edit = item.events.filter(action="edit").order_by("-version").first()
     return None if edit is None else edit.actor_id

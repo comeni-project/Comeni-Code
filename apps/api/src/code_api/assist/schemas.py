@@ -86,12 +86,16 @@ class EvaluationOut(Schema):
     judge_settings: dict[str, Any] | None = None
 
 
+# A proposal as Studio says it: its run's word (`jobs.WORDS`), or what a person did with it.
+ProposalState = Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"]
+
+
 class ProposalOut(Schema):
     public_id: UUID
     kind: Literal["block", "resource", "figure"]
     target: str
     base_revision: int
-    state: Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"]
+    state: ProposalState
     instruction: str
     current: dict[str, Any]
     raw: dict[str, Any] | None
@@ -123,7 +127,7 @@ class AssistantActionOut(Schema):
     target: str
     instruction: str
     proposal_id: UUID | None
-    proposal_state: str | None
+    proposal_state: ProposalState | None
     code: str
     detail: str
 

@@ -20,6 +20,7 @@ from code_api.assist.schemas import (
     AssistantTurnOut,
     CreateProposalIn,
     ProposalOut,
+    ProposalState,
 )
 from code_api.assist.services import (
     Ask,
@@ -75,10 +76,7 @@ def shown(proposal: DraftProposal) -> ProposalOut:
         kind=cast(Literal["block", "resource", "figure"], proposal.kind),
         target=proposal.target,
         base_revision=proposal.base_revision.number,
-        state=cast(
-            Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"],
-            proposal.state,
-        ),
+        state=cast(ProposalState, proposal.state),
         instruction=proposal.instruction,
         current=proposal.context.get("current", {}),
         raw=proposal.raw,
@@ -196,7 +194,7 @@ def _turn_out(turn: AssistantTurn) -> AssistantTurnOut:
                 instruction=action.instruction,
                 proposal_id=None if action.proposal is None else action.proposal.public_id,
                 proposal_state=(
-                    action.proposal.state
+                    cast(ProposalState, action.proposal.state)
                     if action.proposal is not None
                     else "failed"
                     if action.code

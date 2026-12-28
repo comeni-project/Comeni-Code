@@ -12,8 +12,17 @@ from code_api.drafts.services import Draft, Revision
 from code_api.jobs import services as lifecycle
 
 
+class ProposalOutcome(models.TextChoices):
+    """What a person did with a proposal (`_accepting` writes it)."""
+
+    ACCEPTED = "accepted"
+    DISCARDED = "discarded"
+
+
 class DraftProposal(models.Model):
     """Private drafting evidence; applying an answer is a separate, revision-bound action."""
+
+    Outcome = ProposalOutcome
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     request_id = models.UUIDField(default=uuid.uuid4)
@@ -34,8 +43,8 @@ class DraftProposal(models.Model):
     prompt_id = models.TextField(blank=True)
     # Its run (part 9 spec, J5): queued, running, how it ended, why, and its deadline.
     job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="proposals")
-    # What a person did with it: accepted or discarded; empty while it is only a run's answer.
-    outcome = models.CharField(max_length=16, blank=True)
+    # What a person did with it; empty while it is only a run's answer.
+    outcome = models.CharField(max_length=16, choices=ProposalOutcome.choices, blank=True)
     # The call whose answer is the candidate: its receipt names that call's model and settings.
     call = models.ForeignKey(
         "ai.AICall", null=True, on_delete=models.PROTECT, related_name="proposals"

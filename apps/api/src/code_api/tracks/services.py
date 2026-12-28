@@ -26,7 +26,16 @@ from code_api.tracks._connecting import (
 from code_api.tracks._flags import flags
 from code_api.tracks._texts import eligible, publish, rewrite, writer
 from code_api.tracks._texts import review as review_text
-from code_api.tracks.models import ConnectingText, NamedTrack, RouteBundle, TextReviewEvent
+from code_api.tracks.models import (
+    ConnectingText,
+    NamedTrack,
+    RouteBundle,
+    TextAction,
+    TextKind,
+    TextOrigin,
+    TextReviewEvent,
+    TextState,
+)
 
 __all__ = [
     "MAX_STOPS",
@@ -38,7 +47,11 @@ __all__ = [
     "NoSuchBundle",
     "RouteBundle",
     "TextReply",
+    "TextAction",
+    "TextKind",
+    "TextOrigin",
     "TextReviewEvent",
+    "TextState",
     "connect_route",
     "contexts",
     "current",

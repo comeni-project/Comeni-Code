@@ -1,7 +1,7 @@
 """What learners and skeletons ask for, and its triage (M7; M4.9 skeletons)."""
 
 import uuid
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from django.conf import settings
 from django.db import models
@@ -10,8 +10,9 @@ from django.utils import timezone
 from code_api.drafts.services import Draft
 from code_api.jobs import services as lifecycle
 
-# How Studio words a request's grouping, unchanged by part 9.
-GROUPING_WORDS = {
+# How Studio words a request's grouping, unchanged by part 9: whether it can be grouped yet.
+Grouping = Literal["pending", "running", "ready", "unavailable"]
+GROUPING_WORDS: dict[str, Grouping] = {
     "queued": "pending",
     "running": "running",
     "succeeded": "ready",
@@ -22,8 +23,49 @@ GROUPING_WORDS = {
 }
 
 
+class RequestState(models.TextChoices):
+    """A request's state; each label is the word its queue's tab says (S4)."""
+
+    REQUESTED = "requested", "Needs triage"
+    SNOOZED = "snoozed", "snoozed"
+    ACCEPTED = "accepted", "accepted"
+    IMPLEMENTING = "implementing", "implementing"
+    MERGED = "merged", "merged"
+    DECLINED = "declined", "declined"
+
+
+# The states triage reads, and those a request may still be merged into (decisions spec D3).
+TRIAGED = frozenset({RequestState.REQUESTED, RequestState.SNOOZED})
+WORKED = frozenset({RequestState.ACCEPTED, RequestState.IMPLEMENTING})
+LIVE = TRIAGED | WORKED
+
+
+class RequestType(models.TextChoices):
+    """What a learner asked for: a goal, or a node a route names and lacks."""
+
+    GOAL = "goal"
+    NODE = "node"
+
+
+class RequestAction(models.TextChoices):
+    """What one decision did: a move of the request's table (`requests/_moves.py`)."""
+
+    ACCEPT = "accept"
+    DECLINE = "decline"
+    MERGE = "merge"
+    SNOOZE = "snooze"
+    RESUME = "resume"
+    REGION = "region"
+    ASSIGN = "assign"
+    ASSIGN_REVIEW = "assign_review"
+    START = "start"
+
+
 class ContentRequest(models.Model):
     """A proposed topic, independent of the index; people decide whether it proceeds."""
+
+    State = RequestState
+    Type = RequestType
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     title = models.CharField(max_length=240)
@@ -33,7 +75,9 @@ class ContentRequest(models.Model):
     earlier = models.ForeignKey("self", null=True, on_delete=models.SET_NULL, related_name="later")
     proposal = models.JSONField(default=dict)
     region = models.TextField(blank=True)
-    request_type = models.CharField(max_length=16, default="goal")
+    request_type = models.CharField(
+        max_length=16, choices=RequestType.choices, default=RequestType.GOAL
+    )
     suggestions = models.JSONField(default=list)
     # Its latest look for duplicates (part 9 spec, J5); none for a request never grouped.
     grouping_job = models.ForeignKey(
@@ -43,7 +87,9 @@ class ContentRequest(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
     )
-    state = models.CharField(max_length=16, default="requested")
+    state = models.CharField(
+        max_length=16, choices=RequestState.choices, default=RequestState.REQUESTED
+    )
     version = models.PositiveIntegerField(default=1)
     merged_node_id = models.TextField(blank=True)
     merged_request = models.ForeignKey(
@@ -73,13 +119,13 @@ class ContentRequest(models.Model):
         constraints: ClassVar = [
             models.UniqueConstraint(
                 fields=["grouping_key"],
-                condition=~models.Q(state="declined"),
+                condition=~models.Q(state=RequestState.DECLINED),
                 name="requests_request_live_title",
             )
         ]
 
     @property
-    def grouping_state(self) -> str:
+    def grouping_state(self) -> Grouping:
         """The word Studio shows (unchanged by part 9): pending, running, ready, or unavailable
         when it could not be grouped (refused, failed, stuck) or never was."""
         if self.grouping_job is None:
@@ -104,11 +150,13 @@ class RequestSubmission(models.Model):
 class RequestDecision(models.Model):
     """The actor and reason for one request transition, committed with its state."""
 
+    Action = RequestAction
+
     request = models.ForeignKey(ContentRequest, on_delete=models.CASCADE, related_name="decisions")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
-    action = models.CharField(max_length=16)
-    before = models.CharField(max_length=16)
-    after = models.CharField(max_length=16)
+    action = models.CharField(max_length=16, choices=RequestAction.choices)
+    before = models.CharField(max_length=16, choices=RequestState.choices)
+    after = models.CharField(max_length=16, choices=RequestState.choices)
     version = models.PositiveIntegerField()
     reason = models.TextField(blank=True)
     node_id = models.TextField(blank=True)
@@ -143,7 +191,7 @@ class SkeletonImport(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
 
     @property
-    def state(self) -> str:
+    def state(self) -> lifecycle.JobWord:
         """The word Studio shows (unchanged by part 9); a stuck run reads as failed."""
         return lifecycle.word(self.job)
 

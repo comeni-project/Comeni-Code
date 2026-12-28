@@ -15,7 +15,7 @@ from code_api.content import services as live
 from code_api.errors import RequestError
 from code_api.jobs import services as lifecycle
 from code_api.jobs.services import Job
-from code_api.requests.models import ContentRequest
+from code_api.requests.models import LIVE, TRIAGED, ContentRequest
 
 
 class GroupSuggestion(BaseModel):
@@ -62,7 +62,7 @@ def schedule(item: ContentRequest) -> None:
 def generate(identity: str) -> None:
     source = (
         ContentRequest.objects.select_related("grouping_job")
-        .filter(public_id=identity, state__in=["requested", "snoozed"])
+        .filter(public_id=identity, state__in=TRIAGED)
         .first()
     )
     if source is None or source.grouping_job is None or not ai.claim(source.grouping_job):
@@ -70,9 +70,7 @@ def generate(identity: str) -> None:
     job = source.grouping_job
     other = {
         str(item.public_id): {"title": item.title, "description": item.description[:600]}
-        for item in ContentRequest.objects.filter(
-            state__in=["requested", "snoozed", "accepted", "implementing"]
-        )
+        for item in ContentRequest.objects.filter(state__in=LIVE)
         .exclude(pk=source.pk)
         .order_by("-pk")[:20]
     }
@@ -129,7 +127,7 @@ def generate(identity: str) -> None:
     with transaction.atomic():
         if ending == Job.State.SUCCEEDED:
             written = ContentRequest.objects.filter(
-                pk=source.pk, version=source.version, state__in=["requested", "snoozed"]
+                pk=source.pk, version=source.version, state__in=TRIAGED
             ).update(suggestions=suggestions)
             if not written:  # it changed while it was grouped: these suggestions are for another
                 ending, code = Job.State.FAILED, "CA0605"
@@ -141,7 +139,7 @@ def regroup(item: ContentRequest) -> ContentRequest:
     """Look for duplicates again, for a request still awaiting triage, locked by the caller
     (`held`); one already running goes on."""
     with transaction.atomic():
-        if item.state not in {"requested", "snoozed"}:
+        if item.state not in TRIAGED:
             raise RequestError("Choose a request still awaiting triage.")
         if item.grouping_state != "running":
             schedule(item)

@@ -25,7 +25,8 @@ export function RequestsPage() {
   const state = params.get("state") ?? "requested";
   const q = params.get("q") ?? "";
   const offset = Math.max(0, Number(params.get("offset")) || 0);
-  const query = new URLSearchParams({ state, q, offset: String(offset) });
+  // No state asks for every state (the decided view); the queue refuses an empty one.
+  const query = new URLSearchParams({ ...(state ? { state } : {}), q, offset: String(offset) });
   for (const key of ["region", "kind", "view", "older_days", "min_asked"])
     if (params.get(key)) query.set(key, params.get(key) ?? "");
   const client = useQueryClient();

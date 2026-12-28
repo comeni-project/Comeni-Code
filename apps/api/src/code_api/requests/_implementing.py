@@ -1,6 +1,7 @@
 """Accepted requests become normal drafts; workflow stages follow those drafts."""
 
 from datetime import datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from django.utils import timezone
@@ -8,6 +9,7 @@ from django.utils import timezone
 from code_api.accounts import services as accounts
 from code_api.accounts.services import Role, User, active, can_act_as
 from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_api.errors import RequestError
 from code_api.requests._decisions import NoSuchRequest, _decided
 from code_api.requests.models import ContentRequest
@@ -87,7 +89,7 @@ def start(
     """A draft for an accepted request; asked again for the same node, the same draft. `item` is
     locked by the caller (`held`)."""
     user = active(by, Role.AUTHOR, "work on a request")
-    if item.draft is not None and item.draft.state != "discarded":
+    if item.draft is not None and item.draft.state != Draft.State.DISCARDED:
         if item.draft.node_id != node_id:
             raise RequestError("This request already has a different draft.")
         return item
@@ -113,20 +115,24 @@ def start(
     return item
 
 
-def stage(item: ContentRequest) -> str:
-    if item.draft is None:
-        return "accepted"
-    return {"open": "writing", "submitted": "waiting for review", "landed": "live"}.get(
-        item.draft.state,
-        item.draft.state,
-    )
+# Where work on an accepted request stands, read from its draft.
+Stage = Literal["accepted", "writing", "waiting for review", "approved", "live", "discarded"]
+STAGES: dict[str, Stage] = {
+    Draft.State.OPEN: "writing",
+    Draft.State.SUBMITTED: "waiting for review",
+    Draft.State.APPROVED: "approved",
+    Draft.State.LANDED: "live",
+    Draft.State.DISCARDED: "discarded",
+}
+# The stages work has stopped at, for good or for review.
+SETTLED: frozenset[Stage] = frozenset({"approved", "live", "discarded"})
+
+
+def stage(item: ContentRequest) -> Stage:
+    return "accepted" if item.draft is None else STAGES[item.draft.state]
 
 
 def stalled(item: ContentRequest, saved: datetime | None) -> bool:
     """Whether work has sat for 14 days; `saved` is the draft's last save, if it has one."""
     changed = item.updated_at if saved is None else max(item.updated_at, saved)
-    return stage(item) not in {
-        "approved",
-        "live",
-        "discarded",
-    } and changed < timezone.now() - timedelta(days=14)
+    return stage(item) not in SETTLED and changed < timezone.now() - timedelta(days=14)

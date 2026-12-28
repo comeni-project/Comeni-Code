@@ -12,14 +12,14 @@ from code_api.errors import RequestError
 from code_api.requests import _titles as titles
 from code_api.requests._decisions import BadRequest
 from code_api.requests._grouping import schedule
-from code_api.requests.models import ContentRequest, RequestSubmission
+from code_api.requests.models import ContentRequest, RequestSubmission, RequestType
 
 
 def open_request(
     title: str,
     description: str,
     *,
-    kind: str = "goal",
+    kind: RequestType = RequestType.GOAL,
     by: User | None = None,
     region: str = "",
     proposal: dict[str, object] | None = None,
@@ -29,12 +29,14 @@ def open_request(
     if not title or len(title) > 240 or not description or len(description) > 4000:
         raise RequestError("A request needs a title (1–240) and description (1–4,000 characters).")
     key = titles.key(title)
-    live = ContentRequest.objects.filter(grouping_key=key).exclude(state="declined")
+    live = ContentRequest.objects.filter(grouping_key=key).exclude(
+        state=ContentRequest.State.DECLINED
+    )
     found = live.first()
     if found is not None:
         return found, False
     earlier = (
-        ContentRequest.objects.filter(grouping_key=key, state="declined")
+        ContentRequest.objects.filter(grouping_key=key, state=ContentRequest.State.DECLINED)
         .order_by("-updated_at", "-pk")
         .first()
     )
@@ -87,7 +89,11 @@ def submit(
             if prior.title != title or prior.description != description:
                 raise BadRequest("Use a new id for a new request.")
             return prior
-        item, created = open_request(title, description, kind="node" if missing_node_id else "goal")
+        item, created = open_request(
+            title,
+            description,
+            kind=ContentRequest.Type.NODE if missing_node_id else ContentRequest.Type.GOAL,
+        )
         chain_ids = [item.pk]
         walker = item
         while walker.merged_request is not None:
@@ -104,7 +110,7 @@ def submit(
             if item.merged_request_id not in locked:
                 raise RequestError(CHANGED)
             item = locked[item.merged_request_id]
-        if item.state == "declined":
+        if item.state == ContentRequest.State.DECLINED:
             # Declined between the lookup and the lock: the next try opens a fresh request.
             raise RequestError(CHANGED)
         submission, made = RequestSubmission.objects.get_or_create(

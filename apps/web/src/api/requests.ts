@@ -16,4 +16,4 @@ export const fetchRequestFacets = (signal?: AbortSignal) =>
 
 /** Every live request's first page, the choices a merge may target. */
 export const fetchRequestTargets = (signal?: AbortSignal) =>
-  getJson<ContentRequestOut[]>(`${STUDIO}?state=&q=&offset=0`, signal);
+  getJson<ContentRequestOut[]>(`${STUDIO}?q=&offset=0`, signal);
