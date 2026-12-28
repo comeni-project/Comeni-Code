@@ -1,23 +1,16 @@
 """Minimal captured context and installed, versioned prompt resources."""
 
 import json
-from importlib.resources import files
 from typing import Any
 
 from pydantic import TypeAdapter
 
+from code_api.ai import services as gateway
 from code_api.assist._edits import reply_type
-from code_api.assist._refusals import NoSuchPrompt, WrongTarget
+from code_api.assist._refusals import WrongTarget
 from code_api.assist.schemas import DraftAnswer
 from code_figures import FigureKit
 from code_schema import Node
-
-PROMPTS = {
-    "draft-block@1": "draft-block.v1.txt",
-    "suggest-resource@1": "suggest-resource.v1.txt",
-    "draft-figure@1": "draft-figure.v1.txt",
-}
-
 
 # Told with an exam question a kit draws, whose answer is null and whose words hold its values.
 VARIES = (
@@ -37,12 +30,7 @@ def build_messages(
     candidates: list[dict[str, Any]],
     current: dict[str, Any],
 ) -> list[dict[str, str]]:
-    try:
-        prompt = (
-            files("code_api.ai.prompts").joinpath(PROMPTS[prompt_id]).read_text(encoding="utf-8")
-        )
-    except KeyError, OSError:
-        raise NoSuchPrompt() from None
+    prompt = gateway.prompt(prompt_id).text
     context: dict[str, Any] = {
         "title": node.title,
         "claim": node.claim,

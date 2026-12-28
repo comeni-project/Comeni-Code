@@ -7,6 +7,7 @@ is not queued is never claimed, so a cancelled or stuck job is never run, and a 
 running never finishes, so a late answer for a cancelled or stuck job is dropped.
 """
 
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Literal
 
@@ -82,6 +83,19 @@ def fail_unclaimed(job: Job, code: str, detail: str) -> None:
         state=Job.State.FAILED, code=code, detail=detail, finished_at=timezone.now()
     )
     job.refresh_from_db()
+
+
+def send(job: Job, queue: Callable[[], object]) -> None:
+    """Hand a job's run to a worker once the transaction that made it commits (AI kinds spec, A3);
+    a queue that refuses fails it unclaimed with its kind's words, and the caller's work stands."""
+
+    def handed() -> None:
+        try:
+            queue()
+        except Exception:  # noqa: BLE001 — the broker's failure is the job's, not the request's
+            fail_unclaimed(job, *kind_of(job.kind).unqueued)
+
+    transaction.on_commit(handed)
 
 
 def cancel(job: Job) -> bool:

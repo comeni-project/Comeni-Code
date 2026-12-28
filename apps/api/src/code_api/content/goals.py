@@ -3,7 +3,6 @@
 the gateway, which it calls."""
 
 import json
-from importlib.resources import files
 
 from code_api.ai import services as gateway
 from code_api.ai.schemas import GoalSelection
@@ -32,9 +31,7 @@ def _candidate_cards(search: SearchOut) -> tuple[list[ResultOut], list[str]]:
 
 
 def _messages(query: str, candidates: list[ResultOut]) -> list[dict[str, str]]:
-    instruction = (
-        files("code_api.ai.prompts").joinpath("suggest-goals.v1.txt").read_text(encoding="utf-8")
-    )
+    instruction = gateway.prompt(PROMPT_ID).text
     payload = {
         "query": query,
         "candidates": [item.model_dump(mode="json") for item in candidates],

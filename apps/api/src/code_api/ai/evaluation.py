@@ -2,10 +2,11 @@
 
 import json
 from dataclasses import dataclass
-from importlib.resources import files
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from code_api.ai.prompting import prompt as read_prompt
 
 
 class PartScore(BaseModel):
@@ -70,9 +71,7 @@ def messages(
     candidate: dict[str, Any],
     public_sources: list[dict[str, str]],
 ) -> list[dict[str, str]]:
-    prompt = (
-        files("code_api.ai.prompts").joinpath("evaluate-block.v1.txt").read_text(encoding="utf-8")
-    )
+    prompt = read_prompt(PROMPT_ID).text
     context = {
         "rubric": {
             "version": rubric.version,

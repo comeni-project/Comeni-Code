@@ -8,6 +8,7 @@ from code_api.ai.evaluation import checked as checked_score
 from code_api.ai.evaluation import messages as evaluation_messages
 from code_api.ai.gateway import DEFAULT_TIMEOUT, Completion, call, call_settings, time_for
 from code_api.ai.models import AICall, Connection, SiteSetting
+from code_api.ai.prompting import NoSuchPrompt, Prompt, prompt
 from code_api.ai.resolve import Refused, Route, ai_configured, resolve
 from code_api.ai.sites import SITES, site
 from code_api.jobs import services as jobs
@@ -21,7 +22,9 @@ __all__ = [
     "Completion",
     "Connection",
     "EvaluationAnswer",
+    "NoSuchPrompt",
     "PartScore",
+    "Prompt",
     "Refused",
     "Route",
     "SiteSetting",
@@ -32,6 +35,7 @@ __all__ = [
     "checked_score",
     "claim",
     "evaluation_messages",
+    "prompt",
     "resolve",
     "setting_of",
     "site",

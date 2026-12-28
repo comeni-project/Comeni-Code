@@ -1,7 +1,6 @@
 """Review locks text, publication locks the bundle, and catalogue reads recheck the graph."""
 
 import json
-from importlib.resources import files
 
 from django.db import transaction
 from django.utils import timezone
@@ -109,18 +108,18 @@ def rewrite(bundle: RouteBundle, key: str, *, expected: int, by: User, note: str
     job = lifecycle.start("connecting-rewrite", by=user)
     ai.claim(job)
     try:
-        prompt = files("code_api.ai.prompts").joinpath("connecting-text.v1.txt").read_text()
+        prompt = gateway.prompt(connecting.PROMPT)
         result = gateway.call(
             "connecting-text",
             [
-                {"role": "system", "content": prompt},
+                {"role": "system", "content": prompt.text},
                 {
                     "role": "user",
                     "content": json.dumps({"items": [item.context], "reviewer_note": note}),
                 },
             ],
             by=user,
-            prompt_id="connecting-text@1",
+            prompt_id=prompt.id,
             reply=connecting.BundleReply,
             job=job,
         )

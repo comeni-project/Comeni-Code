@@ -1,7 +1,6 @@
 """Bounded outline proposals and human mapping into Requests, never directly into content."""
 
 import json
-from importlib.resources import files
 from typing import Any, Literal
 from urllib.parse import urlparse
 from uuid import UUID
@@ -107,14 +106,6 @@ def enqueue(identity: str) -> None:
     draft_skeleton.delay(identity)
 
 
-def _send(identity: str) -> None:
-    try:
-        enqueue(identity)
-    except Exception:  # noqa: BLE001 — retain the private import when the broker is down
-        made = SkeletonImport.objects.select_related("job").get(public_id=identity)
-        lifecycle.fail_unclaimed(made.job, "CA0603", "The outline could not be queued.")
-
-
 @transaction.atomic
 def create(
     *, by: User, kind: str, url: str, version: str, licence: str, outline: str, rights: bool
@@ -154,7 +145,7 @@ def create(
         outline=outline.strip(),
         candidates=context,
     )
-    transaction.on_commit(lambda: _send(str(made.public_id)))
+    lifecycle.send(made.job, lambda: enqueue(str(made.public_id)))
     return made
 
 
@@ -203,9 +194,8 @@ def generate(identity: str) -> None:
     made = SkeletonImport.objects.select_related("job").filter(public_id=identity).first()
     if made is None or not ai.claim(made.job):
         return
-    prompts = files("code_api.ai.prompts")
-    draft_prompt = prompts.joinpath("skeleton-drafting.v1.txt").read_text()
-    judge_prompt = prompts.joinpath("skeleton-evaluation.v1.txt").read_text()
+    drafting = gateway.prompt("skeleton-drafting@1")
+    judging = gateway.prompt("skeleton-evaluation@1")
     context = {
         "source": {"url": made.source_url, "version": made.source_version, "licence": made.licence},
         "outline": made.outline,
@@ -219,11 +209,11 @@ def generate(identity: str) -> None:
         result = gateway.call(
             "skeleton-drafting",
             [
-                {"role": "system", "content": draft_prompt},
+                {"role": "system", "content": drafting.text},
                 {"role": "user", "content": json.dumps({**context, "feedback": scores})},
             ],
             by=made.owner,
-            prompt_id="skeleton-drafting@1",
+            prompt_id=drafting.id,
             job=made.job,
             reply=SkeletonReply,
         )
@@ -240,7 +230,7 @@ def generate(identity: str) -> None:
         judge = gateway.call(
             "block-evaluation",
             [
-                {"role": "system", "content": judge_prompt},
+                {"role": "system", "content": judging.text},
                 {
                     "role": "user",
                     "content": json.dumps(
@@ -253,7 +243,7 @@ def generate(identity: str) -> None:
                 },
             ],
             by=made.owner,
-            prompt_id="skeleton-evaluation@1",
+            prompt_id=judging.id,
             job=made.job,
             reply=SkeletonScores,
         )

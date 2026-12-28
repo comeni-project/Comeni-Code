@@ -1,7 +1,6 @@
 """Advisory duplicate suggestions; the model cannot change the human queue state."""
 
 import json
-from importlib.resources import files
 from typing import Literal
 
 from celery import shared_task
@@ -49,14 +48,8 @@ def schedule(item: ContentRequest) -> None:
     item.grouping_job = job
     item.save(update_fields=["grouping_job"])
     identity = str(item.public_id)
-
-    def send() -> None:
-        try:
-            enqueue(identity)
-        except Exception:  # noqa: BLE001 — duplicate grouping is advisory, never a queue prerequisite
-            lifecycle.fail_unclaimed(job, "CA0605", "Grouping could not be queued.")
-
-    transaction.on_commit(send)
+    # Grouping is advisory: a queue that refuses fails its job, never the request.
+    lifecycle.send(job, lambda: enqueue(identity))
 
 
 def generate(identity: str) -> None:
@@ -78,11 +71,11 @@ def generate(identity: str) -> None:
         node.id: {"title": node.title, "claim": node.claim[:600]}
         for node in list(live.current().nodes.values())[:100]
     }
-    prompt = files("code_api.ai.prompts").joinpath("request-grouping.v1.txt").read_text()
+    prompt = gateway.prompt("request-grouping@1")
     result = gateway.call(
         "request-grouping",
         [
-            {"role": "system", "content": prompt},
+            {"role": "system", "content": prompt.text},
             {
                 "role": "user",
                 "content": json.dumps(
@@ -98,7 +91,7 @@ def generate(identity: str) -> None:
             },
         ],
         by=None,
-        prompt_id="request-grouping@1",
+        prompt_id=prompt.id,
         reply=GroupReply,
         job=job,
     )

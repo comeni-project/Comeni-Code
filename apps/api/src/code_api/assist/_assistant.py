@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import dataclass
-from importlib.resources import files
 from typing import Any
 from uuid import UUID
 
@@ -75,9 +74,7 @@ def _messages(
     current_text: str,
     context: dict[str, Any],
 ) -> list[dict[str, str]]:
-    system = (
-        files("code_api.ai.prompts").joinpath("author-assistant.v1.txt").read_text(encoding="utf-8")
-    )
+    system = gateway.prompt(PROMPT_ID).text
     messages = [{"role": "system", "content": system}]
     # Only turns that were answered: a running or dead one has no reply to replay.
     prior = list(session.turns.exclude(answer="").order_by("-number")[:RECENT_TURNS])

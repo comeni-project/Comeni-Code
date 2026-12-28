@@ -11,6 +11,7 @@ from django.db import transaction
 from code_api.accounts.services import Role, User, active
 from code_api.ai.services import Refused
 from code_api.ai.services import resolve as route_for
+from code_api.assist import _running
 from code_api.assist._context import build_messages
 from code_api.assist._edits import (
     add_candidate,
@@ -26,7 +27,6 @@ from code_api.assist._refusals import (
     ProposalClosed,
     WrongTarget,
 )
-from code_api.assist._running import _send
 from code_api.assist._sites import NEW_FIGURE, PROMPTS, SITES, text_digest, validate
 from code_api.assist.models import DraftProposal
 from code_api.codec import as_json
@@ -196,5 +196,5 @@ def ask(draft: Draft, body: Ask, *, by: User) -> DraftProposal:
                 "figure_question": body.figure_question,
             },
         )
-        transaction.on_commit(lambda: _send(str(proposal.public_id)))
+        lifecycle.send(proposal.job, lambda: _running.enqueue(str(proposal.public_id)))
     return proposal

@@ -3,6 +3,7 @@ only the names in `__all__`. A proposal's outcome is written only by `_accepting
 
 from collections.abc import Iterable
 
+from code_api.ai.services import NoSuchPrompt
 from code_api.assist._accepting import (
     accept,
     check_figure,
@@ -29,7 +30,6 @@ from code_api.assist._refusals import (
     DraftingError,
     InvalidEdit,
     ModelRefused,
-    NoSuchPrompt,
     NoSuchProposal,
     ProposalClosed,
     Unresolved,

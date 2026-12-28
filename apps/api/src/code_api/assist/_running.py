@@ -50,18 +50,6 @@ def enqueue(identity: str) -> None:
     draft_with_ai.delay(identity)
 
 
-def _send(identity: str) -> None:
-    try:
-        enqueue(identity)
-    except Exception:
-        proposal = DraftProposal.objects.select_related("job").get(public_id=identity)
-        lifecycle.fail_unclaimed(
-            proposal.job,
-            "CA0505",
-            "Drafting could not be queued. Ask again when the worker is available.",
-        )
-
-
 def _candidate_edit(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Edit:
     if proposal.kind == "resource":
         if set(value) != {"candidate_id"}:
