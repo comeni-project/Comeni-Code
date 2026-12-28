@@ -200,8 +200,7 @@ def test_a_review_reads_when_the_landed_question_s_kit_is_gone(
         content_type="application/json",
     )
     assert saved.status_code == 200, saved.content
-    kits = {name: kit for name, kit in QUESTION_KITS.items() if name != "kmer-count"}
-    monkeypatch.setattr("code_schema.variants.QUESTION_KITS", kits)
+    monkeypatch.delitem(QUESTION_KITS, "kmer-count")  # gone from the registry every reader asks
     submitted = client.post(
         f"/api/studio/drafts/{draft}/submit", {"revision": 2}, content_type="application/json"
     )

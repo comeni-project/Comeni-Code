@@ -9,11 +9,38 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, fields
-from typing import TYPE_CHECKING, Any, ClassVar, Self
+from typing import Any, ClassVar, Protocol, Self
 
-if TYPE_CHECKING:
-    from code_schema.node import Node
+
+class _Identified(Protocol):
+    @property
+    def id(self) -> str: ...
+
+
+class _Stemmed(Protocol):
+    @property
+    def stem(self) -> str: ...
+
+
+class Searched(Protocol):
+    """What a ref searches: a node, by the fields its items are in. Said here, so refs sit below
+    every module that holds an item (#596's layers)."""
+
+    @property
+    def blocks(self) -> Sequence[object]: ...
+    @property
+    def resources(self) -> Sequence[object]: ...
+    @property
+    def questions(self) -> Sequence[_Identified]: ...
+    @property
+    def exam(self) -> Sequence[_Identified]: ...
+    @property
+    def figures(self) -> Sequence[_Stemmed]: ...
+    @property
+    def problem(self) -> object | None: ...
+
 
 _PLACE = re.compile(r"0|[1-9][0-9]*")
 _NAME = re.compile(r"[^/\s]+")
@@ -59,7 +86,7 @@ class ItemRef(ABC):
         return "/".join([self.kind, *values])
 
     @abstractmethod
-    def find(self, node: Node) -> object:
+    def find(self, node: Searched) -> object:
         """The item in `node`, or a RefError naming what is missing."""
 
     def _missing(self) -> RefError:
@@ -76,7 +103,7 @@ class _Placed(ItemRef):
     def _read(cls, text: str) -> Self | None:
         return cls(int(text)) if _PLACE.fullmatch(text) else None
 
-    def _of[T](self, items: tuple[T, ...]) -> T:
+    def _of[T](self, items: Sequence[T]) -> T:
         if not 0 <= self.at < len(items):
             raise self._missing()
         return items[self.at]
@@ -96,7 +123,7 @@ class NodeRef(ItemRef):
     kind: ClassVar[str] = "node"
     said: ClassVar[str] = "node"
 
-    def find(self, node: Node) -> Node:
+    def find(self, node: Searched) -> Searched:
         return node
 
 
@@ -105,7 +132,7 @@ class BlockRef(_Placed):
     kind: ClassVar[str] = "block"
     said: ClassVar[str] = "block"
 
-    def find(self, node: Node) -> object:
+    def find(self, node: Searched) -> object:
         return self._of(node.blocks)
 
 
@@ -114,7 +141,7 @@ class ResourceRef(_Placed):
     kind: ClassVar[str] = "resource"
     said: ClassVar[str] = "resource"
 
-    def find(self, node: Node) -> object:
+    def find(self, node: Searched) -> object:
         return self._of(node.resources)
 
 
@@ -124,7 +151,7 @@ class TryRef(_Named):
     said: ClassVar[str] = "question"
     question: str
 
-    def find(self, node: Node) -> object:
+    def find(self, node: Searched) -> object:
         found = next((q for q in node.questions if q.id == self.question), None)
         if found is None:
             raise self._missing()
@@ -137,7 +164,7 @@ class ExamRef(_Named):
     said: ClassVar[str] = "exam question"
     question: str
 
-    def find(self, node: Node) -> object:
+    def find(self, node: Searched) -> object:
         found = next((q for q in node.exam if q.id == self.question), None)
         if found is None:
             raise self._missing()
@@ -150,7 +177,7 @@ class FigureRef(_Named):
     said: ClassVar[str] = "figure"
     stem: str
 
-    def find(self, node: Node) -> object:
+    def find(self, node: Searched) -> object:
         found = next((f for f in node.figures if f.stem == self.stem), None)
         if found is None:
             raise self._missing()
@@ -162,7 +189,7 @@ class ProblemRef(ItemRef):
     kind: ClassVar[str] = "problem"
     said: ClassVar[str] = "problem"
 
-    def find(self, node: Node) -> object:
+    def find(self, node: Searched) -> object:
         if node.problem is None:
             raise self._missing()
         return node.problem

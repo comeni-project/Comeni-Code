@@ -5,21 +5,23 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import Any, ClassVar, Protocol
 
 from code_schema.blocks import (
     Block,
     TextBlock,
     TryBlock,
 )
+from code_schema.exam import ExamQuestion
+from code_schema.figures import FigureFile
 from code_schema.files import PROVENANCE_FILE
+from code_schema.problem_file import ProblemFile
 from code_schema.problems import Problem
+from code_schema.questions import TryQuestion
 from code_schema.refs import ExamRef, FigureRef, ItemRef, NodeRef, ProblemRef, ResourceRef
-
-if TYPE_CHECKING:
-    from code_schema.node import Node
+from code_schema.resources import Resource
 
 _UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
@@ -141,7 +143,29 @@ class Provenance:
         }
 
 
-def items(node: Node) -> dict[ItemRef, Any]:
+class Held(Protocol):
+    """A node, as its receipts read it: said here, so provenance sits below `node` (#596's
+    layers). A `Node` is one; a function that gives one back gives back the caller's own."""
+
+    __dataclass_fields__: ClassVar[dict[str, Any]]
+
+    @property
+    def blocks(self) -> Sequence[Block]: ...
+    @property
+    def questions(self) -> Sequence[TryQuestion]: ...
+    @property
+    def exam(self) -> Sequence[ExamQuestion]: ...
+    @property
+    def resources(self) -> Sequence[Resource]: ...
+    @property
+    def figures(self) -> Sequence[FigureFile]: ...
+    @property
+    def problem(self) -> ProblemFile | None: ...
+    @property
+    def provenance(self) -> Provenance | None: ...
+
+
+def items(node: Held) -> dict[ItemRef, Any]:
     """Canonical content identities, shared by validation and explicit Studio origin transforms.
 
     File identities supplement Review's placed keys: a shared figure is still one editable file.
@@ -183,7 +207,7 @@ def items(node: Node) -> dict[ItemRef, Any]:
     return result
 
 
-def fingerprints(node: Node) -> dict[ItemRef, str]:
+def fingerprints(node: Held) -> dict[ItemRef, str]:
     return {key: digest(value) for key, value in items(node).items()}
 
 
@@ -191,7 +215,7 @@ Labels = list[tuple[Block, list[ItemRef]]]
 """A node's blocks after an edit, each with the refs it had before; a new block has none."""
 
 
-def labels_of(node: Node) -> Labels:
+def labels_of(node: Held) -> Labels:
     return [(block, [block.key(at)]) for at, block in enumerate(node.blocks)]
 
 
@@ -203,12 +227,12 @@ class LabelsDoNotFollow(RuntimeError):
         super().__init__(f"an edit labelled {labels} blocks but made {blocks}")
 
 
-def carry_origins(
-    before: Node,
-    after: Node,
+def carry_origins[N: Held](
+    before: Held,
+    after: N,
     labels: Labels,
     renamed: Mapping[ItemRef, ItemRef] | None = None,
-) -> Node:
+) -> N:
     """`after`, its receipts carried from `before` by `labels`: how the edit moved each block.
     Adjacent texts merge as the body reads them, keeping both labels; a resource follows its URL; an
     exam question follows `renamed`; any other item keeps its ref. Not a content-similarity match:
@@ -236,7 +260,7 @@ def carry_origins(
     return _bound(before.provenance, after, mapping)
 
 
-def _bound(public: Provenance, node: Node, mapping: Mapping[ItemRef, list[ItemRef]]) -> Node:
+def _bound[N: Held](public: Provenance, node: N, mapping: Mapping[ItemRef, list[ItemRef]]) -> N:
     """Each item of `node` bound to the receipts its labels held, by its fingerprint now."""
     current = items(node)
     old = public.items
@@ -274,7 +298,7 @@ def _bound(public: Provenance, node: Node, mapping: Mapping[ItemRef, list[ItemRe
     return replace(node, provenance=result if bound else None)
 
 
-def attach(node: Node, ref: ItemRef, identity: str, receipt: Receipt) -> Node:
+def attach[N: Held](node: N, ref: ItemRef, identity: str, receipt: Receipt) -> N:
     """Attach a validated public receipt after a deliberate author acceptance."""
     public = node.provenance or Provenance(receipts={}, items={})
     key = str(ref)
@@ -321,7 +345,7 @@ def _closed(value: Any, required: set[str], optional: set[str] | None = None) ->
 
 
 def read_provenance(
-    text: str | None, node: Node, *, file: str = PROVENANCE_FILE
+    text: str | None, node: Held, *, file: str = PROVENANCE_FILE
 ) -> tuple[Provenance | None, list[Problem]]:
     if text is None:
         return None, []

@@ -11,29 +11,31 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING
+
+from code_problems import QUESTION_KITS, Draw, named
 
 from code_schema.answers import (
     AnyAnswer,
     ChoiceAnswer,
     FigureAnswer,
+    NumberAnswer,
+    Option,
     OptionRules,
+    SequenceAnswer,
     answer_keys,
     read_answer,
 )
 from code_schema.blocks import AnyBlock, Block
-from code_schema.body import parse_blocks, write_blocks
+from code_schema.body import blocks_of, parse_blocks, write_blocks
 from code_schema.fields import one_line, one_of, shown
+from code_schema.figures import FigureFile, starter_text
 from code_schema.files import EXAM_FILE
 from code_schema.levels import Level
 from code_schema.problems import Problem
 from code_schema.questions import read_head, read_rationale, repeated
 from code_schema.records import Entry, Field
-from code_schema.variants import VARIANTS, Varied, flag_slots
+from code_schema.variants import ANSWER, SLOT, VARIANTS, Varied, flag_slots
 from code_schema.yaml_lines import load_mapping
-
-if TYPE_CHECKING:
-    from code_schema.node import Node
 
 EXAM_FIELD = "exam"
 MAX_EXAM = 40
@@ -122,13 +124,23 @@ def _read_stem(entry: Entry, name: str, *, file: str) -> tuple[Block, ...] | Non
     return blocks
 
 
+@dataclass(frozen=True)
+class Around:
+    """What an exam pool is checked against in its node: the node's level, the misconceptions its
+    callouts name and its try questions' ids."""
+
+    level: Level
+    misconceptions: frozenset[str]
+    try_ids: frozenset[str]
+
+
 def parse_exam(
-    text: str, *, file: str, node: Node | None
+    text: str, *, file: str, around: Around | None
 ) -> tuple[tuple[ExamQuestion, ...], list[Problem]]:
     """One exam.yaml. Never raises; returns the sound questions and every problem.
 
-    The checks against the node — its callouts, its try questions — run only when `node` is given,
-    which is when node.yaml and body.md parsed.
+    The checks against the node — its callouts, its try questions — run only when `around` is
+    given, which is when node.yaml and body.md parsed.
     """
     data, lines, problems = load_mapping(text, file=file)
     if data is None:
@@ -158,8 +170,8 @@ def parse_exam(
         field.problem("CS0812", f"the pool has {len(value)} questions (at most {MAX_EXAM})")
         return (), problems
 
-    misconceptions = None if node is None else node.misconceptions
-    try_ids = None if node is None else {question.id for question in node.questions}
+    misconceptions = None if around is None else around.misconceptions
+    try_ids = None if around is None else around.try_ids
     questions: list[ExamQuestion] = []
     seen: set[str] = set()
     for entry in field.entries(
@@ -187,8 +199,8 @@ def parse_exam(
         if "claim" in written:
             entry.check("claim", _claim, prefix=f"the claim of {name} ")
         stem = _read_stem(entry, name, file=file)
-        if entry.check("level", _level, prefix=f"the level of {name} ") and node is not None:
-            _level_distance(entry, name, written.get("level"), node.level)
+        if entry.check("level", _level, prefix=f"the level of {name} ") and around is not None:
+            _level_distance(entry, name, written.get("level"), around.level)
         answer = (
             Varied.read(entry, name)
             if VARIANTS in written
@@ -254,7 +266,7 @@ def _check_options(
     name: str,
     answer: ChoiceAnswer,
     written: dict[object, object],
-    misconceptions: set[str] | None,
+    misconceptions: frozenset[str] | None,
 ) -> None:
     """An exam's choice: three options at least, and each wrong one names a misconception or says
     it is plain on purpose (M4Q.3); a forgotten one is a warning, a contradiction a refusal."""
@@ -315,3 +327,55 @@ def _level_distance(entry: Entry, name: str, written: object, home: Level) -> No
             f"{name} is at {written}, {distance} levels from the node's {home.value}",
             key="level",
         )
+
+
+# A varied question drawn (M8.6 spec): its values from a seed, then asked as an ordinary one.
+@dataclass(frozen=True)
+class Drawn:
+    question: ExamQuestion
+    figures: tuple[FigureFile, ...] = ()  # those its options are, which no folder holds
+
+
+def draw(question: ExamQuestion, seed: int) -> Drawn:
+    """The question with its values drawn from `seed`; one that does not vary, as it is."""
+    varied = question.answer
+    if not isinstance(varied, Varied):
+        return Drawn(question)
+    made = QUESTION_KITS[varied.kit].draw(varied.params, named(seed, question.id))
+    answer, figures = _answer(made, question.id)
+    values = dict(made.values)
+    if not isinstance(made.answer, tuple):
+        values[ANSWER] = str(made.answer)
+
+    def filled(text: str) -> str:
+        return SLOT.sub(lambda found: values[found.group(1)], text)
+
+    return Drawn(
+        replace(
+            question,
+            stem=blocks_of(filled(question.stem_text)),
+            rationale=filled(question.rationale),
+            answer=answer,
+        ),
+        figures,
+    )
+
+
+def _answer(
+    made: Draw, name: str
+) -> tuple[ChoiceAnswer | NumberAnswer | SequenceAnswer, tuple[FigureFile, ...]]:
+    if isinstance(made.answer, int):
+        return NumberAnswer(made.answer), ()
+    if isinstance(made.answer, str):
+        return SequenceAnswer(made.answer), ()
+    options: list[Option] = []
+    figures: list[FigureFile] = []
+    for at, option in enumerate(made.answer, start=1):
+        stem = None
+        if (figure := option.figure) is not None:
+            # Two hyphens, which no figure's file can have, so a drawn one never hides one.
+            stem = f"{name}--{at}"
+            text = starter_text(figure.component, figure.alt, figure.data)
+            figures.append(FigureFile(stem, text, figure.component, figure.alt, figure.data))
+        options.append(Option(option.text, option.right, plain=not option.right, figure=stem))
+    return ChoiceAnswer(tuple(options)), tuple(figures)

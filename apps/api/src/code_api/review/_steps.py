@@ -27,7 +27,7 @@ from code_api.review._reading import Reading
 from code_api.review.models import Review, Verdict
 from code_schema import ExamQuestion, FigureFile, TryQuestion, Varied
 from code_schema.answers import NotAnAnswer
-from code_schema.variants import draw
+from code_schema.exam import draw
 
 State = Draft.State
 Kind = DraftEvent.Kind

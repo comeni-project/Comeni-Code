@@ -14,7 +14,7 @@ from pathlib import Path
 
 from code_schema.blocks import AnyBlock, Block, CalloutBlock, ProblemBlock, TryBlock
 from code_schema.body import parse_blocks, write_blocks
-from code_schema.exam import ExamQuestion, parse_exam
+from code_schema.exam import Around, ExamQuestion, parse_exam
 from code_schema.fields import (
     Spec,
     exactly,
@@ -409,7 +409,16 @@ def parse_node_files(
     )
     exam: tuple[ExamQuestion, ...] = ()
     if (written := texts.get(EXAM_FILE)) is not None:
-        exam, exam_problems = parse_exam(written, file=f"{where}{EXAM_FILE}", node=node)
+        around = (
+            None
+            if node is None
+            else Around(
+                level=node.level,
+                misconceptions=frozenset(node.misconceptions),
+                try_ids=frozenset(question.id for question in node.questions),
+            )
+        )
+        exam, exam_problems = parse_exam(written, file=f"{where}{EXAM_FILE}", around=around)
         problems = [*problems, *exam_problems]
     if node is not None:
         # Placed by the body or by an exam stem, as a stem's image is the node's (M6IM.1).

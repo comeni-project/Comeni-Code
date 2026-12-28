@@ -46,9 +46,9 @@ from code_schema.edits import (
     SetImageRecord,
     SetProblem,
 )
+from code_schema.exam import draw
 from code_schema.figures import drawable
 from code_schema.images import MAX_IMAGE_BYTES, free_name, sniff
-from code_schema.variants import draw
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
