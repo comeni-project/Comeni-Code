@@ -70,6 +70,8 @@ export interface Said {
   within?: string;
   /** The figure it is, when an option is one (M6FA.3): drawn beside its words. */
   figure?: string;
+  /** What it is counted in, said after it where a page says units (a self-test's results). */
+  unit?: string;
 }
 
 /** Everything a page asks of an answer, kind by kind: one record per kind, so a kind left out
@@ -95,8 +97,9 @@ interface Rules<K extends Kind> {
   answeredBy: (answer: AnswerOf<K>) => string | null;
   /** Whether a kit's draw of it reads as text in a rationale: a choice's is an option. */
   told: boolean;
-  /** What a question shows of it as it reads, for review's Changes: options, steps, a unit. */
-  listed: (answer: AnswerOf<K>) => string[];
+  /** What a question shows of it as it reads, for review's Changes: its options or steps, then
+   * (after what a varied question is drawn by) its unit. */
+  listed: (answer: AnswerOf<K>) => { lines: string[]; after: string[] };
   /** The figures its options are, by stem (M6FA.3). */
   optionFigures: (answer: AnswerOf<K>) => string[];
 }
@@ -143,7 +146,10 @@ const RULES: { [K in Kind]: Rules<K> } = {
     reads: () => true,
     answeredBy: () => null,
     told: false,
-    listed: (answer) => answer.options.map((option, at) => `${letter(at)} · ${option.text}`),
+    listed: (answer) => ({
+      lines: answer.options.map((option, at) => `${letter(at)} · ${option.text}`),
+      after: [],
+    }),
     optionFigures: (answer) => answer.options.flatMap((option) => option.figure ?? []),
   },
   number: {
@@ -159,13 +165,14 @@ const RULES: { [K in Kind]: Rules<K> } = {
       ...(answer.tolerance ? { within: `± ${answer.tolerance}` } : {}),
     }),
     given: (answer, given) => ({
-      words: answer.unit ? `${typed(given)} ${answer.unit}` : typed(given),
+      words: typed(given),
+      ...(answer.unit ? { unit: answer.unit } : {}),
     }),
     graded: (answer, given) => tried(RULES.number.score)(answer, given),
     reads: (given) => readings(String(given)).length > 0,
     answeredBy: () => null,
     told: true,
-    listed: (answer) => (answer.unit ? [`in ${answer.unit}`] : []),
+    listed: (answer) => ({ lines: [], after: answer.unit ? [`in ${answer.unit}`] : [] }),
     optionFigures: () => [],
   },
   sequence: {
@@ -182,7 +189,7 @@ const RULES: { [K in Kind]: Rules<K> } = {
     reads: () => true,
     answeredBy: () => null,
     told: true,
-    listed: () => [],
+    listed: () => ({ lines: [], after: [] }),
     optionFigures: () => [],
   },
   order: {
@@ -207,7 +214,7 @@ const RULES: { [K in Kind]: Rules<K> } = {
     reads: () => true,
     answeredBy: () => null,
     told: true,
-    listed: (answer) => answer.steps.map((step) => `· ${step}`),
+    listed: (answer) => ({ lines: answer.steps.map((step) => `· ${step}`), after: [] }),
     optionFigures: () => [],
   },
   figure: {
@@ -223,7 +230,7 @@ const RULES: { [K in Kind]: Rules<K> } = {
     reads: () => true,
     answeredBy: (answer) => answer.figure,
     told: true,
-    listed: () => [],
+    listed: () => ({ lines: [], after: [] }),
     optionFigures: () => [],
   },
 };
@@ -263,8 +270,8 @@ export const byItsFigure = (answer: AnyAnswer): boolean => answeredBy(answer) !=
 export const told = (kind: Kind): boolean => RULES[kind].told;
 
 /** The lines a question shows of its answer as it reads. */
-export const listed = (answer: AnyAnswer): string[] =>
-  answer.kind === "varied" ? [] : rules(answer).listed(answer);
+export const listed = (answer: AnyAnswer): { lines: string[]; after: string[] } =>
+  answer.kind === "varied" ? { lines: [], after: [] } : rules(answer).listed(answer);
 
 /** The figures `answer`'s options are, by stem. */
 export const optionFigures = (answer: AnyAnswer): string[] =>

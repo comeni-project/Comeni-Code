@@ -22,7 +22,7 @@ Each `Answer` subclass gains, beside `read`, `written` and `score`:
 - **`rules: ClassVar[tuple[Rule, ...]]`**, the builder's checks for its kind (M4P.4). `question_rules.py` keeps only
   the rules every question has, and `question_checks` lists those and `type(answer).rules`; a `Varied` answer's
   rules are the kit's. The stem rule gains the codes it lacked (math and images in a stem), and a figure answer
-  gets its rule (CS0824, CS0338). `Rule` moves into `answers.py`.
+  gets its rule (CS0824; CS0338 is a try's, and the builder lists exam questions only). `Rule` moves into `answers.py`.
 - **`placed(figures) -> Self`**, the answer as its question places it, given the figures the question shows (a
   try's own figure; an exam stem's): every kind returns itself, a figure answer names the one figure or raises
   `NeedsItsFigure`. The readers turn that into their pool's code (CS0338 in a try, CS0824 in an exam) and the
@@ -45,9 +45,12 @@ the web's: a module imports only lower layers, `TYPE_CHECKING` and function-leve
 layer names fails. The loop goes by moving what sits too high:
 
 - `refs.py` types the node it searches by a `Protocol` of the fields it reads, importing nothing above it.
-- The node-level provenance functions (`items`, `fingerprints`, `labels_of`, `carry_origins`, `attach`, the folder
-  read) move to a new `origins.py` above `node`; `provenance.py` keeps the receipts, bindings and their codec.
-- `parse_exam` takes the node's `level` and its try ids rather than the node.
+- `provenance.py` reads a node through `Held`, a `Protocol` of the fields its receipts read, and gives back the
+  caller's own node (a TypeVar), so it sits below `node` (a ruling in the build: moving the node-level functions to
+  an `origins.py` above `node`, as first written here, would not do, since `node.py` reads its provenance file
+  through them while it reads the folder).
+- `parse_exam` takes `Around` (the node's level, the misconceptions its callouts name, its try ids) rather than the
+  node.
 - `draw` (with `Drawn`) moves from `variants.py` to `exam.py`, beside the questions it draws.
 
 **#596's validator, looked at and left (a ruling in the build)**: `code-problems` borrows `code-figures`' JSON-Schema
@@ -80,8 +83,9 @@ In `apps/web/src/node/answering.tsx`, one table per concern, each `{ [K in Kind]
 - **`EDITORS`** in `studio/workbench/AnswerEditor.tsx`: each kind's fields in the builders.
 - The self-test's results, the review question and the drawn preview read these tables.
 
-A guard in `ui.test.ts` fails on `.kind === "<an answer kind>"` outside `body/grading.ts`, `node/answering.tsx` and
-the editors' table.
+A guard in `ui.test.ts` fails on a `kind` compared with "choice", "number" or "order" (either way round, or as a
+`case`), and on "figure" or "sequence" compared with the kind of something that holds an answer (blocks have those
+kinds too); the tables and the figures' own column kinds are its exceptions.
 
 ## What does not change
 

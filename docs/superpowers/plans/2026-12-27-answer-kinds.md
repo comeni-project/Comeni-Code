@@ -4,7 +4,7 @@ Spec: `docs/superpowers/specs/2026-12-27-answer-kinds-design.md` (K1–K4). Bran
 #599. Each task: its guard or test first, watched failing; then the change; the suites green; a commit.
 
 1. **K2, the layers.** `tests/guards/test_schema_layers.py` (layers, every import kind, unplaced modules); watch it fail
-   naming the loop. Then `refs.py`'s `Protocol`, `origins.py`, `parse_exam(level=, try_ids=)`, `draw` into
+   naming the loop. Then `refs.py`'s `Protocol`, `provenance.py`'s `Held`, `parse_exam(around=Around(...))`, `draw` into
    `exam.py`; callers in `packages/`, `apps/api`, tests. Commit `refactor(schema): code-schema's modules import
    downward`.
 2. **K2, code-validation: dropped in the build** (spec K2): code-problems depends on code-figures for figure options as

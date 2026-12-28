@@ -118,13 +118,28 @@ describe("one of each control", () => {
   });
 });
 
-/** An answer's kind asked by its word: what the answer tables (body/grading, node/answering,
- * TryQuestion's, the editors') are keyed by instead (part 2 of the second audit, K4). */
-const ANSWER_KIND = /\banswer\??\.kind\s*[!=]==\s*["'](choice|number|sequence|order|figure)["']/;
+/** An answer's kind asked by its word: what the answer tables are keyed by instead (part 2 of
+ * the second audit, K4). "choice", "number" and "order" are only answers' kinds; "figure" and
+ * "sequence" are blocks' too, so those count when what holds the kind holds an answer. */
+const ONLY_ANSWERS = "choice|number|order";
+const SHARED = "figure|sequence";
+const HOLDS = "answer|held|ask|value|asked";
+const ANSWER_KIND = new RegExp(
+  [
+    `(?:\\.kind|\\bkind)\\s*[!=]==\\s*["'](?:${ONLY_ANSWERS})["']`,
+    `["'](?:${ONLY_ANSWERS})["']\\s*[!=]==\\s*(?:[\\w?.]+\\.)?kind\\b`,
+    `\\b(?:${HOLDS})\\??\\.kind\\s*[!=]==\\s*["'](?:${SHARED})["']`,
+    `["'](?:${SHARED})["']\\s*[!=]==\\s*\\b(?:${HOLDS})\\??\\.kind\\b`,
+    `\\bcase\\s+["'](?:${ONLY_ANSWERS})["']\\s*:`,
+  ].join("|"),
+);
+/** The tables themselves, and the figures' own kinds (a table's columns are numbers too). */
+const TABLES = new Set(["body/grading.ts", "node/answering.tsx", "figures/TableFigure.tsx"]);
 
 function askedKinds(root: string): string[] {
   const found: string[] = [];
   for (const [path, code] of sources(root, "ui")) {
+    if (TABLES.has(path)) continue;
     code.split("\n").forEach((line, at) => {
       if (ANSWER_KIND.test(line)) found.push(`${path}:${at + 1}: asks an answer's kind`);
     });
@@ -134,9 +149,18 @@ function askedKinds(root: string): string[] {
 
 describe("one table per answer kind", () => {
   it("sees an answer's kind asked by its word", () => {
-    expect(ANSWER_KIND.test('if (question.answer.kind === "choice") {')).toBe(true);
-    expect(ANSWER_KIND.test('answer.kind !== "figure"')).toBe(true);
+    for (const line of [
+      'if (question.answer.kind === "choice") {',
+      'answer.kind !== "figure"',
+      'held.kind === "order"',
+      'if (kind === "number")',
+      '"choice" === q.kind',
+      'case "order":',
+      'ask.kind === "sequence"',
+    ])
+      expect(ANSWER_KIND.test(line), line).toBe(true);
     expect(ANSWER_KIND.test('block.kind === "figure"')).toBe(false);
+    expect(ANSWER_KIND.test('props.kind === "figure"')).toBe(false);
   });
 
   it("is asked of the tables, never by a kind's word", () => {

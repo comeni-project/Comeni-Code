@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReviewQuestionOut, TryQuestion } from "../../api/schema";
 import { OPTIONS, PATH, TRACE_PATH } from "../../figures/answer/answers.fixture";
 import { answering, renderAt } from "../../test-kit";
-import { ReviewQuestion, theKey } from "./ReviewQuestion";
+import { ReviewQuestion, shownGiven, theKey } from "./ReviewQuestion";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -185,5 +185,13 @@ describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
     answering({ [drawn]: pool("As sent again?") });
     rerender(at(3));
     expect(await screen.findByText("As sent again?")).toBeInTheDocument();
+  });
+});
+
+describe("ReviewQuestion — its words (part 2's review)", () => {
+  it("says a number given as it was typed, its unit with the key", () => {
+    const tpm = keyed({ kind: "number", value: 750000, unit: "TPM", tolerance: 1 });
+    expect(shownGiven({ ...tpm, given: 750000 })).toBe("750000");
+    expect(theKey(tpm)).toBe("750000 TPM (± 1)");
   });
 });

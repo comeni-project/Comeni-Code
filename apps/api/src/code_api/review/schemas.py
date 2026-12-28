@@ -57,8 +57,8 @@ def requests_out(back: SentBack | None) -> RequestsOut | None:
 
 class ReviewQuestionOut(Schema):
     """One question of the submitted revision, as its reviewer sees it: the question whole (the
-    content classes, N1.4), its answer `hidden()` and its rationale held back until they have
-    answered it (M4R.4; part 2 of the second audit, K3). A choice is answered by its option's
+    content classes, N1.4), its answer `hidden()` and its rationale and claim held back until they
+    have answered it (M4R.4; part 2 of the second audit, K3). A choice is answered by its option's
     index."""
 
     id: str
@@ -74,7 +74,11 @@ def review_question_out(answered: Answered) -> ReviewQuestionOut:
     question = answered.asked.question
     shown = answered.given is not None
     if not shown:
+        # The key, and what can say it: the rationale, and an exam question's claim (what it
+        # tests, which may name the answer).
         question = replace(question, answer=question.answer.hidden(), rationale="")
+        if isinstance(question, ExamQuestion):
+            question = replace(question, claim="")
     return ReviewQuestionOut(
         id=answered.asked.id,
         pool=answered.asked.pool,

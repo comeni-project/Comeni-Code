@@ -93,11 +93,18 @@ function Asked({ question }: { question: ReviewQuestionOut }) {
       <div className="font-semibold">
         <Body blocks={stem} questions={[]} />
       </div>
-      {listed(question.question.answer).map((line) => (
+      {listed(question.question.answer).lines.map((line) => (
         <span key={line}>{line}</span>
       ))}
       {question.variants && (
-        <span className="font-mono text-[12px] text-ink-3">{drawnBy(question.variants)}</span>
+        <span className="font-mono text-[12px] text-ink-3">
+          {drawnBy(question.variants)}
+          {listed(question.question.answer).after.map((line) => (
+            <span key={line} className="text-ink-2">
+              {line}
+            </span>
+          ))}
+        </span>
       )}
       {question.given !== null && (
         <span className="text-[13px] text-ink-2">

@@ -131,8 +131,9 @@ export function AnswerEditor({
 
 /** The kind's own fields, from the table. */
 function KindFields(props: Fields<Kind> & { value: Answer }) {
-  const draw = KINDS[props.value.kind].fields as (props: Fields<Kind>) => ReactNode;
-  return <>{draw(props)}</>;
+  // Drawn as a component, so an entry may hold state of its own.
+  const Own = KINDS[props.value.kind].fields as (props: Fields<Kind>) => ReactNode;
+  return <Own {...props} />;
 }
 
 /** Choice, Number, Sequence, Order or Figure; changing it starts the answer anew (CS0337). */

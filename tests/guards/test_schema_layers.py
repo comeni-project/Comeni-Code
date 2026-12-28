@@ -31,15 +31,19 @@ LAYERS: tuple[tuple[str, ...], ...] = (
 
 
 def imports(source: str, package: str = "code_schema") -> set[str]:
-    """Every module of the package `source` imports, wherever the import stands."""
+    """Every module of the package `source` imports, wherever the import stands and however it is
+    written: `from code_schema.x import`, `from code_schema import x`, `import code_schema.x`, and
+    a relative `from .x import`."""
     found = set()
     for node in ast.walk(ast.parse(source)):
-        if (
-            isinstance(node, ast.ImportFrom)
-            and node.module
-            and node.module.startswith(f"{package}.")
-        ):
-            found.add(node.module.split(".")[1])
+        if isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if node.level > 0:
+                found |= {module.split(".")[0]} if module else {a.name for a in node.names}
+            elif module.startswith(f"{package}."):
+                found.add(module.split(".")[1])
+            elif module == package:
+                found |= {a.name for a in node.names}
         elif isinstance(node, ast.Import):
             found |= {a.name.split(".")[1] for a in node.names if a.name.startswith(f"{package}.")}
     return found
@@ -66,8 +70,9 @@ def test_it_sees_an_import_upward_however_it_is_written(tmp_path: Path) -> None:
         "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from code_schema.high import X\n"
     )
     (tmp_path / "high.py").write_text("def f():\n    from code_schema.low import Y\n")
-    (tmp_path / "stray.py").write_text("")
+    (tmp_path / "stray.py").write_text("from code_schema import high\nfrom .low import Z\n")
     assert problems(tmp_path, (("low",), ("high",))) == [
         "stray is in no layer",
         "low imports high, not below it",
     ]
+    assert imports("from code_schema import high\nfrom .low import Z\n") == {"high", "low"}

@@ -87,3 +87,8 @@ describe("pick", () => {
 it("testAsk asks the question's own stem and answer", () => {
   expect(testAsk(choice)).toEqual({ stem: choice.stem, answer: choice.answer });
 });
+
+it("testAsk refuses a question a kit has yet to draw: the server draws it first", () => {
+  const varied = asking({ kind: "varied", kit: "kmer-count", params: {}, answers: "number" });
+  expect(() => testAsk(varied)).toThrow("is asked once drawn");
+});

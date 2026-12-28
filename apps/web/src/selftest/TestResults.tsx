@@ -63,7 +63,11 @@ function Answer({
       <span className={one.right ? "text-ink-2" : "text-open"}>
         <Said
           label="You"
-          text={one.given === null ? "I don't know" : told(one.given).words}
+          text={
+            one.given === null
+              ? "I don't know"
+              : [told(one.given).words, told(one.given).unit].filter(Boolean).join(" ")
+          }
           figure={one.given === null ? undefined : drawn(told(one.given).figure)}
         />
       </span>

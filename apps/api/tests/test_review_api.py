@@ -107,6 +107,8 @@ def test_the_whole_walk_through_the_api(ada: User, grace: User, ready: Ready) ->
     unanswered = [i["question"] for i in items(draft, grace) if i["question"]]
     # #188: no key unanswered. The question whole, its answer hidden and its rationale held (K3).
     assert all(not q["shown"] and q["question"]["rationale"] == "" for q in unanswered)
+    # Nor what it tests, which can say the key: an exam question's claim waits too (part 2).
+    assert all(q["question"].get("claim", "") == "" for q in unanswered if q["pool"] == "exam")
     choice = unanswered[1]
     assert {k: choice[k] for k in ("id", "pool", "shown", "given", "right", "variants")} == {
         "id": "tpm-or-count",
@@ -128,6 +130,8 @@ def test_the_whole_walk_through_the_api(ada: User, grace: User, ready: Ready) ->
     assert (graded["given"], graded["right"], graded["shown"]) == (1, False, True)
     assert [o["right"] for o in graded["question"]["answer"]["options"]] == [True, False, False]
     assert graded["question"]["rationale"].startswith("TPM divides each transcript's reads")
+    sums = call(grace, "put", at(draft, "/review/answers/tpm-sums-to"), {"given": 0}).json()
+    assert sums["question"]["claim"] == "knows TPM is a share of a million"  # shown with the key
     number = call(grace, "put", at(draft, "/review/answers/tpm-of-a"), {"given": 750000}).json()
     key = number["question"]["answer"]
     assert (number["right"], key["value"], key["tolerance"], key["unit"]) == (
