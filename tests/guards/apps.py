@@ -75,6 +75,10 @@ WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
     ),
 }
 FIELDS = frozenset(field for _, field in WRITERS)
+# Every state's writer: those that may name a field by a variable or spread fields in.
+ANY_WRITER = frozenset(writer for writers in WRITERS.values() for writer in writers)
+# Modules whose dicts go outward, where "state" is another's word: an API answer, GitHub's.
+OUTWARD = ("/api.py", "/schemas.py", "landing/_github.py")
 
 # Each log is made only by its state's writer (A4): the event a move writes with its state.
 LOGS: Mapping[str, frozenset[str]] = {
@@ -187,6 +191,13 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
         named = node.args[1] if len(node.args) > 1 else None
         if isinstance(named, ast.Constant) and named.value in fields:
             yield str(named.value)
+        elif named is not None and not isinstance(named, ast.Constant):
+            yield "a field named by a variable"
+    # A state handed to something that writes it: a dict's key (states and writers spec, S5).
+    if isinstance(node, ast.Dict):
+        for key in node.keys:
+            if isinstance(key, ast.Constant) and key.value in fields:
+                yield str(key.value)
     makers = {"create", "update", "get_or_create", "update_or_create"}
     if (
         isinstance(node, ast.Call)
@@ -196,6 +207,8 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
         for keyword in node.keywords:
             if keyword.arg in fields:
                 yield keyword.arg
+            elif keyword.arg is None:
+                yield "fields spread into a write"
 
 
 def _made_log(node: ast.AST) -> str | None:
@@ -272,7 +285,11 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
             for node in ast.walk(function) if app in WRITTEN_IN else ():
                 line = getattr(node, "lineno", 0)
                 for written in _writes(node, FIELDS):
-                    if writer not in WRITERS.get((app, written), frozenset()):
+                    # A field named by a variable, or spread in, is fine only in a writer; a
+                    # state's key in a dict, only where the dict goes outward (OUTWARD).
+                    allowed = WRITERS.get((app, written), ANY_WRITER)
+                    outward = isinstance(node, ast.Dict) and str(where).endswith(OUTWARD)
+                    if writer not in allowed and not outward:
                         found.writes.append(f"{where}:{line}: {written} in {function.name}")
                 made = _made_log(node)
                 if made is not None and writer not in LOGS[made]:

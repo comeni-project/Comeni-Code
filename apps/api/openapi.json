@@ -1470,15 +1470,7 @@
       "DecisionIn": {
         "properties": {
           "action": {
-            "enum": [
-              "accept",
-              "decline",
-              "merge",
-              "snooze",
-              "resume"
-            ],
-            "title": "Action",
-            "type": "string"
+            "$ref": "#/components/schemas/RequestAction"
           },
           "identity": {
             "format": "uuid",
@@ -2853,6 +2845,14 @@
         ],
         "title": "FilesOut",
         "type": "object"
+      },
+      "Given": {
+        "enum": [
+          "approved",
+          "changes"
+        ],
+        "title": "Given",
+        "type": "string"
       },
       "GivenIn": {
         "description": "An option's index for a choice, a number for a number. Taken as any JSON value, so that\n`true` or \"1\" reach the grader and are refused as CA0218, not coerced.",
@@ -7422,6 +7422,18 @@
         "title": "TeamMemberOut",
         "type": "object"
       },
+      "TextAction": {
+        "description": "What one review event did: a logging move of the text's table (`tracks/_moves.py`).",
+        "enum": [
+          "edit",
+          "approve",
+          "self-approve",
+          "rewrite",
+          "rewritten"
+        ],
+        "title": "TextAction",
+        "type": "string"
+      },
       "TextBlock": {
         "additionalProperties": false,
         "description": "Markdown: everything between the directives.",
@@ -7479,13 +7491,7 @@
       "TextDecisionIn": {
         "properties": {
           "action": {
-            "enum": [
-              "approve",
-              "edit",
-              "rewrite"
-            ],
-            "title": "Action",
-            "type": "string"
+            "$ref": "#/components/schemas/TextAction"
           },
           "key": {
             "maxLength": 240,
@@ -7894,17 +7900,12 @@
           "verdict": {
             "anyOf": [
               {
-                "enum": [
-                  "approved",
-                  "changes"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/Given"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Verdict"
+            ]
           }
         },
         "required": [

@@ -11,7 +11,7 @@ from code_api.accounts.services import Role, User, active
 from code_api.content import services as content
 from code_api.content import services as live
 from code_api.errors import RequestError
-from code_api.requests._moves import MOVES, TRIAGE_MOVES, Change, decided
+from code_api.requests._moves import MOVES, REASONED, TRIAGE_MOVES, Change, decided
 from code_api.requests.models import LIVE, ContentRequest, RequestAction, RequestState
 
 
@@ -84,7 +84,7 @@ def decide(
     if item.state not in move.starts:
         raise move.refused(item.state)()
     reason = reason.strip()
-    if len(reason) > 4000 or (action in {"decline", "merge", "snooze"} and not reason):
+    if len(reason) > 4000 or (action in REASONED and not reason):
         raise RequestError("Supply a reason of at most 4,000 characters.")
     if action != "merge":
         target = None

@@ -10,7 +10,10 @@ from code_api.accounts.models import User
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
 from code_api.review import services as review
+from code_api.review.models import Verdict
 from code_schema.edits import SetFields
+
+APPROVED, CHANGES = Verdict.Given.APPROVED, Verdict.Given.CHANGES
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -29,7 +32,7 @@ def test_a_reviewer_sees_each_submitted_draft_with_its_keys(
     draft = review.submit(ready(ada), revision=2, by=ada)
     review.answer(draft, "tpm-or-count", 0, by=grace)
     review.set_verdicts(
-        draft, revision=2, verdicts=[review.Given("block/1", "changes", "Shorter.")], by=grace
+        draft, revision=2, verdicts=[review.Given("block/1", CHANGES, "Shorter.")], by=grace
     )
     response = queue(grace)
     assert response.status_code == 200, response.content

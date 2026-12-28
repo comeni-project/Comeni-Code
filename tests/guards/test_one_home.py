@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from django.apps import apps
+from django.db import models
 from places import REPO
 
 from code_schema import Answer, Block, Level
@@ -19,9 +21,25 @@ LISTS = {
     "Level": frozenset(level.value for level in Level),
     "LINK_KINDS": frozenset(LINK_KINDS),
     "RESOURCE_KINDS": frozenset(RESOURCE_KINDS),
-    "Role": frozenset({"author", "reviewer", "operator"}),
-    "DraftState": frozenset({"open", "submitted", "approved", "landed", "discarded"}),
 }
+
+
+def _choices() -> dict[str, frozenset[str]]:
+    """Every list of choices the API's models hold, by its class's name (states and writers spec,
+    S5): a new one is guarded without being written out here."""
+    apps.get_models()  # every app's models, so every choice, is loaded
+    found: dict[str, frozenset[str]] = {}
+    pending = list(models.TextChoices.__subclasses__())
+    while pending:
+        kind = pending.pop()
+        pending += kind.__subclasses__()
+        if kind.__module__.startswith("code_api."):
+            found[kind.__qualname__] = frozenset(str(choice.value) for choice in kind)
+    return found
+
+
+CHOICES = _choices()
+LISTS |= CHOICES
 HOMES = {
     "packages/code-schema/src/code_schema/vocabulary.py",
     "apps/web/src/api/schema.ts",  # generated
@@ -65,3 +83,7 @@ def test_the_guard_finds_a_planted_copy(tmp_path: Path) -> None:
         (1, "RESOURCE_KINDS"),
         (6, "LINK_KINDS"),
     ]
+
+
+def test_the_lists_include_every_choice() -> None:
+    assert {"Role", "DraftState", "RequestState", "TextState", "Job.State"} <= set(CHOICES)

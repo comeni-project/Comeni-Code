@@ -122,7 +122,7 @@ class ContentRequestOut(Schema):
 class DecisionIn(Schema):
     identity: UUID
     version: int = Field(ge=1)
-    action: Literal["accept", "decline", "merge", "snooze", "resume"]
+    action: RequestAction  # a triage move; any other is refused as not available
     reason: str = Field(default="", max_length=4000)
     node_id: str = Field(default="", max_length=240)
     target_request: UUID | None = None

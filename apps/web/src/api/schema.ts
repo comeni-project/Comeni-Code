@@ -34,6 +34,7 @@ export type RequestState =
  */
 export type RequestType = "goal" | "node";
 export type LinkKind = "needs" | "goes-deeper" | "related";
+export type Given = "approved" | "changes";
 /**
  * In rank order: each role includes the ones before it.
  */
@@ -48,6 +49,10 @@ export type TextKind = "introduction" | "why" | "bridge";
  */
 export type TextOrigin = "model" | "person";
 export type TextState = "pending" | "ready" | "rewriting" | "approved";
+/**
+ * What one review event did: a logging move of the text's table (`tracks/_moves.py`).
+ */
+export type TextAction = "edit" | "approve" | "self-approve" | "rewrite" | "rewritten";
 
 export interface ApiSchemas {
   AISettingsOut: AISettingsOut;
@@ -118,6 +123,7 @@ export interface ApiSchemas {
   FigureTaskOut: FigureTaskOut;
   FileChangeOut: FileChangeOut;
   FilesOut: FilesOut;
+  Given: Given;
   GivenIn: GivenIn;
   GoalSuggestIn: GoalSuggestIn;
   HealthOut: HealthOut;
@@ -237,6 +243,7 @@ export interface ApiSchemas {
   StudioFigureOut: StudioFigureOut;
   SubmitIn: SubmitIn;
   TeamMemberOut: TeamMemberOut;
+  TextAction: TextAction;
   TextBlock: TextBlock;
   TextContextOut: TextContextOut;
   TextDecisionIn: TextDecisionIn;
@@ -859,7 +866,7 @@ export interface BulkIn {
   decisions: [DecisionIn, ...DecisionIn[]];
 }
 export interface DecisionIn {
-  action: "accept" | "decline" | "merge" | "snooze" | "resume";
+  action: RequestAction;
   identity: string;
   node_id?: string;
   reason?: string;
@@ -2173,7 +2180,7 @@ export interface TeamMemberOut {
   role: string;
 }
 export interface TextDecisionIn {
-  action: "approve" | "edit" | "rewrite";
+  action: TextAction;
   key: string;
   note?: string;
   text?: string;
@@ -2204,7 +2211,7 @@ export interface VerdictIn {
   key: string;
   note?: string;
   score_agreement?: boolean | null;
-  verdict: ("approved" | "changes") | null;
+  verdict: Given | null;
 }
 export interface VerdictsIn {
   revision: number;

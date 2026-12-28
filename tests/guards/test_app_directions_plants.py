@@ -55,3 +55,31 @@ def test_a_log_made_outside_its_writer_is_seen(tmp_path: Path) -> None:
         {"drafts/_saving.py": "def f(d):\n    DraftEvent.objects.create(draft=d, kind='opened')\n"},
     )
     assert scan(root, HELD).writes != []
+
+
+def test_a_state_handed_over_in_a_dict_is_seen(tmp_path: Path) -> None:
+    # The shape _reviewed and _restored took before the moves tables (states and writers, S5).
+    root = planted(
+        tmp_path, {"review/_x.py": "def f(d, write):\n    write(d, {'state': 'open', 'n': 1})\n"}
+    )
+    assert scan(root, HELD).writes != []
+
+
+def test_fields_spread_into_a_write_are_seen(tmp_path: Path) -> None:
+    root = planted(
+        tmp_path,
+        {"review/_x.py": "def f(changes):\n    Draft.objects.filter(pk=1).update(**changes)\n"},
+    )
+    assert scan(root, HELD).writes != []
+
+
+def test_a_field_named_by_a_variable_is_seen(tmp_path: Path) -> None:
+    root = planted(
+        tmp_path,
+        {
+            "review/_x.py": (
+                "def f(d, fields):\n    for k, v in fields.items():\n        setattr(d, k, v)\n"
+            )
+        },
+    )
+    assert scan(root, HELD).writes != []

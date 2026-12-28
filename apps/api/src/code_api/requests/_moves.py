@@ -75,6 +75,8 @@ MOVES: dict[Action, RequestMove] = {
     Action.ASSIGN_REVIEW: RequestMove(None, WORK),
     Action.REGION: RequestMove(None, ()),
 }
+# The moves a person must give a reason for.
+REASONED = frozenset({Action.DECLINE, Action.MERGE, Action.SNOOZE})
 # The moves triage decides: those that start from triage (decisions spec D3).
 TRIAGE_MOVES = frozenset(action for action, move in MOVES.items() if move.checks[:1] == TRIAGE)
 

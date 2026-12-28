@@ -524,7 +524,7 @@ def _refuse(error: type[Keyed], keys: list[str]) -> None:
 @dataclass(frozen=True)
 class Given:
     key: str
-    verdict: Literal["approved", "changes"] | None  # None clears it
+    verdict: Verdict.Given | None  # None clears it
     note: str = ""
     score_agreement: bool | None = None
 

@@ -19,7 +19,14 @@ from code_api.errors import Message
 from code_api.jobs.services import JobWord
 from code_api.tracks import services as connecting
 from code_api.tracks import services as tracks
-from code_api.tracks.services import NamedTrack, RouteBundle, TextKind, TextOrigin, TextState
+from code_api.tracks.services import (
+    NamedTrack,
+    RouteBundle,
+    TextAction,
+    TextKind,
+    TextOrigin,
+    TextState,
+)
 
 router = Router(tags=["content"])
 
@@ -132,7 +139,7 @@ class WeaveReviewOut(Schema):
 class TextDecisionIn(Schema):
     key: str = Field(max_length=240)
     version: int = Field(ge=1)
-    action: Literal["approve", "edit", "rewrite"]
+    action: TextAction  # approve, edit or rewrite; any other is refused as unknown
     text: str = Field(default="", max_length=1000)
     note: str = Field(default="", max_length=4000)
 
