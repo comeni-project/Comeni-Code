@@ -1877,6 +1877,7 @@
         "type": "object"
       },
       "DraftState": {
+        "description": "A draft's state; each label is the one word Studio says it in (states spec, S4).",
         "enum": [
           "open",
           "submitted",
@@ -10117,6 +10118,7 @@
             "schema": {
               "allOf": [
                 {
+                  "description": "A draft's state; each label is the one word Studio says it in (states spec, S4).",
                   "enum": [
                     "open",
                     "submitted",
@@ -13805,6 +13807,29 @@
         "question": "name"
       }
     },
+    "labels": {
+      "DRAFT_LABELS": {
+        "type": "DraftState",
+        "words": {
+          "approved": "Approved",
+          "discarded": "Discarded",
+          "landed": "Landed",
+          "open": "Open",
+          "submitted": "In review"
+        }
+      },
+      "REQUEST_LABELS": {
+        "type": "RequestState",
+        "words": {
+          "accepted": "accepted",
+          "declined": "declined",
+          "implementing": "implementing",
+          "merged": "merged",
+          "requested": "Needs triage",
+          "snoozed": "snoozed"
+        }
+      }
+    },
     "limits": {
       "examQuestions": 4,
       "goals": 3,
@@ -13871,6 +13896,26 @@
           "related"
         ]
       },
+      "LIVE_REQUESTS": {
+        "type": "RequestState",
+        "words": [
+          "requested",
+          "snoozed",
+          "accepted",
+          "implementing"
+        ]
+      },
+      "REQUEST_STATES": {
+        "type": "RequestState",
+        "words": [
+          "requested",
+          "snoozed",
+          "accepted",
+          "implementing",
+          "merged",
+          "declined"
+        ]
+      },
       "RESOURCE_KINDS": {
         "type": "ResourceKind",
         "words": [
@@ -13886,6 +13931,33 @@
           "author",
           "reviewer",
           "operator"
+        ]
+      },
+      "STAGES": {
+        "type": "WorkItemOut[\"stage\"]",
+        "words": [
+          "accepted",
+          "writing",
+          "waiting for review",
+          "approved",
+          "live",
+          "discarded"
+        ]
+      },
+      "TEXT_STATES": {
+        "type": "TextState",
+        "words": [
+          "pending",
+          "ready",
+          "rewriting",
+          "approved"
+        ]
+      },
+      "TRIAGED": {
+        "type": "RequestState",
+        "words": [
+          "requested",
+          "snoozed"
         ]
       }
     }

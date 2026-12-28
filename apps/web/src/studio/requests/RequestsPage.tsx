@@ -9,7 +9,8 @@ import {
   useRequests,
   useRequestTargets,
 } from "../../api/queries";
-import type { DecisionIn } from "../../api/schema";
+import type { DecisionIn, RequestState } from "../../api/schema";
+import { LIVE_REQUESTS, REQUEST_LABELS, REQUEST_STATES, TRIAGED } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
@@ -19,7 +20,10 @@ import { SavedViews } from "../shared/SavedViews";
 import { ProposalDetails } from "./ProposalDetails";
 
 const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
-const STATES = ["requested", "snoozed", "accepted", "merged", "declined"];
+// The queue's tabs: every state but implementing, whose requests the implementing page holds.
+const STATES = REQUEST_STATES.filter((state) => state !== "implementing");
+const among = (states: readonly RequestState[], state: string) =>
+  (states as readonly string[]).includes(state);
 export function RequestsPage() {
   const [params, setParams] = useSearchParams();
   const state = params.get("state") ?? "requested";
@@ -127,7 +131,7 @@ export function RequestsPage() {
           className="flex-wrap"
           value={params.get("view") || state}
           onChange={(value) => {
-            if ((STATES as readonly string[]).includes(value)) {
+            if (among(STATES, value)) {
               const next = new URLSearchParams(params);
               next.delete("view");
               next.set("state", value);
@@ -142,7 +146,7 @@ export function RequestsPage() {
           options={[
             ...STATES.map((value) => ({
               key: value as string,
-              label: `${value === "requested" ? "Needs triage" : value}${
+              label: `${REQUEST_LABELS[value]}${
                 facets.data?.states[value] !== undefined ? ` (${facets.data.states[value]})` : ""
               }`,
             })),
@@ -357,7 +361,7 @@ export function RequestsPage() {
                 disabled={
                   busy ||
                   ["pending", "running"].includes(active.grouping_state) ||
-                  !["requested", "snoozed"].includes(active.state)
+                  !among(TRIAGED, active.state)
                 }
                 onClick={async () => {
                   setBusy(true);
@@ -395,7 +399,7 @@ export function RequestsPage() {
           ) : (
             <p className="text-sm text-ink-2">Select a request to read its details.</p>
           )}
-          {picked.length > 0 && ["requested", "snoozed"].includes(state) && (
+          {picked.length > 0 && among(TRIAGED, state) && (
             <>
               <h3 className="font-medium">Decide {picked.length} selected</h3>
               <Field label="Reason" className="text-sm">
@@ -440,8 +444,7 @@ export function RequestsPage() {
                     {(others.data ?? rows)
                       .filter(
                         (row) =>
-                          !selected.includes(row.public_id) &&
-                          ["requested", "snoozed", "accepted", "implementing"].includes(row.state),
+                          !selected.includes(row.public_id) && among(LIVE_REQUESTS, row.state),
                       )
                       .map((row) => (
                         <option

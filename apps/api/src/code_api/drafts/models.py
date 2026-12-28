@@ -18,11 +18,13 @@ from code_schema.provenance import Provenance
 
 
 class DraftState(models.TextChoices):
-    OPEN = "open"
-    SUBMITTED = "submitted"
-    APPROVED = "approved"
-    LANDED = "landed"  # final: its landing merged and the index holds it (M4F.3)
-    DISCARDED = "discarded"
+    """A draft's state; each label is the one word Studio says it in (states spec, S4)."""
+
+    OPEN = "open", "Open"
+    SUBMITTED = "submitted", "In review"
+    APPROVED = "approved", "Approved"
+    LANDED = "landed", "Landed"  # final: its landing merged and the index holds it (M4F.3)
+    DISCARDED = "discarded", "Discarded"
 
 
 # A draft in one of these is its node's draft (M4.5 spec, M4R.3).

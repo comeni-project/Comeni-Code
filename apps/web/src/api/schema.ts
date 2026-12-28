@@ -7,6 +7,9 @@ export type CalloutKind = "misconception" | "caveat" | "convention";
 export type AnswerKind = "choice" | "number" | "sequence" | "order" | "figure";
 export type Display = "embed" | "link";
 export type ResourceKind = "video" | "reading" | "tutorial" | "exercise";
+/**
+ * A draft's state; each label is the one word Studio says it in (states spec, S4).
+ */
 export type DraftState = "open" | "submitted" | "approved" | "landed" | "discarded";
 /**
  * What one decision did: a move of the request's table (`requests/_moves.py`).

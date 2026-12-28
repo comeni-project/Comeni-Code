@@ -1,12 +1,14 @@
 // The drafts as the S19 board draws them: node id, region (the folder's first part), revision,
 // who wrote it and state. A draft's summary carries no title (M4K.1).
 import { Link } from "react-router";
-import type { DraftSummaryOut } from "../../api/schema";
+import type { DraftState, DraftSummaryOut } from "../../api/schema";
+import { DRAFT_LABELS } from "../../api/vocabulary";
 
-const TAG: Record<string, [string, string]> = {
-  open: ["Open", "bg-line-soft text-btn"],
-  submitted: ["In review", "bg-sel-soft text-sel"],
-  approved: ["Approved", "border border-border-2 text-ink-2"],
+// Each state's tone; its word is its one label (DRAFT_LABELS).
+const TONE: Partial<Record<DraftState, string>> = {
+  open: "bg-line-soft text-btn",
+  submitted: "bg-sel-soft text-sel",
+  approved: "border border-border-2 text-ink-2",
 };
 const CELL = "px-4 text-left text-[13.5px]";
 
@@ -27,7 +29,8 @@ export function DraftsTable({ drafts }: { drafts: readonly DraftSummaryOut[] }) 
         </thead>
         <tbody>
           {drafts.map((draft) => {
-            const [label, tone] = TAG[draft.state] ?? [draft.state, "text-ink-2"];
+            const label = DRAFT_LABELS[draft.state];
+            const tone = TONE[draft.state] ?? "text-ink-2";
             return (
               <tr key={draft.public_id} className="h-[52px] border-t border-border">
                 <td className={CELL}>
