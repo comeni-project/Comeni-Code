@@ -57,9 +57,7 @@ WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
         {"code_api.drafts._moves.done", "code_api.drafts._moves.moving_all"}
     ),
     ("landing", "state"): frozenset({"code_api.landing._batch._set"}),
-    ("tracks", "state"): frozenset(
-        {"code_api.tracks._writing._reviewed", "code_api.tracks._writing._restored"}
-    ),
+    ("tracks", "state"): frozenset({"code_api.tracks._moves.moved"}),
     ("requests", "state"): frozenset({"code_api.requests._moves.decided"}),
     ("assist", "outcome"): frozenset(
         {"code_api.assist._accepting._accepted", "code_api.assist._accepting._discarded"}
@@ -82,7 +80,7 @@ FIELDS = frozenset(field for _, field in WRITERS)
 LOGS: Mapping[str, frozenset[str]] = {
     "DraftEvent": frozenset({"code_api.drafts._moves.done", "code_api.drafts._moves.opened"}),
     "RequestDecision": frozenset({"code_api.requests._moves.decided"}),
-    "TextReviewEvent": frozenset({"code_api.tracks._writing._reviewed"}),
+    "TextReviewEvent": frozenset({"code_api.tracks._moves.moved"}),
 }
 
 # The apps whose models hold those fields. Elsewhere `state` and `outcome` are other things (a

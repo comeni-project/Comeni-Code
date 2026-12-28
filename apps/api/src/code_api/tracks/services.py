@@ -1,5 +1,5 @@
 """Connecting text over a route, and named tracks (M7). Other apps use only the names in `__all__`.
-A connecting text's state is written only by `_writing`; who may approve their own text is
+A connecting text's state is written only by `_moves.moved`; who may approve their own text is
 `accounts.services.judging`."""
 
 from code_api.tracks._connecting import (
