@@ -60,7 +60,7 @@ WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
     ("tracks", "state"): frozenset(
         {"code_api.tracks._writing._reviewed", "code_api.tracks._writing._restored"}
     ),
-    ("requests", "state"): frozenset({"code_api.requests._decisions._decided"}),
+    ("requests", "state"): frozenset({"code_api.requests._moves.decided"}),
     ("assist", "outcome"): frozenset(
         {"code_api.assist._accepting._accepted", "code_api.assist._accepting._discarded"}
     ),
@@ -81,7 +81,7 @@ FIELDS = frozenset(field for _, field in WRITERS)
 # Each log is made only by its state's writer (A4): the event a move writes with its state.
 LOGS: Mapping[str, frozenset[str]] = {
     "DraftEvent": frozenset({"code_api.drafts._moves.done", "code_api.drafts._moves.opened"}),
-    "RequestDecision": frozenset({"code_api.requests._decisions._decided"}),
+    "RequestDecision": frozenset({"code_api.requests._moves.decided"}),
     "TextReviewEvent": frozenset({"code_api.tracks._writing._reviewed"}),
 }
 

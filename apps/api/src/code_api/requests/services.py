@@ -1,6 +1,6 @@
 """What learners and skeletons ask for, and its triage (M7; M4.9). Other apps use only the names in
 `__all__`. A request is made only by `open_request`; its state and its log are written only by
-`_decisions._decided`."""
+`_moves.decided`."""
 
 from code_api.errors import RequestError
 from code_api.requests._decisions import (
