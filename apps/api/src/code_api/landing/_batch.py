@@ -283,7 +283,7 @@ def ready() -> list[Ready]:
     for draft in approved:
         look = seen[draft]
         last, node = look.revision, look.node
-        first = look.saves[0] if draft.base_digest else None
+        first = look.at(1) if draft.base_digest else None
         region = "" if node is None else names.get(node.region, node.region)
         links = [] if node is None else drafts.unlanded_links(node, indexed, look.overlay.live)
         needs = list(dict.fromkeys(target for _, target in links))
