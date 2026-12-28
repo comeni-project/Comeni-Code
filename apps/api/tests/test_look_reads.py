@@ -19,7 +19,7 @@ def loaded(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     seen: list[int] = []
     made = Revision.from_db.__func__  # type: ignore[attr-defined]
 
-    def counted(cls: type[Revision], db: Any, names: Any, values: Any, **rest: Any) -> Revision:
+    def counted(cls: type[Revision], /, db: Any, names: Any, values: Any, **rest: Any) -> Revision:
         revision: Revision = made(cls, db, names, values, **rest)
         if "texts" in names:
             seen.append(revision.number)
