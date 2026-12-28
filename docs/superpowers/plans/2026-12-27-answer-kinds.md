@@ -7,8 +7,8 @@ Spec: `docs/superpowers/specs/2026-12-27-answer-kinds-design.md` (K1–K4). Bran
    naming the loop. Then `refs.py`'s `Protocol`, `origins.py`, `parse_exam(level=, try_ids=)`, `draw` into
    `exam.py`; callers in `packages/`, `apps/api`, tests. Commit `refactor(schema): code-schema's modules import
    downward`.
-2. **K2, code-validation.** A new pure package (`packages/code-validation`: `validate`, `Finding`, its codes' prefix
-   kept), the workspace and purity allowlists; `code-figures` and `code-problems` import it. Commit.
+2. **K2, code-validation: dropped in the build** (spec K2): code-problems depends on code-figures for figure options as
+   well, so no outside thing depends on the validator alone.
 3. **K1, the answer.** `tests/guards/test_answer_kinds.py` first (fails on today's `isinstance` and kind strings).
    Then `rules`, `placed`, `checked_in_exam`, `drawn`, `hidden` on each class; the readers, `edits.py`, `variants.py`
    and `question_rules.py` call them. A test per hook (a figure answer placed, refused unplaced in each pool; a choice's

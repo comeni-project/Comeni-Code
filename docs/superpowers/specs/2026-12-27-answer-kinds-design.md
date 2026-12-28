@@ -50,10 +50,12 @@ layer names fails. The loop goes by moving what sits too high:
 - `parse_exam` takes the node's `level` and its try ids rather than the node.
 - `draw` (with `Drawn`) moves from `variants.py` to `exam.py`, beside the questions it draws.
 
-**#596's validator**: `code-problems` borrows `code-figures`' JSON-Schema validator and `Finding`. By #596's rule (a
-layer becomes a package when something outside depends on it alone), they become **`code-validation`**, a pure
-package both import; `code-figures` keeps its kit-specific findings. The misleading names the audit listed are left:
-the layer list says what each module is, and a rename is churn the guard makes unnecessary.
+**#596's validator, looked at and left (a ruling in the build)**: `code-problems` borrows `code-figures`' JSON-Schema
+validator and `Finding`, but it also draws figure options (`FigureKit`, `figure_findings`), so it depends on
+`code-figures` for more than the validator. By #596's own rule (a layer becomes a package when something outside
+depends on it alone) nothing does here, and a `code-validation` package would add a dependency without removing one.
+The misleading names the audit listed are left too: the layer list says what each module is, and a rename is churn
+the guard makes unnecessary.
 
 ## K3 · The review view hides, never reshapes
 
