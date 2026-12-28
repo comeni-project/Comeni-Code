@@ -19,17 +19,17 @@ class GoalTooLong(DomainError):
 
 @router.post(
     "/suggest",
-    response={200: SearchOut, 422: Message, 429: Message, 503: Message},
+    response={200: SearchOut, 422: Message, 503: Message},
     summary="Suggest existing goals for a learner's words",
 )
 def goals_suggest(request: HttpRequest, body: GoalSuggestIn) -> SearchOut:
-    rates.limit(request, "goal-suggestions")
     query = body.query.strip()
     if not query:
         raise reads.BlankSearch()
     if len(body.query) > MAX_QUERY_LENGTH:
         raise GoalTooLong()
-    answer = suggest(query)
+    # Past its bound, plain search: the model is the part that is bounded (#595).
+    answer = suggest(query, ask=rates.allowed(request, "goal-suggestions"))
     if not answer.results:
         reads.require_built()
     return answer

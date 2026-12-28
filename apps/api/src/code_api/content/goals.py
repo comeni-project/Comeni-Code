@@ -42,10 +42,11 @@ def _messages(query: str, candidates: list[ResultOut]) -> list[dict[str, str]]:
     ]
 
 
-def suggest(query: str) -> SearchOut:
-    """Choose up to three IDs from deterministic search plus their human-authored peers."""
+def suggest(query: str, *, ask: bool = True) -> SearchOut:
+    """Choose up to three IDs from deterministic search plus their human-authored peers; plain
+    search when the model is not to be asked (`ask`)."""
     found = reads.search(query, SEARCH_LIMIT)
-    if not found.results:
+    if not found.results or not ask:
         return found
     candidates, allowed = _candidate_cards(found)
     if not candidates:

@@ -107,9 +107,13 @@ queries whatever the number of sites.
 
 ## A5 · #595's bounds
 
-- **`rates.BOUNDS` gains two scopes:**
-  - `goal-suggestions`, 20 an hour per address and 500 site-wide, as requests have;
-  - `problems`, 20 an hour per address and 5,000 site-wide, counted for the dataset and answer routes together.
+As decided on #595 and refined there on 2026-12-28, after this part's review:
+
+- **Goal suggestion's model is bounded**, at 20 an hour per address and 500 site-wide. Past the bound, the route
+  skips the model and answers with plain search, as a capped call does, so the Start page is never refused
+  (invariant 8).
+- **The problem routes are bounded at 120 an hour per address and 5,000 site-wide**, dataset and answer counted
+  together. No model is asked there; the bound only stops abuse.
 - **A capped call at a learners' site writes no `AICall`.** The refusal still says CA0404, with no call id.
 
 ## What does not change

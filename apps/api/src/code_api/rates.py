@@ -9,13 +9,13 @@ from django.utils.crypto import salted_hmac
 from code_api.errors import DomainError
 
 # Hourly bounds per scope: (per person, site-wide). Each scope counts only its own calls (#501).
-# Goal suggestion asks a model for anyone (#595); the problem routes make and check datasets,
-# counted together.
+# Goal suggestion's model, asked for anyone (#595: past it, plain search); the problem routes,
+# which make and check datasets, counted together and generous, since no model is asked.
 BOUNDS = {
     "requests": (20, 500),
     "route-text": (240, 5000),
     "goal-suggestions": (20, 500),
-    "problems": (20, 5000),
+    "problems": (120, 5000),
 }
 
 
@@ -41,10 +41,15 @@ def client_address(request: HttpRequest) -> str:
     return forwarded.rsplit(",", 1)[-1].strip() or str(request.META.get("REMOTE_ADDR", ""))
 
 
-def limit(request: HttpRequest, scope: str) -> None:
-    """One more anonymous call under `scope`, refused past its bounds. The address is kept only as
-    a salted hash."""
+def allowed(request: HttpRequest, scope: str) -> bool:
+    """Count one more anonymous call under `scope`: whether it is within its bounds. The address
+    is kept only as a salted hash."""
     person, site = BOUNDS[scope]
     address = salted_hmac(scope, client_address(request), algorithm="sha256").hexdigest()
-    if over(f"{scope}:{address}", person, 3600) or over(f"{scope}:all", site, 3600):
+    return not (over(f"{scope}:{address}", person, 3600) or over(f"{scope}:all", site, 3600))
+
+
+def limit(request: HttpRequest, scope: str) -> None:
+    """One more anonymous call under `scope`, refused past its bounds."""
+    if not allowed(request, scope):
         raise TooMany()

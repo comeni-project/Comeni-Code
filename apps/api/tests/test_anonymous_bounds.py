@@ -6,10 +6,13 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from places import SALMON
 
 from code_api.ai import gateway
+from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.ai.routes import Refused
+from code_api.content.index import rebuild_index
 
 pytestmark = pytest.mark.django_db
 
@@ -20,15 +23,32 @@ def suggest(client: Client) -> Any:
     )
 
 
-def test_goal_suggestion_is_bounded_per_address(client: Client) -> None:
+def test_past_its_bound_goal_suggestion_is_plain_search(
+    client: Client, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#595, as refined: the bound is on the model, so the page stays whole (invariant 8)."""
+    settings.CODE_AI_MODEL = None
+    rebuild_index(SALMON, commit="bounds")
+    local = Connection.objects.create(name="Local", kind="self-hosted", endpoint="http://l/v1")
+    SiteSetting.objects.create(
+        site="default", same_as_default=False, connection=local, model="openai/x"
+    )
+    asked: list[object] = []
+
+    def answer(route: Any, messages: Any) -> Completion:
+        asked.append(route)
+        return Completion('{"ids": ["salmon"]}', 1, 1, None)
+
+    monkeypatch.setattr(gateway, "transport", answer)
     for _ in range(20):
-        assert suggest(client).status_code != 429
-    refused = suggest(client)
-    assert (refused.status_code, refused.json()["code"]) == (429, "CA0601")
+        assert suggest(client).status_code == 200
+    past = suggest(client)
+    assert past.status_code == 200 and past.json()["results"][0]["id"] == "salmon"
+    assert len(asked) == 20  # the 21st asked no model
 
 
 def test_the_problem_routes_share_one_bound_per_address(client: Client) -> None:
-    for at in range(20):
+    for at in range(120):
         if at % 2:
             answered = client.get("/api/nodes/nope/problem/dataset", {"seed": "1", "version": "v"})
         else:

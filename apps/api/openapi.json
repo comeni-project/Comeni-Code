@@ -8562,16 +8562,6 @@
             },
             "description": "Unprocessable Content"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
           "503": {
             "content": {
               "application/json": {
