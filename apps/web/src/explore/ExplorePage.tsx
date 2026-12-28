@@ -234,9 +234,10 @@ function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo
     () => narrowTracks(all.tracks, catalogue, words, level),
     [all.tracks, catalogue, words, level],
   );
+  // Asked only with a level picked: whether another level has a track to offer.
   const anyTrack = useMemo(
-    () => narrowTracks(all.tracks, catalogue, words, null).length > 0,
-    [all.tracks, catalogue, words],
+    () => level !== null && narrowTracks(all.tracks, catalogue, words, null).length > 0,
+    [all.tracks, catalogue, words, level],
   );
   const total = counts.reduce((sum, count) => sum + count, 0);
   const none = topics.length + shown.length === 0;

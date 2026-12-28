@@ -223,7 +223,7 @@ def _files(entry: LandingDraft) -> dict[str, str | bytes | None]:
     """The folder as it lands, by path; None for a file to remove. Revision 1 holds the node as the
     draft began, which is what main still has: a folder that changed since is dropped."""
     draft = entry.draft
-    look = drafts.Look(draft)
+    look = drafts.Look(draft).having(1, entry.revision)
     began, now = look.at(1), look.at(entry.revision)
     images = drafts.images_of(now)
     files: dict[str, str | bytes | None] = dict(now.texts)
@@ -276,7 +276,7 @@ def ready() -> list[Ready]:
     held = LandingDraft.objects.filter(live=True).values("draft")
     names = {region.id: region.name for region in content.regions()}
     approved = list(drafts.in_state(Draft.State.APPROVED).exclude(pk__in=held).order_by("node_id"))
-    seen = drafts.looks(approved)
+    seen = drafts.looks(approved, at=[1])  # the first revision, for what a draft changes
     approvals = drafts.last_events(approved, DraftEvent.Kind.APPROVED)
     indexed = drafts.indexed_ids()
     found: list[Ready] = []

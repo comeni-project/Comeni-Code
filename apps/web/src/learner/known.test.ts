@@ -181,11 +181,12 @@ describe("checksOf", () => {
 
 describe("a log read once (the second audit: each hook sorted it again)", () => {
   it("answers the same set for the same log, and a new one once it changes", () => {
-    const log = [entryOf("tpm", { kind: "known", source: "checks" })];
-    expect(known(log)).toBe(known(log));
-    expect(forgotten(log)).toBe(forgotten(log));
-    const more = [...log, entryOf("tpm", { kind: "forgotten" })];
-    expect(known(more)).not.toBe(known(log));
-    expect([...known(more)]).toEqual([]);
+    // Timed a minute apart (`log`), so the forgetting comes after the knowing.
+    const both = log(["tpm", { kind: "known", source: "checks" }], ["tpm", { kind: "forgotten" }]);
+    const first = both.slice(0, 1);
+    expect(known(first)).toBe(known(first));
+    expect(forgotten(first)).toBe(forgotten(first));
+    expect(known(both)).not.toBe(known(first));
+    expect([...known(both)]).toEqual([]);
   });
 });

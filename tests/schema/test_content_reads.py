@@ -29,3 +29,13 @@ def test_each_node_file_is_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
     content = read_content(SALMON)
     assert len(reads) == len(content.nodes) > 20
     assert set(reads.values()) == {1}
+
+
+def test_a_figure_added_by_component_names_its_problems_by_its_own_file() -> None:
+    """Part 5's review: a figure read once still names the file it will be (figures/chart.yaml)."""
+    from code_schema.edits import AddFigure, EditError
+
+    node = read_content(SALMON).nodes["tpm"]
+    with pytest.raises(EditError) as refused:
+        AddFigure(at=0, component="chart", alt=" ").run(node)
+    assert {problem.file for problem in refused.value.problems} == {"figures/chart.yaml"}

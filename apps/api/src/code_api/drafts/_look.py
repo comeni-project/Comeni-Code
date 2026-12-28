@@ -52,6 +52,13 @@ class Look:
             return self.revision.number
         return self.draft.revisions.order_by("-number").values_list("number", flat=True)[0]
 
+    def having(self, *numbers: int) -> Look:
+        """The revisions of those numbers read now, in one query, for `at` to give."""
+        wanted = [n for n in numbers if n not in self._at]
+        for revision in self.draft.revisions.filter(number__in=wanted).select_related("saved_by"):
+            self._at[revision.number] = revision
+        return self
+
     def at(self, number: int) -> Revision:
         """The revision of that number, read once."""
         if self._latest is not None and self._latest.number == number:
@@ -116,9 +123,10 @@ def _savers(drafts: Sequence[Draft]) -> dict[int, list[User]]:
     return {draft: list(users.values()) for draft, users in found.items()}
 
 
-def looks(drafts: Iterable[Draft]) -> dict[Draft, Look]:
+def looks(drafts: Iterable[Draft], *, at: Sequence[int] = ()) -> dict[Draft, Look]:
     """A look at each draft, sharing one view of the index and the live drafts: each draft's
-    latest revision read in one query for all, and its savers in another."""
+    latest revision read in one query for all, and its savers in another; with `at`, the revisions
+    of those numbers in one more, for `Look.at` (landing's first revision)."""
     held = list(drafts)
     overlay = Overlay()
     latest = {
@@ -129,7 +137,13 @@ def looks(drafts: Iterable[Draft]) -> dict[Draft, Look]:
         .select_related("saved_by")
     }
     savers = _savers(held)
-    return {draft: Look(draft, overlay, latest[draft.pk], savers[draft.pk]) for draft in held}
+    made = {draft: Look(draft, overlay, latest[draft.pk], savers[draft.pk]) for draft in held}
+    if at:
+        by_pk = {draft.pk: made[draft] for draft in held}
+        numbered = Revision.objects.filter(draft__in=held, number__in=at).select_related("saved_by")
+        for revision in numbered:
+            by_pk[revision.draft_id]._at[revision.number] = revision  # noqa: SLF001 — its own
+    return made
 
 
 def need_contributor(draft: Draft, by: User) -> None:
