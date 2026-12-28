@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.http import HttpRequest
 from ninja import Router, Schema
 from pydantic import AfterValidator, ConfigDict, Field
@@ -164,6 +165,8 @@ def track_out(track: NamedTrack) -> NamedTrackOut:
 
 
 def review_out(bundle: RouteBundle) -> WeaveReviewOut:
+    # Its texts, their events and who made them, read once for every part of the page below.
+    prefetch_related_objects([bundle], "connecting_texts__events__actor")
     (route,) = connecting.woven([bundle])
     data = out(bundle, route)
     # Staff can inspect the old snapshot and prose; learners never receive stale prose.
@@ -185,7 +188,7 @@ def review_out(bundle: RouteBundle) -> WeaveReviewOut:
                 "text": event.body,
             }
             for item in bundle.connecting_texts.all()
-            for event in item.events.select_related("actor")
+            for event in item.events.all()
         ],
     )
 
