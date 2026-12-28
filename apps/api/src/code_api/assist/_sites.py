@@ -1,5 +1,5 @@
-"""What every step of a proposal shares: which site and prompt a kind asks, and the check
-that a proposed node still reads as itself."""
+"""What every step of a proposal shares: the check that a proposed node still reads as itself.
+Which site and prompt a kind asks is its class's (`_kinds`)."""
 
 import hashlib
 
@@ -12,12 +12,6 @@ from code_schema import Node, NodeFiles
 from code_schema.figures import NEW
 from code_schema.refs import FigureRef
 from code_schema.writer import node_texts
-
-SITES = {"block": "page-drafting", "resource": "resource-suggestion", "figure": "figure-data"}
-
-
-PROMPTS = {"block": "draft-block@1", "resource": "suggest-resource@1", "figure": "draft-figure@1"}
-
 
 EVALUATION_PROMPT = "block-evaluation@1"
 # What a proposal for a figure not yet made is asked for: its stem is free only once it is made.

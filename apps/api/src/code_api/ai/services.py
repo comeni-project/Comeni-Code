@@ -3,7 +3,7 @@ No features: those are their apps'. Other apps use only the names in `__all__`."
 
 from datetime import timedelta
 
-from code_api.ai.evaluation import RUBRICS, EvaluationAnswer, PartScore
+from code_api.ai.evaluation import RUBRICS, EvaluationAnswer, PartScore, Rubric
 from code_api.ai.evaluation import checked as checked_score
 from code_api.ai.evaluation import messages as evaluation_messages
 from code_api.ai.gateway import DEFAULT_TIMEOUT, Completion, call, call_settings, time_for
@@ -27,6 +27,7 @@ __all__ = [
     "Prompt",
     "Refused",
     "Route",
+    "Rubric",
     "SiteSetting",
     "ai_configured",
     "call",

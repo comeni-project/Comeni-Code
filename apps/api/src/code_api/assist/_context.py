@@ -3,22 +3,10 @@
 import json
 from typing import Any
 
-from pydantic import TypeAdapter
-
 from code_api.ai import services as gateway
-from code_api.assist._edits import reply_type
-from code_api.assist._refusals import WrongTarget
+from code_api.assist._kinds import ProposalKind
 from code_api.assist.schemas import DraftAnswer
-from code_figures import FigureKit
 from code_schema import Node
-
-# Told with an exam question a kit draws, whose answer is null and whose words hold its values.
-VARIES = (
-    "This question is drawn anew from a seed. In its stem and rationale, a name in double braces, "
-    "as {{k}}, is a value its kit fills in, and {{answer}} is the answer, in the rationale only. "
-    "Keep every name in double braces, change no other fact, and leave `variants` and the empty "
-    "answer fields as they are."
-)
 
 
 def build_messages(
@@ -31,6 +19,9 @@ def build_messages(
     current: dict[str, Any],
 ) -> list[dict[str, str]]:
     prompt = gateway.prompt(prompt_id).text
+    kind = ProposalKind.by_prompt(prompt_id)
+    if kind is None:
+        raise gateway.NoSuchPrompt()
     context: dict[str, Any] = {
         "title": node.title,
         "claim": node.claim,
@@ -42,21 +33,7 @@ def build_messages(
         "candidates": candidates,
         "reply_schema": DraftAnswer.model_json_schema(),
     }
-    if prompt_id == "draft-block@1":
-        schema = reply_type(node, target)
-        if current.get("answer", {}).get("kind") == "varied":
-            context["varies"] = VARIES
-        context["item_schema"] = (
-            {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
-            if target == "problem"
-            else TypeAdapter(schema).json_schema()
-        )
-    if prompt_id == "draft-figure@1":
-        component = FigureKit.KITS.get(current.get("component", ""))
-        if component is None:
-            raise WrongTarget("Choose a known figure component first.")
-        context["component_schema"] = component.schema
-        context["example"] = component.starter
+    kind.told(context, node, target, current)
     return [
         {"role": "system", "content": prompt},
         {"role": "user", "content": json.dumps(context, ensure_ascii=False, allow_nan=False)},

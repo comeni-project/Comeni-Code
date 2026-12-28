@@ -24,6 +24,7 @@ from code_api.assist._assistant import (
     session_of,
 )
 from code_api.assist._edits import payload, target_of
+from code_api.assist._kinds import KindName, ProposalKind
 from code_api.assist._refusals import (
     BadSource,
     CopyChanged,
@@ -36,7 +37,7 @@ from code_api.assist._refusals import (
     WrongTarget,
 )
 from code_api.assist._running import draft_with_ai, run
-from code_api.assist._sites import NEW_FIGURE, PROMPTS, SITES, text_digest
+from code_api.assist._sites import NEW_FIGURE, text_digest
 from code_api.assist.models import (
     AssistantAction,
     AssistantSession,
@@ -50,9 +51,9 @@ from code_schema import Node
 from code_schema.provenance import digest
 
 __all__ = [
+    "KindName",
+    "ProposalKind",
     "NEW_FIGURE",
-    "PROMPTS",
-    "SITES",
     "Ask",
     "AssistantAction",
     "AssistantSession",

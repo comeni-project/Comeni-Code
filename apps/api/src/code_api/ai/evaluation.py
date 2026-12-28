@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -23,7 +23,7 @@ class EvaluationAnswer(BaseModel):
 
 @dataclass(frozen=True)
 class Rubric:
-    kind: Literal["block", "resource", "figure"]
+    kind: str  # the proposal kind it judges (`assist`'s classes name theirs)
     version: str
     parts: tuple[tuple[str, str], ...]
 
