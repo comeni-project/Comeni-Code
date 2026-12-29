@@ -1,8 +1,8 @@
 """Reads drawn from a random genome (M6.7 spec, M6PR.2), shared by the read-based kits."""
 
+from code_figures.kmers import DNA  # the letters' one home (part 7, G3)
 from code_problems.rng import Rng
 
-DNA = "ACGT"
 _PPM = 1_000_000
 
 
@@ -25,10 +25,6 @@ def draw(rng: Rng, genome: int, read: int, coverage: int, errors: float) -> list
                 bases[i] = rng.choice([b for b in DNA if b != base])
         reads.append("".join(bases))
     return reads
-
-
-def kmers_of(read: str, k: int) -> list[str]:
-    return [read[at : at + k] for at in range(len(read) - k + 1)]
 
 
 def parse(text: str) -> tuple[int, list[str]]:

@@ -20,7 +20,7 @@ from code_problems import Draw
 
 from code_figures import derived
 from code_schema.fields import Wrong, one_line, shown
-from code_schema.figures import FigureFile, starter_text, stem_ok
+from code_schema.figures import FigureFile, not_a_stem, starter_text, stem_ok
 from code_schema.records import Entry, Field
 
 OPTIONS = (2, 5)
@@ -249,7 +249,7 @@ class Option:
         if "figure" in item and not stem_ok(figure):
             option.problem(
                 "CS1022",
-                f"{shown(figure)} is not a figure's name (lowercase words joined by hyphens)",
+                not_a_stem(figure),
                 key="figure",
             )
             return None

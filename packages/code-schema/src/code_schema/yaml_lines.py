@@ -31,10 +31,6 @@ class Lines:
         self._by_mapping[id(mapping)] = keys
         self._mappings.append(mapping)
 
-    @property
-    def root(self) -> dict[str, int]:
-        return dict(self._root)
-
     def get(self, key: str) -> int | None:
         """The line of a key in the document's top-level mapping."""
         return self._root.get(key)

@@ -255,6 +255,30 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
         aliases: dict[str, str] = {}  # `from code_api.x import services as x`: x is app x's
         module = dotted(path, root)
         for node in ast.walk(tree):
+            # `import code_api.x._y` written whole, or `from code_api import x`, names another
+            # app's module directly: an edge, and private unless it is the app's public module
+            # (part 7, G1 and its review).
+            whole = (
+                [alias.name for alias in node.names]
+                if isinstance(node, ast.Import)
+                else [f"code_api.{alias.name}" for alias in node.names]
+                if isinstance(node, ast.ImportFrom) and node.module == "code_api" and not node.level
+                else None
+            )
+            if whole is not None and isinstance(node, ast.Import | ast.ImportFrom):
+                for name in whole:
+                    parts = name.split(".")
+                    if len(parts) < 2 or parts[0] != "code_api":
+                        continue
+                    other = parts[1]
+                    if other == app or other in SHARED or other not in NEEDS:
+                        continue
+                    if not top and other not in NEEDS.get(app, frozenset()):
+                        found.edges.append(f"{where}:{node.lineno}: {app} → {other}")
+                    public = PUBLIC | (TOP_ONLY.get(other, frozenset()) if top else frozenset())
+                    if other in apps and (len(parts) < 3 or parts[2] not in public):
+                        found.private.append(f"{where}:{node.lineno}: {name}")
+                continue
             if (
                 isinstance(node, ast.ImportFrom)
                 and node.module

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from code_schema.answers import Answer, AnyAnswer, NeedsItsFigure, answer_keys, read_answer
 from code_schema.fields import one_line, one_of, one_sentence, shown, slug
-from code_schema.figures import stem_ok
+from code_schema.figures import not_a_stem, stem_ok
 from code_schema.problems import Problem
 from code_schema.records import Entry, Field
 from code_schema.yaml_lines import Lines
@@ -145,7 +145,7 @@ def parse_questions(
         if "figure" in written and not stem_ok(figure):
             entry.problem(
                 "CS1022",
-                f"{shown(figure)} is not a figure's name (lowercase words joined by hyphens)",
+                not_a_stem(figure),
                 key="figure",
             )
 

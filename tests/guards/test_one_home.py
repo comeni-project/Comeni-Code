@@ -11,13 +11,14 @@ from places import REPO
 
 import code_api
 from code_api.assist.services import ProposalKind
+from code_api.vocabulary import LISTS as VOCABULARY
 from code_schema import Answer, Block, Level
 from code_schema.vocabulary import (
     CALLOUT_KINDS,
     LINK_KINDS,
     RESOURCE_KINDS,
 )
-from guards.one_home import copies
+from guards.one_home import Copy, copies
 
 LISTS = {
     "Answer.KINDS": frozenset(Answer.KINDS),
@@ -60,12 +61,25 @@ def _choices() -> dict[str, frozenset[str]]:
 
 CHOICES = _choices()
 LISTS |= CHOICES
-HOMES = {
-    "packages/code-schema/src/code_schema/vocabulary.py",
-    "apps/web/src/api/schema.ts",  # generated
-    "apps/web/src/api/vocabulary.ts",  # generated
+# Every list the API sends the web (`x-vocabulary`), by its name there (part 7, G1).
+SENT = {
+    name: frozenset(words)
+    for name, (_, words) in VOCABULARY.items()
+    if name not in {"LICENCES"}  # words of the world (licence names), not a closed list of ours
+}
+# Each only once: one already guarded by its own name (LEVELS is Level) is not named twice.
+LISTS |= {
+    f"vocabulary.{name}": words for name, words in SENT.items() if words not in LISTS.values()
+}
+# Where a list may be written out, and which (None: any, as in a list's home or a generated file).
+HOMES: dict[str, frozenset[str] | None] = {
+    "packages/code-schema/src/code_schema/vocabulary.py": None,
+    "apps/web/src/api/schema.ts": None,  # generated
+    "apps/web/src/api/vocabulary.ts": None,  # generated
     # The kinds' names as a Literal for the API's schemas, held to the classes by a test.
-    "apps/api/src/code_api/assist/_kinds.py",
+    "apps/api/src/code_api/assist/_kinds.py": frozenset({"ProposalKind.KINDS"}),
+    # A request's stages, the Literal the API's schemas take (STAGES and SETTLED with it).
+    "apps/api/src/code_api/requests/_implementing.py": frozenset({"vocabulary.STAGES"}),
 }
 
 
@@ -79,10 +93,19 @@ def _files() -> list[Path]:
     return [path for path in (*python, *web) if "migrations" not in path.parts]
 
 
+def again(found: list[Copy]) -> list[str]:
+    """The copies outside their homes: a home holds its own lists; a generated file, any."""
+    return [
+        str(copy)
+        for copy in found
+        if (home := copy.path.relative_to(REPO).as_posix()) not in HOMES
+        or ((own := HOMES[home]) is not None and copy.words not in own)
+    ]
+
+
 def test_no_list_is_written_twice() -> None:
     found = [copy for path in _files() for copy in copies(path, LISTS)]
-    again = [str(copy) for copy in found if copy.path.relative_to(REPO).as_posix() not in HOMES]
-    assert again == [], "import the list, or take it from api/vocabulary"
+    assert again(found) == [], "import the list, or take it from api/vocabulary"
 
 
 def test_the_guard_finds_a_planted_copy(tmp_path: Path) -> None:
@@ -105,6 +128,23 @@ def test_the_guard_finds_a_planted_copy(tmp_path: Path) -> None:
         (1, "RESOURCE_KINDS"),
         (6, "LINK_KINDS"),
     ]
+
+
+def test_the_guard_finds_a_copy_of_a_list_the_web_is_sent(tmp_path: Path) -> None:
+    """Planted (part 7's review): a list only `x-vocabulary` names is guarded too."""
+    name, words = next(
+        (name, words) for name, words in LISTS.items() if name.startswith("vocabulary.")
+    )
+    planted = tmp_path / "a.py"
+    planted.write_text(f"WORDS = {sorted(words)!r}\n")
+    assert [copy.words for copy in copies(planted, LISTS)] == [name]
+
+
+def test_a_home_holds_only_its_own_list() -> None:
+    """A file allowed one list's copy is not allowed another's (part 7's review)."""
+    implementing = REPO / "apps/api/src/code_api/requests/_implementing.py"
+    assert not again([Copy(implementing, 1, "vocabulary.STAGES")])
+    assert again([Copy(implementing, 1, "Level")]) == [f"{implementing}:1: writes out Level again"]
 
 
 def test_the_lists_include_every_choice() -> None:

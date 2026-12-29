@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 
+from code_figures.kmers import kmers_of
 from code_problems import reads
 from code_problems.kit import Case, Dataset, Kit, Params, Verdict
 from code_problems.rng import Rng
@@ -84,7 +85,7 @@ class CountKmersKit(Kit):
 
     def solve(self, case: Case) -> str:
         k, drawn = reads.parse(case.dataset.text)
-        return str(len({kmer for read in drawn for kmer in reads.kmers_of(read, k)}))
+        return str(len({kmer for read in drawn for kmer in kmers_of(read, k)}))
 
     def check(self, case: Case, given: str) -> Verdict:
         said = given.strip()

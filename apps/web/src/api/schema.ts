@@ -50,6 +50,10 @@ export type TextKind = "introduction" | "why" | "bridge";
 export type TextOrigin = "model" | "person";
 export type TextState = "pending" | "ready" | "rewriting" | "approved";
 /**
+ * Where an outline may come from (S18), in the order Studio offers them.
+ */
+export type SkeletonSource = "openstax" | "college-board" | "galaxy-training" | "carpentries";
+/**
  * What one review event did: a logging move of the text's table (`tracks/_moves.py`).
  */
 export type TextAction = "edit" | "approve" | "self-approve" | "rewrite" | "rewritten";
@@ -232,6 +236,7 @@ export interface ApiSchemas {
   SkeletonOut: SkeletonOut;
   SkeletonReply: SkeletonReply;
   SkeletonScoreOut: SkeletonScoreOut;
+  SkeletonSource: SkeletonSource;
   Source: Source;
   SourceIn: SourceIn;
   SpanOut: SpanOut;
@@ -1877,7 +1882,7 @@ export interface SiteUsageOut {
   site: string;
 }
 export interface SkeletonIn {
-  kind: "college-board" | "openstax" | "galaxy-training" | "carpentries";
+  kind: SkeletonSource;
   licence: string;
   outline: string;
   rights: boolean;

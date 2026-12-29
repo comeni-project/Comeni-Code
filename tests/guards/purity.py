@@ -45,6 +45,8 @@ ALLOWED: Mapping[str, frozenset[str]] = {
             # M8.6: a question kit draws graphs, and its check asks code-figures what they show.
             "code_figures",
             "code_figures.findings",
+            # Part 7: a read's k-mers and the DNA letters have their one home there.
+            "code_figures.kmers",
             "code_figures.registry",
             "code_figures.schema",
             "collections.abc",

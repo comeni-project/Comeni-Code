@@ -35,3 +35,12 @@ def found(root: Path) -> list[str]:
 
 def test_the_browser_neither_checks_nor_derives_a_figure() -> None:
     assert found(REPO) == []
+
+
+def test_the_guard_sees_a_check_come_back(tmp_path: Path) -> None:
+    """Planted (part 7, G1): a derivation and a validator written in the browser again."""
+    (tmp_path / "apps/web/src").mkdir(parents=True)
+    (tmp_path / "apps/web/src/kit.ts").write_text(
+        "export function derive(data) {}\nfunction validate(schema, data) {}\n"
+    )
+    assert len(found(tmp_path)) == 2

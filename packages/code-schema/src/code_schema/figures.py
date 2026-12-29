@@ -10,12 +10,13 @@ refused, so a valid file holds nothing that was not parsed.
 """
 
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
 import yaml
 
 from code_figures import CHARACTERS, checked, odd_character_line, two_readings
+from code_schema.fields import shown
 from code_schema.files import FIGURE_FOLDER
 from code_schema.problems import Problem
 
@@ -28,6 +29,11 @@ NEW = "new"
 def stem_ok(name: object) -> bool:
     """Whether `name` may name a figure: lowercase words joined by hyphens, and not `new`."""
     return isinstance(name, str) and bool(STEM.match(name)) and name != NEW
+
+
+def not_a_stem(name: object) -> str:
+    """What a question or an option naming a figure says of a name that is not one (CS1022)."""
+    return f"{shown(name)} is not a figure's name (lowercase words joined by hyphens)"
 
 
 _KEYS = ("component", "alt", "data", "source", "interact")
@@ -182,11 +188,6 @@ def _source(value: object) -> tuple[FigureSource | None, str | None]:
     ):
         return None, "source's url is an https:// link"
     return FigureSource(title, url), None
-
-
-def figure_texts(figures: Sequence[FigureFile]) -> dict[str, str]:
-    """The figures as figures/ holds them: each file's text by its name."""
-    return {figure.name: figure.text for figure in figures}
 
 
 def starter_text(component: str, alt: str, data: Mapping[str, object]) -> str:

@@ -35,6 +35,7 @@ from code_api.requests.services import (
     RequestSubmission,
     RequestType,
     SkeletonImport,
+    SkeletonSource,
     Stage,
     StubProposal,
 )
@@ -519,7 +520,7 @@ skeletons = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
 
 class SkeletonIn(Schema):
-    kind: Literal["college-board", "openstax", "galaxy-training", "carpentries"]
+    kind: SkeletonSource
     url: str = Field(max_length=1000)
     version: str = Field(min_length=1, max_length=240)
     licence: str = Field(min_length=1, max_length=240)

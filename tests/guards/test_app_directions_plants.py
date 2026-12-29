@@ -108,3 +108,28 @@ def test_a_write_in_an_outward_module_is_still_seen(tmp_path: Path) -> None:
         },
     )
     assert [found.split(": ", 1)[1] for found in scan(root, HELD).writes] == ["state in f"]
+
+
+def test_another_apps_module_imported_whole_is_seen(tmp_path: Path) -> None:
+    root = planted(tmp_path, {"review/_x.py": "import code_api.drafts._look\n"})
+    found = scan(root, HELD)
+    assert any("code_api.drafts._look" in each for each in found.private)
+
+
+def test_an_app_imported_from_the_package_is_seen(tmp_path: Path) -> None:
+    """`from code_api import drafts` names the app's package, not its services (part 7's review)."""
+    root = planted(tmp_path, {"review/_x.py": "from code_api import drafts\n"})
+    assert any("code_api.drafts" in each for each in scan(root, HELD).private)
+
+
+def test_a_top_file_may_import_its_top_only_module_whole(tmp_path: Path) -> None:
+    """TOP_ONLY holds for `import code_api.x.y` as for `from code_api.x.y import …`."""
+    apps = HELD | {"accounts"}
+    root = planted(tmp_path, {"review/api.py": "import code_api.accounts.access\n"})
+    (root / "accounts").mkdir()
+    (root / "accounts" / "access.py").write_text("")
+    assert scan(root, apps).private == []
+    (root / "review" / "_y.py").write_text("import code_api.accounts.access\n")
+    assert [each.split(": ")[1] for each in scan(root, apps).private] == [
+        "code_api.accounts.access"
+    ]

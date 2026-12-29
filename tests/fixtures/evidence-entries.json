@@ -1,0 +1,152 @@
+{
+  "_": "The evidence entry's cases (N5): the web's entryOf writes each entry for its event, at 2026-12-29T10:00:00.000Z with id 00000000-0000-4000-8000-000000000001 (learner/log.cases.test.ts), and the server's evidence schema accepts it (apps/api/tests/test_shared_cases.py).",
+  "id": "00000000-0000-4000-8000-000000000001",
+  "at": "2026-12-29T10:00:00.000Z",
+  "cases": [
+    {
+      "name": "an answer",
+      "node": "tpm",
+      "event": {
+        "kind": "answer",
+        "check": "q1",
+        "right": true,
+        "hints": 1
+      },
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": "2026-12-29T10:00:00.000Z",
+        "node": "tpm",
+        "v": 1,
+        "misconception": null,
+        "kind": "answer",
+        "check": "q1",
+        "right": true,
+        "hints": 1,
+        "stepBack": null
+      }
+    },
+    {
+      "name": "an answer that met a misconception",
+      "node": "tpm",
+      "event": {
+        "kind": "answer",
+        "check": "q1",
+        "right": false,
+        "hints": 0,
+        "misconception": "counts-not-shares"
+      },
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": "2026-12-29T10:00:00.000Z",
+        "node": "tpm",
+        "v": 1,
+        "misconception": "counts-not-shares",
+        "kind": "answer",
+        "check": "q1",
+        "right": false,
+        "hints": 0,
+        "stepBack": null
+      }
+    },
+    {
+      "name": "a shown answer",
+      "node": "tpm",
+      "event": {
+        "kind": "shown",
+        "check": "q1"
+      },
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": "2026-12-29T10:00:00.000Z",
+        "node": "tpm",
+        "v": 1,
+        "kind": "shown",
+        "check": "q1"
+      }
+    },
+    {
+      "name": "known, from checks",
+      "node": "tpm",
+      "event": {
+        "kind": "known",
+        "source": "checks"
+      },
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": "2026-12-29T10:00:00.000Z",
+        "node": "tpm",
+        "v": 1,
+        "kind": "known",
+        "source": "checks"
+      }
+    },
+    {
+      "name": "forgotten",
+      "node": "tpm",
+      "event": {
+        "kind": "forgotten"
+      },
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": "2026-12-29T10:00:00.000Z",
+        "node": "tpm",
+        "v": 1,
+        "kind": "forgotten"
+      }
+    },
+    {
+      "name": "unsure",
+      "node": "tpm",
+      "event": {
+        "kind": "unsure",
+        "check": "tpm-sums-to"
+      },
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": "2026-12-29T10:00:00.000Z",
+        "node": "tpm",
+        "v": 2,
+        "kind": "unsure",
+        "check": "tpm-sums-to"
+      }
+    },
+    {
+      "name": "tested",
+      "node": "tpm",
+      "event": {
+        "kind": "tested",
+        "result": "shaky"
+      },
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": "2026-12-29T10:00:00.000Z",
+        "node": "tpm",
+        "v": 3,
+        "kind": "tested",
+        "result": "shaky"
+      }
+    },
+    {
+      "name": "a route opened",
+      "node": "salmon",
+      "event": {
+        "kind": "route",
+        "goals": [
+          "salmon"
+        ],
+        "open": true
+      },
+      "entry": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": "2026-12-29T10:00:00.000Z",
+        "node": "salmon",
+        "v": 4,
+        "kind": "route",
+        "goals": [
+          "salmon"
+        ],
+        "open": true
+      }
+    }
+  ]
+}

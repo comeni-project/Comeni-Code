@@ -1,6 +1,7 @@
 """Bounded outline proposals and human mapping into Requests, never directly into content."""
 
 import json
+from enum import StrEnum
 from typing import Any, Literal
 from urllib.parse import urlparse
 from uuid import UUID
@@ -32,12 +33,22 @@ from code_api.requests.targets import (
 from code_graph import rings
 from code_schema import Level
 
-# Each source an outline may come from, and its hosts; in the order Studio offers them.
-SOURCES = {
-    "openstax": ("openstax.org",),
-    "college-board": ("apcentral.collegeboard.org",),
-    "galaxy-training": ("training.galaxyproject.org",),
-    "carpentries": (
+
+class SkeletonSource(StrEnum):
+    """Where an outline may come from (S18), in the order Studio offers them."""
+
+    OPENSTAX = "openstax"
+    COLLEGE_BOARD = "college-board"
+    GALAXY_TRAINING = "galaxy-training"
+    CARPENTRIES = "carpentries"
+
+
+# Each source's hosts: an outline's URL must be one of its source's.
+SOURCES: dict[SkeletonSource, tuple[str, ...]] = {
+    SkeletonSource.OPENSTAX: ("openstax.org",),
+    SkeletonSource.COLLEGE_BOARD: ("apcentral.collegeboard.org",),
+    SkeletonSource.GALAXY_TRAINING: ("training.galaxyproject.org",),
+    SkeletonSource.CARPENTRIES: (
         "carpentries.org",
         "swcarpentry.github.io",
         "datacarpentry.github.io",
@@ -119,7 +130,7 @@ def create(
     if (
         kind not in SOURCES
         or parsed.scheme != "https"
-        or parsed.hostname not in SOURCES[kind]
+        or parsed.hostname not in SOURCES[SkeletonSource(kind)]
         or parsed.username
         or parsed.password
         or not rights

@@ -33,3 +33,16 @@ def found(root: Path) -> list[str]:
 
 def test_only_jobs_decides_when_a_model_run_is_stuck() -> None:
     assert found(REPO) == []
+
+
+def test_the_guard_sees_a_stuck_rule_of_its_own(tmp_path: Path) -> None:
+    """Planted (part 7, G1): a bound and a run's time kept outside jobs/."""
+    app = tmp_path / "apps/api/src/code_api/drafting"
+    app.mkdir(parents=True)
+    (app / "x.py").write_text("STUCK = 300\nrow.deadline_at = now\n")
+    (tmp_path / "apps/api/src/code_api/jobs").mkdir()
+    (tmp_path / "apps/api/src/code_api/jobs/lifecycle.py").write_text("STUCK = 300\n")
+    assert [line.split(": ", 1)[0] for line in found(tmp_path)] == [
+        "apps/api/src/code_api/drafting/x.py:1",
+        "apps/api/src/code_api/drafting/x.py:2",
+    ]
