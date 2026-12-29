@@ -7,12 +7,14 @@ import { useAuthChange } from "../api/queries";
 import { safeNext, withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { usePageTitle } from "../layout/title";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
 import { FormField } from "./FormField";
 import { ProviderButtons } from "./ProviderButtons";
 import { VerifyEmail } from "./VerifyEmail";
 
 export function SignInPage() {
+  usePageTitle("Sign in");
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const navigate = useNavigate();

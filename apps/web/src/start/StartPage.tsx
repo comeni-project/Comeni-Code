@@ -10,6 +10,7 @@ import type { ResultOut } from "../api/schema";
 import { LIMITS } from "../api/vocabulary";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { Field, TextInput } from "../ui/Field";
 import { EXAMPLES } from "./examples";
 import { RoutePreview } from "./RoutePreview";
@@ -75,6 +76,7 @@ function Target({
 }
 
 export function StartPage() {
+  usePageTitle("Start");
   const [params, setParams] = useSearchParams();
   const words = params.get("q") ?? "";
   const goals = params.getAll("goal");

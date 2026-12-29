@@ -11,6 +11,7 @@ import { rankOf } from "../common/levels";
 import { withRoute } from "../common/url";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { Glass, TopBar, useSlashFocuses } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { routeKey, routesOf } from "../learner/routes";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
 import { Field, TextInput } from "../ui/Field";
@@ -300,6 +301,7 @@ function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo
 }
 
 export function ExplorePage() {
+  usePageTitle("Explore");
   const explore = useExplore();
   const filters = useFilters();
   const goTo = useRef(filters.picked);

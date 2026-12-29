@@ -15,6 +15,7 @@ import { PRIMARY } from "../layout/buttons";
 import { Failed } from "../layout/Failed";
 import { FocusBar } from "../layout/FocusBar";
 import { NoGoal } from "../layout/NoGoal";
+import { usePageTitle } from "../layout/title";
 import type { Event, Given } from "../learner/log";
 import { type Answered, keepSitting, readSitting, type Sitting } from "../learner/sitting";
 import { useEvidence } from "../learner/useEvidence";
@@ -221,6 +222,7 @@ function Test({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
 }
 
 export function TestPage() {
+  usePageTitle("Self-test");
   const { goals, known } = useRouteParams();
   const { ready, owner } = useEvidence();
   if (goals.length === 0)

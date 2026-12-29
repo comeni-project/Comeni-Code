@@ -14,6 +14,7 @@ import { headingsOf } from "../body/body";
 import { useRouteParams, withRoute } from "../common/url";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
 import { type Around, Aside, aroundCount } from "./Aside";
 import { Body } from "./Body";
@@ -241,6 +242,7 @@ export function NodePage() {
   const { goals, known } = useRouteParams();
   const held = useKnown(known);
   const node = useNode(id);
+  usePageTitle(node.data?.title ?? "Topic");
   // The route around this node: everything held but the node itself, which stays on its own
   // route while it is read, so passing it keeps Next (final review).
   const around = useMemo(() => held.filter((known) => known !== id), [held, id]);

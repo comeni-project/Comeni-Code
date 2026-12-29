@@ -7,6 +7,7 @@ import { canActAs } from "../api/accounts";
 import { useMe } from "../api/queries";
 import { InStudio } from "../body/Formula";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { usePageTitle } from "../layout/title";
 import { pageAt } from "./pages";
 import { Rail } from "./Rail";
 import { StudioBar } from "./StudioBar";
@@ -28,6 +29,8 @@ const FOCUSED = /^\/studio\/drafts\/[^/]+\/figures\//;
 export function StudioShell() {
   const me = useMe();
   const { pathname, search } = useLocation();
+  // Each Studio page is named by its entry in STUDIO_PAGES; one not there is Studio itself.
+  usePageTitle(`${pageAt(pathname)?.label ?? "Home"} · Studio`);
   let inside: ReactNode = null;
   let role: string | null = null;
   // An answer already held stands when asking again fails: the open page is kept.

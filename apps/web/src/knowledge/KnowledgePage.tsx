@@ -4,6 +4,7 @@ import { useTopics } from "../api/queries";
 import type { ResultOut } from "../api/schema";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { lastTested } from "../learner/known";
 import { useEvidence, useSynced } from "../learner/useEvidence";
 import { ResultTag } from "../selftest/ResultTag";
@@ -62,6 +63,7 @@ function Known({ ids }: { ids: string[] }) {
 }
 
 export function KnowledgePage() {
+  usePageTitle("What you know");
   const { known, ready } = useEvidence();
   const synced = useSynced();
   const ids = [...known].sort();

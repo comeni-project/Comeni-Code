@@ -173,3 +173,27 @@ describe("one walk", () => {
     expect(walks(SRC)).toEqual([]);
   });
 });
+
+/** Every page a router names sets its title (part 6, D2): learner pages call `usePageTitle`; Studio's
+ * shell names each Studio page from STUDIO_PAGES. */
+describe("every page has a title", () => {
+  it("calls usePageTitle in each page App.tsx routes to, and in Studio's shell", () => {
+    const app = readFileSync(join(SRC, "App.tsx"), "utf8");
+    const imported = new Map(
+      [...app.matchAll(/import \{ ([^}]+) \} from "(\.[^"]+)";/g)].flatMap(([, names, from]) =>
+        (names ?? "").split(",").map((name) => [name.trim(), from ?? ""] as [string, string]),
+      ),
+    );
+    const routed = [...app.matchAll(/element=\{<([A-Z][A-Za-z]+)/g)]
+      .map(([, name]) => name ?? "")
+      .filter((name) => name !== "Navigate" && name !== "StudioRoutes");
+    const missing = [...new Set(routed)].filter((name) => {
+      const from = imported.get(name);
+      const file = from === undefined ? "App.tsx" : `${from.replace("./", "")}.tsx`;
+      const code = readFileSync(join(SRC, file), "utf8");
+      return !code.includes("usePageTitle(");
+    });
+    expect(missing).toEqual([]);
+    expect(readFileSync(join(SRC, "studio/StudioShell.tsx"), "utf8")).toContain("usePageTitle(");
+  });
+});

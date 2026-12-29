@@ -16,6 +16,7 @@ import { PRIMARY } from "../layout/buttons";
 import { Failed, useFocusHere } from "../layout/Failed";
 import { FocusBar } from "../layout/FocusBar";
 import { NoGoal } from "../layout/NoGoal";
+import { usePageTitle } from "../layout/title";
 import type { Event } from "../learner/log";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
 import { AskTopic } from "./AskTopic";
@@ -180,6 +181,7 @@ function Sitting({ goals, urlKnown }: { goals: string[]; urlKnown: string[] }) {
 }
 
 export function PlacementPage() {
+  usePageTitle("Placement");
   const { goals, known } = useRouteParams();
   if (goals.length === 0)
     return (
