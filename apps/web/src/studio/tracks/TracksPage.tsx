@@ -1,17 +1,18 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { sendJson } from "../../api/client";
 import { useWeaveQueue, useWeaveReview, weaveChanged } from "../../api/queries";
-import type { WeaveReviewOut } from "../../api/schema";
+import { publishTrack, refreshTrack, reviewTrackText } from "../../api/tracks";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { RouteMap } from "../../route/RouteMap";
 import { CONTROL } from "../../ui/classes";
-import { Field, Select, TextArea, TextInput } from "../../ui/Field";
+import { Field, Select, TextInput } from "../../ui/Field";
 import { ShortcutScope } from "../../ui/shortcuts";
+import { type Review, TextReview } from "./TextReview";
 
 const FIELD = `w-full ${CONTROL}`;
+
 export function TracksPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -21,50 +22,55 @@ export function TracksPage() {
   const detail = useWeaveReview(id);
   const items = detail.data?.bundle.texts ?? [];
   const item = items.find((text) => text.key === key) ?? items[0];
-  const [text, setText] = useState("");
-  const [note, setNote] = useState("");
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const [published, setPublished] = useState(false);
-  useEffect(() => {
-    setText(item?.text ?? "");
-    setNote("");
-  }, [item]);
+  // Each change is a mutation: its busy state and its error are React Query's (part 6, D6). A
+  // refused one may still have changed the bundle, so the lists are asked again either way.
+  const settled = { onError: () => weaveChanged(client) };
+  const review = useMutation({
+    mutationFn: ({
+      action,
+      text,
+      note,
+    }: {
+      action: Parameters<Review>[0];
+      text: string;
+      note: string;
+    }) =>
+      reviewTrackText(id, {
+        key: item?.key ?? "",
+        version: item?.version ?? 0,
+        action,
+        text,
+        note,
+      }),
+    onSuccess: (answer) => weaveChanged(client, answer),
+    ...settled,
+  });
+  const refresh = useMutation({
+    mutationFn: () => refreshTrack(id),
+    onSuccess: async (answer) => {
+      if (answer.bundle.public_id !== id) setParams({ bundle: answer.bundle.public_id });
+      await weaveChanged(client, answer);
+    },
+    ...settled,
+  });
+  const publish = useMutation({
+    mutationFn: () => publishTrack(id, name),
+    onSuccess: () => weaveChanged(client),
+    ...settled,
+  });
+  const changes = [review, refresh, publish];
+  const busy = changes.some((change) => change.isPending);
+  const error = changes.find((change) => change.isError)?.error ?? null;
+  const reset = () => {
+    for (const change of changes) change.reset();
+  };
   // J and K move between the texts, while focus is among them (part 6, D4).
   const move = (by: number) => {
     const at = items.findIndex((text) => text.key === item?.key);
     const next = items[Math.max(0, Math.min(items.length - 1, at + by))];
     if (next) setParams({ bundle: id, text: next.key });
   };
-  async function act(action: string) {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    setPublished(false);
-    try {
-      if (action === "publish") {
-        await sendJson("POST", `/api/studio/tracks/${id}/publish`, { name });
-        setPublished(true);
-        await weaveChanged(client);
-      } else {
-        const answer = await sendJson<WeaveReviewOut>(
-          "POST",
-          `/api/studio/tracks/${id}/${action === "refresh" ? "refresh" : "review"}`,
-          action === "refresh"
-            ? {}
-            : { key: item?.key, version: item?.version, action, text, note },
-        );
-        if (answer.bundle.public_id !== id) setParams({ bundle: answer.bundle.public_id });
-        await weaveChanged(client, answer);
-      }
-    } catch (caught) {
-      setError(caught as Error);
-      await weaveChanged(client);
-    } finally {
-      setBusy(false);
-    }
-  }
   const stale = detail.data?.bundle.state === "flagged";
   const generating = ["queued", "running"].includes(detail.data?.bundle.state ?? "");
   return (
@@ -82,7 +88,7 @@ export function TracksPage() {
           value={id}
           onChange={(e) => {
             setParams({ bundle: e.target.value });
-            setPublished(false);
+            reset();
           }}
         >
           <option value="">Choose a route</option>
@@ -107,7 +113,10 @@ export function TracksPage() {
             type="button"
             className={SECONDARY}
             disabled={busy}
-            onClick={() => void act("refresh")}
+            onClick={() => {
+              reset();
+              refresh.mutate();
+            }}
           >
             Prepare current route
           </button>
@@ -145,96 +154,21 @@ export function TracksPage() {
               </li>
             ))}
           </ol>
-          <section className="flex flex-col gap-3 rounded-panel border border-border bg-surface p-5">
-            <h2 className="font-semibold">{item.kind}</h2>
-            <p className="text-xs text-ink-3">
-              J/K moves between items · {items.filter((text) => text.state === "approved").length}{" "}
-              of {items.length} checked
-            </p>
-            <Field label="Connecting text">
-              <TextArea
-                className={FIELD}
-                rows={7}
-                maxLength={1000}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                disabled={stale || generating || busy}
-              />
-            </Field>
-            {item.flags.map((flag) => (
-              <p className="text-sm text-open" key={flag}>
-                {flag}
-              </p>
-            ))}
-            <Field label="Review note">
-              <TextArea
-                className={FIELD}
-                rows={3}
-                maxLength={4000}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </Field>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={PRIMARY}
-                disabled={
-                  busy ||
-                  stale ||
-                  generating ||
-                  !item.text ||
-                  item.state === "rewriting" ||
-                  text !== item.text ||
-                  (item.flags.length > 0 && !note.trim())
-                }
-                onClick={() => void act("approve")}
-              >
-                Approve
-              </button>
-              <button
-                type="button"
-                className={SECONDARY}
-                disabled={busy || stale || generating || !text.trim()}
-                onClick={() => void act("edit")}
-              >
-                Save edit for review
-              </button>
-              <button
-                type="button"
-                className={SECONDARY}
-                disabled={busy || stale || generating || item.state === "rewriting"}
-                onClick={() => void act("rewrite")}
-              >
-                Ask for rewrite
-              </button>
-            </div>
-          </section>
-          <aside className="flex flex-col gap-3 rounded-panel border border-border bg-surface p-5">
-            <h2 className="font-semibold">Permitted claims and goal</h2>
-            <ul className="flex flex-col gap-3">
-              {item.context.claims.map((claim) => (
-                <li key={claim.id} className="text-sm">
-                  <h3 className="font-medium">{claim.title}</h3>
-                  <p>{claim.claim}</p>
-                </li>
-              ))}
-            </ul>
-            <h3 className="font-medium">Goal</h3>
-            {item.context.goals.map((goal) => (
-              <p key={goal.id} className="text-sm">
-                {goal.title}: {goal.claim}
-              </p>
-            ))}
-            <h3 className="font-medium">Review history</h3>
-            {detail.data?.history
-              .filter((event) => event.key === item.key)
-              .map((event) => (
-                <p className="text-xs" key={`${String(event.key)}:${String(event.version)}`}>
-                  {String(event.actor)} · {String(event.action)} · {String(event.note)}
-                </p>
-              ))}
-          </aside>
+          <TextReview
+            key={`${id}:${item.key}:${item.version}:${item.text}`}
+            item={item}
+            count={{
+              checked: items.filter((text) => text.state === "approved").length,
+              all: items.length,
+            }}
+            history={detail.data?.history ?? []}
+            locked={stale || generating}
+            busy={busy}
+            onReview={(action, text, note) => {
+              reset();
+              review.mutate({ action, text, note });
+            }}
+          />
         </ShortcutScope>
       )}
       {detail.data && (
@@ -242,7 +176,8 @@ export function TracksPage() {
           className="flex max-w-xl flex-col gap-3 rounded-panel border border-border bg-surface p-5"
           onSubmit={(e) => {
             e.preventDefault();
-            void act("publish");
+            reset();
+            publish.mutate();
           }}
         >
           <Field label="Track name">
@@ -266,7 +201,7 @@ export function TracksPage() {
               Review every text on a current full route before publication.
             </p>
           )}
-          {published && <p role="status">Track published to the catalogue.</p>}
+          {publish.isSuccess && <p role="status">Track published to the catalogue.</p>}
         </form>
       )}
     </>

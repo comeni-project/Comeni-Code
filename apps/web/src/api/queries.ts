@@ -54,6 +54,8 @@ import { fetchWork, fetchWorkers } from "./work";
 export const QUERIES = { staleTime: 60_000 };
 
 export const queryKeys = {
+  /** A working copy's digest, for whether a proposal was asked from it (Draft AI). */
+  copyDigest: (text: string) => ["copy-digest", text] as const,
   health: ["health"] as const,
   node: (id: string) => ["node", id] as const,
   exam: (id: string, seed: string) => ["exam", id, seed] as const,

@@ -18,7 +18,7 @@ _INLINE = re.compile(r"queryKey:\s*\[|(?:set|get)QueryData\(\s*\[")
 def inline_keys(source: Path) -> list[str]:
     found = []
     for path in sorted(source.rglob("*.ts*")):
-        if path == HOME or ".test." in path.name or path.name == "test-kit.tsx":
+        if path == HOME or ".test." in path.name or ".fixture." in path.name:
             continue
         for number, line in enumerate(path.read_text().splitlines(), 1):
             if _INLINE.search(line):

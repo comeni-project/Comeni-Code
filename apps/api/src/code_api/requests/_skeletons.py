@@ -32,9 +32,10 @@ from code_api.requests.targets import (
 from code_graph import rings
 from code_schema import Level
 
+# Each source an outline may come from, and its hosts; in the order Studio offers them.
 SOURCES = {
-    "college-board": ("apcentral.collegeboard.org",),
     "openstax": ("openstax.org",),
+    "college-board": ("apcentral.collegeboard.org",),
     "galaxy-training": ("training.galaxyproject.org",),
     "carpentries": (
         "carpentries.org",

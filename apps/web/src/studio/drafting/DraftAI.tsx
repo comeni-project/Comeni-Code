@@ -1,15 +1,21 @@
 /** Proposals remain private working material until an explicit, revision-checked Keep. */
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { createProposal, discardProposal } from "../../api/drafting";
 import { queryKeys, useDraft, useDraftProposal, useDraftProposals } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { CreateProposalIn, ProposalOut } from "../../api/schema";
-import { PRIMARY, SECONDARY } from "../../layout/buttons";
+import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { Field, Select, TextArea, TextInput } from "../../ui/Field";
+import { Field, Select } from "../../ui/Field";
 import { follow, useAfterSaves, useDraftEdit } from "../editing/useDraftEdit";
 import { blockRef, readItemRef, refText } from "../shared/refs";
+import { type Asked, AskForm } from "./AskForm";
+import { ProposalView } from "./ProposalView";
+import { copyDigest, resolved } from "./proposal";
+
+// What other pages take from here: the composer checks its copy, tests the resolution preview.
+export { copyDigest, resolved } from "./proposal";
 
 export type FigureUse = {
   proposal_id: string;
@@ -28,10 +34,6 @@ type Props = {
   disabled?: boolean;
 };
 const FIELD = "w-full rounded-control border border-border-2 bg-bg px-3 py-2 text-[13px]";
-export async function copyDigest(text: string) {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join("");
-}
 export function DraftAI(props: Props) {
   const [opened, setOpened] = useState<{
     revision: number;
@@ -86,18 +88,6 @@ export function DraftAI(props: Props) {
     </div>
   );
 }
-function readable(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (value && typeof value === "object" && "markdown" in value) return String(value.markdown);
-  if (value && typeof value === "object" && "tex" in value) return String(value.tex);
-  if (value && typeof value === "object")
-    return Object.entries(value)
-      .map(
-        ([key, v]) => `${key}: ${typeof v === "object" ? JSON.stringify(v, null, 2) : String(v)}`,
-      )
-      .join("\n\n");
-  return String(value);
-}
 function Panel({
   draftId,
   target,
@@ -115,54 +105,38 @@ function Panel({
   const history = useDraftProposals(draftId, target);
   const [identity, setIdentity] = useState<string | null>(initialIdentity ?? null);
   const poll = useDraftProposal(draftId, identity);
-  const [instruction, setInstruction] = useState("");
-  const [source, setSource] = useState({
-    title: "",
-    url: "",
-    licence: "",
-    excerpt: "",
-    public: false,
-  });
-  const [candidate, setCandidate] = useState({ url: "", provider: "", covers: "", licence: "" });
-  const [busy, setBusy] = useState(false);
-  const guard = useRef(false);
-  const [error, setError] = useState<Error | null>(null);
   const [resolutions, setResolutions] = useState<Record<string, unknown>>({});
   const [custom, setCustom] = useState<Record<string, string>>({});
   const edit = useDraftEdit(draftId);
   const proposal = poll.data;
-  const [copyStale, setCopyStale] = useState(false);
-  useEffect(() => {
-    let active = true;
-    if (copyText !== undefined && proposal?.copy_digest) {
-      void copyDigest(copyText).then((d) => {
-        if (active) setCopyStale(d !== proposal.copy_digest);
-      });
-    } else setCopyStale(false);
-    return () => {
-      active = false;
-    };
-  }, [copyText, proposal?.copy_digest]);
+  // Whether the composer's working copy changed since the proposal was asked from it: its digest,
+  // worked out as a query of the copy rather than copied in by an effect (part 6, D6).
+  // Asked only when there is a digest to compare; each copy's entry dropped once unused (a copy
+  // changes every keystroke), the last answer kept while the next is worked out, so the warning
+  // does not flicker (part 6b's review).
+  const digest = useQuery({
+    queryKey: queryKeys.copyDigest(copyText ?? ""),
+    queryFn: () => copyDigest(copyText ?? ""),
+    enabled: copyText !== undefined && Boolean(proposal?.copy_digest),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    placeholderData: keepPreviousData,
+  });
+  const copyStale =
+    copyText !== undefined &&
+    Boolean(proposal?.copy_digest) &&
+    digest.data !== undefined &&
+    digest.data !== proposal?.copy_digest;
   const stale =
     draft.data?.revision !== revision ||
     (proposal !== undefined && proposal.base_revision !== draft.data?.revision);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
   const remember = (value: ProposalOut) => {
     client.setQueryData(queryKeys.proposal(draftId, value.public_id), value);
     void client.invalidateQueries({ queryKey: queryKeys.proposals(draftId, target) });
   };
-  const ask = async () => {
-    if (guard.current || !instruction.trim() || stale) return;
-    guard.current = true;
-    setBusy(true);
-    setError(null);
-    try {
+  // Each change is a mutation: its waiting and its refusal are React Query's (part 6, D6).
+  const ask = useMutation({
+    mutationFn: async ({ instruction, source, candidate }: Asked) => {
       const body: CreateProposalIn = {
         request_id: crypto.randomUUID(),
         based_on: revision,
@@ -188,25 +162,18 @@ function Panel({
         figure_at: figureAt ?? null,
         figure_question: figureQuestion ?? null,
       };
-      const value = await createProposal(draftId, body);
-      if (alive.current) {
-        remember(value);
-        setIdentity(value.public_id);
-        setResolutions({});
-        setCustom({});
-      }
-    } catch (e) {
-      if (alive.current) setError(e as Error);
-    } finally {
-      guard.current = false;
-      if (alive.current) setBusy(false);
-    }
-  };
-  const keep = async () => {
-    if (!proposal || stale || copyStale || guard.current) return;
-    guard.current = true;
-    setError(null);
-    try {
+      return createProposal(draftId, body);
+    },
+    onSuccess: (value) => {
+      remember(value);
+      setIdentity(value.public_id);
+      setResolutions({});
+      setCustom({});
+    },
+  });
+  const keep = useMutation({
+    mutationFn: async () => {
+      if (!proposal) return;
       const chosen = { ...resolutions };
       for (const [path, text] of Object.entries(custom)) chosen[path] = { value: JSON.parse(text) };
       if (onUse) {
@@ -218,7 +185,6 @@ function Panel({
           copy_digest: proposal.copy_digest,
           resolutions: chosen,
         });
-        close();
       } else {
         await edit.mutateAsync({
           accept: {
@@ -230,13 +196,29 @@ function Panel({
         await client.invalidateQueries({
           queryKey: queryKeys.proposal(draftId, proposal.public_id),
         });
-        close();
       }
-    } catch (e) {
-      setError(e as Error);
-    } finally {
-      guard.current = false;
-    }
+    },
+    onSuccess: close,
+  });
+  const discard = useMutation({
+    mutationFn: (identity: string) => discardProposal(draftId, identity),
+    onSuccess: remember,
+  });
+  // One change at a time, as the old guard kept it: while one is in flight nothing else starts,
+  // and a ref holds a second click before the page has drawn the first as pending.
+  const changes = [ask, keep, discard];
+  const inFlight = useRef(false);
+  const busy = changes.some((change) => change.isPending);
+  const error = changes.find((change) => change.isError)?.error ?? null;
+  const start = (change: (typeof changes)[number], run: () => Promise<unknown>) => {
+    if (inFlight.current || busy) return;
+    inFlight.current = true;
+    for (const other of changes) if (other !== change) other.reset();
+    void run()
+      .catch(() => {}) // its error is the mutation's, shown below
+      .finally(() => {
+        inFlight.current = false;
+      });
   };
   const complete =
     proposal?.conflicts.every(
@@ -279,71 +261,12 @@ function Panel({
           </button>
         </p>
       )}
-      <Field label="What should change?" className="text-[13px]">
-        <TextArea
-          className={FIELD}
-          value={instruction}
-          onChange={(e) => setInstruction(e.target.value)}
-        />
-      </Field>
-      <details>
-        <summary className="cursor-pointer text-[13px] text-sel">
-          Supply a source or teaching note
-        </summary>
-        <div className="mt-2 grid gap-2">
-          {(["title", "url", "licence", "excerpt"] as const).map((key) => (
-            <Field key={key} label={<>Source {key}</>} className="text-[12px]">
-              <TextArea
-                className={FIELD}
-                value={source[key]}
-                onChange={(e) => setSource({ ...source, [key]: e.target.value })}
-              />
-            </Field>
-          ))}
-          <label className="text-[12px]">
-            <input
-              type="checkbox"
-              checked={source.public}
-              onChange={(e) => setSource({ ...source, public: e.target.checked })}
-            />{" "}
-            Publish the source reference (excerpt stays private)
-          </label>
-        </div>
-      </details>
-      {kind === "resource" && (
-        <details>
-          <summary className="cursor-pointer text-[13px] text-sel">
-            Supply a resource candidate
-          </summary>
-          <p className="text-[12px] text-ink-2">
-            Leave blank to choose from indexed resources. Only declared candidates can be selected.
-          </p>
-          {(["url", "provider", "covers", "licence"] as const).map((key) => (
-            <Field key={key} label={<>Candidate {key}</>} className="text-[12px]">
-              <TextInput
-                className={FIELD}
-                value={candidate[key]}
-                onChange={(e) => setCandidate({ ...candidate, [key]: e.target.value })}
-              />
-            </Field>
-          ))}
-        </details>
-      )}
-      <div>
-        <button
-          className={PRIMARY}
-          type="button"
-          disabled={
-            busy ||
-            stale ||
-            !instruction.trim() ||
-            ["queued", "running"].includes(proposal?.state ?? "")
-          }
-          onClick={() => void ask()}
-        >
-          {busy ? "Asking…" : "Ask"}
-        </button>
-      </div>
+      <AskForm
+        kind={kind}
+        asking={ask.isPending}
+        may={!busy && !stale && !["queued", "running"].includes(proposal?.state ?? "")}
+        onAsk={(asked) => start(ask, () => ask.mutateAsync(asked))}
+      />
       {history.isError && <ErrorNotice error={history.error} />}
       {(history.data?.length ?? 0) > 0 && (
         <Field label="Previous proposals" className="text-[12px]">
@@ -372,191 +295,29 @@ function Panel({
       )}
       {poll.isError && <ErrorNotice error={poll.error} />}
       {proposal && (
-        <>
-          <p role="status" className="text-[13px]">
-            {proposal.state === "queued"
-              ? "Waiting for the worker…"
-              : proposal.state === "running"
-                ? "Drafting…"
-                : proposal.state}
-            {proposal.code && ` · ${proposal.code}`} {proposal.detail}
-          </p>
-          {proposal.state === "ready" && (
-            <>
-              {proposal.evaluations.length > 0 && (
-                <section
-                  aria-label="Judge score and redraft history"
-                  className="rounded-control border border-border bg-bg p-3"
-                >
-                  <h4 className="text-[13px] font-semibold">
-                    {`Judge score · ${proposal.evaluations.length} ${proposal.evaluations.length === 1 ? "attempt" : "attempts"}`}
-                  </h4>
-                  <div className="mt-2 flex flex-col gap-2">
-                    {proposal.evaluations.map((attempt, at) => {
-                      const score = attempt.score as {
-                        overall?: number;
-                        version?: string;
-                        parts?: Record<string, { score: number; reason: string }>;
-                      } | null;
-                      return (
-                        <details key={`${String(attempt.number)}:${String(attempt.judge_call_id)}`}>
-                          <summary className="cursor-pointer text-[12.5px]">
-                            {score
-                              ? `Attempt ${at + 1} · ${score.overall}/5 · ${score.version}`
-                              : `Attempt ${at + 1} · unscored`}
-                          </summary>
-                          {score?.parts &&
-                            Object.entries(score.parts).map(([name, part]) => (
-                              <p key={name} className="ml-3 mt-1 text-[12px] text-ink-2">
-                                <b>{`${name} · ${part.score}/5:`}</b> {part.reason}
-                              </p>
-                            ))}
-                          {attempt.detail && (
-                            <p className="ml-3 mt-1 text-[12px] text-ink-2">
-                              {String(attempt.detail)}
-                            </p>
-                          )}
-                          {typeof attempt.candidate === "object" && attempt.candidate !== null && (
-                            <pre className="ml-3 mt-1 whitespace-pre-wrap break-words text-[12px]">
-                              {readable(attempt.candidate)}
-                            </pre>
-                          )}
-                        </details>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-              <div
-                className="grid min-w-0 gap-3"
-                style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}
-              >
-                {[
-                  ["Your current version", proposal.current],
-                  [
-                    "Proposed version",
-                    kind === "resource"
-                      ? proposal.candidates.find((c) => c.id === proposal.candidate?.candidate_id)
-                      : proposal.candidate,
-                  ],
-                ].map(([label, value]) => (
-                  <div
-                    key={String(label)}
-                    className="max-h-[360px] min-w-0 overflow-auto rounded-control border border-border bg-bg p-3"
-                  >
-                    <h4 className="mb-2 text-[13px] font-semibold">{String(label)}</h4>
-                    <pre className="whitespace-pre-wrap break-words font-sans text-[13px] leading-relaxed">
-                      {readable(value)}
-                    </pre>
-                  </div>
-                ))}
-              </div>
-              {proposal.conflicts.map((c) => (
-                <fieldset key={String(c.path)} className="rounded-control border border-open p-3">
-                  <legend className="text-[13px]">Resolve {String(c.path) || "this item"}</legend>
-                  <p className="text-[12px] text-ink-2">
-                    {String(c.reason ?? "Overlapping changes")}
-                  </p>
-                  {(["human", "model", "base"] as const).map((choice) => (
-                    <label key={choice} className="my-2 block text-[13px]">
-                      <input
-                        // own control: which of two texts to keep, each shown whole
-                        type="radio"
-                        name={`conflict-${String(c.path)}`}
-                        checked={
-                          (resolutions[String(c.path)] as { choice?: string })?.choice === choice
-                        }
-                        onChange={() => {
-                          setResolutions({ ...resolutions, [String(c.path)]: { choice } });
-                          setCustom(
-                            Object.fromEntries(
-                              Object.entries(custom).filter(([k]) => k !== c.path),
-                            ),
-                          );
-                        }}
-                      />{" "}
-                      {choice === "human"
-                        ? "Keep your version"
-                        : choice === "model"
-                          ? "Use model version"
-                          : "Use baseline"}
-                      <pre className="whitespace-pre-wrap font-sans text-[12px]">
-                        {readable(c[choice])}
-                      </pre>
-                    </label>
-                  ))}
-                  <Field label="Custom value (JSON)" className="text-[12px]">
-                    <TextArea
-                      className={FIELD}
-                      value={custom[String(c.path)] ?? ""}
-                      onChange={(e) => {
-                        setCustom({ ...custom, [String(c.path)]: e.target.value });
-                        setResolutions(
-                          Object.fromEntries(
-                            Object.entries(resolutions).filter(([k]) => k !== c.path),
-                          ),
-                        );
-                      }}
-                    />
-                  </Field>
-                </fieldset>
-              ))}
-              <button
-                className={PRIMARY}
-                type="button"
-                disabled={stale || copyStale || edit.isPending || !complete}
-                onClick={() => void keep()}
-              >
-                {onUse ? "Use these data" : "Keep in draft"}
-              </button>
-            </>
-          )}
-          {proposal.findings.map((f) => (
-            <p key={`${String(f.code)}:${String(f.message)}`} className="text-[12px] text-open">
-              {String(f.code)} {String(f.message)}
-            </p>
-          ))}
-          {proposal.sources.length > 0 && (
-            <details className="text-[12px] text-ink-2">
-              <summary className="cursor-pointer">Supplied sources</summary>
-              {proposal.sources.map((source) => (
-                <div key={String(source.id)} className="mt-2">
-                  <p>
-                    {String(source.title)} · {String(source.licence)}
-                  </p>
-                  <p>{String(source.url)}</p>
-                  <p className="whitespace-pre-wrap">{String(source.excerpt)}</p>
-                  <p>{source.public ? "Public reference" : "Private reference"}</p>
-                </div>
-              ))}
-            </details>
-          )}
-          {proposal.receipt && (
-            <details className="text-[12px] text-ink-2">
-              <summary className="cursor-pointer">Call receipt</summary>
-              <pre className="whitespace-pre-wrap">{readable(proposal.receipt)}</pre>
-            </details>
-          )}
-          {!["accepted", "discarded"].includes(proposal.state) && (
-            <button
-              className={SECONDARY}
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  remember(await discardProposal(draftId, proposal.public_id));
-                } catch (e) {
-                  setError(e as Error);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Discard proposal
-            </button>
-          )}
-        </>
+        <ProposalView
+          proposal={proposal}
+          kind={kind}
+          resolutions={resolutions}
+          custom={custom}
+          onChoose={(path, choice) => {
+            setResolutions({ ...resolutions, [path]: { choice } });
+            setCustom(Object.fromEntries(Object.entries(custom).filter(([k]) => k !== path)));
+          }}
+          onCustom={(path, text) => {
+            setCustom({ ...custom, [path]: text });
+            setResolutions(
+              Object.fromEntries(Object.entries(resolutions).filter(([k]) => k !== path)),
+            );
+          }}
+          canKeep={!stale && !copyStale && !busy && complete}
+          using={onUse !== undefined}
+          onKeep={() => {
+            if (proposal && !stale && !copyStale) start(keep, () => keep.mutateAsync());
+          }}
+          busy={busy}
+          onDiscard={() => start(discard, () => discard.mutateAsync(proposal.public_id))}
+        />
       )}
       {error && <ErrorNotice error={error} />}
       {refusalOf(error)?.problems.map((problem) => (
@@ -566,30 +327,4 @@ function Panel({
       ))}
     </section>
   );
-}
-/** Browser preview of explicit resolutions; the server validates the same choices on Save. */
-export function resolved(
-  proposal: ProposalOut,
-  choices: Record<string, unknown>,
-): Record<string, unknown> {
-  let value = structuredClone(proposal.candidate ?? {});
-  for (const c of proposal.conflicts) {
-    const choice = choices[String(c.path)] as { choice?: string; value?: unknown } | undefined;
-    if (!choice) throw new Error("Resolve every conflict before using these data.");
-    const selected = Object.hasOwn(choice, "value") ? choice.value : c[String(choice.choice)];
-    if (c.path === "") {
-      value = selected as Record<string, unknown>;
-      continue;
-    }
-    const path = String(c.path)
-      .split("/")
-      .slice(1)
-      .map((p) => p.replaceAll("~1", "/").replaceAll("~0", "~"));
-    let parent = value;
-    for (const key of path.slice(0, -1)) parent = parent[key] as Record<string, unknown>;
-    const key = path.at(-1) as string;
-    if (choice.choice && c[`${choice.choice}_present`] === false) delete parent[key];
-    else parent[key] = selected;
-  }
-  return value;
 }
