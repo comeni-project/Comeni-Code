@@ -24,7 +24,6 @@ export function LevelChoice({
       }`}
     >
       <input
-        // own control: choice cards, each with its words
         type="radio"
         name="level"
         value={value}
@@ -47,7 +46,6 @@ export function LevelChoice({
       <h1 id="know" className="text-[30px] font-semibold tracking-[-0.02em]">
         What do you already know?
       </h1>
-      {/* own control: choice cards, each with its words */}
       <div role="radiogroup" aria-labelledby="know" className="flex flex-col gap-2.5">
         {option(NEW, "I'm new to this")}
         {choices(route).map(({ level, titles }) =>

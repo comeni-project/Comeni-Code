@@ -1,6 +1,6 @@
 # 2026-12-29 · The second audit's part 6a: the web's access
 
-Branch `fix/web-access`, stacked on part 5 (#603). [Spec](../../superpowers/specs/archive/2026-12-29-web-access-design.md),
+Branch `fix/web-access`, stacked on part 5 (#603). [Spec](../../superpowers/specs/2026-12-29-web-access-design.md),
 written before the build. 6b, the older Studio pages, follows on its own branch.
 
 ## Done

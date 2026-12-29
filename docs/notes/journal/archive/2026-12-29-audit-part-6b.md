@@ -1,6 +1,6 @@
 # 2026-12-29 · The second audit's part 6b: the older Studio pages
 
-Branch `refactor/studio-pages`, stacked on 6a (#604). [Spec](../../superpowers/specs/archive/2026-12-29-web-access-design.md),
+Branch `refactor/studio-pages`, stacked on 6a (#604). [Spec](../../superpowers/specs/2026-12-29-web-access-design.md),
 D6.
 
 ## Done

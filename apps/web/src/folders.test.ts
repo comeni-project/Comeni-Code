@@ -64,8 +64,7 @@ function crossings(root: string, within = false): [string, string, string][] {
     const path = relative(root, file);
     for (const match of readFileSync(file, "utf8").matchAll(IMPORT)) {
       const target = normalize(join(dirname(path), (match[1] ?? match[2] ?? match[3]) as string));
-      if (target.startsWith("..")) continue;
-      const [from, to] = [folderOf(path), folderOf(target)];
+      const [from, to] = [folderOf(path), target.startsWith("..") ? ".." : folderOf(target)];
       if (from !== to || within) found.push([from, to, `${path} imports ${target}`]);
     }
   }
@@ -94,7 +93,11 @@ function problems(root: string, layers = LAYERS): string[] {
   const tested = crossings(root, true)
     .filter(([, , how]) => /\.(test|fixture)(\.tsx?)?$/.test(how))
     .map(([, , how]) => `app code imports a test's file: ${how}`);
-  return [...unplaced, ...gone, ...upward, ...tested];
+  // App code reads nothing outside src: no test fixture, no file of the repository (part 7's review).
+  const outside = crossings(root)
+    .filter(([, to]) => to === "..")
+    .map(([, , how]) => `app code reads outside src: ${how}`);
+  return [...unplaced, ...gone, ...upward, ...tested, ...outside];
 }
 
 describe("the folders", () => {
@@ -113,6 +116,9 @@ describe("the folders", () => {
       ["low/a.ts", 'import "../high/styles";\n'],
       ["low/b.ts", 'import { kit } from "./b.fixture";\n'],
       ["low/b.fixture.ts", "export const kit = 1;\n"],
+      ["low/c.ts", 'import cases from "../../tests/fixtures/x.json";\n'],
+      ["low/d.ts", 'import { kit } from "../test-kit.fixture";\n'],
+      ["test-kit.fixture.ts", "export const kit = 1;\n"],
       ["high/styles.ts", "export {};\n"],
     ] as const) {
       mkdirSync(join(root, dirname(path)), { recursive: true });
@@ -121,6 +127,8 @@ describe("the folders", () => {
     expect(problems(root, [["low"], ["high"]])).toEqual([
       "low → high, not downward: low/a.ts imports high/styles",
       "app code imports a test's file: low/b.ts imports low/b.fixture",
+      "app code imports a test's file: low/d.ts imports test-kit.fixture",
+      "app code reads outside src: low/c.ts imports ../tests/fixtures/x.json",
     ]);
   });
 

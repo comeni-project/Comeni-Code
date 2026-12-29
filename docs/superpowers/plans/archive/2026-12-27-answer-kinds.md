@@ -1,6 +1,6 @@
 # Answer kinds end to end — plan
 
-Spec: `docs/superpowers/specs/archive/2026-12-27-answer-kinds-design.md` (K1–K4). Branch `refactor/answer-kinds`, stacked on
+Spec: `docs/superpowers/specs/2026-12-27-answer-kinds-design.md` (K1–K4). Branch `refactor/answer-kinds`, stacked on
 #599. Each task: its guard or test first, watched failing; then the change; the suites green; a commit.
 
 1. **K2, the layers.** `tests/guards/test_schema_layers.py` (layers, every import kind, unplaced modules); watch it fail

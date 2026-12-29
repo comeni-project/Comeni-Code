@@ -10,10 +10,6 @@ import { pageAt } from "./studio/pages";
 const SRC = import.meta.dirname;
 const NOT_APP = /\.test\.tsx?$|\.fixture\.tsx?$|\.d\.ts$|^test-kit\.tsx$|^test-setup\.ts$/;
 
-/** A radio or a pressed button that is not a segmented control is a control of its own kind (an
- * answer's options, choice cards, a list to pick from), and says so where it is written, in the
- * four lines above it: `own control: <why>`. */
-
 /** Files that read a stop's or a topic's needs to draw them: reading is not walking. */
 const READERS = new Set([
   "node/RouteStrip.tsx",
@@ -54,34 +50,39 @@ function unmarked(text: string, pattern: RegExp): number[] {
 const TAB = /role=\{?["'`]tab(list)?["'`]/;
 const SEGMENTED = /aria-pressed|role=\{?["'`]radiogroup["'`]|type=\{?["'`]radio["'`]/;
 
-/** The controls a page draws itself rather than through ui/, each file with why: a table the guard
- * holds, so a new one is a change to the guard a reviewer sees, never a comment anyone can write
- * (part 7, G1). */
-const OWN_CONTROLS: Record<string, string> = {
-  "node/answering.tsx": "an answer's options",
-  "node/TryQuestion.tsx": "an answer's options",
-  "start/StartPage.tsx": "a list of goals to pick from",
-  "studio/workbench/AnswerEditor.tsx": "which option is right",
-  "studio/review/VerdictPanel.tsx": "a verdict, each with its words",
-  "studio/composer/Choose.tsx": "a list of figures to pick from",
-  "studio/composer/Interaction.tsx": "what a learner does with a figure, each with its words",
-  "studio/drafting/ProposalView.tsx": "which of two texts to keep, each shown whole",
-  "studio/tracks/TracksPage.tsx": "a list of texts to pick from",
-  "studio/assistant/AssistantPage.tsx": "a list of chats to pick from",
-  "figures/domain/parts.tsx": "a figure's parts, each toggled on its own",
-  "explore/ExplorePage.tsx": "the level filter's cards, each with its count",
-  "placement/LevelChoice.tsx": "choice cards, each with its words",
-  "selftest/TestStart.tsx": "choice cards for the kinds of question",
+/** The controls a page draws itself rather than through ui/, each file with how many and why: a
+ * table the guard holds, so a new one is a change to the guard a reviewer sees, never a comment
+ * anyone can write (part 7, G1). */
+const OWN_CONTROLS: Record<string, readonly [number, string]> = {
+  "node/answering.tsx": [1, "an answer's options"],
+  "node/TryQuestion.tsx": [1, "an answer's options"],
+  "start/StartPage.tsx": [1, "a list of goals to pick from"],
+  "studio/workbench/AnswerEditor.tsx": [1, "which option is right"],
+  "studio/review/VerdictPanel.tsx": [1, "a verdict, each with its words"],
+  "studio/composer/Choose.tsx": [1, "a list of figures to pick from"],
+  "studio/composer/Interaction.tsx": [1, "what a learner does with a figure, each with its words"],
+  "studio/drafting/ProposalView.tsx": [1, "which of two texts to keep, each shown whole"],
+  "studio/tracks/TracksPage.tsx": [1, "a list of texts to pick from"],
+  "studio/assistant/AssistantPage.tsx": [1, "a list of chats to pick from"],
+  "figures/domain/parts.tsx": [1, "a figure's parts, each toggled on its own"],
+  "explore/ExplorePage.tsx": [1, "the level filter's cards, each with its count"],
+  "placement/LevelChoice.tsx": [2, "choice cards, each with its words"],
+  "selftest/TestStart.tsx": [2, "choice cards for the kinds of question"],
 };
 
-/** Hand-made controls: each found as `path: what`. */
-function controls(root: string): string[] {
+/** Hand-made controls in these files: each found as `path: what`. */
+function controlsOf(files: [string, string, string][]): string[] {
   const found: string[] = [];
-  for (const [path, code, written] of sources(root, "ui")) {
+  for (const [path, code, written] of files) {
     if (TAB.test(code)) found.push(`${path}: a tab bar of its own`);
-    if (!(path in OWN_CONTROLS))
-      for (const line of unmarked(written, SEGMENTED))
-        found.push(`${path}:${line}: a segmented control of its own`);
+    const lines = unmarked(written, SEGMENTED);
+    const allowed = OWN_CONTROLS[path]?.[0];
+    if (allowed === undefined)
+      for (const line of lines) found.push(`${path}:${line}: a segmented control of its own`);
+    else if (lines.length > allowed)
+      found.push(
+        `${path}: draws ${lines.length} segmented controls of its own; OWN_CONTROLS allows ${allowed}`,
+      );
     for (const label of code.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/g)) {
       const inside = label[1] as string;
       if (/<(textarea|select)\b|<input\b(?![^>]*type="(checkbox|radio|file)")/.test(inside))
@@ -93,7 +94,14 @@ function controls(root: string): string[] {
   return found;
 }
 
+const controls = (root: string): string[] => controlsOf(sources(root, "ui"));
+
 const NEEDS = /needed_by|\.needs\b|\bneeds\s*[,}]|\.neededBy\(/;
+
+/** Whether the expression goes on past the line break at `at`: its next line starts with an operator. */
+function goesOn(code: string, at: number): boolean {
+  return /^\s*([?:.&|+*/-]|\?\?)/.test(code.slice(at + 1, at + 200));
+}
 
 /** The body that starts at `from`: braces balanced, or an expression up to its statement's end. */
 function bodyAt(code: string, from: number): string {
@@ -107,7 +115,11 @@ function bodyAt(code: string, from: number): string {
       depth -= 1;
       if (depth === 0 && code[at] === "{") return code.slice(at, end + 1);
       if (depth < 0) return code.slice(at, end);
-    } else if (depth === 0 && (char === ";" || char === "\n") && code[at] !== "{")
+    } else if (
+      depth === 0 &&
+      code[at] !== "{" &&
+      (char === ";" || (char === "\n" && !goesOn(code, end)))
+    )
       return code.slice(at, end);
   }
   return code.slice(at);
@@ -115,13 +127,16 @@ function bodyAt(code: string, from: number): string {
 
 /** Functions that call themselves where the needs are read: a walk by recursion (part 7, G1). */
 function recursiveOverNeeds(code: string): string[] {
+  // A function declaration, a function or arrow assigned to a name, and a method (part 7's review).
   const named = code.matchAll(
-    /function\s+(\w+)\s*\([^)]*\)[^{]*|(?:const|let)\s+(\w+)\s*=\s*(?:\([^)]*\)|\w+)(?:\s*:\s*[^=]+)?\s*=>/g,
+    /function\s+(\w+)\s*\([^)]*\)[^{]*|(?:const|let)\s+(\w+)\s*=\s*(?:function\b\s*\w*\s*\([^)]*\)[^{]*|(?:\([^)]*\)|\w+)(?:\s*:\s*[^=]+)?\s*=>)|^\s*(?:async\s+)?(?!if\b|for\b|while\b|switch\b|catch\b|return\b)(\w+)\s*\([^)]*\)\s*(?::\s*[^{=]+)?(?=\{)/gm,
   );
   return [...named].flatMap((found) => {
-    const name = found[1] ?? found[2] ?? "";
+    const name = found[1] ?? found[2] ?? found[3] ?? "";
     const body = bodyAt(code, (found.index ?? 0) + found[0].length);
-    return NEEDS.test(body) && new RegExp(`\\b${name}\\(`).test(body) ? [name] : [];
+    // A method calls itself through `this`; a function by its bare name, not as another's member.
+    const self = found[3] ? `\\bthis\\.${name}\\(` : `(?<![\\w.])${name}\\(`;
+    return NEEDS.test(body) && new RegExp(self).test(body) ? [name] : [];
   });
 }
 
@@ -160,6 +175,32 @@ describe("the guards see what they say", () => {
         "const up = (id) => (byId[id].needs.length ? up(byId[id].needs[0]) : id);",
       ),
     ).toEqual(["up"]);
+    // Part 7's review: a function expression, a method, and an arrow body over several lines.
+    expect(
+      recursiveOverNeeds(
+        "const deep = function (id) {\n  return topic.needs.map(deep);\n  deep(id);\n};",
+      ),
+    ).toEqual(["deep"]);
+    expect(
+      recursiveOverNeeds(
+        "class Walk {\n  down(id) {\n    for (const n of g.needs) this.down(n);\n  }\n}",
+      ),
+    ).toEqual(["down"]);
+    expect(
+      recursiveOverNeeds(
+        "const up = (id) =>\n  byId[id].needs.length\n    ? up(byId[id].needs[0])\n    : id;",
+      ),
+    ).toEqual(["up"]);
+  });
+});
+
+describe("an exempt file is held to its count", () => {
+  it("finds a second control drawn in a file OWN_CONTROLS allows one", () => {
+    const radio = '<input type="radio" />';
+    expect(controlsOf([["start/StartPage.tsx", radio, radio]])).toEqual([]);
+    expect(controlsOf([["start/StartPage.tsx", radio, `${radio}\n${radio}`]])).toEqual([
+      "start/StartPage.tsx: draws 2 segmented controls of its own; OWN_CONTROLS allows 1",
+    ]);
   });
 });
 
@@ -168,10 +209,10 @@ describe("one of each control", () => {
     expect(controls(SRC)).toEqual([]);
   });
 
-  it("names in OWN_CONTROLS only files that still draw one", () => {
-    const stale = Object.keys(OWN_CONTROLS).filter((path) => {
+  it("counts in OWN_CONTROLS exactly what each file still draws", () => {
+    const stale = Object.entries(OWN_CONTROLS).filter(([path, [count]]) => {
       const found = sources(SRC, "ui").find(([at]) => at === path);
-      return found === undefined || unmarked(found[2], SEGMENTED).length === 0;
+      return found === undefined || unmarked(found[2], SEGMENTED).length !== count;
     });
     expect(stale).toEqual([]);
   });

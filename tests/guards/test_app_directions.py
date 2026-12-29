@@ -43,7 +43,9 @@ def named_apps(source: str) -> list[str]:
     found = []
     for node in ast.walk(ast.parse(source)):
         modules = (
-            [node.module or ""]
+            [f"code_api.{alias.name}" for alias in node.names]
+            if isinstance(node, ast.ImportFrom) and node.module == "code_api"
+            else [node.module or ""]
             if isinstance(node, ast.ImportFrom)
             else [alias.name for alias in node.names]
             if isinstance(node, ast.Import)
@@ -74,3 +76,7 @@ def test_the_root_modules_name_no_app() -> None:
 def test_the_root_check_sees_an_app_however_named() -> None:
     planted = "import code_api.drafts._look\nfrom code_api.review import services\n"
     assert named_apps(planted) == ["code_api.drafts._look", "code_api.review"]
+
+
+def test_the_root_check_sees_an_app_imported_from_the_package() -> None:
+    assert named_apps("from code_api import drafts, errors\n") == ["code_api.drafts"]
