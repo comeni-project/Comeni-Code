@@ -70,8 +70,10 @@ one of them by lambdas.
 - `code_problems/registered.py`: `Registered`, the shared base. A family root (`Kit`, `QuestionKit`)
   declares its own `KITS`; each concrete kit registers into its family's. `schema_of(name)` there is the
   one way to read a kit's schema.
-- `Mistake(says, made)`: a kit's `mistakes` maps a name to one record; `says` goes. The API's
-  `KitMistakeOut` reads `mistake.says`.
+- `Mistake(says, made)`, beside `Kit` (only a problem kit has mistakes, and `made` takes its `Case`):
+  a kit's `mistakes` maps a name to one record; `says` and the lambdas go. The API's `KitMistakeOut`
+  reads `mistake.says`.
+- A second kit of a name already in its family is refused as it is defined, as a figure kit's is.
 
 **Rejected:** one registry for both families (a problem kit and a question kit may share a name).
 

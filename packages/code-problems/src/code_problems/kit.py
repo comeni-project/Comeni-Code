@@ -2,14 +2,14 @@
 runs, generates a learner's dataset, solves it, checks a given answer and names the mistakes it
 recognises, each of which it can also make on purpose, for the self-test."""
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import ClassVar
 
+from code_problems.registered import Params as Params
+from code_problems.registered import Registered
 from code_problems.rng import Rng
-
-Params = Mapping[str, object]
 
 
 @dataclass(frozen=True)
@@ -35,30 +35,26 @@ class Verdict:
     said: str  # one sentence, counts not answers
 
 
-class Kit(ABC):
+@dataclass(frozen=True)
+class Mistake:
+    """A mistake a kit recognises: the builder's sentence for it, and how it is made on purpose
+    for the self-test (part 8, R4: one record, not two maps keyed alike)."""
+
+    says: str
+    made: Callable[[Case], str]
+
+
+class Kit(Registered):
     """One kit: what a problem file names, registered as it is defined."""
 
     KITS: ClassVar[dict[str, Kit]] = {}
 
-    name: ClassVar[str]
     rung: ClassVar[int]
-    schema: ClassVar[Mapping[str, object]]
     max_bytes: ClassVar[int]
-    # What the builder shows (M6.8b spec, M6PB.4): one line on the kit, one per mistake, and an
-    # example a new problem starts from (its params and its sample, which pass the self-test).
-    about: ClassVar[str]
-    says: ClassVar[Mapping[str, str]]
+    # What the builder shows (M6.8b spec, M6PB.4): an example a new problem starts from (its params
+    # and its sample, which pass the self-test), and each mistake's sentence.
     example: ClassVar[Mapping[str, Mapping[str, object]]]
-    # Each mistake it recognises, by name, made on purpose for the self-test.
-    mistakes: ClassVar[Mapping[str, Callable[[Case], str]]]
-
-    def __init_subclass__(cls, **rest: Any) -> None:
-        super().__init_subclass__(**rest)
-        Kit.KITS[cls.name] = cls()
-
-    @abstractmethod
-    def rules(self, params: Params) -> list[tuple[str, str]]:
-        """(path, message) for what the schema cannot say."""
+    mistakes: ClassVar[Mapping[str, Mistake]]
 
     @abstractmethod
     def cost(self, params: Params) -> int:
