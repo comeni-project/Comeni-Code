@@ -112,7 +112,7 @@ function Panel({
   // Whether the composer's working copy changed since the proposal was asked from it: its digest,
   // worked out as a query of the copy rather than copied in by an effect (part 6, D6).
   const digest = useQuery({
-    queryKey: ["copy-digest", copyText ?? ""],
+    queryKey: queryKeys.copyDigest(copyText ?? ""),
     queryFn: () => copyDigest(copyText ?? ""),
     enabled: copyText !== undefined,
     staleTime: Number.POSITIVE_INFINITY,

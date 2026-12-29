@@ -25,10 +25,8 @@ export function useDecisionDraft() {
 }
 
 export type Action = DecisionIn["action"];
-export type Ruled = "accept" | "merge" | "decline" | "snooze";
-
 /** What each ruled decision needs before it may go, for its button and its key alike. */
-export function mayDecide(draft: Draft, deciding: boolean): Record<Ruled, boolean> {
+export function mayDecide(draft: Draft, deciding: boolean) {
   const said = draft.reason.trim() !== "";
   return {
     accept: deciding,
@@ -37,6 +35,9 @@ export function mayDecide(draft: Draft, deciding: boolean): Record<Ruled, boolea
     snooze: deciding && said && draft.until !== "",
   };
 }
+
+/** The decisions with rules of their own, as `mayDecide` names them (no list written again). */
+export type Ruled = keyof ReturnType<typeof mayDecide>;
 
 /** The decisions to send for the chosen requests, each as it was read. */
 export function decisionsOf(

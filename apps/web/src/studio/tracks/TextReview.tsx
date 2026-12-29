@@ -2,14 +2,15 @@
 // draw on, and its history. Keyed by its text and version by the page, so what is typed starts from
 // what is saved and never carries to another (part 6, D6: no effect copies it in).
 import { useState } from "react";
-import type { RouteTextOut, WeaveReviewOut } from "../../api/schema";
+import type { RouteTextOut, TextDecisionIn, WeaveReviewOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { CONTROL } from "../../ui/classes";
 import { Field, TextArea } from "../../ui/Field";
 
 const FIELD = `w-full ${CONTROL}`;
 
-export type Review = (action: "approve" | "edit" | "rewrite", text: string, note: string) => void;
+/** A reviewer's action on the text, as the review route takes it (approve, edit or rewrite). */
+export type Review = (action: TextDecisionIn["action"], text: string, note: string) => void;
 
 export function TextReview({
   item,
