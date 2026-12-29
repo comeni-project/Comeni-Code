@@ -44,19 +44,19 @@ def test_an_identical_block_moved_keeps_only_its_own_origin() -> None:
     node = MoveBlock(at=2, to=0).run(tracked())
     assert node.provenance is not None
     # Moving makes the two text blocks adjacent: canonical normalization combines them.
-    assert list(node.provenance.items) == ["block/0"]
+    assert list(node.provenance.items) == [BlockRef(0)]
     assert read_provenance(write_provenance(node.provenance), node)[1] == []
 
 
 def test_deleting_between_text_preserves_the_combined_origin() -> None:
     node = DeleteBlock(at=1).run(tracked())
     assert node.provenance is not None
-    assert list(node.provenance.items) == ["block/0"]
+    assert list(node.provenance.items) == [BlockRef(0)]
 
 
 def test_a_human_update_and_insert_keep_the_original_receipt() -> None:
     node = UpdateBlock(at=2, block=TextBlock("Corrected.\n")).run(tracked())
     node = InsertBlock(at=0, block=CalloutBlock("before", "Before.\n", "caveat")).run(node)
     assert node.provenance is not None
-    assert list(node.provenance.items) == ["block/3"]
-    assert node.provenance.items["block/3"].receipts == (R,)
+    assert list(node.provenance.items) == [BlockRef(3)]
+    assert node.provenance.items[BlockRef(3)].receipts == (R,)

@@ -132,6 +132,18 @@ def test_the_classes_hold_it_typed() -> None:
     assert parsed.binding(BlockRef(1)) is None
 
 
+def test_a_file_s_items_are_keyed_by_typed_refs() -> None:
+    """Part 8, R3: a key is parsed once, where the file is read, and written once."""
+    parsed = Provenance.of(WRITTEN)
+    assert list(parsed.items) == [BlockRef(0)]
+
+
+def test_an_item_key_that_is_no_ref_is_refused() -> None:
+    unreadable = {**WRITTEN, "items": {"no such item": WRITTEN["items"]["block/0"]}}  # type: ignore[index]
+    parsed, problems = read_provenance(json.dumps(unreadable), NODE)
+    assert parsed is None and [problem.code for problem in problems] == ["CS1202"]
+
+
 def test_items_are_named_by_refs() -> None:
     assert set(items(NODE)) == {NodeRef(), BlockRef(0)}
 

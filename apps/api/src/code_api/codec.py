@@ -7,10 +7,12 @@ import typing
 from dataclasses import is_dataclass
 from typing import Any
 
-from pydantic import ConfigDict, TypeAdapter
+from pydantic import ConfigDict, GetCoreSchemaHandler, TypeAdapter
+from pydantic_core import core_schema
 
 import code_schema
 from code_schema import edits
+from code_schema.refs import ItemRef
 
 _OURS = ("code_schema", "code_figures", "code_problems")
 
@@ -34,6 +36,19 @@ def _close(kind: object, seen: list[object]) -> None:
     for sub in kind.__subclasses__():
         _close(sub, seen)
 
+
+def _as_text(kind: type, source: object, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
+    """An item's ref as JSON is its written form (`block/3`), read back by `ItemRef.parse`, so
+    provenance is keyed by typed refs in Python and by strings everywhere else (part 8, R3)."""
+    text = core_schema.no_info_after_validator_function(ItemRef.parse, core_schema.str_schema())
+    return core_schema.json_or_python_schema(
+        json_schema=text,
+        python_schema=core_schema.union_schema([core_schema.is_instance_schema(ItemRef), text]),
+        serialization=core_schema.plain_serializer_function_ser_schema(str),
+    )
+
+
+ItemRef.__get_pydantic_core_schema__ = classmethod(_as_text)  # type: ignore[attr-defined]
 
 # Before anything reads one: the format's public classes and its edits, and all they hold.
 _closed: list[object] = []

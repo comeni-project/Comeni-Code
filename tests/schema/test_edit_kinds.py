@@ -141,7 +141,7 @@ def _three() -> Node:
 def test_receipts_follow_a_move() -> None:
     after = MoveBlock(at=1, to=0).run(_three())
     assert after.provenance is not None
-    assert list(after.provenance.items) == ["block/0"]
+    assert list(after.provenance.items) == [BlockRef(0)]
 
 
 def test_merged_texts_keep_both_receipts() -> None:

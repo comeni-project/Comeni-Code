@@ -22,7 +22,7 @@ from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
 from code_api.jobs import lifecycle
-from code_schema import FigureRef, ItemRef, TextBlock
+from code_schema import BlockRef, FigureRef, ItemRef, TextBlock
 from code_schema.edits import UpdateBlock
 
 pytestmark = pytest.mark.django_db
@@ -111,7 +111,7 @@ def test_generation_duplicate_delivery_and_acceptance_are_distinct(
     assert draft.revisions.count() == 2
     latest = drafts.latest(draft)
     assert latest.provenance is not None
-    assert latest.provenance.items[body.target].baseline == str(proposal.public_id)
+    assert latest.provenance.items[ItemRef.parse(body.target)].baseline == str(proposal.public_id)
 
 
 def test_low_scores_trigger_only_the_configured_redrafts_and_keep_exact_score(
@@ -441,7 +441,7 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
     proposal.refresh_from_db()
     assert str(proposal.state) == "accepted" and proposal.accepted_revision_id == saved.revision.pk
     assert saved.revision.provenance is not None
-    assert any(isinstance(ItemRef.parse(k), FigureRef) for k in saved.revision.provenance.items)
+    assert any(isinstance(k, FigureRef) for k in saved.revision.provenance.items)
 
 
 @pytest.mark.parametrize(
@@ -659,9 +659,9 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     assert payload(final, f"figure/{stem}")["alt"] == value["alt"]
     assert final.provenance is not None
     placed_key = f"try/{question}" if question else "block/0"
-    assert str(p.public_id) in final.provenance.items[placed_key].receipts
+    assert str(p.public_id) in final.provenance.items[ItemRef.parse(placed_key)].receipts
     if question is None:
-        assert str(p.public_id) in final.provenance.items[f"block/{len(final.blocks) - 1}"].receipts
+        assert str(p.public_id) in final.provenance.items[BlockRef(len(final.blocks) - 1)].receipts
     # A repeated normal Save cannot consume the association a second time.
     again = client.post(
         url,

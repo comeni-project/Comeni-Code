@@ -15,7 +15,7 @@ API shapes (`DraftNodeOut`, `NewNodeIn`, `StartWorkIn`, `ReviewFieldsOut`); the 
 node take them as five keyword arguments.
 
 **Decided:**
-- `NodeFields`, a frozen dataclass in `code_schema/node.py`, holds the five. **`Node` extends it.**
+- `NodeFields`, a frozen dataclass, holds the five. **`Node` extends it.**
   `CORE_FIELDS` is the names of `NodeFields`' fields, never written out; `LINK_FIELDS` is the names of
   the three link fields, derived from `LINK_KINDS`.
 - `NodeFields`, the specs (`fields(regions)`), `SCHEMA` and `MAX_MINUTES` live in a new module,

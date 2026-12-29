@@ -85,14 +85,14 @@ class Binding:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Provenance:
     """What provenance.json holds: public receipts, and the items each is bound to. Items are keyed
-    by the ref as written (`block/3`), as the file and the API hold them."""
+    by their typed ref, which the file and the API write as `block/3`."""
 
     receipts: Mapping[str, Receipt]
-    items: Mapping[str, Binding]
+    items: Mapping[ItemRef, Binding]
     version: int = VERSION
 
     def binding(self, ref: ItemRef) -> Binding | None:
-        return self.items.get(str(ref))
+        return self.items.get(ref)
 
     @staticmethod
     def of(value: Mapping[str, Any]) -> Provenance:
@@ -108,7 +108,7 @@ class Provenance:
                 for identity, receipt in value["receipts"].items()
             },
             items={
-                key: Binding(
+                ItemRef.parse(key): Binding(
                     fingerprint=binding["fingerprint"],
                     receipts=tuple(binding["receipts"]),
                     baseline=binding.get("baseline"),
@@ -134,12 +134,12 @@ class Provenance:
                 for identity, r in self.receipts.items()
             },
             "items": {
-                key: {
+                str(ref): {
                     "fingerprint": b.fingerprint,
                     "receipts": list(b.receipts),
                     "baseline": b.baseline,
                 }
-                for key, b in self.items.items()
+                for ref, b in self.items.items()
             },
         }
 
@@ -253,9 +253,9 @@ def _bound[N: Held](public: Provenance, node: N, mapping: Mapping[ItemRef, list[
     """Each item of `node` bound to the receipts its labels held, by its fingerprint now."""
     current = items(node)
     old = public.items
-    bound: dict[str, Binding] = {}
+    bound: dict[ItemRef, Binding] = {}
     for ref, value in current.items():
-        labels = [str(label) for label in mapping.get(ref, [ref])]
+        labels = mapping.get(ref, [ref])
         ids = list(
             dict.fromkeys(i for label in labels if label in old for i in old[label].receipts)
         )
@@ -272,10 +272,10 @@ def _bound[N: Held](public: Provenance, node: N, mapping: Mapping[ItemRef, list[
         # A shared file's origin is shown at every placement, including a question's figure.
         if isinstance(value, dict):
             for stem in value.get("figures", {}):
-                held = old.get(str(FigureRef(stem)))
+                held = old.get(FigureRef(stem))
                 ids += [i for i in (held.receipts if held else ()) if i not in ids]
         if ids:
-            bound[str(ref)] = Binding(
+            bound[ref] = Binding(
                 fingerprint=digest(value),
                 receipts=tuple(ids),
                 baseline=next(iter(baselines)) if len(baselines) == 1 else None,
@@ -290,13 +290,12 @@ def _bound[N: Held](public: Provenance, node: N, mapping: Mapping[ItemRef, list[
 def attach[N: Held](node: N, ref: ItemRef, identity: str, receipt: Receipt) -> N:
     """Attach a validated public receipt after a deliberate author acceptance."""
     public = node.provenance or Provenance(receipts={}, items={})
-    key = str(ref)
-    held = public.items.get(key)
+    held = public.items.get(ref)
     with_receipt = Provenance(
         receipts={**public.receipts, identity: receipt},
         items={
             **public.items,
-            key: Binding(
+            ref: Binding(
                 fingerprint="",
                 receipts=tuple(dict.fromkeys([*(held.receipts if held else ()), identity])),
                 baseline=identity,
@@ -381,11 +380,12 @@ def read_provenance(
                     raise ValueError("invalid source hash")
                 if not all(isinstance(v, str) for v in source.values()):
                     raise ValueError("invalid public source reference")
-        actual = {str(ref): value for ref, value in fingerprints(node).items()}
+        actual = fingerprints(node)
         for key, binding in value["items"].items():
             _closed(binding, {"fingerprint", "receipts"}, {"baseline"})
             code = "CS1202"
-            if key not in actual or binding["fingerprint"] != actual[key]:
+            ref = ItemRef.parse(key)  # a RefError is a ValueError: not one of the node's items
+            if ref not in actual or binding["fingerprint"] != actual[ref]:
                 raise ValueError("provenance does not match its content item")
             code = "CS1203"
             ids = binding["receipts"]
