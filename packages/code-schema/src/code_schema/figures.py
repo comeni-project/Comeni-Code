@@ -11,11 +11,11 @@ refused, so a valid file holds nothing that was not parsed.
 
 import re
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import yaml
 
-from code_figures import CHARACTERS, figure_findings, odd_character_line, two_readings
+from code_figures import CHARACTERS, checked, odd_character_line, two_readings
 from code_schema.files import FIGURE_FOLDER
 from code_schema.problems import Problem
 
@@ -54,6 +54,9 @@ class FigureFile:
     source: FigureSource | None = None
     # What a learner does with it, when it asks a question (M6.6b spec, M6FA.1); None when read.
     interact: Mapping[str, object] | None = None
+    # What the page draws and nobody writes, with a task's `answer`, worked out once as it is read
+    # (`code_figures.checked`) and kept, so no reader works it out again (N3).
+    derived: Mapping[str, object] = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def name(self) -> str:
@@ -244,13 +247,12 @@ def _figure(
         if wrong is not None:
             problems.append(problem("CS1026", wrong, "source"))
     component = written.get("component")
+    computed: dict[str, object] | None = None
     if not isinstance(component, str):
         problems.append(problem("CS1001", "names no component", "component"))
     else:
-        problems += [
-            problem(found.code, found.message, found.path)
-            for found in figure_findings(component, written.get("data"), written.get("interact"))
-        ]
+        findings, computed = checked(component, written.get("data"), written.get("interact"))
+        problems += [problem(found.code, found.message, found.path) for found in findings]
     if any(p.code not in _DESCRIBED for p in problems):
         return None, problems, None
     data = written["data"]
@@ -258,7 +260,7 @@ def _figure(
     interact = written.get("interact")
     assert interact is None or isinstance(interact, Mapping)  # CS1028 refuses the rest
     said = alt if isinstance(alt, str) else ""
-    figure = FigureFile(stem, text, component, said, data, source, interact)
+    figure = FigureFile(stem, text, component, said, data, source, interact, computed or {})
     return (None, problems, figure) if problems else (figure, [], figure)
 
 

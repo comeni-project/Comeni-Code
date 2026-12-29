@@ -424,16 +424,21 @@ class AddFigure(Edit):
                     f"{component} is not a component ({', '.join(sorted(FigureKit.KITS))})"
                 )
             text = starter_text(component, alt, found.starter)
-        else:
-            read, problems = read_figure("figure", text, file=_figure_file("figure"))
-            if read is None:
-                raise EditError("the new figure would not validate", problems)
-            component = read.component
-        taken = {f"{figure.stem}.yaml" for figure in node.figures}
-        stem = free_name(f"{component}.yaml", taken).removesuffix(".yaml")
-        figure, problems = read_figure(stem, text, file=_figure_file(stem))
+        # Read once (the second audit: it was read twice). Its name comes from its component:
+        # given, the name is known first and the read names its own file; pasted, only reading it
+        # tells, and the name changes nothing the read found.
+        taken = {f"{each.stem}.yaml" for each in node.figures}
+
+        def named(kind: str) -> str:
+            return free_name(f"{kind}.yaml", taken).removesuffix(".yaml")
+
+        first = "figure" if component is None else named(component)
+        figure, problems = read_figure(first, text, file=_figure_file(first))
         if figure is None:
             raise EditError("the new figure would not validate", problems)
+        if component is None:
+            figure = replace(figure, stem=named(figure.component))
+        stem = figure.stem
         caption = self.caption
         block = FigureBlock(stem, caption if caption.endswith("\n") else f"{caption}\n")
         # In file-name order, as figures/ is read, so the edit reads back as itself.

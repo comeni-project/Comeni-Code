@@ -399,3 +399,10 @@ describe("a forgotten topic nothing on the route needs (#549)", () => {
     }
   });
 });
+
+describe("one layout a route (the second audit: the page and its map each made one)", () => {
+  it("is the same layout for the same route, and a new one for another", () => {
+    expect(layout(SALMON)).toBe(layout(SALMON));
+    expect(layout({ ...SALMON })).not.toBe(layout(SALMON));
+  });
+});

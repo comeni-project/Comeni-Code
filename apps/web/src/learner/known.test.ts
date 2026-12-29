@@ -178,3 +178,15 @@ describe("checksOf", () => {
     expect(checksOf({ questions: [] })).toEqual([]);
   });
 });
+
+describe("a log read once (the second audit: each hook sorted it again)", () => {
+  it("answers the same set for the same log, and a new one once it changes", () => {
+    // Timed a minute apart (`log`), so the forgetting comes after the knowing.
+    const both = log(["tpm", { kind: "known", source: "checks" }], ["tpm", { kind: "forgotten" }]);
+    const first = both.slice(0, 1);
+    expect(known(first)).toBe(known(first));
+    expect(forgotten(first)).toBe(forgotten(first));
+    expect(known(both)).not.toBe(known(first));
+    expect([...known(both)]).toEqual([]);
+  });
+});

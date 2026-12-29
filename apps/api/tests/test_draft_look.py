@@ -27,13 +27,13 @@ def reads_of_a_look(draft: Any, ada: Any) -> int:
 
 
 def test_a_look_asks_for_its_revisions_once(ada: Any, grace: Any) -> None:
-    """Its own revisions once, and every live draft's latest once (for the checks), however many
-    drafts are live."""
+    """Its latest revision once, its savers once (never every revision whole: the second audit),
+    and every live draft's latest once (for the checks), however many drafts are live."""
     draft = drafts.open_existing("tpm", by=ada)
     alone = reads_of_a_look(draft, ada)
     for node_id in ("salmon", "gene-expression"):
         drafts.open_existing(node_id, by=grace)
-    assert alone == reads_of_a_look(draft, ada) == 2
+    assert alone == reads_of_a_look(draft, ada) == 3
 
 
 def test_checks_run_the_graph_rules_once(ada: Any, monkeypatch: pytest.MonkeyPatch) -> None:

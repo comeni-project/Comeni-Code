@@ -308,3 +308,20 @@ def test_an_image_only_change_is_listed(ada: User, otto: User) -> None:
     approve(draft, otto)
     [row] = [r for r in landing.ready() if r.draft.node_id == "de-bruijn-graphs"]
     assert row.files == [("images/kmers-in-a-row.png", "changed")]
+
+
+def test_ready_costs_the_same_for_one_draft_as_for_two(ada: User, grace: User) -> None:
+    """Part 10 spec, A4, kept by part 5: each draft's first revision is read with the rest, not
+    one at a time (the review found one more query a draft)."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    def counted() -> int:
+        with CaptureQueriesContext(connection) as made:
+            assert landing.ready()
+        return len(made.captured_queries)
+
+    approve(edited("tpm", lambda n: SetFields(minutes=n.minutes + 1).run(n), ada), grace)
+    one = counted()
+    approve(edited("salmon", lambda n: SetFields(minutes=n.minutes + 1).run(n), ada), grace)
+    assert counted() == one

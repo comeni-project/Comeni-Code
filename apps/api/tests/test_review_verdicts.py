@@ -164,3 +164,24 @@ def test_a_resubmission_starts_with_no_verdicts(ada: User, grace: User, ready: R
     review.withdraw(draft, by=ada)
     review.submit(draft, revision=2, by=ada)
     assert shown(review.review_of(draft, by=grace))["node"] == (None, "")
+
+
+def test_a_list_of_verdicts_costs_what_one_does(ada: User, grace: User, ready: Ready) -> None:
+    """The second audit: about five queries a verdict before, and the review looked up thrice."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    draft = review.submit(ready(ada), revision=2, by=ada)
+    keys = ["node", "block/0", "block/1", "block/2", "resource/0"]
+
+    def counted(given: list[review.Given]) -> int:
+        with CaptureQueriesContext(connection) as made:
+            review.set_verdicts(draft, revision=2, verdicts=given, by=grace)
+        return len(made.captured_queries)
+
+    counted([Given("node", None)])  # the review is begun once, by the first list
+    one = counted([Given("node", APPROVED)])
+    five = counted([Given(key, APPROVED) for key in keys])
+    cleared = counted([Given(key, None) for key in keys])
+    assert five == one and cleared <= one
+    assert not Verdict.objects.exists()

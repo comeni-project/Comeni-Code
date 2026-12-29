@@ -33,24 +33,41 @@ SHARED: frozenset[str] = frozenset({UNKNOWN, NOT_ALLOWED, WRONG, BOUND, NO_TASK,
 CODES: frozenset[str] = SHARED.union(*(kit.codes for kit in FigureKit.KITS.values()))
 
 
-def figure_findings(component: str, data: object, interact: object = None) -> list[Finding]:
-    """The schema's findings; the component's own checks only once the schema has none; then,
-    with `interact`, its task's (M6FA.2), only once the data has none."""
+def checked(
+    component: str, data: object, interact: object = None
+) -> tuple[list[Finding], dict[str, object] | None]:
+    """The figure's findings and, when it has none, what it derives (`derived`), worked out once:
+    the schema's findings; the component's own checks only once the schema has none; then, with
+    `interact`, its task's (M6FA.2), only once the data has none."""
     found = FigureKit.KITS.get(component)
     if found is None:
         named = ", ".join(sorted(FigureKit.KITS))
-        return [Finding(UNKNOWN, "component", f"{component} is not a component ({named})")]
+        return [Finding(UNKNOWN, "component", f"{component} is not a component ({named})")], None
     problems = validate(found.schema, data)
     if problems or not isinstance(data, Mapping):
-        return problems
+        return problems, None
     problems = found.check(data)
-    if problems or interact is None:
-        return problems
+    if problems:
+        return problems, None
+    computed = found.derive(data)
+    if interact is None:
+        return [], computed
     problems = fields_findings(found.tasks, interact)
     if problems:
-        return problems
+        return problems, None
     assert isinstance(interact, Mapping)
-    return found.tasks[str(interact["task"])].check(data, found.derive(data), interact)
+    task = found.tasks[str(interact["task"])]
+    problems = task.check(data, computed, interact)
+    if problems:
+        return problems, None
+    accept, wrong = task.answer(data, computed, interact)
+    computed["answer"] = {"accept": accept, "wrong": wrong}
+    return [], computed
+
+
+def figure_findings(component: str, data: object, interact: object = None) -> list[Finding]:
+    """The figure's findings alone (`checked`)."""
+    return checked(component, data, interact)[0]
 
 
 def derived(
