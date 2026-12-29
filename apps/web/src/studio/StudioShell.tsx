@@ -29,8 +29,10 @@ const FOCUSED = /^\/studio\/drafts\/[^/]+\/figures\//;
 export function StudioShell() {
   const me = useMe();
   const { pathname, search } = useLocation();
-  // Each Studio page is named by its entry in STUDIO_PAGES; one not there is Studio itself.
-  usePageTitle(`${pageAt(pathname)?.label ?? "Home"} · Studio`);
+  // Each Studio page is named by its entry in STUDIO_PAGES; Studio's own home is Home, and any
+  // other path is not found (part 6's review: it read Home).
+  const home = pathname.replace(/\/$/, "") === "/studio";
+  usePageTitle(`${pageAt(pathname)?.label ?? (home ? "Home" : "Not found")} · Studio`);
   let inside: ReactNode = null;
   let role: string | null = null;
   // An answer already held stands when asking again fails: the open page is kept.

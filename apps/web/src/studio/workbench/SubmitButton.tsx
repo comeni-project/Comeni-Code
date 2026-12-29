@@ -42,7 +42,8 @@ function BeforeYouSubmit({ draft, onClose }: { draft: DraftOut; onClose: () => v
     >
       <span className="text-[13.5px] font-semibold">Before you submit</span>
       {checks.isPending && <p className="text-[12.5px] text-ink-2">Checking the draft…</p>}
-      {checks.isError && <ErrorNotice error={checks.error} />}
+      {/* The Checks panel says this failure aloud; here it is only shown. */}
+      {checks.isError && <ErrorNotice quiet error={checks.error} />}
       {checks.data !== undefined && <CheckItems items={checks.data.items} />}
       {refusal !== null && (
         <div className="flex flex-col gap-1.5 rounded-control bg-open-soft px-3 py-2 text-[12.5px] text-open">

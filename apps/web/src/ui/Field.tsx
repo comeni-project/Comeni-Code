@@ -93,8 +93,9 @@ export function FieldNotes({
 }) {
   const scope = useFieldId();
   const { id } = scope;
-  hint = hint ?? scope.hint;
-  errors = errors ?? scope.errors ?? [];
+  // Given nothing (undefined), the scope's; given null, none.
+  hint = hint === undefined ? scope.hint : hint;
+  errors = errors === undefined ? (scope.errors ?? []) : errors;
   return (
     <>
       {hasHint(hint) && (

@@ -87,6 +87,53 @@ describe("SignUpPage", () => {
     expect(screen.getByLabelText("Password")).toHaveFocus();
   });
 
+  it("moves focus once a refusal, never on arriving or while the field is typed in", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: {
+        status: 400,
+        body: {
+          status: 400,
+          errors: [{ message: "Choose a longer password.", param: "password" }],
+        },
+      },
+    });
+    page();
+    const email = await screen.findByLabelText("Email");
+    expect(email).not.toHaveFocus(); // arriving moves nothing
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByText("Choose a longer password.");
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    await userEvent.click(email);
+    await userEvent.type(email, "x"); // typing elsewhere keeps focus where the person put it
+    expect(email).toHaveFocus();
+  });
+
+  it("marks the age box refused, says why beside it, and takes focus to it", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: {
+        status: 400,
+        body: {
+          status: 400,
+          errors: [{ message: "Confirm you are 13 or older.", param: "thirteen_or_older" }],
+        },
+      },
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByText("Confirm you are 13 or older.");
+    const box = screen.getByLabelText("I’m 13 or older");
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveAccessibleDescription("Confirm you are 13 or older.");
+    expect(box).toHaveFocus();
+  });
+
   it("announces an error that is not a field's", async () => {
     answering({
       "GET /_allauth/browser/v1/config": CONFIG,

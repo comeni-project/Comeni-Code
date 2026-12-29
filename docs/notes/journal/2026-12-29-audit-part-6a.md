@@ -35,6 +35,42 @@ written before the build. 6b, the older Studio pages, follows on its own branch.
 - **Only the exact copies of the input class string** got one home. Assistant and Draft AI draw their fields at
   another size, and 6b rewrites both pages.
 
+## The fresh review
+
+Nothing Critical. Its four Important findings are fixed test-first:
+- **Requests' keys had no box to click into** (`display: contents`). The whole request panel is now the scope, a
+  real box with the aside's layout, and a test clicks its text and presses 1.
+- **Focus on navigation looked once, one frame in.** Now it:
+  - skips redirects;
+  - prefers `main h1`;
+  - waits up to a second for a heading that comes with its data;
+  - leaves focus where the new page put it inside `main`;
+  - moves it from a link that stays (the rail).
+
+  Six tests cover these.
+- **The title guard passed what it could not resolve.** It now resolves each routed name (multi-line and aliased
+  imports, local components), fails on one it can't, and checks the call sits in that component's own function.
+  Each Studio route needs a STUDIO_PAGES entry. A planted router shows it failing.
+- **The two untested parts** (the form's focus move, navigation's focus) are tested. The age box is now marked,
+  described and focused when refused.
+
+Its minors:
+- **Fixed.**
+  - A focused notice is no alert as well.
+  - Notices inside a live region, or shown twice for one failure, are `quiet`.
+  - `FieldNotes`' `null` means none.
+  - A key two parts share survives either going.
+  - `typing()` lets a tick box through and reads `contenteditable="false"` right.
+  - The key-listener guard sees `window`, keyup/keypress, `onkey…` and `ui/`.
+  - `CONTROL` names the class string, and the stale `NOT_APP` entry is gone.
+  - Studio's unknown paths read "Not found".
+  - A draft's workbench names its draft (`usePageTitle` takes a depth; the deepest name wins).
+- **Ruled.**
+  - **The account forms' alert stays `display: contents`.** A box would add the form's gap around an empty
+    region on every account page. Current engines expose its role.
+  - **The route page's focus lands on its heading,** below Up next. The heading names the page, and the tabs
+    above it are a keystroke back.
+
 ## Visible changes
 
 None in the shots. Start, a topic, Explore, Requests, Implementing, Tracks, Review and a draft's Settings were

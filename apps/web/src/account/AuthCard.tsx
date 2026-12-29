@@ -41,20 +41,22 @@ export function AuthCard({ title, lead, tag, children }: CardProps) {
 export function FormErrors({
   errors = [],
   refused,
+  id,
 }: {
   errors?: readonly string[] | undefined;
   refused?: object | undefined;
+  /** For a control outside a field (the age box) to be described by these errors. */
+  id?: string | undefined;
 }) {
   const here = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (refused === undefined || Object.keys(refused).length === 0) return;
-    const invalid = here.current
-      ?.closest("form")
-      ?.querySelector<HTMLElement>("[aria-invalid='true']");
-    invalid?.focus();
+    // The page's first refused control, in its order: a box before the form, then the form's.
+    const page = here.current?.closest("main") ?? here.current?.closest("form");
+    page?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
   }, [refused]);
   return (
-    <div ref={here} role="alert" className="contents">
+    <div ref={here} id={id} role="alert" className="contents">
       {errors.map((error) => (
         <p
           key={error}

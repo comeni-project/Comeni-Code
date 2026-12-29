@@ -7,6 +7,7 @@ import { useParams, useSearchParams } from "react-router";
 import { useDraft } from "../../api/queries";
 import type { DraftNodeOut, DraftOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { usePageTitle } from "../../layout/title";
 import { TabPanel, Tabs } from "../../ui/Tabs";
 import { TabHoldProvider, useTabAsk } from "../editing/tabHold";
 import { useAfterSaves } from "../editing/useDraftEdit";
@@ -97,6 +98,9 @@ const TABS: readonly Tab[] = [
 export function WorkbenchPage() {
   const id = useParams().id ?? "";
   const draft = useDraft(id);
+  // Inside Studio's shell, which names Drafts: the draft names itself, by its node (part 6's review).
+  const named = draft.data?.node?.title ?? draft.data?.node_id;
+  usePageTitle(named === undefined ? undefined : `${named} · Drafts · Studio`, 1);
   if (draft.isPending) return <p className="text-[15px] text-ink-2">Loading the draft…</p>;
   if (draft.isError) return <ErrorNotice error={draft.error} />;
   const node = draft.data.node;

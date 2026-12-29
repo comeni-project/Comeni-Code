@@ -6,7 +6,7 @@ import { skeletonMoved, useLinkTargets, useSkeleton, useSkeletons } from "../../
 import type { SkeletonOut, SkeletonScoreOut, StubMapping } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { FIELD as CONTROL } from "../../ui/classes";
+import { CONTROL } from "../../ui/classes";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { scoreText } from "../shared/refs";
 

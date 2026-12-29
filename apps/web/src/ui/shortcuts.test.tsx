@@ -53,3 +53,44 @@ describe("ShortcutScope", () => {
     expect(screen.getByRole("group", { name: "The queue" })).toHaveAttribute("tabindex", "-1");
   });
 });
+
+function Two({ both, first, later }: { both: boolean; first: () => void; later: () => void }) {
+  return (
+    <ShortcutScope label="Both">
+      <button type="button">here</button>
+      <Inner run={first} />
+      {both && <Inner run={later} />}
+    </ShortcutScope>
+  );
+}
+
+describe("the review's cases (part 6)", () => {
+  it("keeps a key two parts share when the later goes", () => {
+    const first = vi.fn();
+    const later = vi.fn();
+    const { rerender } = render(<Two both first={first} later={later} />);
+    rerender(<Two both={false} first={first} later={later} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "here" }), { key: "a" });
+    expect(first).toHaveBeenCalledOnce();
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it("runs a key from a tick box, and not from text editable or a field", () => {
+    const j = vi.fn();
+    render(
+      <ShortcutScope label="List" keys={{ j }}>
+        <input type="checkbox" aria-label="tick" />
+        <div contentEditable="false" data-testid="fixed">
+          fixed
+        </div>
+        <div contentEditable data-testid="editable">
+          <span>editable</span>
+        </div>
+      </ShortcutScope>,
+    );
+    fireEvent.keyDown(screen.getByLabelText("tick"), { key: "j" });
+    fireEvent.keyDown(screen.getByTestId("fixed"), { key: "j" });
+    fireEvent.keyDown(screen.getByText("editable"), { key: "j" });
+    expect(j).toHaveBeenCalledTimes(2);
+  });
+});

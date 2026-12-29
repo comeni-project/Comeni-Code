@@ -7,7 +7,7 @@ import type { WeaveReviewOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { RouteMap } from "../../route/RouteMap";
-import { FIELD as CONTROL } from "../../ui/classes";
+import { CONTROL } from "../../ui/classes";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { ShortcutScope } from "../../ui/shortcuts";
 

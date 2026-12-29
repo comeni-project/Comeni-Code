@@ -34,7 +34,7 @@ const LAYERS: readonly (readonly string[])[] = [
 ];
 
 const SRC = import.meta.dirname;
-const NOT_APP = /\.test\.tsx?$|\.fixture\.tsx?$|\.d\.ts$|^test-kit\.tsx$|^test-setup\.ts$/;
+const NOT_APP = /\.test\.tsx?$|\.fixture\.tsx?$|\.d\.ts$|^test-setup\.ts$/;
 const IMPORT =
   /(?:import|export)\s[^'"]*?from\s+["'](\.[^"']+)["']|import\(\s*["'](\.[^"']+)["']\s*\)/g;
 

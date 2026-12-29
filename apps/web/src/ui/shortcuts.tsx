@@ -12,9 +12,22 @@ import {
 } from "react";
 
 type Run = () => void;
-type Keys = Map<string, Run>;
+// Each key's runs, the latest registered last: a part that goes leaves the others' (the review).
+type Keys = Map<string, Run[]>;
 
 const ScopeContext = createContext<Keys | null>(null);
+
+/** The inputs a key types into: every kind but those pressed or picked (a tick box, a button). */
+const PRESSED = new Set([
+  "checkbox",
+  "radio",
+  "button",
+  "submit",
+  "reset",
+  "range",
+  "color",
+  "file",
+]);
 
 /** Whether a key goes to what is being typed: a field, a select, editable text, or a chord. */
 export function typing(
@@ -22,11 +35,12 @@ export function typing(
 ) {
   if (event.metaKey || event.ctrlKey || event.altKey) return true;
   const target = event.target;
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.closest("input, textarea, select, [contenteditable]") !== null)
-  );
+  if (!(target instanceof Element)) return false;
+  if (target.closest("textarea, select") !== null) return true;
+  const input = target.closest("input");
+  if (input !== null && !PRESSED.has(input.type)) return true;
+  const editable = target.closest("[contenteditable]");
+  return editable !== null && editable.getAttribute("contenteditable") !== "false";
 }
 
 /** A region whose keys act while focus is inside it. It can take focus itself, so a click on its
@@ -47,7 +61,7 @@ export function ShortcutScope({
   own.current = keys;
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (typing(event)) return;
-    const run = own.current[event.key] ?? added.get(event.key);
+    const run = own.current[event.key] ?? added.get(event.key)?.at(-1);
     if (run === undefined) return;
     event.preventDefault();
     run();
@@ -76,9 +90,11 @@ export function useShortcut(key: string, run: Run) {
   useEffect(() => {
     if (scope === null) return;
     const call = () => latest.current();
-    scope.set(key, call);
+    scope.set(key, [...(scope.get(key) ?? []), call]);
     return () => {
-      if (scope.get(key) === call) scope.delete(key);
+      const left = (scope.get(key) ?? []).filter((each) => each !== call);
+      if (left.length > 0) scope.set(key, left);
+      else scope.delete(key);
     };
   }, [scope, key]);
 }
