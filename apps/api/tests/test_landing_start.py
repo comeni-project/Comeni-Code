@@ -20,6 +20,7 @@ from code_api.landing.services import Landing
 from code_api.review import services as review
 from code_schema import Link
 from code_schema.edits import SetLinks
+from code_schema.node import NodeFields
 
 pytestmark = pytest.mark.django_db
 
@@ -134,11 +135,13 @@ def new_draft(node_id: str, by: User, needs: tuple[str, ...] = ()) -> Draft:
 
     draft = drafts.open_new(
         node_id,
-        title=node_id.capitalize(),
-        claim=f"The claim of {node_id}.",
-        region="transcriptomics",
-        level=Level.FOUNDATIONS,
-        minutes=10,
+        NodeFields(
+            title=node_id.capitalize(),
+            claim=f"The claim of {node_id}.",
+            region="transcriptomics",
+            level=Level.FOUNDATIONS,
+            minutes=10,
+        ),
         by=by,
     )
     if needs:

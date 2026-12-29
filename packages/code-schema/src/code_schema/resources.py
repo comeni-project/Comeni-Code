@@ -56,6 +56,20 @@ class Resource:
     part: str = ""
     video: str = ""
 
+    @property
+    def written(self) -> dict[str, object]:
+        """The spec's order (M3P1.2, M3P5.3); video and part only when the author wrote them."""
+        written: dict[str, object] = {"kind": self.kind, "provider": self.provider, "url": self.url}
+        if self.video:
+            written["video"] = self.video
+        if self.part:
+            written["part"] = self.part
+        written["covers"] = self.covers
+        written["licence"] = self.licence
+        written["display"] = self.display
+        written["level"] = self.level.value
+        return written
+
 
 def _range_problem(part: str) -> Wrong | None:
     """A video's part is a range the player can start and stop at, so it has to parse."""

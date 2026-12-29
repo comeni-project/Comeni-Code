@@ -13,7 +13,7 @@ SCHEMA = REPO / "packages" / "code-schema" / "src" / "code_schema"
 LAYERS: tuple[tuple[str, ...], ...] = (
     # Words, codes and the plain values every other module names.
     ("diagnostics", "fences", "fields", "levels", "refs", "vocabulary"),
-    ("math", "problems", "reference"),
+    ("math", "node_fields", "problems", "reference"),
     # A body's blocks, a node's files, YAML read with its lines.
     ("blocks", "files", "yaml_lines"),
     ("body", "figures", "problem_file", "providers", "records", "regions"),

@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { discardDraft } from "../../api/drafts";
 import { draftMoved, useMe, useRegions } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
-import type { DraftNodeOut, DraftOut, Level, SetFields } from "../../api/schema";
+import type { DraftNodeOut, DraftOut, Level, NewNodeIn, SetFields } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { shownLevel } from "../../common/format";
 import { SECONDARY } from "../../layout/buttons";
@@ -19,7 +19,8 @@ import { RequestNote } from "./Requests";
 import { useLeaveEdit } from "./useLeaveEdit";
 import { mayTakeBack } from "./who";
 
-type Name = "title" | "claim" | "region" | "level" | "minutes";
+/** A node's own fields, as the API names them (part 8). */
+type Name = keyof NewNodeIn;
 /** The control's id, its description and validity, from its field (part 6, D3). */
 interface Wired {
   id: string;

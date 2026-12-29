@@ -48,6 +48,15 @@ class ImageRecord:
     source: str | None  # an https:// link or `own work`; None when not given (#360)
     licence: str
 
+    @property
+    def written(self) -> dict[str, object]:
+        """As node.yaml holds it: the source only when there is one (part 8, R2)."""
+        written: dict[str, object] = {"file": self.file, "alt": self.alt, "author": self.author}
+        if self.source is not None:
+            written["source"] = self.source
+        written["licence"] = self.licence
+        return written
+
 
 def free_name(name: str, taken: Collection[str]) -> str:
     """`name`, or the first `<stem>-N.<ext>` not taken, so a new image never replaces one (#355)."""

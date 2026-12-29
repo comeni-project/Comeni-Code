@@ -56,7 +56,7 @@ def _seed(
         for name in mapped:
             if name not in kit.mistakes:
                 continue  # a mistake the kit does not declare is for code-schema to say
-            verdict = kit.check(case, kit.mistakes[name](case))
+            verdict = kit.check(case, kit.mistakes[name].made(case))
             if verdict.right or name not in verdict.mistakes:
                 said = f"seed {at}: the mistake {name} is not caught as itself"
                 found.append(Finding(UNCAUGHT, f"mistakes.{name}", said))

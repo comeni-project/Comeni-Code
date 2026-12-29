@@ -13,6 +13,7 @@ import code_api
 from code_api.assist.services import ProposalKind
 from code_api.vocabulary import LISTS as VOCABULARY
 from code_schema import Answer, Block, Level
+from code_schema.node import CORE_FIELDS
 from code_schema.vocabulary import (
     CALLOUT_KINDS,
     LINK_KINDS,
@@ -28,6 +29,8 @@ LISTS = {
     "Level": frozenset(level.value for level in Level),
     "LINK_KINDS": frozenset(LINK_KINDS),
     "RESOURCE_KINDS": frozenset(RESOURCE_KINDS),
+    # A node's own fields, derived from `NodeFields` (second audit, part 8, R1).
+    "CORE_FIELDS": frozenset(CORE_FIELDS),
 }
 
 
@@ -145,6 +148,13 @@ def test_a_home_holds_only_its_own_list() -> None:
     implementing = REPO / "apps/api/src/code_api/requests/_implementing.py"
     assert not again([Copy(implementing, 1, "vocabulary.STAGES")])
     assert again([Copy(implementing, 1, "Level")]) == [f"{implementing}:1: writes out Level again"]
+
+
+def test_the_guard_finds_a_node_s_fields_written_out(tmp_path: Path) -> None:
+    """Planted (part 8): a list of a node's own fields is a second list of them."""
+    planted = tmp_path / "a.py"
+    planted.write_text('NAMES = ("title", "claim", "minutes")\n')
+    assert [copy.words for copy in copies(planted, LISTS)] == ["CORE_FIELDS"]
 
 
 def test_the_lists_include_every_choice() -> None:

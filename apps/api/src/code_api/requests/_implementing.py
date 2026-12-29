@@ -15,6 +15,7 @@ from code_api.requests._decisions import NoSuchRequest
 from code_api.requests._moves import MOVES, Change, decided
 from code_api.requests.models import ContentRequest, RequestAction
 from code_schema import Level
+from code_schema.node import NodeFields
 
 
 def held(identity: UUID) -> ContentRequest:
@@ -96,15 +97,8 @@ def start(
             raise RequestError("This request already has a different draft.")
         return item
     _workable(item, expected, RequestAction.START)
-    draft = drafts.open_new(
-        node_id,
-        title=item.title,
-        claim=claim,
-        region=region,
-        level=level,
-        minutes=minutes,
-        by=user,
-    )
+    chosen = NodeFields(title=item.title, claim=claim, region=region, level=level, minutes=minutes)
+    draft = drafts.open_new(node_id, chosen, by=user)
     decided(
         item,
         RequestAction.START,

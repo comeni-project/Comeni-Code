@@ -20,6 +20,7 @@ from code_api.landing import services as landing
 from code_api.landing.services import Landing
 from code_schema import Level, TextBlock
 from code_schema.edits import DeleteExamQuestion, SetFields, UpdateBlock
+from code_schema.node import NodeFields
 
 pytestmark = pytest.mark.django_db
 
@@ -98,11 +99,13 @@ def test_an_exam_emptied_is_removed(ada: User, grace: User, otto: User) -> None:
 def test_a_new_node_is_new_throughout(otto: User) -> None:
     draft = drafts.open_new(
         "bubbles",
-        title="Bubbles",
-        claim="A claim.",
-        region="algorithms",
-        level=Level.INTRODUCTORY,
-        minutes=10,
+        NodeFields(
+            title="Bubbles",
+            claim="A claim.",
+            region="algorithms",
+            level=Level.INTRODUCTORY,
+            minutes=10,
+        ),
         by=otto,
     )
     approve(draft, otto)
@@ -267,11 +270,13 @@ def test_a_ready_row_names_the_drafts_it_needs(otto: User) -> None:
     def opened(node_id: str) -> Draft:
         return drafts.open_new(
             node_id,
-            title=node_id.capitalize(),
-            claim=f"The claim of {node_id}.",
-            region="transcriptomics",
-            level=Level.FOUNDATIONS,
-            minutes=10,
+            NodeFields(
+                title=node_id.capitalize(),
+                claim=f"The claim of {node_id}.",
+                region="transcriptomics",
+                level=Level.FOUNDATIONS,
+                minutes=10,
+            ),
             by=otto,
         )
 

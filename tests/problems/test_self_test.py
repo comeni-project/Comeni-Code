@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from altered import altered
 from code_problems import KITS, registry, self_test
+from code_problems.kit import Case, Mistake
 from code_problems.self_test import SAMPLE_BYTES
 
 PARAMS: dict[str, Any] = {"k": 3, "genome": 400, "read": 40, "coverage": 10, "errors": 0}
@@ -13,6 +14,14 @@ SAMPLE: dict[str, Any] = {
     "seed": 1,
     "params": {"k": 3, "genome": 7, "read": 5, "coverage": 2, "errors": 0},
 }
+
+
+def _right(case: Case) -> str:
+    """A "mistake" that is the right answer: the self-test must say it goes uncaught."""
+    return case.answer
+
+
+UNCAUGHT = Mistake("an edge listed more than once", _right)
 
 
 def codes(found: Any) -> list[str]:
@@ -56,7 +65,10 @@ def test_an_answer_the_checker_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_a_mapped_mistake_not_caught(monkeypatch: pytest.MonkeyPatch) -> None:
     kit = KITS["de-bruijn-edges"]
-    blind = altered(kit, mistakes={**kit.mistakes, "duplicates": lambda case: case.answer})
+    blind = altered(
+        kit,
+        mistakes={**kit.mistakes, "duplicates": UNCAUGHT},
+    )
     monkeypatch.setitem(registry.KITS, kit.name, blind)
     assert "CS1104" in codes(self_test(kit.name, PARAMS, SAMPLE, ["duplicates"]))
 
@@ -109,7 +121,10 @@ def test_the_fixtures_sample_fits() -> None:
 def test_cs1104_once_per_mistake(monkeypatch: pytest.MonkeyPatch) -> None:
     """M6PB.5: a mapping the checker never catches is one problem, naming its first seed."""
     kit = KITS["de-bruijn-edges"]
-    blind = altered(kit, mistakes={**kit.mistakes, "duplicates": lambda case: case.answer})
+    blind = altered(
+        kit,
+        mistakes={**kit.mistakes, "duplicates": UNCAUGHT},
+    )
     monkeypatch.setitem(registry.KITS, kit.name, blind)
     found = [
         f

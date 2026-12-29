@@ -80,6 +80,20 @@ class ExamQuestion:
         """The stem as its file holds it."""
         return write_blocks(self.stem)
 
+    @property
+    def written(self) -> dict[str, object]:
+        """M4Q.2's order: a claim and a level only when the question sets its own."""
+        written: dict[str, object] = {"id": self.id, "title": self.title}
+        if self.claim:
+            written["claim"] = self.claim
+        written["kind"] = self.kind
+        if self.level is not None:
+            written["level"] = self.level.value
+        written["stem"] = self.stem_text
+        written |= self.answer.written
+        written["rationale"] = self.rationale
+        return written
+
 
 def _read_stem(entry: Entry, name: str, *, file: str) -> tuple[Block, ...] | None:
     """The stem's blocks, their problems at their lines in exam.yaml (Review Focus 1).

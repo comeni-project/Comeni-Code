@@ -12,6 +12,7 @@ from places import SALMON
 from code_api.accounts.models import User
 from code_api.landing import services as follow
 from code_api.landing.services import GitHubSource
+from code_schema.node import NodeFields
 
 pytestmark = pytest.mark.django_db
 
@@ -81,11 +82,13 @@ def test_link_targets_list_nodes_and_drafts(ada: User) -> None:
     def opened(node_id: str) -> None:
         drafts.open_new(
             node_id,
-            title=f"Title of {node_id}",
-            claim=f"The claim of {node_id}.",
-            region="transcriptomics",
-            level=Level.FOUNDATIONS,
-            minutes=10,
+            NodeFields(
+                title=f"Title of {node_id}",
+                claim=f"The claim of {node_id}.",
+                region="transcriptomics",
+                level=Level.FOUNDATIONS,
+                minutes=10,
+            ),
             by=ada,
         )
 

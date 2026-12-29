@@ -40,7 +40,7 @@ def test_the_right_answer_is_right() -> None:
 def test_each_mistake_is_named(mistake: str) -> None:
     kit = KITS["de-bruijn-edges"]
     case = case_of("de-bruijn-edges", {**SAMPLE, "genome": 40, "read": 8, "coverage": 4}, 2)
-    made = kit.mistakes[mistake](case)
+    made = kit.mistakes[mistake].made(case)
     verdict = kit.check(case, made)
     assert not verdict.right
     assert mistake in verdict.mistakes, (mistake, verdict)
@@ -82,7 +82,7 @@ def test_count_kmers_counts_the_distinct() -> None:
 def test_count_mistakes_are_named_in_order(mistake: str) -> None:
     kit = KITS["count-kmers"]
     case = case_of("count-kmers", COUNT, 5)
-    verdict = kit.check(case, kit.mistakes[mistake](case))
+    verdict = kit.check(case, kit.mistakes[mistake].made(case))
     assert not verdict.right and verdict.mistakes == (mistake,)
     assert kit.check(case, case.answer).right
     assert not kit.check(case, "seven").right
@@ -114,8 +114,7 @@ def test_each_kit_describes_itself(name: str) -> None:
 
     kit = KITS[name]
     assert kit.about.strip() and "\n" not in kit.about
-    assert set(kit.says) == set(kit.mistakes)
-    assert all(line.strip() for line in kit.says.values())
+    assert all(mistake.says.strip() for mistake in kit.mistakes.values())
     example = kit.example
     tested = self_test(name, example["params"], example["sample"], list(kit.mistakes))
     assert tested.findings == []

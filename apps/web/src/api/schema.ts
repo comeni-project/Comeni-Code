@@ -638,7 +638,7 @@ export interface MappedMistakeOut {
 }
 /**
  * What provenance.json holds: public receipts, and the items each is bound to. Items are keyed
- * by the ref as written (`block/3`), as the file and the API hold them.
+ * by their typed ref, which the file and the API write as `block/3`.
  */
 export interface Provenance {
   items: {
@@ -1467,6 +1467,9 @@ export interface NeighbourOut {
   reason: string;
   title: string;
 }
+/**
+ * A new node's first fields.
+ */
 export interface NewNodeIn {
   claim: string;
   level: Level;

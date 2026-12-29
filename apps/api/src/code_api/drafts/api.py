@@ -16,7 +16,7 @@ from code_api.accounts.schemas import MemberOut
 from code_api.accounts.services import Role, User
 from code_api.assist import services as ai_drafting
 from code_api.assist.schemas import FigureAssociationIn
-from code_api.content.schemas import ExamPoolOut
+from code_api.content.schemas import ExamPoolOut, NodeFieldsSchema
 from code_api.content.services import pool_out, seed_of
 from code_api.drafts import _commons as commons
 from code_api.drafts import services as drafts
@@ -36,7 +36,7 @@ from code_api.drafts.schemas import (
 )
 from code_api.drafts.services import LIVE_STATES, Draft, DraftState, history
 from code_api.errors import DomainError, Message, ProblemOut, Unreadable
-from code_schema import ImageRecord, Level
+from code_schema import ImageRecord
 from code_schema.edits import (
     AddFigure,
     AddImage,
@@ -82,12 +82,8 @@ class NoSuchExamQuestion(DomainError):
         super().__init__(f"This draft has no exam question {question_id}.")
 
 
-class NewNodeIn(Schema):
-    title: str
-    claim: str
-    region: str
-    level: Level
-    minutes: int
+class NewNodeIn(NodeFieldsSchema):
+    """A new node's first fields."""
 
 
 class OpenIn(Schema):
@@ -107,15 +103,7 @@ def open_draft(request: HttpRequest, body: OpenIn) -> Status[DraftOut]:
     if new is None:
         draft = drafts.open_existing(body.node_id, by=by)
     else:
-        draft = drafts.open_new(
-            body.node_id,
-            title=new.title,
-            claim=new.claim,
-            region=new.region,
-            level=new.level,
-            minutes=new.minutes,
-            by=by,
-        )
+        draft = drafts.open_new(body.node_id, new.record(), by=by)
     return Status(201, DraftOut.of(draft))
 
 

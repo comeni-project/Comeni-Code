@@ -30,7 +30,7 @@ def _kit_out(kit: Kit) -> ProblemKitOut:
         rung=kit.rung,
         about=kit.about,
         params_schema=dict(kit.schema),
-        mistakes=[KitMistakeOut(name=name, says=kit.says[name]) for name in kit.mistakes],
+        mistakes=[KitMistakeOut(name=name, says=m.says) for name, m in kit.mistakes.items()],
         example={key: dict(value) for key, value in kit.example.items()},
         sample_dataset=dataset.text,
         sample_output=kit.solve(Case(params, dataset, "")),

@@ -2,20 +2,16 @@
 they hold. The genome's length is drawn from a range, since a count varies between learners only
 if the dataset's size does."""
 
-import json
 import re
-from pathlib import Path
 
 from code_figures.kmers import kmers_of
 from code_problems import reads
-from code_problems.kit import Case, Dataset, Kit, Params, Verdict
+from code_problems.kit import Case, Dataset, Kit, Mistake, Params, Verdict
+from code_problems.registered import schema_of
 from code_problems.rng import Rng
 
 NAME = "count-kmers"
 _WHOLE = re.compile(r"[0-9]{1,3}(,[0-9]{3})*|[0-9]+")
-SCHEMA = json.loads(
-    (Path(__file__).resolve().parent / "schemas" / f"{NAME}.json").read_text(encoding="utf-8")
-)
 
 
 def _int(params: Params, key: str) -> int:
@@ -35,6 +31,10 @@ def _counted_all(case: Case) -> int:
     return sum(len(read) - k + 1 for read in drawn)
 
 
+def _summed(case: Case) -> str:
+    return str(_counted_all(case))
+
+
 def _off_by_one(case: Case) -> str:
     _, drawn = reads.parse(case.dataset.text)
     return str(_counted_all(case) - len(drawn))
@@ -43,14 +43,13 @@ def _off_by_one(case: Case) -> str:
 class CountKmersKit(Kit):
     name = NAME
     rung = 1
-    schema = SCHEMA
-    mistakes = {"counted-all": lambda case: str(_counted_all(case)), "off-by-one": _off_by_one}
+    schema = schema_of(NAME)
+    mistakes = {
+        "counted-all": Mistake("every read's k-mers summed, not the distinct ones", _summed),
+        "off-by-one": Mistake("L - k k-mers in a read of length L, not L - k + 1", _off_by_one),
+    }
     max_bytes = 120_000
     about = "k and some reads; the learner returns how many distinct k-mers the reads hold."
-    says = {
-        "counted-all": "every read's k-mers summed, not the distinct ones",
-        "off-by-one": "L - k k-mers in a read of length L, not L - k + 1",
-    }
     example = {
         "params": {"k": 8, "genome": [300, 400], "read": 30, "coverage": 8, "errors": 0},
         "sample": {
