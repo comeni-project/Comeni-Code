@@ -8,7 +8,7 @@ from typing import Any
 from code_api.accounts.roles import Role
 from code_api.config.limits import MAX_GOALS, MIN_PASSWORD
 from code_api.drafts.services import DraftState
-from code_api.requests.services import LIVE, STAGES, TRIAGED, RequestState
+from code_api.requests.services import LIVE, SOURCES, STAGES, TRIAGED, RequestState
 from code_api.tracks.services import TextState
 from code_schema import Block, ItemRef, Level
 from code_schema.answers import STEPS
@@ -35,6 +35,8 @@ LISTS: dict[str, tuple[str, list[str]]] = {
     "LIVE_REQUESTS": ("RequestState", [state.value for state in RequestState if state in LIVE]),
     "TEXT_STATES": ("TextState", [state.value for state in TextState]),
     # A request's stages in the order work goes through them: accepted, then its draft's.
+    # Where an outline may come from, as a skeleton import names it (S18).
+    "SKELETON_SOURCES": ('SkeletonIn["kind"]', list(SOURCES)),
     "STAGES": ('WorkItemOut["stage"]', ["accepted", *dict.fromkeys(STAGES.values())]),
 }
 # Each state's one label, by the name of its table in TypeScript, with the type it labels.

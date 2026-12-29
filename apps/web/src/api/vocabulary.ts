@@ -1,5 +1,5 @@
 // Generated from apps/api/openapi.json by `npm run api-types`. Do not edit.
-import type { CalloutKind, Display, DraftState, Level, LinkKind, NodeOut, RequestState, ResourceKind, Role, TextState, WorkItemOut } from "./schema";
+import type { CalloutKind, Display, DraftState, Level, LinkKind, NodeOut, RequestState, ResourceKind, Role, SkeletonIn, TextState, WorkItemOut } from "./schema";
 
 export type BlockKind = NodeOut["blocks"][number]["kind"];
 
@@ -13,6 +13,7 @@ export const LIVE_REQUESTS = ["requested","snoozed","accepted","implementing"] a
 export const REQUEST_STATES = ["requested","snoozed","accepted","implementing","merged","declined"] as const satisfies readonly RequestState[];
 export const RESOURCE_KINDS = ["video","reading","tutorial","exercise"] as const satisfies readonly ResourceKind[];
 export const ROLES = ["author","reviewer","operator"] as const satisfies readonly Role[];
+export const SKELETON_SOURCES = ["openstax","college-board","galaxy-training","carpentries"] as const satisfies readonly SkeletonIn["kind"][];
 export const STAGES = ["accepted","writing","waiting for review","approved","live","discarded"] as const satisfies readonly WorkItemOut["stage"][];
 export const TEXT_STATES = ["pending","ready","rewriting","approved"] as const satisfies readonly TextState[];
 export const TRIAGED = ["requested","snoozed"] as const satisfies readonly RequestState[];

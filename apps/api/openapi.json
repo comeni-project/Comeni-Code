@@ -13985,6 +13985,15 @@
           "operator"
         ]
       },
+      "SKELETON_SOURCES": {
+        "type": "SkeletonIn[\"kind\"]",
+        "words": [
+          "openstax",
+          "college-board",
+          "galaxy-training",
+          "carpentries"
+        ]
+      },
       "STAGES": {
         "type": "WorkItemOut[\"stage\"]",
         "words": [
