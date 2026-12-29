@@ -2,38 +2,15 @@
 default, locked; a site follows the default unless it names its own; with no connection there is
 no model, and the gateway calls nothing."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
 
 from django.conf import settings
 
 from code_api.ai import secrets
+from code_api.ai.connections import ConnectionKind
 from code_api.ai.models import Connection, SiteSetting
+from code_api.ai.routes import CHATGPT_PREFIX, ENV_NAME, NO_MODEL, Refused, Route
 from code_api.ai.sites import site
-
-CHATGPT_PREFIX = "chatgpt/"
-ENV_NAME = "From .env"
-
-
-@dataclass(frozen=True)
-class Refused:
-    code: str  # CA04xx
-    sentence: str
-    call_id: int | None = None
-
-
-@dataclass(frozen=True)
-class Route:
-    connection_name: str
-    kind: str  # chatgpt, self-hosted, hosted, or env
-    model: str
-    api_key: secrets.Hidden | None
-    api_base: str | None
-    temperature: float | None = None
-    reasoning_effort: str = ""
-    timeout: int | None = None
-
-
-NO_MODEL = Refused("CA0400", "No model: add a connection on the AI page.")
 
 
 def env_route() -> Route | None:
@@ -52,22 +29,8 @@ def env_route() -> Route | None:
 
 
 def route_for(connection: Connection, model: str) -> Route | Refused:
-    """A connection and a model as a route, or why it cannot be one."""
-    if connection.kind == "chatgpt":
-        if not model.startswith(CHATGPT_PREFIX):
-            # Any other provider would be sent with no key, and LiteLLM fills one from the host.
-            return Refused("CA0401", f"The ChatGPT plan answers only {CHATGPT_PREFIX}… models.")
-        return Route(connection.name, "chatgpt", model, None, None)
-    if connection.kind == "self-hosted":
-        return Route(connection.name, "self-hosted", model, None, connection.endpoint or None)
-    if connection.key_sealed is None:
-        return Refused("CA0400", f"{connection.name} has no key: enter one on the AI page.")
-    key = secrets.open_(bytes(connection.key_sealed))
-    if key is None:
-        return Refused("CA0402", f"{connection.name}'s key cannot be read: enter it again.")
-    return Route(
-        connection.name, "hosted", model, None if key is None else secrets.Hidden(key), None
-    )
+    """A connection and a model as a route, or why it cannot be one: its kind's (A2)."""
+    return ConnectionKind.of(connection).route(connection, model)
 
 
 def _tuned(route: Route, setting: SiteSetting | None) -> Route:
@@ -85,16 +48,21 @@ def _tuned(route: Route, setting: SiteSetting | None) -> Route:
     )
 
 
-def resolve(key: str) -> Route | Refused:
-    """The site's route; a KeyError for an undeclared site."""
+def resolve(key: str, rows: Mapping[str, SiteSetting] | None = None) -> Route | Refused:
+    """The site's route; a KeyError for an undeclared site. `rows` are every site's settings with
+    their connections, when the caller has them (the AI page reads them once)."""
     site(key)
-    setting = SiteSetting.objects.select_related("connection").filter(site=key).first()
+    setting = (
+        rows.get(key)
+        if rows is not None
+        else SiteSetting.objects.select_related("connection").filter(site=key).first()
+    )
     if key == "default":
         locked = env_route()
         if locked is not None:
             return _tuned(locked, setting)
     elif setting is None or setting.same_as_default:
-        default = resolve("default")
+        default = resolve("default", rows)
         return default if isinstance(default, Refused) else _tuned(default, setting)
     if setting is None or (setting.connection is None and not setting.model):
         return NO_MODEL
@@ -120,3 +88,17 @@ def ai_configured() -> bool:
         return Connection.objects.exists()
     except Exception:  # noqa: BLE001 — the database check says why
         return False
+
+
+__all__ = [
+    "CHATGPT_PREFIX",
+    "ENV_NAME",
+    "NO_MODEL",
+    "Refused",
+    "Route",
+    "ai_configured",
+    "cap_of",
+    "env_route",
+    "resolve",
+    "route_for",
+]

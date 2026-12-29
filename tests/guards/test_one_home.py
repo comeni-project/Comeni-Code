@@ -10,6 +10,7 @@ from django.db import models
 from places import REPO
 
 import code_api
+from code_api.assist.services import ProposalKind
 from code_schema import Answer, Block, Level
 from code_schema.vocabulary import (
     CALLOUT_KINDS,
@@ -21,6 +22,7 @@ from guards.one_home import copies
 LISTS = {
     "Answer.KINDS": frozenset(Answer.KINDS),
     "Block.KINDS": frozenset(Block.KINDS),
+    "ProposalKind.KINDS": frozenset(ProposalKind.KINDS),
     "CALLOUT_KINDS": frozenset(CALLOUT_KINDS),
     "Level": frozenset(level.value for level in Level),
     "LINK_KINDS": frozenset(LINK_KINDS),
@@ -62,6 +64,8 @@ HOMES = {
     "packages/code-schema/src/code_schema/vocabulary.py",
     "apps/web/src/api/schema.ts",  # generated
     "apps/web/src/api/vocabulary.ts",  # generated
+    # The kinds' names as a Literal for the API's schemas, held to the classes by a test.
+    "apps/api/src/code_api/assist/_kinds.py",
 }
 
 

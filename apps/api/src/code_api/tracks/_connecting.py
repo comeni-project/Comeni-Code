@@ -3,7 +3,6 @@
 import hashlib
 import json
 from datetime import timedelta
-from importlib.resources import files
 from typing import Any
 from uuid import UUID
 
@@ -23,6 +22,8 @@ from code_api.jobs.services import Job
 from code_api.tracks._moves import _generated
 from code_api.tracks.models import ConnectingText, RouteBundle
 from code_weaver.weave import UnknownGoal
+
+PROMPT = "connecting-text@1"
 
 MAX_STOPS = 40
 # A failed generation is asked again after RETRY (a stuck one is its job's: part 9 spec, J4).
@@ -129,14 +130,6 @@ def enqueue(identity: str) -> None:
     connect_route.delay(identity)
 
 
-def _send(identity: str) -> None:
-    try:
-        enqueue(identity)
-    except Exception:  # noqa: BLE001 — broker failures leave routes usable without optional text
-        bundle = RouteBundle.objects.select_related("job").get(public_id=identity)
-        lifecycle.fail_unclaimed(bundle.job, "CA0602", "The connecting text could not be queued.")
-
-
 @transaction.atomic
 def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
     """The route's one bundle; a failed generation is asked again after RETRY, or now on `retry`."""
@@ -157,7 +150,7 @@ def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
             # A retry is a new job; the last is kept (part 9 spec, J4).
             bundle.job = lifecycle.start("connecting-text", by=None, attempt=bundle.job.attempt + 1)
             bundle.save(update_fields=["job"])
-            transaction.on_commit(lambda: _send(str(bundle.public_id)))
+            lifecycle.send(bundle.job, lambda: enqueue(str(bundle.public_id)))
         return bundle
     bundle = RouteBundle.objects.create(
         fingerprint=digest(value), snapshot=value, job=lifecycle.start("connecting-text", by=None)
@@ -173,7 +166,7 @@ def request(goals: list[str], *, retry: bool = False) -> RouteBundle:
                 for item in contexts(value)
             ]
         )
-        transaction.on_commit(lambda: _send(str(bundle.public_id)))
+        lifecycle.send(bundle.job, lambda: enqueue(str(bundle.public_id)))
     return bundle
 
 
@@ -182,18 +175,18 @@ def generate(identity: str) -> None:
     bundle = RouteBundle.objects.select_related("job").filter(public_id=identity).first()
     if bundle is None or not ai.claim(bundle.job):
         return
-    prompt = files("code_api.ai.prompts").joinpath("connecting-text.v1.txt").read_text()
+    prompt = gateway.prompt(PROMPT)
     result = gateway.call(
         "connecting-text",
         [
-            {"role": "system", "content": prompt},
+            {"role": "system", "content": prompt.text},
             {
                 "role": "user",
                 "content": json.dumps([item.context for item in bundle.connecting_texts.all()]),
             },
         ],
         by=None,
-        prompt_id="connecting-text@1",
+        prompt_id=prompt.id,
         reply=BundleReply,
         job=bundle.job,
     )

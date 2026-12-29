@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import dataclass
-from importlib.resources import files
 from typing import Any
 from uuid import UUID
 
@@ -16,6 +15,7 @@ from code_api.ai import services as gateway
 from code_api.ai.services import Refused
 from code_api.assist._asking import Ask, ask
 from code_api.assist._edits import payload
+from code_api.assist._kinds import BlockKind
 from code_api.assist._refusals import DraftingError
 from code_api.assist.models import AssistantAction, AssistantSession, AssistantTurn
 from code_api.assist.schemas import AssistantReply
@@ -75,9 +75,7 @@ def _messages(
     current_text: str,
     context: dict[str, Any],
 ) -> list[dict[str, str]]:
-    system = (
-        files("code_api.ai.prompts").joinpath("author-assistant.v1.txt").read_text(encoding="utf-8")
-    )
+    system = gateway.prompt(PROMPT_ID).text
     messages = [{"role": "system", "content": system}]
     # Only turns that were answered: a running or dead one has no reply to replay.
     prior = list(session.turns.exclude(answer="").order_by("-number")[:RECENT_TURNS])
@@ -250,7 +248,7 @@ def send_turn(
                 Ask(
                     request_id=stored_action.request_id,
                     based_on=context["draft_revision"],
-                    kind="block",
+                    kind=BlockKind.name,
                     target=stored_action.target,
                     instruction=stored_action.instruction,
                 ),

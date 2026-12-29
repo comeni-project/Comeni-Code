@@ -8,8 +8,8 @@ from django.db import transaction
 from code_api.accounts.services import Role, User, active
 from code_api.assist._edits import (
     figure_text,
-    target_of,
 )
+from code_api.assist._kinds import FigureKind, ProposalKind
 from code_api.assist._refusals import (
     CopyChanged,
     InvalidEdit,
@@ -18,7 +18,7 @@ from code_api.assist._refusals import (
     model_values,
 )
 from code_api.assist._replay import Replay, resolve
-from code_api.assist._running import _candidate_edit, _save_score
+from code_api.assist._running import _save_score
 from code_api.assist._sites import NEW_FIGURE
 from code_api.assist.models import DraftProposal
 from code_api.drafts import services as drafts
@@ -26,7 +26,7 @@ from code_api.drafts.services import Draft, Revision
 from code_api.jobs import services as lifecycle
 from code_schema.edits import Accepted, AddFigure, SetFigure
 from code_schema.provenance import Receipt, Source, digest
-from code_schema.refs import FigureRef, ResourceRef
+from code_schema.refs import FigureRef
 
 
 def _accepted(held: DraftProposal, revision: Revision, by: User) -> None:
@@ -53,11 +53,7 @@ def public_receipt(proposal: DraftProposal) -> Receipt:
         if source.get("public"):
             reference.update({k: source[k] for k in ("title", "url", "licence") if source.get(k)})
         sources.append(reference)
-    if proposal.kind == "resource" and proposal.raw is not None:
-        selected = proposal.raw["value"].get("candidate_id")
-        for candidate in proposal.candidates:
-            if candidate["id"] == selected:
-                sources.append({"hash": digest(candidate)})
+    sources += ProposalKind.of(proposal).receipt_sources(proposal)
     return Receipt(
         proposal.call.model,
         proposal.prompt_id,
@@ -92,17 +88,15 @@ def accept(
         current = drafts.latest(draft)
         if current.number != based_on or current.pk != held.base_revision_id:
             raise drafts.Stale(current)
-        if held.kind == "figure":
+        kind = ProposalKind.of(held)
+        if not kind.applied_here:
             raise ProposalClosed("Use the composer and Save to the page to apply figure data.")
         value = chosen(held, resolutions)
         node = drafts.readable(draft, current)
-        # A resource is added at the list's end: its receipt goes to the place it takes.
-        bound = (
-            ResourceRef(len(node.resources)) if held.kind == "resource" else target_of(held.target)
-        )
+        bound = kind.bound(node, held.target)
         score_target = str(bound)
         accepted = Accepted(
-            edit=_candidate_edit(held, node, value),
+            edit=kind.edit(held, node, value),
             identity=str(held.public_id),
             receipt=public_receipt(held),
             ref=bound,
@@ -113,17 +107,7 @@ def accept(
             (attempt for attempt in reversed(held.evaluations) if attempt.get("score")), None
         )
         if final is not None:
-            score_value = final["score_value"]
-            if held.kind == "resource":
-                selected = next(
-                    (item for item in held.candidates if item["id"] == value.get("candidate_id")),
-                    None,
-                )
-                score_matches = selected is not None and digest(
-                    {key: field for key, field in selected.items() if key != "id"}
-                ) == digest(score_value)
-            else:
-                score_matches = digest(value) == digest(score_value)
+            score_matches = kind.matches(held, value, final["score_value"])
             if score_matches:
                 _save_score(held, saved.revision, score_target)
         return saved.revision
@@ -151,7 +135,7 @@ def _accepted_figure(
     revision, the working copy it was asked from and, for a new figure, its placement."""
     target = str(FigureRef(edit.stem)) if isinstance(edit, SetFigure) else NEW_FIGURE
     at, question = (None, None) if isinstance(edit, SetFigure) else (edit.at, edit.question)
-    if held is None or held.kind != "figure" or held.target != target:
+    if held is None or held.kind != FigureKind.name or held.target != target:
         raise ProposalClosed("This figure proposal belongs to another target.")
     current = drafts.latest(draft)
     if current.pk != held.base_revision_id or based_on != held.base_revision.number:

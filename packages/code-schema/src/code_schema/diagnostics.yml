@@ -3400,17 +3400,18 @@ codes:
     fix: |
       Add a connection on the AI page, or choose a model for the site; with none, Code calls no model and every page still works.
     explanation: |
-      A call site resolves to a model through its setting or the default (M5.1 spec, M5G.3). With no connection, or one that was removed, there is none.
+      A call site resolves to a model through its setting or the default (M5.1 spec, M5G.3). With no connection, or one that was removed, there is none. A key that is not a call site is CA0413.
 
   CA0401:
     emitted_by: api
     concern: ai
-    says: a model not in provider/model form
+    says: a model the ChatGPT plan does not answer
     refuses: true
     fix: |
-      Write the model as provider/model, as LiteLLM names it, such as openai/gpt-6.1 or ollama_chat/qwen2.5:7b.
+      Choose a chatgpt/… model for a site on the ChatGPT plan's connection.
     explanation: |
-      A hosted provider lists no models, so its model is typed; LiteLLM routes by the provider before the slash (M5G.3).
+      Any other provider would be sent with no key, and LiteLLM fills one from the host (#453); a model
+      not written as provider/model is CA0414 (the second audit).
 
   CA0402:
     emitted_by: api
@@ -3526,6 +3527,38 @@ codes:
     explanation: |
       A session is found only by its owner (M5.5), so another author's reads as missing; its own code
       keeps it apart from a missing draft (the second audit).
+
+  CA0413:
+    emitted_by: api
+    concern: ai
+    says: no call site has this key
+    refuses: true
+    fix: |
+      Choose one of the call sites the AI page lists.
+    explanation: |
+      The call sites are declared (invariant 7); a site that is not one is refused with its own code,
+      apart from a site with no model (CA0400) (the second audit).
+
+  CA0414:
+    emitted_by: api
+    concern: ai
+    says: a model not in provider/model form
+    refuses: true
+    fix: |
+      Write the model as provider/model, as LiteLLM names it, such as openai/gpt-6.1 or ollama_chat/qwen2.5:7b.
+    explanation: |
+      A hosted provider lists no models, so its model is typed; LiteLLM routes by the provider before the slash (M5G.3).
+
+  CA0415:
+    emitted_by: api
+    concern: ai
+    says: no connection has this id
+    refuses: true
+    fix: |
+      Reload the AI page: the connection may have been removed.
+    explanation: |
+      A connection is found by its id; one that is not there is refused with its own code and sentence,
+      as every refusal is (the second audit).
 
   CS1200:
     emitted_by: schema
@@ -3653,6 +3686,9 @@ codes:
     says: prompt version unavailable
     refuses: true
     fix: |
-      Read the drafting panel, resolve the indicated problem, and ask again or keep editing by hand.
+      The prompt a call site sends is missing from the installation: reinstall Code, or report it. A
+      drafting request can be asked again, or the work done by hand.
     explanation: |
-      AI proposes an exact-revision validated edit; a failure never replaces human work (M5D.1–M5D.6).
+      Every call site's prompt is read by its id from ai/prompts (the second audit's part 3): drafting,
+      the assistant, goal suggestions, grouping, skeletons and connecting text. The code kept its
+      number from drafting, where it was first met; a failure never replaces human work.

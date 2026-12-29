@@ -15,6 +15,8 @@ class Kind:
     # What a stuck run says, as its feature said it before part 9: a code and a sentence. Each
     # kind names its own, so none says another feature's code (the second audit).
     interrupted: tuple[str, str]
+    # What a run the queue refused says (`jobs.send`): a code and a sentence. Background kinds only.
+    unqueued: tuple[str, str] = ("", "")
     calls: int = 1  # model calls in one run; each may take its site's timeout (#583)
     background: bool = True
 
@@ -31,6 +33,10 @@ KINDS: dict[str, Kind] = {
             waits=5 * MINUTES,
             runs=5 * MINUTES,
             interrupted=("CA0505", "Drafting was interrupted. Ask again to start a new proposal."),
+            unqueued=(
+                "CA0505",
+                "Drafting could not be queued. Ask again when the worker is available.",
+            ),
         ),
         Kind(
             "skeleton",
@@ -39,6 +45,7 @@ KINDS: dict[str, Kind] = {
             runs=6 * MINUTES,
             calls=2,  # the drafter, then the judge
             interrupted=("CA0603", "The outline's drafting was interrupted. Ask again."),
+            unqueued=("CA0603", "The outline could not be queued."),
         ),
         Kind(
             "connecting-text",
@@ -46,6 +53,7 @@ KINDS: dict[str, Kind] = {
             waits=2 * MINUTES,
             runs=2 * MINUTES,
             interrupted=("CA0602", "The connecting text was interrupted."),
+            unqueued=("CA0602", "The connecting text could not be queued."),
         ),
         # A reviewer's rewrite of one text, answered inside their request.
         Kind(
@@ -71,6 +79,7 @@ KINDS: dict[str, Kind] = {
             waits=2 * MINUTES,
             runs=2 * MINUTES,
             interrupted=("CA0605", "Grouping was interrupted; ask for it again."),
+            unqueued=("CA0605", "Grouping could not be queued."),
         ),
     )
 }

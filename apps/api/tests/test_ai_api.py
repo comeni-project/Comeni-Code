@@ -8,8 +8,7 @@ from cryptography.fernet import Fernet
 from django.test import Client
 
 from code_api.accounts.models import User
-from code_api.ai import api as settings_api
-from code_api.ai import gateway
+from code_api.ai import connections, gateway
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.ai.resolve import Route
@@ -93,7 +92,7 @@ def test_a_hosted_model_must_be_provider_slash_model(operator: Client) -> None:
         "sites/page-drafting",
         {"same_as_default": False, "connection": connection, "model": "gpt6"},
     )
-    assert (refused.status_code, refused.json()["code"]) == (422, "CA0401")
+    assert (refused.status_code, refused.json()["code"]) == (422, "CA0414")
     saved = put(
         operator,
         "sites/page-drafting",
@@ -122,7 +121,7 @@ def test_test_lists_models_and_records_a_call(
     )
     connection = added.json()["connections"][0]
     assert connection["endpoint"] == "http://ollama:11434/v1"
-    monkeypatch.setattr(settings_api, "listed_models", lambda endpoint: ["qwen2.5:7b"])
+    monkeypatch.setattr(connections, "listed_models", lambda endpoint: ["qwen2.5:7b"])
     asked: list[Route] = []
 
     def fake(route: Route, messages: list[dict[str, str]]) -> Completion:

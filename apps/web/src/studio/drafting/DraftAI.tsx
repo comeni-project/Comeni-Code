@@ -19,7 +19,7 @@ export type FigureUse = {
 type Props = {
   draftId: string;
   target: string;
-  kind?: "block" | "resource" | "figure";
+  kind?: ProposalOut["kind"];
   copyText?: string;
   figureAt?: number;
   figureQuestion?: string;
