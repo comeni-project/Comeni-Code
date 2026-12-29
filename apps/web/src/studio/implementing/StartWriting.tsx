@@ -15,11 +15,14 @@ const WIDE = `${CONTROL} block w-full`;
 
 export function StartWriting({
   opening,
+  busy,
   onStarted,
   onSettled,
   onCancel,
 }: {
   opening: WorkItemOut;
+  /** A change of the page's is under way: one runs at a time, as before. */
+  busy: boolean;
   /** Started: the form closes. */
   onStarted: () => void;
   /** Answered either way: a refusal may still have changed the work, so it is asked again. */
@@ -52,7 +55,7 @@ export function StartWriting({
       className="flex max-w-xl flex-col gap-3 rounded-panel border border-border bg-surface p-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!start.isPending) start.mutate();
+        if (!busy) start.mutate();
       }}
     >
       <h2 className="font-semibold">Start writing · {opening.title}</h2>
@@ -110,10 +113,10 @@ export function StartWriting({
         />
       </Field>
       <div className="flex gap-3">
-        <button type="submit" className={PRIMARY} disabled={start.isPending}>
+        <button type="submit" className={PRIMARY} disabled={busy}>
           Create draft
         </button>
-        <button type="button" className={SECONDARY} disabled={start.isPending} onClick={onCancel}>
+        <button type="button" className={SECONDARY} disabled={busy} onClick={onCancel}>
           Cancel
         </button>
       </div>

@@ -2,6 +2,7 @@
 // Requests. The page chooses between a new outline and an import's view; each holds its own state
 // and its own change (part 6, D6).
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { skeletonMoved, useSkeleton, useSkeletons } from "../../api/queries";
 import type { SkeletonOut } from "../../api/schema";
@@ -10,7 +11,7 @@ import { ErrorNotice } from "../../layout/ErrorNotice";
 import { CONTROL } from "../../ui/classes";
 import { Field, Select } from "../../ui/Field";
 import { ImportView } from "./ImportView";
-import { NewOutline } from "./NewOutline";
+import { NewOutline, NO_OUTLINE, type Outline } from "./NewOutline";
 
 const FIELD = `w-full ${CONTROL}`;
 
@@ -20,6 +21,8 @@ export function SkeletonsPage() {
   const client = useQueryClient();
   const list = useSkeletons();
   const detail = useSkeleton(identity);
+  // The outline being written outlives its form, as it did when the page held it (part 6b's review).
+  const [outline, setOutline] = useState<Outline>(NO_OUTLINE);
   const moved = async (made: SkeletonOut) => {
     setParams({ import: made.public_id });
     await skeletonMoved(client, made);
@@ -48,7 +51,11 @@ export function SkeletonsPage() {
         </Select>
       </Field>
       {identity === "" ? (
-        <NewOutline onMade={moved} />
+        <NewOutline
+          value={outline}
+          onChange={(part) => setOutline((now) => ({ ...now, ...part }))}
+          onMade={moved}
+        />
       ) : (
         <>
           {detail.isPending && <p>Opening outline…</p>}

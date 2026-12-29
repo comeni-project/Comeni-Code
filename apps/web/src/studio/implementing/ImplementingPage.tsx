@@ -143,7 +143,11 @@ export function ImplementingPage() {
         </section>
         <TeamPanel
           chosen={(work.data ?? []).filter((row) => selected.includes(row.public_id))}
-          onAssigned={() => setSelected([])}
+          busy={busy}
+          onAssigned={() => {
+            setSelected([]);
+            setOpening(null);
+          }}
           onSettled={refresh}
         />
       </div>
@@ -151,6 +155,7 @@ export function ImplementingPage() {
         <StartWriting
           key={opening.public_id}
           opening={opening}
+          busy={busy}
           onStarted={() => {
             setOpening(null);
             setSelected([]);

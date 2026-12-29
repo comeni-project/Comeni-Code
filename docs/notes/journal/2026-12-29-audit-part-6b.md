@@ -32,6 +32,24 @@ New tests (each also passes on the page before, so behaviour is kept):
   match; no column or answer changes.
 - **`DraftAI.tsx` is 317 lines.** What is left is the panel's state and its mutations, which belong together.
 
+## The fresh review
+
+Nothing Critical. Its three Important findings break the behaviour this part promised to keep. Each is restored
+test-first, and each new test passes on the old page too:
+- **Draft AI's ask, keep and discard run one at a time again.** `busy` covers all three; `start` does nothing
+  while one is in flight, held by a ref against a double click; a refused keep still says why. Ask is now
+  disabled during a keep, where the old page left it enabled and silently ignored it.
+- **Implementing's assign and start run one at a time again,** and an assignment closes an open start form.
+- **Skeletons keeps an outline being typed** while an earlier import is looked at; the page holds it, as it did.
+
+Its minors are fixed:
+- The digest query asks only when there is a digest, drops each copy's entry, and keeps the last answer while the
+  next is worked out, so the warning no longer flickers.
+- Tracks' editor key includes the bundle.
+- The request detail is keyed by its request, so a regroup refusal stays with it.
+- The merge choices filter suggestions against the loaded list only, as before.
+- A comment in `vocabulary.py` is back above its line.
+
 ## Visible changes
 
 None. Requests, Implementing, Skeletons, Tracks, the assistant and a draft's workbench were shot at 1440 in light

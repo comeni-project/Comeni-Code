@@ -34,9 +34,9 @@ LISTS: dict[str, tuple[str, list[str]]] = {
     "TRIAGED": ("RequestState", [state.value for state in RequestState if state in TRIAGED]),
     "LIVE_REQUESTS": ("RequestState", [state.value for state in RequestState if state in LIVE]),
     "TEXT_STATES": ("TextState", [state.value for state in TextState]),
-    # A request's stages in the order work goes through them: accepted, then its draft's.
     # Where an outline may come from, as a skeleton import names it (S18).
     "SKELETON_SOURCES": ('SkeletonIn["kind"]', list(SOURCES)),
+    # A request's stages in the order work goes through them: accepted, then its draft's.
     "STAGES": ('WorkItemOut["stage"]', ["accepted", *dict.fromkeys(STAGES.values())]),
 }
 # Each state's one label, by the name of its table in TypeScript, with the type it labels.

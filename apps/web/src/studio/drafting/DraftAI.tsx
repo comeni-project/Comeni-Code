@@ -1,6 +1,6 @@
 /** Proposals remain private working material until an explicit, revision-checked Keep. */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { createProposal, discardProposal } from "../../api/drafting";
 import { queryKeys, useDraft, useDraftProposal, useDraftProposals } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
@@ -111,11 +111,16 @@ function Panel({
   const proposal = poll.data;
   // Whether the composer's working copy changed since the proposal was asked from it: its digest,
   // worked out as a query of the copy rather than copied in by an effect (part 6, D6).
+  // Asked only when there is a digest to compare; each copy's entry dropped once unused (a copy
+  // changes every keystroke), the last answer kept while the next is worked out, so the warning
+  // does not flicker (part 6b's review).
   const digest = useQuery({
     queryKey: queryKeys.copyDigest(copyText ?? ""),
     queryFn: () => copyDigest(copyText ?? ""),
-    enabled: copyText !== undefined,
+    enabled: copyText !== undefined && Boolean(proposal?.copy_digest),
     staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    placeholderData: keepPreviousData,
   });
   const copyStale =
     copyText !== undefined &&
@@ -199,12 +204,21 @@ function Panel({
     mutationFn: (identity: string) => discardProposal(draftId, identity),
     onSuccess: remember,
   });
+  // One change at a time, as the old guard kept it: while one is in flight nothing else starts,
+  // and a ref holds a second click before the page has drawn the first as pending.
   const changes = [ask, keep, discard];
-  const busy = ask.isPending || discard.isPending;
+  const inFlight = useRef(false);
+  const busy = changes.some((change) => change.isPending);
   const error = changes.find((change) => change.isError)?.error ?? null;
-  const start = (change: (typeof changes)[number], run: () => void) => {
+  const start = (change: (typeof changes)[number], run: () => Promise<unknown>) => {
+    if (inFlight.current || busy) return;
+    inFlight.current = true;
     for (const other of changes) if (other !== change) other.reset();
-    run();
+    void run()
+      .catch(() => {}) // its error is the mutation's, shown below
+      .finally(() => {
+        inFlight.current = false;
+      });
   };
   const complete =
     proposal?.conflicts.every(
@@ -249,9 +263,9 @@ function Panel({
       )}
       <AskForm
         kind={kind}
-        busy={busy}
+        asking={ask.isPending}
         may={!busy && !stale && !["queued", "running"].includes(proposal?.state ?? "")}
-        onAsk={(asked) => start(ask, () => ask.mutate(asked))}
+        onAsk={(asked) => start(ask, () => ask.mutateAsync(asked))}
       />
       {history.isError && <ErrorNotice error={history.error} />}
       {(history.data?.length ?? 0) > 0 && (
@@ -296,14 +310,13 @@ function Panel({
               Object.fromEntries(Object.entries(resolutions).filter(([k]) => k !== path)),
             );
           }}
-          canKeep={!stale && !copyStale && !keep.isPending && complete}
+          canKeep={!stale && !copyStale && !busy && complete}
           using={onUse !== undefined}
           onKeep={() => {
-            if (proposal && !stale && !copyStale && !keep.isPending)
-              start(keep, () => keep.mutate());
+            if (proposal && !stale && !copyStale) start(keep, () => keep.mutateAsync());
           }}
           busy={busy}
-          onDiscard={() => start(discard, () => discard.mutate(proposal.public_id))}
+          onDiscard={() => start(discard, () => discard.mutateAsync(proposal.public_id))}
         />
       )}
       {error && <ErrorNotice error={error} />}

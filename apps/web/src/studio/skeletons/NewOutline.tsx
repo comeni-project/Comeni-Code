@@ -1,7 +1,6 @@
 // An outline to import (S18): its source, version and licence, the outline itself, and the
 // importer's confirmation that it may be used.
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
 import type { SkeletonOut } from "../../api/schema";
 import { importSkeleton } from "../../api/skeletons";
 import { SKELETON_SOURCES } from "../../api/vocabulary";
@@ -12,15 +11,37 @@ import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 
 const FIELD = `w-full ${CONTROL}`;
 
-export function NewOutline({ onMade }: { onMade: (made: SkeletonOut) => Promise<void> | void }) {
-  const [kind, setKind] = useState<string>(SKELETON_SOURCES[0]);
-  const [url, setUrl] = useState("");
-  const [version, setVersion] = useState("");
-  const [licence, setLicence] = useState("");
-  const [outline, setOutline] = useState("");
-  const [rights, setRights] = useState(false);
+/** An outline being written: held by the page, so looking at an earlier import keeps it. */
+export interface Outline {
+  kind: string;
+  url: string;
+  version: string;
+  licence: string;
+  outline: string;
+  rights: boolean;
+}
+
+export const NO_OUTLINE: Outline = {
+  kind: SKELETON_SOURCES[0],
+  url: "",
+  version: "",
+  licence: "",
+  outline: "",
+  rights: false,
+};
+
+export function NewOutline({
+  value,
+  onChange,
+  onMade,
+}: {
+  value: Outline;
+  onChange: (part: Partial<Outline>) => void;
+  onMade: (made: SkeletonOut) => Promise<void> | void;
+}) {
+  const { kind, url, version, licence, outline, rights } = value;
   const made = useMutation({
-    mutationFn: () => importSkeleton({ kind, url, version, licence, outline, rights }),
+    mutationFn: () => importSkeleton(value),
     onSuccess: onMade,
   });
   return (
@@ -34,7 +55,11 @@ export function NewOutline({ onMade }: { onMade: (made: SkeletonOut) => Promise<
         }}
       >
         <Field label="Outline source">
-          <Select className={FIELD} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <Select
+            className={FIELD}
+            value={kind}
+            onChange={(e) => onChange({ kind: e.target.value })}
+          >
             {SKELETON_SOURCES.map((value) => (
               <option key={value}>{value}</option>
             ))}
@@ -47,7 +72,7 @@ export function NewOutline({ onMade }: { onMade: (made: SkeletonOut) => Promise<
             required
             maxLength={1000}
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => onChange({ url: e.target.value })}
           />
         </Field>
         <div className="grid gap-3 md:grid-cols-2">
@@ -57,7 +82,7 @@ export function NewOutline({ onMade }: { onMade: (made: SkeletonOut) => Promise<
               required
               maxLength={240}
               value={version}
-              onChange={(e) => setVersion(e.target.value)}
+              onChange={(e) => onChange({ version: e.target.value })}
             />
           </Field>
           <Field label="Licence">
@@ -66,7 +91,7 @@ export function NewOutline({ onMade }: { onMade: (made: SkeletonOut) => Promise<
               required
               maxLength={240}
               value={licence}
-              onChange={(e) => setLicence(e.target.value)}
+              onChange={(e) => onChange({ licence: e.target.value })}
             />
           </Field>
         </div>
@@ -77,12 +102,16 @@ export function NewOutline({ onMade }: { onMade: (made: SkeletonOut) => Promise<
             required
             maxLength={16000}
             value={outline}
-            onChange={(e) => setOutline(e.target.value)}
+            onChange={(e) => onChange({ outline: e.target.value })}
           />
         </Field>
         <label className="text-sm">
-          <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} /> I
-          confirm this outline may be used for these proposals.
+          <input
+            type="checkbox"
+            checked={rights}
+            onChange={(e) => onChange({ rights: e.target.checked })}
+          />{" "}
+          I confirm this outline may be used for these proposals.
         </label>
         <p className="text-xs text-ink-3">
           Use public or openly licensed outlines from the listed sources. Khan Academy is a human

@@ -155,7 +155,7 @@ export function TracksPage() {
             ))}
           </ol>
           <TextReview
-            key={`${item.key}:${item.version}:${item.text}`}
+            key={`${id}:${item.key}:${item.version}:${item.text}`}
             item={item}
             count={{
               checked: items.filter((text) => text.state === "approved").length,

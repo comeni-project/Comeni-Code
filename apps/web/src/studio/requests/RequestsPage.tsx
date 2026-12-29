@@ -177,6 +177,7 @@ export function RequestsPage() {
             className="flex flex-col gap-3 outline-none"
           >
             <RequestDetail
+              key={active?.public_id ?? "none"}
               active={active}
               busy={busy}
               onUseTarget={(target, reason) => set({ target, reason })}
@@ -190,7 +191,7 @@ export function RequestsPage() {
                 set={set}
                 may={may}
                 busy={busy}
-                choices={mergeChoices(targets.data ?? [], active, others.data ?? rows, selected)}
+                choices={mergeChoices(targets.data ?? [], active, others.data, rows, selected)}
                 regions={facets.data?.regions ?? []}
                 onDecide={go}
                 onRegion={() => {

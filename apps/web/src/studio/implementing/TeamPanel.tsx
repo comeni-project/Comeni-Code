@@ -13,9 +13,12 @@ const WIDE = `${CONTROL} block w-full`;
 
 export function TeamPanel({
   chosen,
+  busy,
   onAssigned,
   onSettled,
 }: {
+  /** A change of the page's is under way: one runs at a time, as before. */
+  busy: boolean;
   /** The requests chosen in the list, as they were read (their versions). */
   chosen: readonly WorkItemOut[];
   onAssigned: () => void;
@@ -78,7 +81,7 @@ export function TeamPanel({
       <button
         type="button"
         className={SECONDARY}
-        disabled={assign.isPending || chosen.length === 0}
+        disabled={busy || chosen.length === 0}
         onClick={() => assign.mutate()}
       >
         Assign {chosen.length} selected

@@ -58,13 +58,16 @@ export function decisionsOf(
 }
 
 /** What a merge may name: indexed nodes with no draft; the open request's suggested requests the
- * list does not hold; and every live request not chosen. */
+ * live list does not hold; and every live request not chosen. As the page offered them. */
 export function mergeChoices(
   nodes: readonly LinkTargetOut[],
   active: ContentRequestOut | undefined,
-  requests: readonly ContentRequestOut[],
+  /** Every live request, once read; until then, the page's own rows are offered. */
+  live: readonly ContentRequestOut[] | undefined,
+  rows: readonly ContentRequestOut[],
   chosen: readonly string[],
 ) {
+  const requests = live ?? rows;
   return {
     nodes: nodes
       .filter((node) => !node.draft)
@@ -74,7 +77,7 @@ export function mergeChoices(
         .filter(
           (suggestion) =>
             suggestion.kind === "request" &&
-            !requests.some((row) => row.public_id === suggestion.target),
+            !(live ?? []).some((row) => row.public_id === suggestion.target),
         )
         .map((suggestion) => ({
           value: mergeText({ kind: "request", id: String(suggestion.target) }),

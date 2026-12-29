@@ -101,3 +101,32 @@ it("imports an outline once its use is confirmed, and opens what it proposes", a
     rights: true,
   });
 });
+
+it("keeps an outline being typed while an earlier import is looked at", async () => {
+  const earlier = {
+    public_id: "i-3",
+    state: "ready",
+    version: 1,
+    code: "",
+    source_kind: "openstax",
+    source_url: "https://openstax.org/books/biology-2e",
+    source_version: "2e",
+    licence: "CC BY",
+    outline: "DNA",
+    result: { stubs: [] },
+    scores: [],
+    mappings: {},
+    sent: {},
+  };
+  answering({
+    "GET /api/studio/skeletons": { body: [earlier] },
+    "GET /api/studio/skeletons/i-3": { body: earlier },
+    "GET /api/studio/index/nodes": { body: [] },
+  });
+  renderAt("/studio/skeletons", <Route path="/studio/skeletons" element={<SkeletonsPage />} />);
+  await userEvent.type(await screen.findByLabelText("Paste the outline"), "1. Cells");
+  await userEvent.selectOptions(screen.getByLabelText("Previous outlines"), "i-3");
+  await screen.findByText("Imported outline");
+  await userEvent.click(screen.getByRole("button", { name: "Import another outline" }));
+  expect(await screen.findByLabelText("Paste the outline")).toHaveValue("1. Cells");
+});

@@ -1,8 +1,8 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { expect, it } from "vitest";
-import { answering, renderAt, signedInAs } from "../../test-kit.fixture";
+import { answering, holding, renderAt, signedInAs } from "../../test-kit.fixture";
 import { ImplementingPage } from "./ImplementingPage";
 
 it("keeps accepted work separate from published content and opens its normal draft", async () => {
@@ -117,4 +117,19 @@ it("starts writing from the request's stub, and keeps the form open when refused
       minutes: 10,
     },
   ]);
+});
+
+it("lets one change run at a time, and an assignment closes the start form, as before", async () => {
+  const fake = bench({ "POST /api/studio/implementing/assign": { body: {} } });
+  const answer = holding(fake, "POST /api/studio/implementing/r-2/start");
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Select Base pairing" }));
+  await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+  await userEvent.click(screen.getByRole("button", { name: "Create draft" }));
+  expect(screen.getByRole("button", { name: "Assign 1 selected" })).toBeDisabled();
+  answer({ status: 409, body: { code: "CA0600", detail: "This request changed; reload first." } });
+  await screen.findByText("This request changed; reload first.");
+  await userEvent.click(screen.getByRole("button", { name: "Assign 1 selected" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("form", { name: "Start writing" })).not.toBeInTheDocument(),
+  );
 });

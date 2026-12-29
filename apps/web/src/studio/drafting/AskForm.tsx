@@ -29,13 +29,14 @@ export interface Asked {
 export function AskForm({
   kind,
   may,
-  busy,
+  asking,
   onAsk,
 }: {
   kind: ProposalOut["kind"];
   /** Nothing stands in the way: the draft is current, nothing is being asked or drafted. */
   may: boolean;
-  busy: boolean;
+  /** Its own request is in flight: the button says so. */
+  asking: boolean;
   onAsk: (asked: Asked) => void;
 }) {
   const [instruction, setInstruction] = useState("");
@@ -113,7 +114,7 @@ export function AskForm({
             if (may && instruction.trim()) onAsk({ instruction, source, candidate });
           }}
         >
-          {busy ? "Asking…" : "Ask"}
+          {asking ? "Asking…" : "Ask"}
         </button>
       </div>
     </>
