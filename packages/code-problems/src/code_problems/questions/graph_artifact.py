@@ -9,6 +9,7 @@ asks the same of the finished question.
 from collections.abc import Callable, Mapping
 
 from code_figures import FigureKit
+from code_figures.kmers import DNA
 from code_problems.kit import Params
 from code_problems.questions.kit import (
     Draw,
@@ -21,7 +22,6 @@ from code_problems.questions.kit import (
     whole,
     within,
 )
-from code_problems.reads import DNA
 from code_problems.rng import Rng
 
 NAME = "graph-artifact"

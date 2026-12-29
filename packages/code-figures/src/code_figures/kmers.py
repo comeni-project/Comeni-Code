@@ -15,7 +15,9 @@ LETTER = "CS1010"  # shared with the track: a letter outside the alphabet
 SHORT = "CS1013"  # k not shorter than every read
 TOO_MANY = "CS1016"  # more k-mers than a page can draw
 MAX_KMERS = 12
-_DNA = re.compile(r"^[ACGT]+$")
+# The four bases, the one home of the letters (part 7, G3): code-problems reads them from here.
+DNA = "ACGT"
+_DNA = re.compile(rf"^[{DNA}]+$")
 
 
 def kmers_of(read: str, k: int) -> list[str]:
@@ -64,7 +66,7 @@ def sequences(data: Mapping[str, object]) -> list[str]:
 def letters_findings(value: str, path: str) -> list[Finding]:
     if _DNA.match(value):
         return []
-    strays = "".join(sorted({ch for ch in value if ch not in "ACGT"}))
+    strays = "".join(sorted({ch for ch in value if ch not in DNA}))
     return [Finding(LETTER, path, f"{strays} is not DNA (A, C, G, T, upper case)")]
 
 

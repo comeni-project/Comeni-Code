@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 
+from code_figures.kmers import kmers_of
 from code_problems import reads
 from code_problems.kit import Case, Dataset, Kit, Params, Verdict, lines_of
 from code_problems.rng import Rng
@@ -106,7 +107,7 @@ class DeBruijnEdgesKit(Kit):
         edges = {
             f"{a} -> {b}"
             for read in drawn
-            for a, b in zip(reads.kmers_of(read, k), reads.kmers_of(read, k)[1:], strict=False)
+            for a, b in zip(kmers_of(read, k), kmers_of(read, k)[1:], strict=False)
         }
         return "\n".join(sorted(edges))
 
