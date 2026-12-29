@@ -126,7 +126,15 @@ def test_a_rename_carries_the_question_receipt() -> None:
 
 def _three() -> Node:
     blocks = (TextBlock("One.\n"), CalloutBlock("c", "Two.\n", "caveat"), TextBlock("Three.\n"))
-    node = Node("n", "N", "A claim.", "biology", Level.FOUNDATIONS, 5, blocks)
+    node = Node(
+        id="n",
+        title="N",
+        claim="A claim.",
+        region="biology",
+        level=Level.FOUNDATIONS,
+        minutes=5,
+        blocks=blocks,
+    )
     return attach(node, BlockRef(1), R, RECEIPT)
 
 

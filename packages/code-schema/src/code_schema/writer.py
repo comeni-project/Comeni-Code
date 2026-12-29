@@ -7,6 +7,7 @@ a place to leave a note.
 
 from __future__ import annotations
 
+from enum import Enum
 from pathlib import Path
 from typing import cast
 
@@ -23,7 +24,7 @@ from code_schema.files import (
     NodeFiles,
 )
 from code_schema.images import IMAGE_FIELD
-from code_schema.node import SCHEMA, Node
+from code_schema.node import CORE_FIELDS, SCHEMA, Node
 from code_schema.provenance import write_provenance
 from code_schema.questions import TRY_FIELD
 from code_schema.resources import RESOURCE_FIELD
@@ -66,14 +67,10 @@ def _dump(fields: dict[str, object]) -> str:
 
 def write_node_yaml(node: Node) -> str:
     """The node's fields in the order the specs fix; each kind of link only when it has any."""
-    fields: dict[str, object] = {
-        "schema": SCHEMA,
-        "title": node.title,
-        "claim": node.claim,
-        "region": node.region,
-        "level": node.level.value,
-        "minutes": node.minutes,
-    }
+    fields: dict[str, object] = {"schema": SCHEMA}
+    for name in CORE_FIELDS:
+        value = getattr(node, name)
+        fields[name] = value.value if isinstance(value, Enum) else value
     for kind, link in node.links:
         written = cast(list[object], fields.setdefault(kind, []))
         written.append({"node": link.node, "reason": link.reason})

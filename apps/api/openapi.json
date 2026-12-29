@@ -3777,6 +3777,7 @@
         "type": "object"
       },
       "NewNodeIn": {
+        "description": "A new node's first fields.",
         "properties": {
           "claim": {
             "title": "Claim",

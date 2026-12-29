@@ -17,6 +17,7 @@ from code_schema.blocks import (
 from code_schema.exam import ExamQuestion
 from code_schema.figures import FigureFile
 from code_schema.files import PROVENANCE_FILE
+from code_schema.node_fields import CORE_FIELDS, LINK_FIELDS
 from code_schema.problem_file import ProblemFile
 from code_schema.problems import Problem
 from code_schema.questions import TryQuestion
@@ -174,19 +175,7 @@ def items(node: Held) -> dict[ItemRef, Any]:
     figures = {f.stem: f.text for f in node.figures}
     questions = {q.id: q for q in node.questions}
     result: dict[ItemRef, Any] = {
-        NodeRef(): {
-            k: _plain(getattr(node, k))
-            for k in (
-                "title",
-                "claim",
-                "region",
-                "level",
-                "minutes",
-                "needs",
-                "goes_deeper",
-                "related",
-            )
-        }
+        NodeRef(): {k: _plain(getattr(node, k)) for k in (*CORE_FIELDS, *LINK_FIELDS)}
     }
 
     def shown(content: object, stems: Iterable[str]) -> dict[str, Any]:

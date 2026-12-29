@@ -18,15 +18,23 @@ node take them as five keyword arguments.
 - `NodeFields`, a frozen dataclass in `code_schema/node.py`, holds the five. **`Node` extends it.**
   `CORE_FIELDS` is the names of `NodeFields`' fields, never written out; `LINK_FIELDS` is the names of
   the three link fields, derived from `LINK_KINDS`.
+- `NodeFields`, the specs (`fields(regions)`), `SCHEMA` and `MAX_MINUTES` live in a new module,
+  `node_fields.py`, below `provenance` (which reads the names); `node.py` re-exports them.
 - `fields(regions)` (the specs) is checked against `CORE_FIELDS` by a test; each `Spec` gains `read`,
   what the raw YAML value becomes (`Level` for level). The writer, `parse_node`, `SetFields`, provenance
   and review read `CORE_FIELDS` and `LINK_FIELDS`.
-- The API's Studio shapes inherit one `NodeFieldsIn` (`content/schemas.py`), held equal to
-  `CORE_FIELDS` by a test. `open_new` and implementing's `start` take a `NodeFields`.
+- The API's Studio shapes (`DraftNodeOut`, `NewNodeIn`, `ReviewFieldsOut`) inherit one
+  `NodeFieldsSchema` (`content/schemas.py`), held equal to `CORE_FIELDS` by a test. `open_new` takes a
+  `NodeFields`. The web's settings tab names a field as `keyof NewNodeIn`, not a union of its own.
+- `NodeFields` and `Node` are keyword-only: reordering the fields put `id` after them, and a
+  positional `Node(...)` would have been misread silently (mypy found two).
+- `SetFields`, an edit command typed for the API, keeps its five optional attributes; a test holds
+  them equal to `CORE_FIELDS`.
 - **The guard:** `CORE_FIELDS` joins the one-home guard's lists, so a literal list of three or more of
   its names anywhere is a failure.
 
-**Not changed:** the learner's views (`NodeOut`, `StopOut`, `ResultOut`) carry a resolved `Region`, not
+**Not changed:** `StartWorkIn` (starting a draft from a request) is not the record: its title is the
+request's, its level has a default, and it bounds its values. The learner's views (`NodeOut`, `StopOut`, `ResultOut`) carry a resolved `Region`, not
 the region's name, and only some fields; they are views, not the record, and stay as they are. The JSON
 of every route is unchanged.
 

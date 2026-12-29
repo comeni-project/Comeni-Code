@@ -10,7 +10,13 @@ from code_api.assist._refusals import DraftingError
 from code_schema import Level, Node, blocks_of
 
 NODE = Node(
-    "test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, blocks_of("Two windows.\n")
+    id="test",
+    title="Test",
+    claim="Count windows.",
+    region="biology",
+    level=Level.FOUNDATIONS,
+    minutes=5,
+    blocks=blocks_of("Two windows.\n"),
 )
 
 

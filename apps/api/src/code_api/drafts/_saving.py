@@ -38,9 +38,10 @@ from code_api.drafts._refusals import (
 )
 from code_api.drafts.models import LIVE_STATES, Asset, Draft, Revision
 from code_api.errors import sentence
-from code_schema import Level, Node, NodeFiles, Problem, TextBlock
+from code_schema import Node, NodeFiles, Problem, TextBlock
 from code_schema.edits import Edit, EditError, Unfaithful
 from code_schema.images import sniff
+from code_schema.node import NodeFields
 from code_schema.writer import node_texts
 
 
@@ -126,16 +127,7 @@ def open_existing(node_id: str, *, by: User) -> Draft:
     return _start(node, folder, index.digest, by, "opened from the index", images, Unreadable)
 
 
-def open_new(
-    node_id: str,
-    *,
-    title: str,
-    claim: str,
-    region: str,
-    level: Level,
-    minutes: int,
-    by: User,
-) -> Draft:
+def open_new(node_id: str, fields: NodeFields, *, by: User) -> Draft:
     """A draft of a node the index does not have; its folder is its region's (M4W.2)."""
     if live.node(node_id) is not None:
         raise AlreadyANode(node_id)
@@ -143,16 +135,8 @@ def open_new(
         raise AlreadyOpen(held, contributors(held))
     # The format refuses an empty body, so a new node's starts as its claim: valid from revision
     # 1, and the first thing an author rewrites.
-    node = Node(
-        id=node_id,
-        title=title,
-        claim=claim,
-        region=region,
-        level=level,
-        minutes=minutes,
-        blocks=(TextBlock(f"{claim}\n"),),
-    )
-    return _start(node, f"{region}/{node_id}", "", by, "opened as a new node")
+    node = Node(id=node_id, **vars(fields), blocks=(TextBlock(f"{fields.claim}\n"),))
+    return _start(node, f"{fields.region}/{node_id}", "", by, "opened as a new node")
 
 
 def _edited(node: Node, edit: Edit) -> Node:

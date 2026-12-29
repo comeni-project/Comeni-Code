@@ -12,6 +12,7 @@ from code_schema import ExamQuestion, ImageRecord, Level, Region, Resource, TryQ
 from code_schema.answers import AnswerKind
 from code_schema.blocks import AnyBlock
 from code_schema.figures import FigureFile, FigureSource
+from code_schema.node import CORE_FIELDS, NodeFields
 from code_schema.provenance import Provenance
 
 
@@ -108,6 +109,20 @@ class AnswerOut(Schema):
     said: str
     callouts: list[str]
     rationale: str | None
+
+
+class NodeFieldsSchema(Schema):
+    """A node's own fields as Studio sends and takes them: `CORE_FIELDS`, held to the record by a
+    test (second audit, part 8, R1). A shape that carries them inherits this one."""
+
+    title: str
+    claim: str
+    region: str
+    level: Level
+    minutes: int
+
+    def record(self) -> NodeFields:
+        return NodeFields(**{name: getattr(self, name) for name in CORE_FIELDS})
 
 
 class NodeOut(Schema):

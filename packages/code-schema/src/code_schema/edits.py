@@ -41,7 +41,7 @@ from code_schema.images import ImageRecord, free_name
 from code_schema.levels import Level
 from code_schema.links import Link
 from code_schema.math import FORMULA_CODES
-from code_schema.node import Node
+from code_schema.node import CORE_FIELDS, Node
 from code_schema.problem_file import read_problem
 from code_schema.problems import Problem
 from code_schema.provenance import Labels, Receipt, attach, carry_origins, labels_of
@@ -304,8 +304,7 @@ class SetFields(Edit):
     minutes: int | None = None
 
     def _given(self) -> list[str]:
-        names = ("title", "claim", "region", "level", "minutes")
-        return [name for name in names if getattr(self, name) is not None]
+        return [name for name in CORE_FIELDS if getattr(self, name) is not None]
 
     def apply(self, node: Node) -> Node:
         return replace(node, **{name: getattr(self, name) for name in self._given()})

@@ -10,6 +10,7 @@ from uuid import UUID
 from ninja import Schema
 
 from code_api.accounts.schemas import MemberOut
+from code_api.content.schemas import NodeFieldsSchema
 from code_api.drafts.schemas import (
     NodeProblemOut,
     RequestOut,
@@ -24,13 +25,13 @@ from code_schema import (
     Block,
     ExamQuestion,
     ImageRecord,
-    Level,
     Link,
     Node,
     Resource,
     Varied,
 )
 from code_schema.blocks import AnyBlock
+from code_schema.node import CORE_FIELDS, LINK_FIELDS
 from code_schema.problem_file import ProblemFile
 from code_schema.provenance import Provenance
 from code_schema.questions import TryQuestion
@@ -90,14 +91,9 @@ def review_question_out(answered: Answered) -> ReviewQuestionOut:
     )
 
 
-class ReviewFieldsOut(Schema):
+class ReviewFieldsOut(NodeFieldsSchema):
     """The `node` key's content: the node's own fields and its links (M4V.1)."""
 
-    title: str
-    claim: str
-    region: str
-    level: Level
-    minutes: int
     needs: list[Link]
     goes_deeper: list[Link]
     related: list[Link]
@@ -171,15 +167,9 @@ class ReviewOut(Schema):
 
 
 def _fields_out(node: Node) -> ReviewFieldsOut:
-    return ReviewFieldsOut(
-        title=node.title,
-        claim=node.claim,
-        region=node.region,
-        level=node.level,
-        minutes=node.minutes,
-        needs=list(node.needs),
-        goes_deeper=list(node.goes_deeper),
-        related=list(node.related),
+    own = {name: getattr(node, name) for name in CORE_FIELDS}
+    return ReviewFieldsOut.model_validate(
+        own | {name: list(getattr(node, name)) for name in LINK_FIELDS}
     )
 
 

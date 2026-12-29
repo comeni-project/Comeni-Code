@@ -21,6 +21,7 @@ from code_schema import (
     TryBlock,
     TryQuestion,
 )
+from code_schema.node import CORE_FIELDS, LINK_FIELDS
 from code_schema.problem_file import ProblemFile
 from code_schema.refs import ExamRef, NodeRef, ProblemRef, ResourceRef
 
@@ -94,7 +95,7 @@ def review_keys(node: Node, shas: Mapping[str, str] | None = None) -> list[Key]:
 
 
 LABEL_LENGTH = 60
-_FIELDS = ("title", "claim", "region", "level", "minutes", "needs", "goes_deeper", "related")
+_FIELDS = (*CORE_FIELDS, *LINK_FIELDS)
 
 
 def _cut(text: str) -> str:

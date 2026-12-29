@@ -20,6 +20,7 @@ from code_api.drafts.services import Draft, DraftEvent, history
 from code_api.landing import services as landing
 from code_api.landing.services import Landing
 from code_schema.edits import SetFields
+from code_schema.node import NodeFields
 
 pytestmark = pytest.mark.django_db
 
@@ -153,11 +154,13 @@ def test_a_new_nodes_folder_that_exists_on_main_is_dropped(otto: User, queued: N
 
     draft = drafts.open_new(
         "rpkm",
-        title="RPKM",
-        claim="RPKM normalises by length and depth.",
-        region="transcriptomics",
-        level=Level.INTRODUCTORY,
-        minutes=5,
+        NodeFields(
+            title="RPKM",
+            claim="RPKM normalises by length and depth.",
+            region="transcriptomics",
+            level=Level.INTRODUCTORY,
+            minutes=5,
+        ),
         by=otto,
     )
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)

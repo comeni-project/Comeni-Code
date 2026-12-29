@@ -16,7 +16,15 @@ R = "12345678-1234-4234-8234-123456789abc"
 
 def test_one_field_set_takes_the_items_once(monkeypatch: pytest.MonkeyPatch) -> None:
     blocks = tuple(TextBlock(f"Paragraph {n}.\n") for n in range(1))
-    node = Node("n", "N", "A claim.", "biology", Level.FOUNDATIONS, 5, blocks)
+    node = Node(
+        id="n",
+        title="N",
+        claim="A claim.",
+        region="biology",
+        level=Level.FOUNDATIONS,
+        minutes=5,
+        blocks=blocks,
+    )
     node = attach(node, BlockRef(0), R, Receipt("openai/local", "draft-block@1", {}, ()))
     assert isinstance(node.provenance, Provenance)
     calls = 0

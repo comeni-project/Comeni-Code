@@ -1467,6 +1467,9 @@ export interface NeighbourOut {
   reason: string;
   title: string;
 }
+/**
+ * A new node's first fields.
+ */
 export interface NewNodeIn {
   claim: string;
   level: Level;

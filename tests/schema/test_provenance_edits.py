@@ -16,7 +16,15 @@ def tracked() -> Node:
         CalloutBlock("between", "Between.\n", "caveat"),
         TextBlock("Same.\n"),
     ]
-    node = Node("test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, tuple(blocks))
+    node = Node(
+        id="test",
+        title="Test",
+        claim="Count windows.",
+        region="biology",
+        level=Level.FOUNDATIONS,
+        minutes=5,
+        blocks=tuple(blocks),
+    )
     public: dict[str, Any] = {
         "version": 1,
         "receipts": {

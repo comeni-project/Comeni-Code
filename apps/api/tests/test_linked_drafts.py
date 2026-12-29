@@ -7,6 +7,7 @@ from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
 from code_schema import Level, Link, Problem
 from code_schema.edits import SetFields, SetLinks
+from code_schema.node import NodeFields
 from code_schema.vocabulary import LinkKind
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
@@ -15,11 +16,13 @@ pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 def new(node_id: str, by: User) -> Draft:
     return drafts.open_new(
         node_id,
-        title=node_id.replace("-", " ").capitalize(),
-        claim=f"The claim of {node_id}.",
-        region="transcriptomics",
-        level=Level.FOUNDATIONS,
-        minutes=10,
+        NodeFields(
+            title=node_id.replace("-", " ").capitalize(),
+            claim=f"The claim of {node_id}.",
+            region="transcriptomics",
+            level=Level.FOUNDATIONS,
+            minutes=10,
+        ),
         by=by,
     )
 

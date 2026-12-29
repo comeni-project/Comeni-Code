@@ -19,13 +19,13 @@ from code_schema.provenance import (
 )
 
 NODE = Node(
-    "test",
-    "Test",
-    "Count the windows.",
-    "biology",
-    Level.FOUNDATIONS,
-    5,
-    blocks_of("Two windows.\n"),
+    id="test",
+    title="Test",
+    claim="Count the windows.",
+    region="biology",
+    level=Level.FOUNDATIONS,
+    minutes=5,
+    blocks=blocks_of("Two windows.\n"),
 )
 RECEIPT = "12345678-1234-4234-8234-123456789abc"
 
