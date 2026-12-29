@@ -9,8 +9,8 @@ from code_figures import figure_findings
 from code_schema import read_content
 from code_schema.answers import ChoiceAnswer, NumberAnswer, SequenceAnswer
 from code_schema.diagnostics import diagnostic
-from code_schema.exam import ExamQuestion, parse_exam
-from code_schema.variants import Varied, draw
+from code_schema.exam import ExamQuestion, draw, parse_exam
+from code_schema.variants import Varied
 from code_schema.writer import write_exam_yaml
 
 COUNT = """exam:
@@ -33,7 +33,7 @@ COUNT = """exam:
 
 
 def read(text: str) -> tuple[tuple[ExamQuestion, ...], list[str]]:
-    questions, problems = parse_exam(text, file="exam.yaml", node=None)
+    questions, problems = parse_exam(text, file="exam.yaml", around=None)
     return questions, [
         f"{problem.code}:{problem.line} {problem.message}"
         for problem in problems
@@ -212,3 +212,10 @@ def test_the_de_bruijn_pool_passes_its_twenty_seeds_and_draws_its_figures() -> N
         walk = draw(pool["spell-a-walk"], seed).question
         assert isinstance(walk.answer, SequenceAnswer)
         assert walk.answer.value in walk.rationale
+
+
+def test_a_params_key_that_is_not_a_word_is_refused_never_raised() -> None:
+    """#597 part 1's review: a number among the params' keys crashed the cached check."""
+    text = COUNT.replace("        k:\n", "        1: 2\n        k:\n")
+    _, said = read(text)
+    assert any(line.startswith("CS0828") for line in said), said

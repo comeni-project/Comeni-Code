@@ -2,8 +2,8 @@
 how many reads hold each, and the walk a path takes.
 
 An edge joins two k-mers that follow each other in some read: they overlap by k - 1, and a read
-shows the step. Everything is listed in first-seen order, reads in order and each left to right,
-so the server and the browser compute the same lists.
+shows the step. Everything is listed in first-seen order, reads in order and each left to right;
+the browser draws what this derives and works out none of it (part 8, K5).
 """
 
 import re
@@ -15,7 +15,9 @@ LETTER = "CS1010"  # shared with the track: a letter outside the alphabet
 SHORT = "CS1013"  # k not shorter than every read
 TOO_MANY = "CS1016"  # more k-mers than a page can draw
 MAX_KMERS = 12
-_DNA = re.compile(r"^[ACGT]+$")
+# The four bases, the one home of the letters (part 7, G3): code-problems reads them from here.
+DNA = "ACGT"
+_DNA = re.compile(rf"^[{DNA}]+$")
 
 
 def kmers_of(read: str, k: int) -> list[str]:
@@ -64,7 +66,7 @@ def sequences(data: Mapping[str, object]) -> list[str]:
 def letters_findings(value: str, path: str) -> list[Finding]:
     if _DNA.match(value):
         return []
-    strays = "".join(sorted({ch for ch in value if ch not in "ACGT"}))
+    strays = "".join(sorted({ch for ch in value if ch not in DNA}))
     return [Finding(LETTER, path, f"{strays} is not DNA (A, C, G, T, upper case)")]
 
 

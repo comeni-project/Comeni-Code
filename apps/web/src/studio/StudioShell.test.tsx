@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { leave } from "../layout/leave";
-import { answering, renderAt, SIGNED_OUT, signedInAs } from "../test-kit";
+import { answering, renderAt, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
 import { StudioHome } from "./StudioHome";
 import { StudioShell } from "./StudioShell";
 

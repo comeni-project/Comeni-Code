@@ -55,3 +55,81 @@ def test_a_log_made_outside_its_writer_is_seen(tmp_path: Path) -> None:
         {"drafts/_saving.py": "def f(d):\n    DraftEvent.objects.create(draft=d, kind='opened')\n"},
     )
     assert scan(root, HELD).writes != []
+
+
+def test_a_state_handed_over_in_a_dict_is_seen(tmp_path: Path) -> None:
+    # The shape _reviewed and _restored took before the moves tables (states and writers, S5).
+    root = planted(
+        tmp_path, {"review/_x.py": "def f(d, write):\n    write(d, {'state': 'open', 'n': 1})\n"}
+    )
+    assert scan(root, HELD).writes != []
+
+
+def test_fields_spread_into_a_write_are_seen(tmp_path: Path) -> None:
+    root = planted(
+        tmp_path,
+        {"review/_x.py": "def f(changes):\n    Draft.objects.filter(pk=1).update(**changes)\n"},
+    )
+    assert scan(root, HELD).writes != []
+
+
+def test_a_field_named_by_a_variable_is_seen(tmp_path: Path) -> None:
+    root = planted(
+        tmp_path,
+        {
+            "review/_x.py": (
+                "def f(d, fields):\n    for k, v in fields.items():\n        setattr(d, k, v)\n"
+            )
+        },
+    )
+    assert scan(root, HELD).writes != []
+
+
+def test_a_state_built_by_dict_or_a_model_is_seen(tmp_path: Path) -> None:
+    root = planted(
+        tmp_path,
+        {
+            "review/_x.py": (
+                "def f(d, write):\n    write(d, dict(state='open'))\n"
+                "def g():\n    Draft(state='open').save()\n"
+            )
+        },
+    )
+    assert len(scan(root, HELD).writes) == 2
+
+
+def test_a_write_in_an_outward_module_is_still_seen(tmp_path: Path) -> None:
+    root = planted(
+        tmp_path,
+        {
+            "review/api.py": (
+                "def f():\n    Draft.objects.create(state='open')\n    return {'state': 'open'}\n"
+            )
+        },
+    )
+    assert [found.split(": ", 1)[1] for found in scan(root, HELD).writes] == ["state in f"]
+
+
+def test_another_apps_module_imported_whole_is_seen(tmp_path: Path) -> None:
+    root = planted(tmp_path, {"review/_x.py": "import code_api.drafts._look\n"})
+    found = scan(root, HELD)
+    assert any("code_api.drafts._look" in each for each in found.private)
+
+
+def test_an_app_imported_from_the_package_is_seen(tmp_path: Path) -> None:
+    """`from code_api import drafts` names the app's package, not its services (part 7's review)."""
+    root = planted(tmp_path, {"review/_x.py": "from code_api import drafts\n"})
+    assert any("code_api.drafts" in each for each in scan(root, HELD).private)
+
+
+def test_a_top_file_may_import_its_top_only_module_whole(tmp_path: Path) -> None:
+    """TOP_ONLY holds for `import code_api.x.y` as for `from code_api.x.y import …`."""
+    apps = HELD | {"accounts"}
+    root = planted(tmp_path, {"review/api.py": "import code_api.accounts.access\n"})
+    (root / "accounts").mkdir()
+    (root / "accounts" / "access.py").write_text("")
+    assert scan(root, apps).private == []
+    (root / "review" / "_y.py").write_text("import code_api.accounts.access\n")
+    assert [each.split(": ")[1] for each in scan(root, apps).private] == [
+        "code_api.accounts.access"
+    ]

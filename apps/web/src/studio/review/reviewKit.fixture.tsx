@@ -1,7 +1,7 @@
 // The review page's tests (M4.9b): TPM in review, as the queue and the review route answer.
 import { Route } from "react-router";
 import type { QueuedDraftOut, QueueKeyOut, ReviewItemOut, ReviewOut } from "../../api/schema";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { ReviewPage } from "./ReviewPage";
 
 const keyOf = (
@@ -86,20 +86,28 @@ export const REVIEW: ReviewOut = {
       question: {
         id: "tpm-or-count",
         pool: "exam",
-        kind: "choice",
-        ask: "What does TPM tell you?",
-        stem: [{ kind: "text", markdown: "What does TPM tell you?\n" }],
-        options: ["A share of molecules", "A count of reads", "A length"],
-        unit: "",
-        steps: null,
-        hints: [],
+        shown: false,
         given: null,
         right: null,
-        right_option: null,
-        right_steps: null,
-        value: null,
-        tolerance: null,
-        rationale: null,
+        question: {
+          id: "tpm-or-count",
+          title: "What does TPM tell you?",
+          claim: "",
+          stem: [{ kind: "text", markdown: "What does TPM tell you?\n" }],
+          level: "foundations",
+          rationale: "",
+          // Its key hidden until answered (K3): no option is marked right.
+          answer: {
+            kind: "choice",
+            options: ["A share of molecules", "A count of reads", "A length"].map((text) => ({
+              text,
+              right: false,
+              misconception: "",
+              plain: false,
+              figure: null,
+            })),
+          },
+        },
       },
     }),
   ],

@@ -6,12 +6,12 @@ import { type ReactNode, useState } from "react";
 import { discardDraft } from "../../api/drafts";
 import { draftMoved, useMe, useRegions } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
-import type { DraftNodeOut, DraftOut, Level, SetFields } from "../../api/schema";
+import type { DraftNodeOut, DraftOut, Level, NewNodeIn, SetFields } from "../../api/schema";
 import { LEVELS, LIMITS } from "../../api/vocabulary";
 import { shownLevel } from "../../common/format";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { FieldLabel, FieldScope, useFieldId } from "../../ui/Field";
+import { FieldLabel, FieldNotes, FieldScope, useFieldId } from "../../ui/Field";
 import { CARD, HINT, INPUT, NOTE } from "../editing/bench";
 import { fields } from "../editing/edits";
 import { LeaveToSave } from "./LeaveToSave";
@@ -19,9 +19,16 @@ import { RequestNote } from "./Requests";
 import { useLeaveEdit } from "./useLeaveEdit";
 import { mayTakeBack } from "./who";
 
-type Name = "title" | "claim" | "region" | "level" | "minutes";
-interface Controlled {
+/** A node's own fields, as the API names them (part 8). */
+type Name = keyof NewNodeIn;
+/** The control's id, its description and validity, from its field (part 6, D3). */
+interface Wired {
   id: string;
+  "aria-describedby": string | undefined;
+  "aria-invalid": boolean;
+}
+interface Controlled {
+  wired: Wired;
   value: string;
   set: (value: string) => void;
   locked: boolean;
@@ -59,18 +66,18 @@ export function SettingsTab({
           <h2 className="text-[14.5px] font-semibold">The node</h2>
           <span className={HINT}>Each field saves when you leave it.</span>
         </div>
-        {one("title", "Title", ({ id, value, set, locked }) => (
+        {one("title", "Title", ({ wired, value, set, locked }) => (
           <input
-            id={id}
+            {...wired}
             value={value}
             disabled={locked}
             onChange={(e) => set(e.target.value)}
             className={INPUT}
           />
         ))}
-        {one("claim", "Claim", ({ id, value, set, locked }) => (
+        {one("claim", "Claim", ({ wired, value, set, locked }) => (
           <textarea
-            id={id}
+            {...wired}
             rows={2}
             value={value}
             disabled={locked}
@@ -79,9 +86,9 @@ export function SettingsTab({
           />
         ))}
         <div className="grid gap-3 sm:grid-cols-3">
-          {one("region", "Region", ({ id, value, set, locked }) => (
+          {one("region", "Region", ({ wired, value, set, locked }) => (
             <select
-              id={id}
+              {...wired}
               value={value}
               disabled={locked}
               onChange={(e) => set(e.target.value)}
@@ -97,9 +104,9 @@ export function SettingsTab({
           {one(
             "level",
             "Level",
-            ({ id, value, set, locked }) => (
+            ({ wired, value, set, locked }) => (
               <select
-                id={id}
+                {...wired}
                 value={value}
                 disabled={locked}
                 onChange={(e) => set(e.target.value)}
@@ -117,9 +124,9 @@ export function SettingsTab({
           {one(
             "minutes",
             "Minutes",
-            ({ id, value, set, locked }) => (
+            ({ wired, value, set, locked }) => (
               <input
-                id={id}
+                {...wired}
                 inputMode="numeric"
                 value={value}
                 disabled={locked}
@@ -144,9 +151,13 @@ function change(name: Name, value: string): Omit<SetFields, "kind"> {
 }
 
 /** A setting's control, given the id of the field it is in. */
-function SettingControl({ input, ...given }: Omit<Controlled, "id"> & { input: Input }) {
-  const { id } = useFieldId();
-  return <>{input({ id, ...given })}</>;
+function SettingControl({ input, ...given }: Omit<Controlled, "wired"> & { input: Input }) {
+  const { id, describedBy, invalid } = useFieldId();
+  return (
+    <>
+      {input({ wired: { id, "aria-describedby": describedBy, "aria-invalid": invalid }, ...given })}
+    </>
+  );
 }
 
 function SettingField(props: {
@@ -167,16 +178,11 @@ function SettingField(props: {
   ];
   return (
     <LeaveToSave onLeave={field.leave}>
-      <FieldScope>
+      <FieldScope hint={hint} errors={problems}>
         <div className="flex flex-col gap-1.5">
           <FieldLabel className="text-[13px] font-medium">{label}</FieldLabel>
           <SettingControl input={input} value={field.shown} set={field.set} locked={locked} />
-          {hint !== undefined && <span className={HINT}>{hint}</span>}
-          {problems.map((text) => (
-            <span key={text} className="text-[12.5px] text-open">
-              {text}
-            </span>
-          ))}
+          <FieldNotes hintClassName={HINT} />
         </div>
       </FieldScope>
     </LeaveToSave>

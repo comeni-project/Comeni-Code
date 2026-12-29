@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
+import { answeredBy, optionFigures } from "../../body/grading";
+import { examQuestion, NODE } from "./draft.fixture";
 import { newExamQuestion, sent, stemIn, testAskOf } from "./exam";
-import { examQuestion, NODE } from "./fixtures";
 
 describe("exam questions as the editor holds them", () => {
   it("names a new one by the first id free in both pools (CS0811)", () => {
@@ -61,15 +62,15 @@ describe("a question as a test asks it", () => {
       ...examQuestion("a", "draft", "choice"),
       stem: [{ kind: "text", markdown: "Hi  " }],
     };
-    expect(testAskOf(q)).toEqual({
-      kind: "choice",
-      options: ["A bubble", "A tip", "A clean path"],
-      unit: "",
-      steps: [],
-      stem: [{ kind: "text", markdown: "Hi\n" }],
-      optionFigures: [null, null, null],
-      figure: null,
-    });
+    expect(testAskOf(q)).toEqual({ stem: [{ kind: "text", markdown: "Hi\n" }], answer: q.answer });
+  });
+
+  it("asks an order by the steps written so far", () => {
+    const q: ExamQuestion = {
+      ...examQuestion("a", "draft"),
+      answer: { kind: "order", steps: ["one", " ", "two"] },
+    };
+    expect(testAskOf(q).answer).toEqual({ kind: "order", steps: ["one", "two"] });
   });
 });
 
@@ -102,7 +103,7 @@ describe("a test's ask of figure answers and figure options (#410, M6FA.7)", () 
         ],
       },
     });
-    expect(options.optionFigures).toEqual(["options-tip", "options-bubble", null]);
+    expect(optionFigures(options.answer)).toEqual(["options-tip", "options-bubble"]);
     const asked = testAskOf({
       ...examQuestion("e", "draft"),
       answer: { kind: "figure", figure: "error-bubble" },
@@ -111,6 +112,6 @@ describe("a test's ask of figure answers and figure options (#410, M6FA.7)", () 
         { kind: "figure", file: "error-bubble", caption: "The figure.\n" },
       ],
     });
-    expect(asked.figure).toBe("error-bubble");
+    expect(answeredBy(asked.answer)).toBe("error-bubble");
   });
 });

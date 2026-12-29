@@ -2,12 +2,12 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { FormField } from "../../account/FormField";
 import { sendInvite } from "../../api/accounts";
 import { useTeamChange } from "../../api/queries";
 import type { Role } from "../../api/schema";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { FormField } from "../../ui/FormField";
 import { RoleSwitch } from "./RoleSwitch";
 
 export function InviteForm() {

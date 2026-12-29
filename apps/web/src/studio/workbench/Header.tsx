@@ -4,17 +4,10 @@ import { useMutationState } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { DraftNodeOut, DraftOut } from "../../api/schema";
+import { DRAFT_LABELS } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { LevelTag } from "../../node/tags";
 import { SubmitButton } from "./SubmitButton";
-
-const STATE: Record<string, string> = {
-  open: "Draft",
-  submitted: "In review",
-  approved: "Approved",
-  landed: "Landed",
-  discarded: "Discarded",
-};
 
 export function Header({ draft, node }: { draft: DraftOut; node: DraftNodeOut }) {
   const region = node.region.replace("-", " ");
@@ -33,7 +26,7 @@ export function Header({ draft, node }: { draft: DraftOut; node: DraftNodeOut })
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">{node.title}</h1>
           <span className="rounded-pill bg-sel-soft px-[9px] py-0.5 text-[11.5px] font-semibold text-sel">
-            {STATE[draft.state] ?? draft.state}
+            {DRAFT_LABELS[draft.state]}
           </span>
           <LevelTag level={node.level} />
           <Saved draft={draft} />

@@ -15,6 +15,7 @@ from code_api.drafts.services import Draft, DraftEvent
 from code_api.review import services as review
 from code_schema import CalloutBlock, Level, TextBlock
 from code_schema.edits import InsertBlock, UpdateBlock, UpdateExamQuestion
+from code_schema.node import NodeFields
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -59,11 +60,13 @@ def test_against_the_live_node(ada: User, grace: User, ready: Ready) -> None:
 def test_a_new_node_is_new_throughout(ada: User, grace: User) -> None:
     draft = drafts.open_new(
         "bubbles",
-        title="Bubbles",
-        claim="A claim.",
-        region="algorithms",
-        level=Level.INTRODUCTORY,
-        minutes=10,
+        NodeFields(
+            title="Bubbles",
+            claim="A claim.",
+            region="algorithms",
+            level=Level.INTRODUCTORY,
+            minutes=10,
+        ),
         by=ada,
     )
     Draft.objects.filter(pk=draft.pk).update(state="submitted")
@@ -90,8 +93,8 @@ def test_a_questions_before_hides_its_key_until_answered(
     review.submit(draft, revision=3, by=ada)
     before = items(draft, grace)["exam/tpm-of-a"]
     assert before["change"] == "changed"
-    assert before["before"]["question"]["value"] is None
-    assert before["question"]["value"] is None
+    assert before["before"]["question"]["question"]["answer"]["value"] == 0  # hidden
+    assert before["question"]["question"]["answer"]["value"] == 0
     review.answer(draft, "tpm-of-a", 750000, by=grace)
     after = items(draft, grace)["exam/tpm-of-a"]
-    assert after["before"]["question"]["value"] == 750000
+    assert after["before"]["question"]["question"]["answer"]["value"] == 750000

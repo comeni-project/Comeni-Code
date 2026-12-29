@@ -10,6 +10,7 @@ from typing import Annotated
 from django.http import HttpRequest, HttpResponse
 from ninja import Query, Router
 
+from code_api import rates
 from code_api.content import live, problems, reads
 from code_api.content.schemas import (
     AnswerIn,
@@ -100,11 +101,12 @@ def _problem(
 
 @router.get(
     "/{node_id}/problem/dataset",
-    response={200: None, 404: Message, 409: Message, 422: Message, 503: Message},
+    response={200: None, 404: Message, 409: Message, 422: Message, 429: Message, 503: Message},
     summary="A learner's dataset for the node's problem",
 )
 def dataset(request: HttpRequest, node_id: str, seed: str = "", version: str = "") -> HttpResponse:
     """The file made from the seed: the same URL always gives the same bytes (M6LP.3)."""
+    rates.limit(request, "problems")
     made = problems.dataset(*_problem(node_id, seed, version))
     answer = HttpResponse(made.text, content_type="text/plain; charset=utf-8")
     answer["Content-Disposition"] = f'attachment; filename="{made.name}"'
@@ -114,11 +116,12 @@ def dataset(request: HttpRequest, node_id: str, seed: str = "", version: str = "
 
 @router.post(
     "/{node_id}/problem/answer",
-    response={200: AnswerOut, 404: Message, 409: Message, 422: Message, 503: Message},
+    response={200: AnswerOut, 404: Message, 409: Message, 422: Message, 429: Message, 503: Message},
     summary="A learner's answer to the node's problem, checked by its kit",
 )
 def answer(request: HttpRequest, node_id: str, sent: AnswerIn) -> AnswerOut:
     """Right or not, the kit's sentence, the callouts its mistakes point to; nothing is kept."""
+    rates.limit(request, "problems")
     found = _problem(node_id, sent.seed, sent.version, sent.answer)
     return problems.verdict(*found, sent.answer)
 

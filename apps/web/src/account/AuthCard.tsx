@@ -1,5 +1,7 @@
 // The page and card every account screen is drawn in, as on the L14 and L15 boards (M4S.6).
+
 import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { TopBar } from "../layout/TopBar";
 
 export function AuthPage({ children }: { children: ReactNode }) {
@@ -34,10 +36,35 @@ export function AuthCard({ title, lead, tag, children }: CardProps) {
 }
 
 /** The sentences about the whole form, in the colour that means "needs you". */
-export function FormErrors({ errors = [] }: { errors?: readonly string[] | undefined }) {
-  return errors.map((error) => (
-    <p key={error} className="rounded-control bg-open-soft px-3.5 py-2.5 text-[13.5px] text-open">
-      {error}
-    </p>
-  ));
+/** A form's own errors, said aloud as they appear (D1). Given the form's whole refusal
+ * (`refused`), each new one also takes focus to the first control it marks invalid. */
+export function FormErrors({
+  errors = [],
+  refused,
+  id,
+}: {
+  errors?: readonly string[] | undefined;
+  refused?: object | undefined;
+  /** For a control outside a field (the age box) to be described by these errors. */
+  id?: string | undefined;
+}) {
+  const here = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (refused === undefined || Object.keys(refused).length === 0) return;
+    // The page's first refused control, in its order: a box before the form, then the form's.
+    const page = here.current?.closest("main") ?? here.current?.closest("form");
+    page?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+  }, [refused]);
+  return (
+    <div ref={here} id={id} role="alert" className="contents">
+      {errors.map((error) => (
+        <p
+          key={error}
+          className="rounded-control bg-open-soft px-3.5 py-2.5 text-[13.5px] text-open"
+        >
+          {error}
+        </p>
+      ))}
+    </div>
+  );
 }

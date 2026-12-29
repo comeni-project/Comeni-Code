@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QueuedDraftOut, QueueKeyOut } from "../../api/schema";
-import { QUEUE, renderReview } from "./reviewKit";
+import { QUEUE, renderReview } from "./reviewKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 

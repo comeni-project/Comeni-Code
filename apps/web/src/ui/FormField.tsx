@@ -1,6 +1,6 @@
 // The account forms' one look of a labelled input (M4S.3): ui/Field with its input styled, its hint
 // and allauth's sentences about it. A preset of the one field, not a second one.
-import { Field, TextInput } from "../ui/Field";
+import { Field, TextInput } from "./Field";
 
 interface FormFieldProps {
   label: string;

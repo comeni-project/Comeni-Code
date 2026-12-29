@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type AnswerOf, isRight, readings, rightAnswer, score } from "./grading";
+import { type AnswerOf, isRight, listed, readings, rightAnswer, score } from "./grading";
 
 const sequence: AnswerOf<"sequence"> = {
   kind: "sequence",
@@ -101,5 +101,15 @@ describe("readings: what a typed number may mean", () => {
     expect(isRight(number, "750,000")).toBe(true);
     expect(isRight({ ...number, value: 750 }, "750,000")).toBe(true);
     expect(isRight(number, "75,000")).toBe(false);
+  });
+});
+
+describe("what a question lists of its answer (review's Changes)", () => {
+  it("says a number's unit after what a varied question is drawn by", () => {
+    expect(listed({ kind: "number", value: 3, unit: "TPM" })).toEqual({
+      lines: [],
+      after: ["in TPM"],
+    });
+    expect(listed({ kind: "order", steps: ["a", "b"] }).lines).toEqual(["· a", "· b"]);
   });
 });

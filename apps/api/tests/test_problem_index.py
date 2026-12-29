@@ -36,7 +36,7 @@ def test_the_index_gives_the_problem_back() -> None:
 
 
 def test_a_problem_a_tightened_kit_refuses_still_reads_back(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     """#420: after a deploy that tightens a kit, the index still gives the node back, problem and
     all; a draft's own read is where the problem is refused, as for a dropped registry (#173)."""
@@ -49,7 +49,8 @@ def test_a_problem_a_tightened_kit_refuses_still_reads_back(
     sample = read_content(SALMON).nodes["de-bruijn-graphs"].problem.sample  # type: ignore[union-attr]
     kit = registry.KITS["de-bruijn-edges"]
     monkeypatch.setitem(registry.KITS, kit.name, altered(kit, max_bytes=10))
-    monkeypatch.setattr(problem_file, "_RUNS", {})
+    problem_file._run.cache_clear()  # noqa: SLF001 — the tightened kit reads afresh
+    request.addfinalizer(problem_file._run.cache_clear)  # nor does it outlast this test
     node = live.node("de-bruijn-graphs")
     assert node is not None and node.problem is not None
     assert (

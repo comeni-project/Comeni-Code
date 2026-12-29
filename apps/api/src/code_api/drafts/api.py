@@ -2,22 +2,21 @@
 and the log. Every route is the team's: `studio(Role.AUTHOR)`, so any author or above (M4W.1).
 """
 
-from dataclasses import fields as dataclass_fields
 from dataclasses import replace
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
 
 from django.http import HttpRequest, HttpResponse
 from ninja import File, Form, Router, Schema, Status
 from ninja.files import UploadedFile
-from pydantic import BeforeValidator, Field
+from pydantic import Field
 
 from code_api.accounts.access import member, studio
 from code_api.accounts.schemas import MemberOut
 from code_api.accounts.services import Role, User
 from code_api.assist import services as ai_drafting
 from code_api.assist.schemas import FigureAssociationIn
-from code_api.content.schemas import ExamPoolOut
+from code_api.content.schemas import ExamPoolOut, NodeFieldsSchema
 from code_api.content.services import pool_out, seed_of
 from code_api.drafts import _commons as commons
 from code_api.drafts import services as drafts
@@ -37,7 +36,7 @@ from code_api.drafts.schemas import (
 )
 from code_api.drafts.services import LIVE_STATES, Draft, DraftState, history
 from code_api.errors import DomainError, Message, ProblemOut, Unreadable
-from code_schema import ImageRecord, Level
+from code_schema import ImageRecord
 from code_schema.edits import (
     AddFigure,
     AddImage,
@@ -47,9 +46,9 @@ from code_schema.edits import (
     SetImageRecord,
     SetProblem,
 )
+from code_schema.exam import draw
 from code_schema.figures import drawable
 from code_schema.images import MAX_IMAGE_BYTES, free_name, sniff
-from code_schema.variants import draw
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -77,18 +76,14 @@ class ImageElsewhere(DomainError):
 
 
 class NoSuchExamQuestion(DomainError):
-    code, status = "CA0201", 404
+    code, status = "CA0230", 404
 
     def __init__(self, question_id: str) -> None:
         super().__init__(f"This draft has no exam question {question_id}.")
 
 
-class NewNodeIn(Schema):
-    title: str
-    claim: str
-    region: str
-    level: Level
-    minutes: int
+class NewNodeIn(NodeFieldsSchema):
+    """A new node's first fields."""
 
 
 class OpenIn(Schema):
@@ -108,15 +103,7 @@ def open_draft(request: HttpRequest, body: OpenIn) -> Status[DraftOut]:
     if new is None:
         draft = drafts.open_existing(body.node_id, by=by)
     else:
-        draft = drafts.open_new(
-            body.node_id,
-            title=new.title,
-            claim=new.claim,
-            region=new.region,
-            level=new.level,
-            minutes=new.minutes,
-            by=by,
-        )
+        draft = drafts.open_new(body.node_id, new.record(), by=by)
     return Status(201, DraftOut.of(draft))
 
 
@@ -217,19 +204,9 @@ class CheckedOut(Schema):
 _EDIT_RESPONSES = {200: SavedOut | CheckedOut, 404: Message, 409: Message, 422: Message}
 
 
-def _closed(value: Any) -> Any:
-    """An edit holds its own fields and nothing else, as a model's reply is read."""
-    kind = Edit.KINDS.get(str(value.get("kind"))) if isinstance(value, dict) else None
-    if kind is not None:
-        unknown = set(value) - {each.name for each in dataclass_fields(kind)}
-        if unknown:
-            raise ValueError(f"a {value['kind']} edit has no field {', '.join(sorted(unknown))}")
-    return value
-
-
 class EditIn(Schema):
     revision: int
-    edit: Annotated[AnyEdit, Field(discriminator="kind"), BeforeValidator(_closed)]
+    edit: Annotated[AnyEdit, Field(discriminator="kind")]
     # The composer's AI figure, kept with the save that places it (M5): add-figure or set-figure.
     proposal: FigureAssociationIn | None = None
     # Check the edit as its save would, and store nothing (part 8 spec, K5).

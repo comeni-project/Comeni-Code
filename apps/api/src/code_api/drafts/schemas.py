@@ -10,7 +10,7 @@ from ninja import Schema
 
 from code_api.accounts.schemas import MemberOut
 from code_api.content import services as live
-from code_api.content.schemas import FigureOut, ProblemShownOut
+from code_api.content.schemas import FigureOut, NodeFieldsSchema, ProblemShownOut
 from code_api.content.services import shown
 from code_api.drafts.services import Draft, DraftState, Look, looks, parts
 from code_api.errors import ItemOut, ProblemOut
@@ -18,13 +18,13 @@ from code_schema import (
     ExamQuestion,
     FigureFile,
     ImageRecord,
-    Level,
     Link,
     Node,
     Resource,
     TryQuestion,
 )
 from code_schema.blocks import AnyBlock
+from code_schema.node import CORE_FIELDS
 from code_schema.problem_file import ProblemFile
 from code_schema.provenance import Provenance
 
@@ -68,14 +68,8 @@ def problem_out(problem: ProblemFile | None) -> NodeProblemOut | None:
     )
 
 
-class DraftNodeOut(Schema):
+class DraftNodeOut(NodeFieldsSchema):
     provenance: Provenance | None = None
-
-    title: str
-    claim: str
-    region: str
-    level: Level
-    minutes: int
     needs: list[Link]
     goes_deeper: list[Link]
     related: list[Link]
@@ -192,11 +186,7 @@ def node_out(node: Node, live: Mapping[str, ExamQuestion] | None = None) -> Draf
     held = live or {}
     return DraftNodeOut(
         provenance=node.provenance,
-        title=node.title,
-        claim=node.claim,
-        region=node.region,
-        level=node.level,
-        minutes=node.minutes,
+        **{name: getattr(node, name) for name in CORE_FIELDS},
         needs=list(node.needs),
         goes_deeper=list(node.goes_deeper),
         related=list(node.related),

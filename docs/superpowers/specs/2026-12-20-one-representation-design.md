@@ -123,6 +123,10 @@ the largest set of copies.
 
 ## N6 · Packages and apps
 
+**Superseded for the packages (2026-12-26, #596):** the ten-package split is dropped; `code-schema`'s
+modules get layers held by a guard instead, and a layer becomes a package only when something outside
+depends on it alone. The reasoning is on the issue; the part that builds the guard records it.
+
 As the audit's Section 7: ten pure packages, dependencies pointing one way, each declaring its own codes;
 and `studio` split into `drafts`, `review`, `landing`, `requests`, `tracks` and `assist` over a small
 `core`. An app uses another only through its services.

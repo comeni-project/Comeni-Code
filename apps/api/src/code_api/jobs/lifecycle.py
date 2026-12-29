@@ -7,7 +7,9 @@ is not queued is never claimed, so a cancelled or stuck job is never run, and a 
 running never finishes, so a late answer for a cancelled or stuck job is dropped.
 """
 
+from collections.abc import Callable
 from datetime import timedelta
+from typing import Literal
 
 from celery import shared_task
 from django.db import transaction
@@ -83,6 +85,19 @@ def fail_unclaimed(job: Job, code: str, detail: str) -> None:
     job.refresh_from_db()
 
 
+def send(job: Job, queue: Callable[[], object]) -> None:
+    """Hand a job's run to a worker once the transaction that made it commits (AI kinds spec, A3);
+    a queue that refuses fails it unclaimed with its kind's words, and the caller's work stands."""
+
+    def handed() -> None:
+        try:
+            queue()
+        except Exception:  # noqa: BLE001 — the broker's failure is the job's, not the request's
+            fail_unclaimed(job, *kind_of(job.kind).unqueued)
+
+    transaction.on_commit(handed)
+
+
 def cancel(job: Job) -> bool:
     """A person stops it, queued or running; False when it had already finished."""
     done = Job.objects.filter(pk=job.pk, state__in=UNFINISHED).update(
@@ -133,7 +148,9 @@ def prune(days: int = 30) -> int:
 
 # How Studio words a run (unchanged by part 9): a succeeded run is ready, and a run that did not end
 # by itself (stuck or cancelled) has failed.
-WORDS = {
+# A run's state as Studio says it (a stuck or cancelled run reads as failed).
+JobWord = Literal["queued", "running", "ready", "refused", "failed"]
+WORDS: dict[str, JobWord] = {
     Job.State.QUEUED: "queued",
     Job.State.RUNNING: "running",
     Job.State.SUCCEEDED: "ready",
@@ -144,7 +161,7 @@ WORDS = {
 }
 
 
-def word(job: Job) -> str:
+def word(job: Job) -> JobWord:
     """The run's state in Studio's words, as of now."""
     return WORDS[state_now(job)]
 

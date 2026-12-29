@@ -1,10 +1,10 @@
 // What Studio does with each kind of block: its line in KINDS says how it is added, named, edited and
 // deleted. A kind left out does not compile. How a page draws it is node/Body.tsx's table.
 import type { ReactNode } from "react";
-import { FormField } from "../../account/FormField";
 import type { DraftNodeOut } from "../../api/schema";
 import type { BlockKind } from "../../api/vocabulary";
 import type { Block } from "../../body/body";
+import { FormField } from "../../ui/FormField";
 import { deleteBlock, type Edit, removeFigure, removeImage } from "../editing/edits";
 import { MarkdownField } from "../editing/MarkdownField";
 import { CalloutFields } from "./CalloutFields";

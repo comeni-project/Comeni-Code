@@ -2,7 +2,7 @@
 staff queue and its decisions, implementing an accepted request, and skeleton imports."""
 
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from django.db import transaction
@@ -10,7 +10,7 @@ from django.db.models import Count, Exists, Max, OuterRef, Prefetch, Q, QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
 from ninja import Router, Schema
-from pydantic import Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
 from code_api import rates
 from code_api.accounts import services as accounts
@@ -19,13 +19,24 @@ from code_api.accounts.services import Role, can_act_as
 from code_api.ai.services import PartScore
 from code_api.config.limits import MAX_GOALS
 from code_api.content import services as content
+from code_api.drafts.services import Draft
 from code_api.errors import Message
+from code_api.jobs.services import JobWord
 from code_api.requests import services as requests
 from code_api.requests.services import (
+    TRIAGE_MOVES,
+    TRIAGED,
+    WORKED,
     ContentRequest,
+    Grouping,
+    RequestAction,
     RequestDecision,
+    RequestState,
     RequestSubmission,
+    RequestType,
     SkeletonImport,
+    SkeletonSource,
+    Stage,
     StubProposal,
 )
 from code_schema import Level
@@ -43,16 +54,38 @@ class RequestIn(Schema):
     route_goals: list[str] = Field(default_factory=list, max_length=MAX_GOALS)
 
 
+# What a learner's receipt says: the request's state, or its draft's as a learner would put it.
+Receipt = Literal[
+    "requested",
+    "snoozed",
+    "accepted",
+    "merged",
+    "declined",
+    "implementing",
+    "drafted",
+    "approved",
+    "live",
+    "discarded",
+]
+RECEIPTS: dict[str, Receipt] = {
+    Draft.State.OPEN: "implementing",
+    Draft.State.SUBMITTED: "drafted",
+    Draft.State.APPROVED: "approved",
+    Draft.State.LANDED: "live",
+    Draft.State.DISCARDED: "discarded",
+}
+
+
 class ReceiptOut(Schema):
     receipt: UUID
     title: str
-    state: str
+    state: Receipt
     reason: str
     node_id: str
 
 
 class DecisionOut(Schema):
-    action: str
+    action: RequestAction
     reason: str
     actor: str
     version: int
@@ -61,7 +94,7 @@ class DecisionOut(Schema):
 
 class EarlierOut(Schema):
     public_id: UUID
-    state: str
+    state: RequestState
     reason: str
 
 
@@ -69,7 +102,7 @@ class ContentRequestOut(Schema):
     public_id: UUID
     title: str
     description: str
-    state: str
+    state: RequestState
     version: int
     asked: int
     created_at: datetime
@@ -80,18 +113,25 @@ class ContentRequestOut(Schema):
     proposal: dict[str, Any]
     submission_notes: list[str]
     region: str
-    request_type: str
+    request_type: RequestType
     suggestions: list[dict[str, Any]]
-    grouping_state: str
+    grouping_state: Grouping
     merged_request: UUID | None
     blocked_routes: list[list[str]]
     earlier: EarlierOut | None
 
 
+def _triaged(action: RequestAction) -> RequestAction:
+    """A decision's action is a triage move: any other is a request's work, not its triage."""
+    if action not in TRIAGE_MOVES:
+        raise ValueError("Choose a triage action.")
+    return action
+
+
 class DecisionIn(Schema):
     identity: UUID
     version: int = Field(ge=1)
-    action: Literal["accept", "decline", "merge", "snooze", "resume"]
+    action: Annotated[RequestAction, AfterValidator(_triaged)]
     reason: str = Field(default="", max_length=4000)
     node_id: str = Field(default="", max_length=240)
     target_request: UUID | None = None
@@ -134,7 +174,7 @@ def earlier_out(item: ContentRequest) -> EarlierOut | None:
     declines = [d for d in earlier.decisions.all() if d.action == "decline"]
     return EarlierOut(
         public_id=earlier.public_id,
-        state=earlier.state,
+        state=RequestState(earlier.state),
         reason=declines[-1].reason if declines else "",
     )
 
@@ -145,7 +185,7 @@ def out(item: ContentRequest) -> ContentRequestOut:
         public_id=item.public_id,
         title=item.title,
         description=item.description,
-        state=item.state,
+        state=RequestState(item.state),
         version=item.version,
         asked=max(1, len(submissions)),
         created_at=item.created_at,
@@ -154,7 +194,7 @@ def out(item: ContentRequest) -> ContentRequestOut:
         merged_node_id=item.merged_node_id,
         decisions=[
             DecisionOut(
-                action=d.action,
+                action=RequestAction(d.action),
                 reason=d.reason,
                 actor=d.actor.name if d.actor else "Former member",
                 version=d.version,
@@ -165,7 +205,7 @@ def out(item: ContentRequest) -> ContentRequestOut:
         proposal=item.proposal,
         submission_notes=[submission.description for submission in submissions[:100]],
         region=item.region,
-        request_type=item.request_type,
+        request_type=RequestType(item.request_type),
         suggestions=item.suggestions,
         grouping_state=item.grouping_state,
         merged_request=None if item.merged_request is None else item.merged_request.public_id,
@@ -191,16 +231,8 @@ def receipt_out(submission: RequestSubmission) -> ReceiptOut:
     return ReceiptOut(
         receipt=submission.public_id,
         title=submission.title,
-        state=item.state
-        if item.draft is None
-        else {
-            "open": "implementing",
-            "submitted": "drafted",
-            "approved": "approved",
-            "landed": "live",
-            "discarded": "discarded",
-        }.get(item.draft.state, item.state),
-        reason=last.reason if last and item.state == "declined" else "",
+        state=cast(Receipt, item.state) if item.draft is None else RECEIPTS[item.draft.state],
+        reason=last.reason if last and item.state == ContentRequest.State.DECLINED else "",
         node_id=item.merged_node_id,
     )
 
@@ -232,7 +264,7 @@ def status(request: HttpRequest, identity: UUID) -> Any:
 @staff.get("", response=list[ContentRequestOut])
 def queue(
     request: HttpRequest,
-    state: str = "",
+    state: Annotated[RequestState | None, BeforeValidator(lambda given: given or None)] = None,
     q: str = "",
     offset: int = 0,
     region: str = "",
@@ -243,7 +275,7 @@ def queue(
 ) -> Any:
     items = ContentRequest.objects.all()
     if state:
-        items = items.filter(state=state[:16])
+        items = items.filter(state=state)
     if q:
         items = items.filter(title__icontains=q[:240])
     if region:
@@ -265,7 +297,7 @@ def queue(
         items = items.filter(Exists(attempts))
     elif view == "decided":
         items = items.filter(updated_at__gte=timezone.now() - timedelta(days=7)).exclude(
-            state__in=["requested", "snoozed"]
+            state__in=TRIAGED
         )
     return [out(item) for item in loaded(items)[max(0, offset) : max(0, offset) + 100]]
 
@@ -332,7 +364,7 @@ class WorkItemOut(Schema):
     public_id: UUID
     title: str
     version: int
-    stage: str
+    stage: Stage
     assignee_id: UUID | None
     assignee: str
     draft_id: UUID | None
@@ -424,15 +456,17 @@ def work_out(item: ContentRequest) -> WorkItemOut:
 
 @work.get("", response=list[WorkItemOut], summary="Queue")
 def work_queue(request: HttpRequest, offset: int = 0) -> Any:
-    items = ranked(ContentRequest.objects.filter(state__in=["accepted", "implementing"]))
+    items = ranked(ContentRequest.objects.filter(state__in=WORKED))
     return [work_out(item) for item in items[max(0, offset) : max(0, offset) + 100]]
+
+
+# The stages that are still an author's to write.
+WRITING: frozenset[Stage] = frozenset({"accepted", "writing"})
 
 
 @work.get("/team", response=list[WorkerOut])
 def team(request: HttpRequest) -> Any:
-    items = ContentRequest.objects.filter(state__in=["accepted", "implementing"]).select_related(
-        "draft"
-    )
+    items = ContentRequest.objects.filter(state__in=WORKED).select_related("draft")
     rows = []
     for user in accounts.active_members():
         if can_act_as(user.role, Role.AUTHOR):
@@ -441,9 +475,7 @@ def team(request: HttpRequest) -> Any:
                 WorkerOut(
                     public_id=user.public_id,
                     name=user.name,
-                    writing=sum(
-                        requests.stage(item) in {"accepted", "writing"} for item in assigned
-                    ),
+                    writing=sum(requests.stage(item) in WRITING for item in assigned),
                     reviewing=sum(
                         requests.stage(item) == "waiting for review"
                         for item in items
@@ -488,7 +520,7 @@ skeletons = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
 
 class SkeletonIn(Schema):
-    kind: Literal["college-board", "openstax", "galaxy-training", "carpentries"]
+    kind: SkeletonSource
     url: str = Field(max_length=1000)
     version: str = Field(min_length=1, max_length=240)
     licence: str = Field(min_length=1, max_length=240)
@@ -506,7 +538,7 @@ class SkeletonScoreOut(Schema):
 
 class SkeletonOut(Schema):
     public_id: UUID
-    state: str
+    state: JobWord
     version: int
     code: str
     source_kind: str

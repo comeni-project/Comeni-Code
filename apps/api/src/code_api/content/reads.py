@@ -27,7 +27,7 @@ from code_api.content.schemas import (
 )
 from code_api.errors import DomainError
 from code_schema import ImageRecord, Level, Link, Node
-from code_schema.variants import Drawn, draw
+from code_schema.exam import Drawn, draw
 from code_weaver.find import Target, find
 from code_weaver.weave import weave
 

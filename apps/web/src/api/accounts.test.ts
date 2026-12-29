@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering } from "../test-kit";
+import { answering } from "../test-kit.fixture";
 import { acceptInvite, canActAs, changeRole } from "./accounts";
 
 afterEach(() => vi.unstubAllGlobals());

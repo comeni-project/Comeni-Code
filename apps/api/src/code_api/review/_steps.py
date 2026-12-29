@@ -27,7 +27,7 @@ from code_api.review._reading import Reading
 from code_api.review.models import Review, Verdict
 from code_schema import ExamQuestion, FigureFile, TryQuestion, Varied
 from code_schema.answers import NotAnAnswer
-from code_schema.variants import draw
+from code_schema.exam import draw
 
 State = Draft.State
 Kind = DraftEvent.Kind
@@ -369,10 +369,11 @@ class Sheet:
     items: list[Reviewed]
 
 
-def _sheet(reading: Reading, by: User) -> Sheet:
-    """Read under the caller's row lock, so a resubmission cannot land between the parts (#189)."""
+def _sheet(reading: Reading, by: User, found: Review | None = None) -> Sheet:
+    """Read under the caller's row lock, so a resubmission cannot land between the parts (#189);
+    `found` is the reviewer's review when the caller has it."""
     draft, keys = reading.draft, reading.keys
-    found = _review(draft, by)
+    found = found if found is not None else _review(draft, by)
     given = {} if found is None else dict(found.answers)
     verdicts = _verdicts(found)
     landed = live.node(draft.node_id)
@@ -524,7 +525,7 @@ def _refuse(error: type[Keyed], keys: list[str]) -> None:
 @dataclass(frozen=True)
 class Given:
     key: str
-    verdict: Literal["approved", "changes"] | None  # None clears it
+    verdict: Verdict.Given | None  # None clears it
     note: str = ""
     score_agreement: bool | None = None
 
@@ -541,7 +542,9 @@ def set_verdicts(draft: Draft, *, revision: int, verdicts: Sequence[Given], by: 
         keys = {key.key: key for key in reading.keys}
         scores = reading.scores
         _refuse(NoSuchKey, [g.key for g in verdicts if g.key not in keys])
-        given = _given(locked, by)
+        # The reviewer's review, looked up once for the answers, the writes and the sheet.
+        found = _review_for(locked, by)
+        given = dict(found.answers)
         _refuse(
             NotAnswered,
             [
@@ -564,23 +567,31 @@ def set_verdicts(draft: Draft, *, revision: int, verdicts: Sequence[Given], by: 
                 if g.verdict is not None and g.key in scores and g.score_agreement is None
             ],
         )
-        found = _review_for(locked, by)
-        for g in verdicts:
-            if g.verdict is None:
-                Verdict.objects.filter(review=found, key=g.key).delete()
-                continue
-            Verdict.objects.update_or_create(
-                review=found,
-                key=g.key,
-                defaults={
-                    "kind": keys[g.key].kind,
-                    "verdict": g.verdict,
-                    "note": g.note.strip() if g.verdict == "changes" else "",
-                    "score_agreement": g.score_agreement if g.key in scores else None,
-                    "at": timezone.now(),
-                },
-            )
-        return _sheet(reading, by)
+        # In order, so the same key twice keeps the last: then one delete and one upsert for all.
+        last = {g.key: g for g in verdicts}
+        cleared = [key for key, g in last.items() if g.verdict is None]
+        if cleared:
+            Verdict.objects.filter(review=found, key__in=cleared).delete()
+        now = timezone.now()
+        Verdict.objects.bulk_create(
+            [
+                Verdict(
+                    review=found,
+                    key=key,
+                    kind=keys[key].kind,
+                    verdict=g.verdict,
+                    note=g.note.strip() if g.verdict == "changes" else "",
+                    score_agreement=g.score_agreement if key in scores else None,
+                    at=now,
+                )
+                for key, g in last.items()
+                if g.verdict is not None
+            ],
+            update_conflicts=True,
+            unique_fields=["review", "key"],
+            update_fields=["kind", "verdict", "note", "score_agreement", "at"],
+        )
+        return _sheet(reading, by, found)
 
 
 # ── Approve (M4R.2, M4R.3) ──────────────────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@
 from django.http import HttpRequest
 from ninja import Router
 
+from code_api import rates
 from code_api.content import reads
 from code_api.content.goals import MAX_QUERY_LENGTH, suggest
 from code_api.content.schemas import GoalSuggestIn, SearchOut
@@ -27,7 +28,8 @@ def goals_suggest(request: HttpRequest, body: GoalSuggestIn) -> SearchOut:
         raise reads.BlankSearch()
     if len(body.query) > MAX_QUERY_LENGTH:
         raise GoalTooLong()
-    answer = suggest(query)
+    # Past its bound, plain search: the model is the part that is bounded (#595).
+    answer = suggest(query, ask=rates.allowed(request, "goal-suggestions"))
     if not answer.results:
         reads.require_built()
     return answer

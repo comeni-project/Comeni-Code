@@ -10,6 +10,7 @@ import type { ResultOut } from "../api/schema";
 import { LIMITS } from "../api/vocabulary";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { Field, TextInput } from "../ui/Field";
 import { EXAMPLES } from "./examples";
 import { RoutePreview } from "./RoutePreview";
@@ -33,7 +34,6 @@ function Target({
       <button
         type="button"
         onClick={onToggle}
-        // own control: a list of goals to pick from
         aria-pressed={chosen}
         aria-label={`${chosen ? "Remove" : "Choose"} ${result.title}`}
         className={`flex w-full flex-wrap items-center gap-x-3.5 gap-y-1 rounded-[10px] px-4 py-3 text-left sm:flex-nowrap ${
@@ -75,6 +75,7 @@ function Target({
 }
 
 export function StartPage() {
+  usePageTitle("Start");
   const [params, setParams] = useSearchParams();
   const words = params.get("q") ?? "";
   const goals = params.getAll("goal");
@@ -190,7 +191,7 @@ export function StartPage() {
               {search.isPending ? (
                 <p className="text-[15px] text-ink-2">Searching…</p>
               ) : search.isError ? (
-                <ErrorNotice error={search.error} />
+                <ErrorNotice quiet error={search.error} />
               ) : results.length === 0 ? (
                 <p className="text-[15px] text-ink-2">
                   Nothing here is about “{search.data.unmatched.join("”, “") || words}” yet. Try
@@ -237,7 +238,7 @@ export function StartPage() {
             {goals.length === 0 ? null : preview.isPending ? (
               <p className="text-[15px] text-ink-2">Weaving your route…</p>
             ) : preview.isError ? (
-              <ErrorNotice error={preview.error} />
+              <ErrorNotice quiet error={preview.error} />
             ) : (
               <RoutePreview route={preview.data} href={routePage(goals)} />
             )}

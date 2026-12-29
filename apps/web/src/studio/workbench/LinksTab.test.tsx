@@ -2,8 +2,8 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
-import { DRAFT, NODE } from "./fixtures";
+import { answering, renderAt, sentEdit, signedInAs } from "../../test-kit.fixture";
+import { DRAFT, NODE } from "./draft.fixture";
 import { WorkbenchPage } from "./WorkbenchPage";
 
 afterEach(() => vi.unstubAllGlobals());

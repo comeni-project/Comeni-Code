@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { Route } from "react-router";
 import { expect, it } from "vitest";
-import { answering, renderAt } from "../test-kit";
+import { answering, renderAt } from "../test-kit.fixture";
 import { RouteWords } from "./ConnectingWords";
 
 const text = (key: string, kind: string, words: string) => ({

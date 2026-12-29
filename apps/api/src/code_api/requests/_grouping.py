@@ -1,7 +1,6 @@
 """Advisory duplicate suggestions; the model cannot change the human queue state."""
 
 import json
-from importlib.resources import files
 from typing import Literal
 
 from celery import shared_task
@@ -15,7 +14,7 @@ from code_api.content import services as live
 from code_api.errors import RequestError
 from code_api.jobs import services as lifecycle
 from code_api.jobs.services import Job
-from code_api.requests.models import ContentRequest
+from code_api.requests.models import LIVE, TRIAGED, ContentRequest
 
 
 class GroupSuggestion(BaseModel):
@@ -49,20 +48,14 @@ def schedule(item: ContentRequest) -> None:
     item.grouping_job = job
     item.save(update_fields=["grouping_job"])
     identity = str(item.public_id)
-
-    def send() -> None:
-        try:
-            enqueue(identity)
-        except Exception:  # noqa: BLE001 — duplicate grouping is advisory, never a queue prerequisite
-            lifecycle.fail_unclaimed(job, "CA0600", "Grouping could not be queued.")
-
-    transaction.on_commit(send)
+    # Grouping is advisory: a queue that refuses fails its job, never the request.
+    lifecycle.send(job, lambda: enqueue(identity))
 
 
 def generate(identity: str) -> None:
     source = (
         ContentRequest.objects.select_related("grouping_job")
-        .filter(public_id=identity, state__in=["requested", "snoozed"])
+        .filter(public_id=identity, state__in=TRIAGED)
         .first()
     )
     if source is None or source.grouping_job is None or not ai.claim(source.grouping_job):
@@ -70,9 +63,7 @@ def generate(identity: str) -> None:
     job = source.grouping_job
     other = {
         str(item.public_id): {"title": item.title, "description": item.description[:600]}
-        for item in ContentRequest.objects.filter(
-            state__in=["requested", "snoozed", "accepted", "implementing"]
-        )
+        for item in ContentRequest.objects.filter(state__in=LIVE)
         .exclude(pk=source.pk)
         .order_by("-pk")[:20]
     }
@@ -80,11 +71,11 @@ def generate(identity: str) -> None:
         node.id: {"title": node.title, "claim": node.claim[:600]}
         for node in list(live.current().nodes.values())[:100]
     }
-    prompt = files("code_api.ai.prompts").joinpath("request-grouping.v1.txt").read_text()
+    prompt = gateway.prompt("request-grouping@1")
     result = gateway.call(
         "request-grouping",
         [
-            {"role": "system", "content": prompt},
+            {"role": "system", "content": prompt.text},
             {
                 "role": "user",
                 "content": json.dumps(
@@ -100,7 +91,7 @@ def generate(identity: str) -> None:
             },
         ],
         by=None,
-        prompt_id="request-grouping@1",
+        prompt_id=prompt.id,
         reply=GroupReply,
         job=job,
     )
@@ -129,10 +120,10 @@ def generate(identity: str) -> None:
     with transaction.atomic():
         if ending == Job.State.SUCCEEDED:
             written = ContentRequest.objects.filter(
-                pk=source.pk, version=source.version, state__in=["requested", "snoozed"]
+                pk=source.pk, version=source.version, state__in=TRIAGED
             ).update(suggestions=suggestions)
             if not written:  # it changed while it was grouped: these suggestions are for another
-                ending, code = Job.State.FAILED, "CA0600"
+                ending, code = Job.State.FAILED, "CA0605"
         if not lifecycle.finish_if_running(job, ending, code):
             transaction.set_rollback(True)  # past its deadline or cancelled: nothing it found stays
 
@@ -141,7 +132,7 @@ def regroup(item: ContentRequest) -> ContentRequest:
     """Look for duplicates again, for a request still awaiting triage, locked by the caller
     (`held`); one already running goes on."""
     with transaction.atomic():
-        if item.state not in {"requested", "snoozed"}:
+        if item.state not in TRIAGED:
             raise RequestError("Choose a request still awaiting triage.")
         if item.grouping_state != "running":
             schedule(item)

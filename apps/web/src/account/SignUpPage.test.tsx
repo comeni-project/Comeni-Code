@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, renderAt, SIGNED_OUT } from "../test-kit";
+import { answering, renderAt, SIGNED_OUT } from "../test-kit.fixture";
 import { SignInErrorPage } from "./SignInErrorPage";
 import { SignInPage } from "./SignInPage";
 import { SignUpPage } from "./SignUpPage";
@@ -65,6 +65,90 @@ describe("SignUpPage", () => {
       email: "ada@example.org",
       thirteen_or_older: true,
     });
+  });
+
+  it("says a refusal aloud and takes focus to the first field it names (D1)", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: {
+        status: 400,
+        body: {
+          status: 400,
+          errors: [{ message: "Choose a longer password.", param: "password" }],
+        },
+      },
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Choose a longer password.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+  });
+
+  it("moves focus once a refusal, never on arriving or while the field is typed in", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: {
+        status: 400,
+        body: {
+          status: 400,
+          errors: [{ message: "Choose a longer password.", param: "password" }],
+        },
+      },
+    });
+    page();
+    const email = await screen.findByLabelText("Email");
+    expect(email).not.toHaveFocus(); // arriving moves nothing
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByText("Choose a longer password.");
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    await userEvent.click(email);
+    await userEvent.type(email, "x"); // typing elsewhere keeps focus where the person put it
+    expect(email).toHaveFocus();
+  });
+
+  it("marks the age box refused, says why beside it, and takes focus to it", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: {
+        status: 400,
+        body: {
+          status: 400,
+          errors: [{ message: "Confirm you are 13 or older.", param: "thirteen_or_older" }],
+        },
+      },
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByText("Confirm you are 13 or older.");
+    const box = screen.getByLabelText("I’m 13 or older");
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveAccessibleDescription("Confirm you are 13 or older.");
+    expect(box).toHaveFocus();
+  });
+
+  it("announces an error that is not a field's", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: {
+        status: 400,
+        body: { status: 400, errors: [{ message: "Sign-up is closed." }] },
+      },
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    const said = await screen.findByText("Sign-up is closed.");
+    expect(said.closest("[role='alert']")).not.toBeNull();
   });
 
   it("signs in with the right code and returns to next", async () => {

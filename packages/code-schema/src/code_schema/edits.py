@@ -22,7 +22,7 @@ from operator import or_
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from code_figures import FigureKit
-from code_schema.answers import FigureAnswer
+from code_schema.answers import FigureAnswer, NeedsItsFigure
 from code_schema.blocks import (
     AnyBlock,
     Block,
@@ -41,7 +41,7 @@ from code_schema.images import ImageRecord, free_name
 from code_schema.levels import Level
 from code_schema.links import Link
 from code_schema.math import FORMULA_CODES
-from code_schema.node import Node
+from code_schema.node import CORE_FIELDS, Node
 from code_schema.problem_file import read_problem
 from code_schema.problems import Problem
 from code_schema.provenance import Labels, Receipt, attach, carry_origins, labels_of
@@ -152,7 +152,8 @@ def _check_position(node: Node, at: int, *, inserting: bool = False) -> None:
 
 
 def _check_lines(node: Node, block: Block) -> None:
-    """A text, callout or sequence block ends its last line, in the body's line endings (#173):
+    """A block that holds its own text (every kind but a try or a problem, which only place one)
+    ends its last line, in the body's line endings (#173):
     otherwise its prose runs into the next block, or the body would not read back as its blocks."""
     if isinstance(block, TryBlock | ProblemBlock):
         return
@@ -191,26 +192,24 @@ def _with_blocks(node: Node, blocks: Sequence[Block], questions: Sequence[TryQue
     return replace(node, blocks=faithful(blocks), questions=tuple(questions))
 
 
+def _placed[Q: (TryQuestion, ExamQuestion)](question: Q, figures: Sequence[str]) -> Q:
+    """Its answer as the figures it shows place it (`Answer.placed`), for an edit."""
+    try:
+        answer = question.answer.placed(figures)
+    except NeedsItsFigure as error:
+        raise EditError("a figure question needs the figure it is answered by") from error
+    return question if answer is question.answer else replace(question, answer=answer)
+
+
 def _asked(question: TryQuestion) -> TryQuestion:
-    """A figure question is answered by the figure it shows (M6FA.3)."""
-    if not isinstance(question.answer, FigureAnswer) or question.answer.figure == question.figure:
-        return question
-    if question.figure is None:
-        raise EditError("a figure question needs the figure it is answered by")
-    return replace(question, answer=FigureAnswer(figure=question.figure))
+    """A try question as the figure it shows places its answer (M6FA.3)."""
+    return _placed(question, [] if question.figure is None else [question.figure])
 
 
 def _tested(question: ExamQuestion) -> ExamQuestion:
-    """Its stem as it will be read back; a figure question is answered by the one figure there."""
+    """Its stem as it will be read back, its answer as the figures there place it."""
     stem = faithful(question.stem, file="exam.yaml")
-    if not isinstance(question.answer, FigureAnswer):
-        return replace(question, stem=stem)
-    placed = [figure for block in stem for figure in block.figures]
-    if len(placed) != 1:
-        raise EditError("a figure question needs the figure it is answered by")
-    if question.answer.figure == placed[0]:
-        return replace(question, stem=stem)
-    return replace(question, stem=stem, answer=FigureAnswer(figure=placed[0]))
+    return _placed(replace(question, stem=stem), [f for block in stem for f in block.figures])
 
 
 def _question_for(
@@ -305,8 +304,7 @@ class SetFields(Edit):
     minutes: int | None = None
 
     def _given(self) -> list[str]:
-        names = ("title", "claim", "region", "level", "minutes")
-        return [name for name in names if getattr(self, name) is not None]
+        return [name for name in CORE_FIELDS if getattr(self, name) is not None]
 
     def apply(self, node: Node) -> Node:
         return replace(node, **{name: getattr(self, name) for name in self._given()})
@@ -425,16 +423,21 @@ class AddFigure(Edit):
                     f"{component} is not a component ({', '.join(sorted(FigureKit.KITS))})"
                 )
             text = starter_text(component, alt, found.starter)
-        else:
-            read, problems = read_figure("figure", text, file=_figure_file("figure"))
-            if read is None:
-                raise EditError("the new figure would not validate", problems)
-            component = read.component
-        taken = {f"{figure.stem}.yaml" for figure in node.figures}
-        stem = free_name(f"{component}.yaml", taken).removesuffix(".yaml")
-        figure, problems = read_figure(stem, text, file=_figure_file(stem))
+        # Read once (the second audit: it was read twice). Its name comes from its component:
+        # given, the name is known first and the read names its own file; pasted, only reading it
+        # tells, and the name changes nothing the read found.
+        taken = {f"{each.stem}.yaml" for each in node.figures}
+
+        def named(kind: str) -> str:
+            return free_name(f"{kind}.yaml", taken).removesuffix(".yaml")
+
+        first = "figure" if component is None else named(component)
+        figure, problems = read_figure(first, text, file=_figure_file(first))
         if figure is None:
             raise EditError("the new figure would not validate", problems)
+        if component is None:
+            figure = replace(figure, stem=named(figure.component))
+        stem = figure.stem
         caption = self.caption
         block = FigureBlock(stem, caption if caption.endswith("\n") else f"{caption}\n")
         # In file-name order, as figures/ is read, so the edit reads back as itself.

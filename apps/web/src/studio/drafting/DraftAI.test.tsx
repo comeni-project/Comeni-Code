@@ -39,8 +39,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
 import type { ProposalOut } from "../../api/schema";
-import { answering, holding } from "../../test-kit";
-import { DRAFT } from "../workbench/fixtures";
+import { answering, holding } from "../../test-kit.fixture";
+import { DRAFT } from "../workbench/draft.fixture";
 import { DraftAI, resolved } from "./DraftAI";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -181,4 +181,21 @@ it("aborts the active status read when the panel is closed", async () => {
   const signal = fake.mock.calls.find(([url]) => url.endsWith("/p-1"))?.[1]?.signal;
   await userEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(signal?.aborted).toBe(true);
+});
+it("runs one of Ask and Keep at a time, and a refused Keep still says why (part 6b's review)", async () => {
+  const fake = answering({
+    "GET /api/studio/drafts/d-1/ai/proposals?target=block%2F0": { body: [] },
+    "POST /api/studio/drafts/d-1/ai/proposals": { body: proposal },
+    "GET /api/studio/drafts/d-1/ai/proposals/p-1": { body: proposal },
+  });
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Draft with AI" }));
+  await userEvent.type(screen.getByLabelText("What should change?"), "Clarify");
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  await screen.findByText("Proposed version");
+  const accepted = holding(fake, "POST /api/studio/drafts/d-1/ai/proposals/p-1/accept");
+  await userEvent.click(screen.getByRole("button", { name: "Keep in draft" }));
+  expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+  accepted({ status: 409, body: { code: "CA0502", detail: "The draft changed meanwhile." } });
+  expect(await screen.findByText("The draft changed meanwhile.")).toBeTruthy();
 });

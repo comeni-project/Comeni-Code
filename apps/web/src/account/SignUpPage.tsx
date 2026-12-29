@@ -10,12 +10,16 @@ import { LIMITS } from "../api/vocabulary";
 import { safeNext, withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { usePageTitle } from "../layout/title";
+import { FormField } from "../ui/FormField";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
-import { FormField } from "./FormField";
 import { ProviderButtons } from "./ProviderButtons";
 import { VerifyEmail } from "./VerifyEmail";
 
+const AGE_REFUSED = "sign-up-age-refused";
+
 export function SignUpPage() {
+  usePageTitle("Create an account");
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const navigate = useNavigate();
@@ -53,11 +57,13 @@ export function SignUpPage() {
             type="checkbox"
             checked={old}
             onChange={(event) => setOld(event.target.checked)}
+            aria-invalid={refused.thirteen_or_older !== undefined}
+            aria-describedby={refused.thirteen_or_older ? AGE_REFUSED : undefined}
             className="mt-0.5 size-[18px] accent-btn"
           />
           I’m 13 or older
         </label>
-        <FormErrors errors={refused.thirteen_or_older} />
+        <FormErrors id={AGE_REFUSED} errors={refused.thirteen_or_older} />
         <ProviderButtons next={next} rule="after" disabled={!old} prepare={confirmAge} />
         <form
           className="flex flex-col gap-[18px]"
@@ -83,7 +89,7 @@ export function SignUpPage() {
             errors={refused.password}
             autoComplete="new-password"
           />
-          <FormErrors errors={refused[""]} />
+          <FormErrors errors={refused[""]} refused={refused} />
           {submit.error !== null && !(submit.error instanceof FormRefused) && (
             <ErrorNotice error={submit.error} />
           )}

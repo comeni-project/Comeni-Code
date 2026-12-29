@@ -6,9 +6,11 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
+from functools import lru_cache
 
 from code_problems import KITS, Case, SelfTest, self_test
 
+from code_schema.files import PROBLEM_FILE
 from code_schema.problems import Problem
 from code_schema.yaml_lines import load_mapping
 
@@ -26,12 +28,12 @@ _KEYS = (
     "rationale",
 )
 _TEXTS = ("title", "statement", "given", "return", "rationale")
-# The self-test is deterministic: run once per text and the callouts it is held to (M6PR.4).
-_RUNS: dict[tuple[str, frozenset[str]], tuple[ProblemFile | None, tuple[Problem, ...]]] = {}
 
 
 @dataclass(frozen=True)
 class ProblemFile:
+    """Read from its text alone, so its text is what it is: equal texts, equal files (#594)."""
+
     text: str  # the file as written
     title: str
     rung: int
@@ -47,18 +49,27 @@ class ProblemFile:
     rationale: str
     sample: Case  # computed from the sample's seed and params, never typed
 
+    def __hash__(self) -> int:
+        return hash(self.text)
+
 
 def read_problem(
     text: str, *, file: str, misconceptions: Collection[str]
 ) -> tuple[ProblemFile | None, list[Problem]]:
     """One problem.yaml, its self-test run once per text. Never raises."""
-    key = (text, frozenset(misconceptions))
-    if key not in _RUNS:
-        read, problems = _read(text, file, misconceptions)
-        _RUNS[key] = (read, tuple(problems))
-    found, kept = _RUNS[key]
-    # Cached without regard to the file: each caller's problems name its own (#419).
+    found, kept = _run(text, frozenset(misconceptions))
+    # Kept without regard to the file: each caller's problems name its own (#419).
     return found, [replace(problem, file=file) for problem in kept]
+
+
+@lru_cache(maxsize=256)
+def _run(
+    text: str, misconceptions: frozenset[str]
+) -> tuple[ProblemFile | None, tuple[Problem, ...]]:
+    """The self-test is deterministic: run once per text and the callouts it is held to (M6PR.4),
+    the latest few hundred kept, so a dry run per pause in typing keeps a bounded few (#594)."""
+    read, problems = _read(text, PROBLEM_FILE, misconceptions)
+    return read, tuple(problems)
 
 
 def _read(

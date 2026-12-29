@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
 import type { DraftOut } from "../../api/schema";
 import { setFigure } from "../editing/edits";
-import { PAUSE, useDryRun } from "./useDryRun";
+import { PAUSE, useDryRun } from "../editing/useDryRun";
 
 const checked = (saves: boolean) => ({ saves, problems: [], warnings: [], figure: null });
 

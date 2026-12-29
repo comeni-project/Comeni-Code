@@ -6,6 +6,8 @@ learner's dataset must read the same in a later Python, so every draw comes from
 
 from collections.abc import Sequence
 
+from code_figures.kmers import DNA
+
 MASK = (1 << 64) - 1
 
 
@@ -34,7 +36,7 @@ class Rng:
     def choice[T](self, items: Sequence[T]) -> T:
         return items[self.below(len(items))]
 
-    def letters(self, n: int, alphabet: str = "ACGT") -> str:
+    def letters(self, n: int, alphabet: str = DNA) -> str:
         return "".join(alphabet[self.below(len(alphabet))] for _ in range(n))
 
 

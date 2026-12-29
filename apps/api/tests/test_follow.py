@@ -152,3 +152,20 @@ def test_a_fallback_commit_refused_too_is_not_fetched_every_round(broken: Path) 
     follow.follow(GitHubSource(fake))
     follow.follow(GitHubSource(fake))
     assert fake.calls.count("tarball") == fetched
+
+
+def test_a_build_of_another_format_is_built_again_and_never_read() -> None:
+    """#597 part 1's review: once the classes refuse what they do not hold, an index a deploy
+    left in an older shape would raise on every read until main moved. It reads as no build, and
+    the follower builds it again from the same head."""
+    from code_api.content import live
+
+    fake = FakeGitHub(main="c1", trees={"c1": SALMON})
+    follow.follow(GitHubSource(fake))
+    IndexBuild.objects.update(format="an older shape")
+    live.forget()
+    assert live.current().build is None
+    again = follow.follow(GitHubSource(fake))
+    assert again.build is not None and again.build.commit == "c1"
+    live.forget()
+    assert live.current().build == again.build.pk

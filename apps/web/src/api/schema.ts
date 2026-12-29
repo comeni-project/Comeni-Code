@@ -7,13 +7,56 @@ export type CalloutKind = "misconception" | "caveat" | "convention";
 export type AnswerKind = "choice" | "number" | "sequence" | "order" | "figure";
 export type Display = "embed" | "link";
 export type ResourceKind = "video" | "reading" | "tutorial" | "exercise";
+/**
+ * A draft's state; each label is the one word Studio says it in (states spec, S4).
+ */
 export type DraftState = "open" | "submitted" | "approved" | "landed" | "discarded";
+/**
+ * What one decision did: a move of the request's table (`requests/_moves.py`).
+ */
+export type RequestAction =
+  | "accept"
+  | "decline"
+  | "merge"
+  | "snooze"
+  | "resume"
+  | "region"
+  | "assign"
+  | "assign_review"
+  | "start";
+/**
+ * A request's state; each label is the word its queue's tab says (S4).
+ */
+export type RequestState =
+  "requested" | "snoozed" | "accepted" | "implementing" | "merged" | "declined";
+/**
+ * What a learner asked for: a goal, or a node a route names and lacks.
+ */
+export type RequestType = "goal" | "node";
 export type LinkKind = "needs" | "goes-deeper" | "related";
+export type Given = "approved" | "changes";
 /**
  * In rank order: each role includes the ones before it.
  */
 export type Role = "author" | "reviewer" | "operator";
 export type LandingState = "pending" | "refused" | "open" | "failed" | "merged" | "closed";
+/**
+ * Where on a route a text stands: before it, at a stop, or between two.
+ */
+export type TextKind = "introduction" | "why" | "bridge";
+/**
+ * Who wrote the current text: the model, or a person through an edit (#500).
+ */
+export type TextOrigin = "model" | "person";
+export type TextState = "pending" | "ready" | "rewriting" | "approved";
+/**
+ * Where an outline may come from (S18), in the order Studio offers them.
+ */
+export type SkeletonSource = "openstax" | "college-board" | "galaxy-training" | "carpentries";
+/**
+ * What one review event did: a logging move of the text's table (`tracks/_moves.py`).
+ */
+export type TextAction = "edit" | "approve" | "self-approve" | "rewrite" | "rewritten";
 
 export interface ApiSchemas {
   AISettingsOut: AISettingsOut;
@@ -84,6 +127,7 @@ export interface ApiSchemas {
   FigureTaskOut: FigureTaskOut;
   FileChangeOut: FileChangeOut;
   FilesOut: FilesOut;
+  Given: Given;
   GivenIn: GivenIn;
   GoalSuggestIn: GoalSuggestIn;
   HealthOut: HealthOut;
@@ -147,10 +191,13 @@ export interface ApiSchemas {
   RemoveImage: RemoveImage;
   RemoveProblem: RemoveProblem;
   RenameIn: RenameIn;
+  RequestAction: RequestAction;
   RequestFacetsOut: RequestFacetsOut;
   RequestIn: RequestIn;
   RequestOut: RequestOut;
   RequestRegionIn: RequestRegionIn;
+  RequestState: RequestState;
+  RequestType: RequestType;
   RequestsOut: RequestsOut;
   Resource: Resource;
   ResourceKind: ResourceKind;
@@ -189,6 +236,7 @@ export interface ApiSchemas {
   SkeletonOut: SkeletonOut;
   SkeletonReply: SkeletonReply;
   SkeletonScoreOut: SkeletonScoreOut;
+  SkeletonSource: SkeletonSource;
   Source: Source;
   SourceIn: SourceIn;
   SpanOut: SpanOut;
@@ -200,9 +248,13 @@ export interface ApiSchemas {
   StudioFigureOut: StudioFigureOut;
   SubmitIn: SubmitIn;
   TeamMemberOut: TeamMemberOut;
+  TextAction: TextAction;
   TextBlock: TextBlock;
   TextContextOut: TextContextOut;
   TextDecisionIn: TextDecisionIn;
+  TextKind: TextKind;
+  TextOrigin: TextOrigin;
+  TextState: TextState;
   TopicPoolOut: TopicPoolOut;
   TryBlock: TryBlock;
   TryQuestion: TryQuestion;
@@ -586,7 +638,7 @@ export interface MappedMistakeOut {
 }
 /**
  * What provenance.json holds: public receipts, and the items each is bound to. Items are keyed
- * by the ref as written (`block/3`), as the file and the API hold them.
+ * by their typed ref, which the file and the API write as `block/3`.
  */
 export interface Provenance {
   items: {
@@ -763,7 +815,8 @@ export interface AssistantActionOut {
   instruction: string;
   number: number;
   proposal_id: string | null;
-  proposal_state: string | null;
+  proposal_state:
+    ("queued" | "running" | "ready" | "refused" | "failed" | "accepted" | "discarded") | null;
   target: string;
 }
 export interface AssistantSessionCreateIn {
@@ -792,7 +845,7 @@ export interface AssistantTurnOut {
   created_at: string;
   number: number;
   request_id: string;
-  state: "running" | "ready" | "refused" | "failed";
+  state: "queued" | "running" | "ready" | "refused" | "failed";
   user_text: string;
 }
 export interface AssistantTurnIn {
@@ -818,7 +871,7 @@ export interface BulkIn {
   decisions: [DecisionIn, ...DecisionIn[]];
 }
 export interface DecisionIn {
-  action: "accept" | "decline" | "merge" | "snooze" | "resume";
+  action: RequestAction;
   identity: string;
   node_id?: string;
   reason?: string;
@@ -913,7 +966,7 @@ export interface ContentRequestOut {
   decisions: DecisionOut[];
   description: string;
   earlier: EarlierOut | null;
-  grouping_state: string;
+  grouping_state: "pending" | "running" | "ready" | "unavailable";
   merged_node_id: string;
   merged_request: string | null;
   proposal: {
@@ -921,9 +974,9 @@ export interface ContentRequestOut {
   };
   public_id: string;
   region: string;
-  request_type: string;
+  request_type: RequestType;
   snoozed_until: string | null;
-  state: string;
+  state: RequestState;
   submission_notes: string[];
   suggestions: {
     [k: string]: unknown;
@@ -933,7 +986,7 @@ export interface ContentRequestOut {
   version: number;
 }
 export interface DecisionOut {
-  action: string;
+  action: RequestAction;
   actor: string;
   created_at: string;
   reason: string;
@@ -942,7 +995,7 @@ export interface DecisionOut {
 export interface EarlierOut {
   public_id: string;
   reason: string;
-  state: string;
+  state: RequestState;
 }
 export interface CreateProposalIn {
   based_on: number;
@@ -1414,6 +1467,9 @@ export interface NeighbourOut {
   reason: string;
   title: string;
 }
+/**
+ * A new node's first fields.
+ */
 export interface NewNodeIn {
   claim: string;
   level: Level;
@@ -1571,7 +1627,17 @@ export interface ReceiptOut {
   node_id: string;
   reason: string;
   receipt: string;
-  state: string;
+  state:
+    | "requested"
+    | "snoozed"
+    | "accepted"
+    | "merged"
+    | "declined"
+    | "implementing"
+    | "drafted"
+    | "approved"
+    | "live"
+    | "discarded";
   title: string;
 }
 export interface RegionTargetIn {
@@ -1655,39 +1721,18 @@ export interface ReviewFieldsOut {
   title: string;
 }
 /**
- * One question of the submitted revision, as its reviewer sees it: the key and rationale only
- * once they have answered it (M4R.4). A choice is answered by its option's index.
+ * One question of the submitted revision, as its reviewer sees it: the question whole (the
+ * content classes, N1.4), its answer `hidden()` and its rationale and claim held back until they
+ * have answered it (M4R.4; part 2 of the second audit, K3). A choice is answered by its option's
+ * index.
  */
 export interface ReviewQuestionOut {
-  ask: string;
-  figure?: string | null;
   given: unknown;
-  hints: string[];
   id: string;
-  kind: AnswerKind;
-  option_figures?: (string | null)[] | null;
-  options: string[] | null;
   pool: "try" | "exam";
-  rationale: string | null;
+  question: TryQuestion | ExamQuestion;
   right: boolean | null;
-  right_option: number | null;
-  right_selections?: string[][] | null;
-  right_steps: string[] | null;
-  stem: (
-    | TextBlock
-    | TryBlock
-    | CalloutBlock
-    | SequenceBlock
-    | MathBlock
-    | ExampleBlock
-    | ImageBlock
-    | FigureBlock
-    | ProblemBlock
-  )[];
-  steps: string[] | null;
-  tolerance: number | null;
-  unit: string;
-  value: number | string | null;
+  shown: boolean;
   variants?: Varied | null;
 }
 /**
@@ -1739,16 +1784,16 @@ export interface RouteBundleOut {
   code: string;
   goals: string[];
   public_id: string;
-  state: string;
+  state: ("queued" | "running" | "ready" | "refused" | "failed") | "flagged";
   texts: RouteTextOut[];
 }
 export interface RouteTextOut {
   context: TextContextOut;
   flags: string[];
   key: string;
-  kind: string;
-  origin: string;
-  state: string;
+  kind: TextKind;
+  origin: TextOrigin;
+  state: TextState | "flagged";
   text: string;
   version: number;
 }
@@ -1756,7 +1801,7 @@ export interface TextContextOut {
   claims: RouteClaimOut[];
   goals: RouteClaimOut[];
   key: string;
-  kind: string;
+  kind: TextKind;
 }
 export interface RouteClaimOut {
   claim: string;
@@ -1840,7 +1885,7 @@ export interface SiteUsageOut {
   site: string;
 }
 export interface SkeletonIn {
-  kind: "college-board" | "openstax" | "galaxy-training" | "carpentries";
+  kind: SkeletonSource;
   licence: string;
   outline: string;
   rights: boolean;
@@ -1863,7 +1908,7 @@ export interface SkeletonOut {
   source_kind: string;
   source_url: string;
   source_version: string;
-  state: string;
+  state: "queued" | "running" | "ready" | "refused" | "failed";
   version: number;
 }
 export interface SkeletonReply {
@@ -2143,7 +2188,7 @@ export interface TeamMemberOut {
   role: string;
 }
 export interface TextDecisionIn {
-  action: "approve" | "edit" | "rewrite";
+  action: TextAction;
   key: string;
   note?: string;
   text?: string;
@@ -2174,7 +2219,7 @@ export interface VerdictIn {
   key: string;
   note?: string;
   score_agreement?: boolean | null;
-  verdict: ("approved" | "changes") | null;
+  verdict: Given | null;
 }
 export interface VerdictsIn {
   revision: number;
@@ -2209,7 +2254,7 @@ export interface WorkItemOut {
   reviewer: string;
   reviewer_id: string | null;
   routes_blocked: number;
-  stage: string;
+  stage: "accepted" | "writing" | "waiting for review" | "approved" | "live" | "discarded";
   stalled: boolean;
   stub: StubProposal | null;
   title: string;

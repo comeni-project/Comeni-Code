@@ -1,11 +1,15 @@
 """Closed drafting input/output shapes; they grant no tool or publication authority."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from ninja import Schema
 from pydantic import BaseModel, ConfigDict, Field
+
+from code_api.assist._kinds import KindName
+from code_api.assist.models import ProposalState
+from code_api.jobs.services import JobWord
 
 
 class SourceIn(BaseModel):
@@ -47,7 +51,7 @@ class CreateProposalIn(Schema):
     model_config = ConfigDict(extra="forbid")
     request_id: UUID
     based_on: int = Field(ge=1)
-    kind: Literal["block", "resource", "figure"]
+    kind: KindName
     target: str = Field(max_length=200)
     instruction: str = Field(min_length=1, max_length=4000)
     sources: list[SourceIn] = Field(default_factory=list, max_length=6)
@@ -88,10 +92,10 @@ class EvaluationOut(Schema):
 
 class ProposalOut(Schema):
     public_id: UUID
-    kind: Literal["block", "resource", "figure"]
+    kind: KindName
     target: str
     base_revision: int
-    state: Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"]
+    state: ProposalState
     instruction: str
     current: dict[str, Any]
     raw: dict[str, Any] | None
@@ -123,7 +127,7 @@ class AssistantActionOut(Schema):
     target: str
     instruction: str
     proposal_id: UUID | None
-    proposal_state: str | None
+    proposal_state: ProposalState | None
     code: str
     detail: str
 
@@ -133,7 +137,7 @@ class AssistantTurnOut(Schema):
     request_id: UUID
     user_text: str
     answer: str
-    state: Literal["running", "ready", "refused", "failed"]
+    state: JobWord
     code: str
     created_at: datetime
     actions: list[AssistantActionOut]

@@ -2,6 +2,7 @@
 verdicts, the queue."""
 
 import logging
+from dataclasses import replace
 from datetime import datetime
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -9,6 +10,7 @@ from uuid import UUID
 from ninja import Schema
 
 from code_api.accounts.schemas import MemberOut
+from code_api.content.schemas import NodeFieldsSchema
 from code_api.drafts.schemas import (
     NodeProblemOut,
     RequestOut,
@@ -21,23 +23,18 @@ from code_api.review._keys import Key, Pictured
 from code_api.review._steps import Answered, Reviewed, SentBack, Sheet, question_of
 from code_schema import (
     Block,
-    ChoiceAnswer,
     ExamQuestion,
-    FigureAnswer,
     ImageRecord,
-    Level,
     Link,
     Node,
-    NumberAnswer,
-    OrderAnswer,
     Resource,
-    SequenceAnswer,
     Varied,
 )
-from code_schema.answers import AnswerKind
 from code_schema.blocks import AnyBlock
+from code_schema.node import CORE_FIELDS, LINK_FIELDS
 from code_schema.problem_file import ProblemFile
 from code_schema.provenance import Provenance
+from code_schema.questions import TryQuestion
 
 log = logging.getLogger(__name__)
 
@@ -60,99 +57,43 @@ def requests_out(back: SentBack | None) -> RequestsOut | None:
 
 
 class ReviewQuestionOut(Schema):
-    """One question of the submitted revision, as its reviewer sees it: the key and rationale only
-    once they have answered it (M4R.4). A choice is answered by its option's index."""
+    """One question of the submitted revision, as its reviewer sees it: the question whole (the
+    content classes, N1.4), its answer `hidden()` and its rationale and claim held back until they
+    have answered it (M4R.4; part 2 of the second audit, K3). A choice is answered by its option's
+    index."""
 
     id: str
     pool: Literal["try", "exam"]
-    kind: AnswerKind
-    ask: str  # an exam question's title
-    stem: list[AnyBlock]  # an exam question's stem; a try question has none
-    options: list[str] | None
-    # Each option's figure, by stem, where it is one (M6FA.3); the text is then "".
-    option_figures: list[str | None] | None = None
-    # The figure a figure question is answered by, and once answered its right selections.
-    figure: str | None = None
-    right_selections: list[list[str]] | None = None
-    unit: str
-    # An order's steps by their text, not as written; once answered, `right_steps` (#264).
-    steps: list[str] | None
-    hints: list[str]  # a try question's; an exam question has none
+    question: TryQuestion | ExamQuestion
+    shown: bool  # answered: the key and the rationale are in `question`
     given: Any
     right: bool | None
-    right_option: int | None
-    right_steps: list[str] | None
-    value: float | int | str | None
-    tolerance: float | int | None
-    rationale: str | None
     variants: Varied | None = None  # it varies: what is asked is its first drawing (M8.6)
 
 
 def review_question_out(answered: Answered) -> ReviewQuestionOut:
     question = answered.asked.question
     shown = answered.given is not None
-    right_option = tolerance = None
-    value: float | int | str | None = None
-    texts: list[str] | None = None
-    figures: list[str | None] | None = None
-    figure: str | None = None
-    selections: list[list[str]] | None = None
-    steps: list[str] | None = None
-    right_steps: list[str] | None = None
-    unit = ""
-    match question.answer:
-        case ChoiceAnswer(options=options):
-            texts = [option.text for option in options]
-            figures = [option.figure for option in options]
-            if shown:
-                right_option = next(i for i, option in enumerate(options) if option.right)
-        case NumberAnswer(value=key, unit=unit, tolerance=within):
-            if shown:
-                value, tolerance = key, within
-        case SequenceAnswer(value=typed):
-            if shown:
-                value = typed
-        case OrderAnswer(steps=written):
-            steps = sorted(written, key=str.casefold)
-            if shown:
-                right_steps = list(written)
-        case FigureAnswer(figure=stem, accept=accept):
-            figure = stem
-            if shown:
-                selections = [list(selection) for selection in accept]
-    exam = isinstance(question, ExamQuestion)
+    if not shown:
+        # The key, and what can say it: the rationale, and an exam question's claim (what it
+        # tests, which may name the answer).
+        question = replace(question, answer=question.answer.hidden(), rationale="")
+        if isinstance(question, ExamQuestion):
+            question = replace(question, claim="")
     return ReviewQuestionOut(
         id=answered.asked.id,
         pool=answered.asked.pool,
-        kind=question.kind,
-        ask=question.title if exam else question.ask,  # type: ignore[union-attr]
-        stem=list(question.stem) if exam else [],  # type: ignore[union-attr]
-        options=texts,
-        option_figures=figures,
-        figure=figure,
-        right_selections=selections,
-        unit=unit,
-        steps=steps,
-        hints=[] if exam else list(question.hints),  # type: ignore[union-attr]
+        question=question,
+        shown=shown,
         given=answered.given,
         right=answered.right,
-        right_option=right_option,
-        right_steps=right_steps,
-        value=value,
-        tolerance=tolerance,
-        rationale=question.rationale if shown else None,
         variants=answered.asked.varied,
     )
 
 
-class ReviewFieldsOut(Schema):
+class ReviewFieldsOut(NodeFieldsSchema):
     """The `node` key's content: the node's own fields and its links (M4V.1)."""
 
-    title: str
-    claim: str
-    region: str
-    level: Level
-    minutes: int
     needs: list[Link]
     goes_deeper: list[Link]
     related: list[Link]
@@ -226,15 +167,9 @@ class ReviewOut(Schema):
 
 
 def _fields_out(node: Node) -> ReviewFieldsOut:
-    return ReviewFieldsOut(
-        title=node.title,
-        claim=node.claim,
-        region=node.region,
-        level=node.level,
-        minutes=node.minutes,
-        needs=list(node.needs),
-        goes_deeper=list(node.goes_deeper),
-        related=list(node.related),
+    own = {name: getattr(node, name) for name in CORE_FIELDS}
+    return ReviewFieldsOut.model_validate(
+        own | {name: list(getattr(node, name)) for name in LINK_FIELDS}
     )
 
 

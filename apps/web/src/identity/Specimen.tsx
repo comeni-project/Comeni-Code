@@ -1,6 +1,7 @@
 // The identity specimen: every token in use, beside the Identity boards (M0 part 6 spec, P6.3).
 import { useState } from "react";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { Segmented } from "../ui/Segmented";
 
 type Theme = "system" | "light" | "dark";
@@ -38,6 +39,7 @@ const INKS = [
 ] as const;
 
 export function Specimen() {
+  usePageTitle("Identity");
   const [theme, setTheme] = useState<Theme>("system");
   const choose = (next: Theme) => {
     setTheme(next);

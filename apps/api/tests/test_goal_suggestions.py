@@ -91,7 +91,7 @@ def test_cap_refusal_silently_uses_plain_search(client: Client, indexed: None) -
     response = post(client, "salmon")
     assert response.status_code == 200
     assert response.json()["results"][0]["id"] == "salmon"
-    assert AICall.objects.count() == 2
+    assert AICall.objects.count() == 1  # #595: a capped learners' call writes no record
 
 
 def test_provider_failure_silently_uses_plain_search(

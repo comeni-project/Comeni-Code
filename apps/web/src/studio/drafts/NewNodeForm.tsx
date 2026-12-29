@@ -3,7 +3,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { FormField } from "../../account/FormField";
 import { openDraft } from "../../api/drafts";
 import { draftMoved, useRegions } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
@@ -13,6 +12,7 @@ import { shownLevel } from "../../common/format";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextInput } from "../../ui/Field";
+import { FormField } from "../../ui/FormField";
 
 const SELECT =
   "h-10 rounded-control border border-border-2 bg-surface px-2.5 text-[14px] font-normal text-ink";

@@ -3,7 +3,8 @@
 // first: a folder imports only folders of a lower layer, so there is no cycle between folders, and
 // a new folder is placed on purpose. A folder is a top-level one, or one of studio/'s; a file at
 // either root is its own. Tests and the test kit are not the app, and are left out.
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -34,9 +35,10 @@ const LAYERS: readonly (readonly string[])[] = [
 ];
 
 const SRC = import.meta.dirname;
-const NOT_APP = /\.test\.tsx?$|\.fixture\.tsx?$|\.d\.ts$|^test-kit\.tsx$|^test-setup\.ts$/;
+const NOT_APP = /\.test\.tsx?$|\.fixture\.tsx?$|\.d\.ts$|^test-setup\.ts$/;
+// A named import or export, a dynamic import, and a bare one (`import "./styles"`; part 7, G1).
 const IMPORT =
-  /(?:import|export)\s[^'"]*?from\s+["'](\.[^"']+)["']|import\(\s*["'](\.[^"']+)["']\s*\)/g;
+  /(?:import|export)\s[^'"]*?from\s+["'](\.[^"']+)["']|import\(\s*["'](\.[^"']+)["']\s*\)|import\s+["'](\.[^"']+)["']/g;
 
 /** The folder a file is in, as the layers name it. */
 function folderOf(path: string): string {
@@ -56,15 +58,14 @@ function appFiles(dir: string): string[] {
 }
 
 /** Every import from one folder to another: [from, to, the file and what it imports]. */
-function crossings(root: string): [string, string, string][] {
+function crossings(root: string, within = false): [string, string, string][] {
   const found: [string, string, string][] = [];
   for (const file of appFiles(root)) {
     const path = relative(root, file);
     for (const match of readFileSync(file, "utf8").matchAll(IMPORT)) {
-      const target = normalize(join(dirname(path), (match[1] ?? match[2]) as string));
-      if (target.startsWith("..")) continue;
-      const [from, to] = [folderOf(path), folderOf(target)];
-      if (from !== to) found.push([from, to, `${path} imports ${target}`]);
+      const target = normalize(join(dirname(path), (match[1] ?? match[2] ?? match[3]) as string));
+      const [from, to] = [folderOf(path), target.startsWith("..") ? ".." : folderOf(target)];
+      if (from !== to || within) found.push([from, to, `${path} imports ${target}`]);
     }
   }
   return found;
@@ -88,7 +89,15 @@ function problems(root: string, layers = LAYERS): string[] {
         (layer.get(to) as number) >= (layer.get(from) as number),
     )
     .map(([from, to, how]) => `${from} → ${to}, not downward: ${how}`);
-  return [...unplaced, ...gone, ...upward];
+  // A test's helpers never ship: no app file imports a test or a fixture (part 7, G1).
+  const tested = crossings(root, true)
+    .filter(([, , how]) => /\.(test|fixture)(\.tsx?)?$/.test(how))
+    .map(([, , how]) => `app code imports a test's file: ${how}`);
+  // App code reads nothing outside src: no test fixture, no file of the repository (part 7's review).
+  const outside = crossings(root)
+    .filter(([, to]) => to === "..")
+    .map(([, , how]) => `app code reads outside src: ${how}`);
+  return [...unplaced, ...gone, ...upward, ...tested, ...outside];
 }
 
 describe("the folders", () => {
@@ -99,6 +108,28 @@ describe("the folders", () => {
   it("are each in one layer", () => {
     const names = LAYERS.flat();
     expect(names.length).toBe(new Set(names).size);
+  });
+
+  it("see a bare import upward, and app code importing a test's file", () => {
+    const root = mkdtempSync(join(tmpdir(), "folders-"));
+    for (const [path, text] of [
+      ["low/a.ts", 'import "../high/styles";\n'],
+      ["low/b.ts", 'import { kit } from "./b.fixture";\n'],
+      ["low/b.fixture.ts", "export const kit = 1;\n"],
+      ["low/c.ts", 'import cases from "../../tests/fixtures/x.json";\n'],
+      ["low/d.ts", 'import { kit } from "../test-kit.fixture";\n'],
+      ["test-kit.fixture.ts", "export const kit = 1;\n"],
+      ["high/styles.ts", "export {};\n"],
+    ] as const) {
+      mkdirSync(join(root, dirname(path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+    expect(problems(root, [["low"], ["high"]])).toEqual([
+      "low → high, not downward: low/a.ts imports high/styles",
+      "app code imports a test's file: low/b.ts imports low/b.fixture",
+      "app code imports a test's file: low/d.ts imports test-kit.fixture",
+      "app code reads outside src: low/c.ts imports ../tests/fixtures/x.json",
+    ]);
   });
 
   it("name a file at a root as its own folder, and studio's folders by their name", () => {

@@ -26,34 +26,46 @@ class Look:
         self,
         draft: Draft,
         overlay: Overlay | None = None,
-        revisions: list[Revision] | None = None,
+        latest: Revision | None = None,
+        savers: list[User] | None = None,
     ) -> None:
         self.draft = draft
         self.overlay = overlay or Overlay()
-        self._revisions = revisions
+        self._latest = latest
+        self._savers = savers
+        self._at: dict[int, Revision] = {}
 
     @cached_property
-    def saves(self) -> list[Revision]:
-        """Every revision, oldest first: given by `looks`, or read here in one query."""
-        if self._revisions is not None:
-            return self._revisions
-        return list(self.draft.revisions.order_by("number").select_related("saved_by"))
-
-    @property
     def revision(self) -> Revision:
-        return self.saves[-1]
+        """The latest revision, read alone: given by `looks`, or one query here."""
+        if self._latest is not None:
+            return self._latest
+        latest = self.draft.revisions.order_by("-number").select_related("saved_by").first()
+        assert latest is not None  # a draft opens with its first revision
+        return latest
 
     @cached_property
     def number(self) -> int:
-        """The latest revision's number: from the history when it is read, else one small query
-        (a move logs it, and may need nothing else of the history)."""
-        if self._revisions is not None or "saves" in self.__dict__:
+        """The latest revision's number: from it when it is read, else one small query (a move
+        logs it, and may need nothing else)."""
+        if self._latest is not None or "revision" in self.__dict__:
             return self.revision.number
         return self.draft.revisions.order_by("-number").values_list("number", flat=True)[0]
 
+    def having(self, *numbers: int) -> Look:
+        """The revisions of those numbers read now, in one query, for `at` to give."""
+        wanted = [n for n in numbers if n not in self._at]
+        for revision in self.draft.revisions.filter(number__in=wanted).select_related("saved_by"):
+            self._at[revision.number] = revision
+        return self
+
     def at(self, number: int) -> Revision:
-        """The revision of that number."""
-        return next(revision for revision in self.saves if revision.number == number)
+        """The revision of that number, read once."""
+        if self._latest is not None and self._latest.number == number:
+            return self._latest
+        if number not in self._at:
+            self._at[number] = self.draft.revisions.select_related("saved_by").get(number=number)
+        return self._at[number]
 
     @cached_property
     def read(self) -> tuple[Node | None, list[Problem]]:
@@ -71,11 +83,9 @@ class Look:
     @cached_property
     def contributors(self) -> list[User]:
         """Everyone who saved a revision, in the order they first saved."""
-        seen: dict[int, User] = {}
-        for revision in self.saves:
-            if revision.saved_by is not None and revision.saved_by.pk not in seen:
-                seen[revision.saved_by.pk] = revision.saved_by
-        return list(seen.values())
+        if self._savers is not None:
+            return self._savers
+        return _savers([self.draft])[self.draft.pk]
 
     @cached_property
     def problems(self) -> list[Problem]:
@@ -97,17 +107,43 @@ def contributors(draft: Draft) -> list[User]:
     return Look(draft).contributors
 
 
-def looks(drafts: Iterable[Draft]) -> dict[Draft, Look]:
-    """A look at each draft, sharing one view of the index and the live drafts, their revisions
-    read in one query for all."""
+def _savers(drafts: Sequence[Draft]) -> dict[int, list[User]]:
+    """Who saved each draft, in the order they first saved: its revisions' savers alone, never
+    their files."""
+    found: dict[int, dict[int, User]] = {draft.pk: {} for draft in drafts}
+    saves = (
+        Revision.objects.filter(draft__in=drafts, saved_by__isnull=False)
+        .only("draft_id", "number", "saved_by")
+        .select_related("saved_by")
+        .order_by("draft_id", "number")
+    )
+    for save in saves:
+        assert save.saved_by is not None
+        found[save.draft_id].setdefault(save.saved_by.pk, save.saved_by)
+    return {draft: list(users.values()) for draft, users in found.items()}
+
+
+def looks(drafts: Iterable[Draft], *, at: Sequence[int] = ()) -> dict[Draft, Look]:
+    """A look at each draft, sharing one view of the index and the live drafts: each draft's
+    latest revision read in one query for all, and its savers in another; with `at`, the revisions
+    of those numbers in one more, for `Look.at` (landing's first revision)."""
     held = list(drafts)
     overlay = Overlay()
-    by_draft: dict[int, list[Revision]] = {draft.pk: [] for draft in held}
-    for revision in (
-        Revision.objects.filter(draft__in=held).order_by("number").select_related("saved_by")
-    ):
-        by_draft[revision.draft_id].append(revision)
-    return {draft: Look(draft, overlay, by_draft[draft.pk]) for draft in held}
+    latest = {
+        revision.draft_id: revision
+        for revision in Revision.objects.filter(draft__in=held)
+        .order_by("draft_id", "-number")
+        .distinct("draft_id")
+        .select_related("saved_by")
+    }
+    savers = _savers(held)
+    made = {draft: Look(draft, overlay, latest[draft.pk], savers[draft.pk]) for draft in held}
+    if at:
+        by_pk = {draft.pk: made[draft] for draft in held}
+        numbered = Revision.objects.filter(draft__in=held, number__in=at).select_related("saved_by")
+        for revision in numbered:
+            by_pk[revision.draft_id]._at[revision.number] = revision  # noqa: SLF001 — its own
+    return made
 
 
 def need_contributor(draft: Draft, by: User) -> None:

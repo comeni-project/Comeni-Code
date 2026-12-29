@@ -5,21 +5,24 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import Any, ClassVar, Protocol
 
 from code_schema.blocks import (
     Block,
     TextBlock,
     TryBlock,
 )
+from code_schema.exam import ExamQuestion
+from code_schema.figures import FigureFile
 from code_schema.files import PROVENANCE_FILE
+from code_schema.node_fields import CORE_FIELDS, LINK_FIELDS
+from code_schema.problem_file import ProblemFile
 from code_schema.problems import Problem
+from code_schema.questions import TryQuestion
 from code_schema.refs import ExamRef, FigureRef, ItemRef, NodeRef, ProblemRef, ResourceRef
-
-if TYPE_CHECKING:
-    from code_schema.node import Node
+from code_schema.resources import Resource
 
 _UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
@@ -82,14 +85,14 @@ class Binding:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Provenance:
     """What provenance.json holds: public receipts, and the items each is bound to. Items are keyed
-    by the ref as written (`block/3`), as the file and the API hold them."""
+    by their typed ref, which the file and the API write as `block/3`."""
 
     receipts: Mapping[str, Receipt]
-    items: Mapping[str, Binding]
+    items: Mapping[ItemRef, Binding]
     version: int = VERSION
 
     def binding(self, ref: ItemRef) -> Binding | None:
-        return self.items.get(str(ref))
+        return self.items.get(ref)
 
     @staticmethod
     def of(value: Mapping[str, Any]) -> Provenance:
@@ -105,7 +108,7 @@ class Provenance:
                 for identity, receipt in value["receipts"].items()
             },
             items={
-                key: Binding(
+                ItemRef.parse(key): Binding(
                     fingerprint=binding["fingerprint"],
                     receipts=tuple(binding["receipts"]),
                     baseline=binding.get("baseline"),
@@ -131,17 +134,39 @@ class Provenance:
                 for identity, r in self.receipts.items()
             },
             "items": {
-                key: {
+                str(ref): {
                     "fingerprint": b.fingerprint,
                     "receipts": list(b.receipts),
                     "baseline": b.baseline,
                 }
-                for key, b in self.items.items()
+                for ref, b in self.items.items()
             },
         }
 
 
-def items(node: Node) -> dict[ItemRef, Any]:
+class Held(Protocol):
+    """A node, as its receipts read it: said here, so provenance sits below `node` (#596's
+    layers). A `Node` is one; a function that gives one back gives back the caller's own."""
+
+    __dataclass_fields__: ClassVar[dict[str, Any]]
+
+    @property
+    def blocks(self) -> Sequence[Block]: ...
+    @property
+    def questions(self) -> Sequence[TryQuestion]: ...
+    @property
+    def exam(self) -> Sequence[ExamQuestion]: ...
+    @property
+    def resources(self) -> Sequence[Resource]: ...
+    @property
+    def figures(self) -> Sequence[FigureFile]: ...
+    @property
+    def problem(self) -> ProblemFile | None: ...
+    @property
+    def provenance(self) -> Provenance | None: ...
+
+
+def items(node: Held) -> dict[ItemRef, Any]:
     """Canonical content identities, shared by validation and explicit Studio origin transforms.
 
     File identities supplement Review's placed keys: a shared figure is still one editable file.
@@ -150,19 +175,7 @@ def items(node: Node) -> dict[ItemRef, Any]:
     figures = {f.stem: f.text for f in node.figures}
     questions = {q.id: q for q in node.questions}
     result: dict[ItemRef, Any] = {
-        NodeRef(): {
-            k: _plain(getattr(node, k))
-            for k in (
-                "title",
-                "claim",
-                "region",
-                "level",
-                "minutes",
-                "needs",
-                "goes_deeper",
-                "related",
-            )
-        }
+        NodeRef(): {k: _plain(getattr(node, k)) for k in (*CORE_FIELDS, *LINK_FIELDS)}
     }
 
     def shown(content: object, stems: Iterable[str]) -> dict[str, Any]:
@@ -183,7 +196,7 @@ def items(node: Node) -> dict[ItemRef, Any]:
     return result
 
 
-def fingerprints(node: Node) -> dict[ItemRef, str]:
+def fingerprints(node: Held) -> dict[ItemRef, str]:
     return {key: digest(value) for key, value in items(node).items()}
 
 
@@ -191,16 +204,24 @@ Labels = list[tuple[Block, list[ItemRef]]]
 """A node's blocks after an edit, each with the refs it had before; a new block has none."""
 
 
-def labels_of(node: Node) -> Labels:
+def labels_of(node: Held) -> Labels:
     return [(block, [block.key(at)]) for at, block in enumerate(node.blocks)]
 
 
-def carry_origins(
-    before: Node,
-    after: Node,
+class LabelsDoNotFollow(RuntimeError):
+    """An edit's labels do not follow the blocks it made: a fault in that edit's `relabel`, said
+    as itself rather than as a bare assertion (#579)."""
+
+    def __init__(self, labels: int, blocks: int) -> None:
+        super().__init__(f"an edit labelled {labels} blocks but made {blocks}")
+
+
+def carry_origins[N: Held](
+    before: Held,
+    after: N,
     labels: Labels,
     renamed: Mapping[ItemRef, ItemRef] | None = None,
-) -> Node:
+) -> N:
     """`after`, its receipts carried from `before` by `labels`: how the edit moved each block.
     Adjacent texts merge as the body reads them, keeping both labels; a resource follows its URL; an
     exam question follows `renamed`; any other item keeps its ref. Not a content-similarity match:
@@ -213,7 +234,8 @@ def carry_origins(
             groups[-1][1].extend(held)
         else:
             groups.append((block, list(held)))
-    assert len(groups) == len(after.blocks), "an edit's labels must follow its blocks"
+    if len(groups) != len(after.blocks):
+        raise LabelsDoNotFollow(len(groups), len(after.blocks))
     mapping: dict[ItemRef, list[ItemRef]] = {
         block.key(at): held
         for at, (block, (_, held)) in enumerate(zip(after.blocks, groups, strict=True))
@@ -227,16 +249,19 @@ def carry_origins(
     return _bound(before.provenance, after, mapping)
 
 
-def _bound(public: Provenance, node: Node, mapping: Mapping[ItemRef, list[ItemRef]]) -> Node:
+def _bound[N: Held](public: Provenance, node: N, mapping: Mapping[ItemRef, list[ItemRef]]) -> N:
     """Each item of `node` bound to the receipts its labels held, by its fingerprint now."""
     current = items(node)
     old = public.items
-    bound: dict[str, Binding] = {}
+    bound: dict[ItemRef, Binding] = {}
     for ref, value in current.items():
-        labels = [str(label) for label in mapping.get(ref, [ref])]
+        labels = mapping.get(ref, [ref])
         ids = list(
             dict.fromkeys(i for label in labels if label in old for i in old[label].receipts)
         )
+        # A binding with one receipt and no baseline reads as baselined by that receipt. Typed
+        # provenance holds a missing baseline and a written `"baseline": null` alike, so a file that
+        # wrote null for one receipt reads the same as one that left it out (#579).
         baselines = {
             old[label].baseline
             if old[label].baseline is not None or len(old[label].receipts) != 1
@@ -247,10 +272,10 @@ def _bound(public: Provenance, node: Node, mapping: Mapping[ItemRef, list[ItemRe
         # A shared file's origin is shown at every placement, including a question's figure.
         if isinstance(value, dict):
             for stem in value.get("figures", {}):
-                held = old.get(str(FigureRef(stem)))
+                held = old.get(FigureRef(stem))
                 ids += [i for i in (held.receipts if held else ()) if i not in ids]
         if ids:
-            bound[str(ref)] = Binding(
+            bound[ref] = Binding(
                 fingerprint=digest(value),
                 receipts=tuple(ids),
                 baseline=next(iter(baselines)) if len(baselines) == 1 else None,
@@ -262,16 +287,15 @@ def _bound(public: Provenance, node: Node, mapping: Mapping[ItemRef, list[ItemRe
     return replace(node, provenance=result if bound else None)
 
 
-def attach(node: Node, ref: ItemRef, identity: str, receipt: Receipt) -> Node:
+def attach[N: Held](node: N, ref: ItemRef, identity: str, receipt: Receipt) -> N:
     """Attach a validated public receipt after a deliberate author acceptance."""
     public = node.provenance or Provenance(receipts={}, items={})
-    key = str(ref)
-    held = public.items.get(key)
+    held = public.items.get(ref)
     with_receipt = Provenance(
         receipts={**public.receipts, identity: receipt},
         items={
             **public.items,
-            key: Binding(
+            ref: Binding(
                 fingerprint="",
                 receipts=tuple(dict.fromkeys([*(held.receipts if held else ()), identity])),
                 baseline=identity,
@@ -309,7 +333,7 @@ def _closed(value: Any, required: set[str], optional: set[str] | None = None) ->
 
 
 def read_provenance(
-    text: str | None, node: Node, *, file: str = PROVENANCE_FILE
+    text: str | None, node: Held, *, file: str = PROVENANCE_FILE
 ) -> tuple[Provenance | None, list[Problem]]:
     if text is None:
         return None, []
@@ -356,11 +380,12 @@ def read_provenance(
                     raise ValueError("invalid source hash")
                 if not all(isinstance(v, str) for v in source.values()):
                     raise ValueError("invalid public source reference")
-        actual = {str(ref): value for ref, value in fingerprints(node).items()}
+        actual = fingerprints(node)
         for key, binding in value["items"].items():
             _closed(binding, {"fingerprint", "receipts"}, {"baseline"})
             code = "CS1202"
-            if key not in actual or binding["fingerprint"] != actual[key]:
+            ref = ItemRef.parse(key)  # a RefError is a ValueError: not one of the node's items
+            if ref not in actual or binding["fingerprint"] != actual[ref]:
                 raise ValueError("provenance does not match its content item")
             code = "CS1203"
             ids = binding["receipts"]

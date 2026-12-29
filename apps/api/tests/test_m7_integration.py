@@ -284,7 +284,9 @@ def test_a_learner_request_reaches_an_approved_draft_through_every_human_gate(
     review.set_verdicts(
         draft,
         revision=revision,
-        verdicts=[review.Given(key.key, "approved") for key in review_keys(node)],
+        verdicts=[
+            review.Given(key.key, review.Verdict.Given.APPROVED) for key in review_keys(node)
+        ],
         by=grace,
     )
     review.approve(draft, revision=revision, reason="", by=grace)
@@ -316,3 +318,4 @@ def test_a_grouping_whose_request_changed_mid_run_reads_unavailable(
     request_grouping.generate(str(source.public_id))
     source.refresh_from_db()
     assert source.grouping_state == "unavailable"
+    assert source.grouping_job is not None and source.grouping_job.code == "CA0605"

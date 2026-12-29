@@ -4,8 +4,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
-import { answering } from "../../test-kit";
-import { DRAFT } from "../workbench/fixtures";
+import { answering } from "../../test-kit.fixture";
+import { DRAFT } from "../workbench/draft.fixture";
 import { copyDigest, DraftAI } from "./DraftAI";
 
 afterEach(() => vi.unstubAllGlobals());

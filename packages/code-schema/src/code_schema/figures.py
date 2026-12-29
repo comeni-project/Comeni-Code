@@ -10,17 +10,32 @@ refused, so a valid file holds nothing that was not parsed.
 """
 
 import re
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field
 
 import yaml
 
-from code_figures import CHARACTERS, figure_findings, odd_character_line, two_readings
+from code_figures import CHARACTERS, checked, odd_character_line, two_readings
+from code_schema.fields import shown
 from code_schema.files import FIGURE_FOLDER
 from code_schema.problems import Problem
 
 MAX_FIGURE_BYTES = 64 * 1024
 STEM = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# The name an AI proposal gives a figure not yet written (`figure/new`): no file takes it (#579).
+NEW = "new"
+
+
+def stem_ok(name: object) -> bool:
+    """Whether `name` may name a figure: lowercase words joined by hyphens, and not `new`."""
+    return isinstance(name, str) and bool(STEM.match(name)) and name != NEW
+
+
+def not_a_stem(name: object) -> str:
+    """What a question or an option naming a figure says of a name that is not one (CS1022)."""
+    return f"{shown(name)} is not a figure's name (lowercase words joined by hyphens)"
+
+
 _KEYS = ("component", "alt", "data", "source", "interact")
 _SOURCE_KEYS = ("title", "url")
 MAX_ALT = 300
@@ -45,6 +60,9 @@ class FigureFile:
     source: FigureSource | None = None
     # What a learner does with it, when it asks a question (M6.6b spec, M6FA.1); None when read.
     interact: Mapping[str, object] | None = None
+    # What the page draws and nobody writes, with a task's `answer`, worked out once as it is read
+    # (`code_figures.checked`) and kept, so no reader works it out again (N3).
+    derived: Mapping[str, object] = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def name(self) -> str:
@@ -172,11 +190,6 @@ def _source(value: object) -> tuple[FigureSource | None, str | None]:
     return FigureSource(title, url), None
 
 
-def figure_texts(figures: Sequence[FigureFile]) -> dict[str, str]:
-    """The figures as figures/ holds them: each file's text by its name."""
-    return {figure.name: figure.text for figure in figures}
-
-
 def starter_text(component: str, alt: str, data: Mapping[str, object]) -> str:
     """A new figure's file: its component, alt text and a component's starter data (M6FG.5)."""
     return yaml.safe_dump(
@@ -235,13 +248,12 @@ def _figure(
         if wrong is not None:
             problems.append(problem("CS1026", wrong, "source"))
     component = written.get("component")
+    computed: dict[str, object] | None = None
     if not isinstance(component, str):
         problems.append(problem("CS1001", "names no component", "component"))
     else:
-        problems += [
-            problem(found.code, found.message, found.path)
-            for found in figure_findings(component, written.get("data"), written.get("interact"))
-        ]
+        findings, computed = checked(component, written.get("data"), written.get("interact"))
+        problems += [problem(found.code, found.message, found.path) for found in findings]
     if any(p.code not in _DESCRIBED for p in problems):
         return None, problems, None
     data = written["data"]
@@ -249,7 +261,7 @@ def _figure(
     interact = written.get("interact")
     assert interact is None or isinstance(interact, Mapping)  # CS1028 refuses the rest
     said = alt if isinstance(alt, str) else ""
-    figure = FigureFile(stem, text, component, said, data, source, interact)
+    figure = FigureFile(stem, text, component, said, data, source, interact, computed or {})
     return (None, problems, figure) if problems else (figure, [], figure)
 
 
@@ -262,14 +274,14 @@ def parse_figures(
     for name in sorted(texts):
         file = f"{where}{FIGURE_FOLDER}/{name}"
         stem = name.removesuffix(".yaml")
-        if stem == name or not STEM.match(stem):
+        if stem == name or not stem_ok(stem):
             problems.append(
                 Problem(
                     file=file,
                     code="CS1022",
                     message=(
                         f"{name} is not a figure file name (lowercase words joined by hyphens, "
-                        "then .yaml)"
+                        f"then .yaml; {NEW} is kept for a figure not yet written)"
                     ),
                 )
             )

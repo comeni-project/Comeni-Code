@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
 import { Field, TextInput } from "../ui/Field";
+import { typing } from "../ui/shortcuts";
 import { AccountButton } from "./AccountButton";
 import { Mark } from "./Mark";
 
@@ -19,15 +20,11 @@ export const SEARCH_LABEL = "Search topics, tools and goals";
 export function useSlashFocuses(field: React.RefObject<HTMLInputElement | null>) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-      const active = document.activeElement;
-      const typing =
-        active instanceof HTMLInputElement ||
-        active instanceof HTMLTextAreaElement ||
-        (active instanceof HTMLElement && active.isContentEditable);
+      // Search's slash is everywhere, as on most sites, but never while typing (part 6, D4).
+      if (event.key !== "/" || typing(event)) return;
       const here = field.current;
       // No field, or one hidden on a phone: the key is the browser's.
-      if (typing || here === null || here.checkVisibility?.() === false) return;
+      if (here === null || here.checkVisibility?.() === false) return;
       event.preventDefault();
       here.focus();
     }

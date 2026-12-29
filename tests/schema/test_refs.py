@@ -36,7 +36,15 @@ def test_every_kind_has_a_case() -> None:
 
 def _node() -> Node:
     blocks = (TextBlock("One.\n"), CalloutBlock("c", "Two.\n", "caveat"))
-    return Node("n", "N", "A claim.", "biology", Level.FOUNDATIONS, 5, blocks)
+    return Node(
+        id="n",
+        title="N",
+        claim="A claim.",
+        region="biology",
+        level=Level.FOUNDATIONS,
+        minutes=5,
+        blocks=blocks,
+    )
 
 
 def test_find_gives_the_item() -> None:

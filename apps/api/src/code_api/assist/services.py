@@ -3,6 +3,7 @@ only the names in `__all__`. A proposal's outcome is written only by `_accepting
 
 from collections.abc import Iterable
 
+from code_api.ai.services import NoSuchPrompt
 from code_api.assist._accepting import (
     accept,
     check_figure,
@@ -23,35 +24,36 @@ from code_api.assist._assistant import (
     session_of,
 )
 from code_api.assist._edits import payload, target_of
+from code_api.assist._kinds import KindName, ProposalKind
 from code_api.assist._refusals import (
     BadSource,
     CopyChanged,
     DraftingError,
     InvalidEdit,
     ModelRefused,
-    NoSuchPrompt,
     NoSuchProposal,
     ProposalClosed,
     Unresolved,
     WrongTarget,
 )
 from code_api.assist._running import draft_with_ai, run
-from code_api.assist._sites import NEW_FIGURE, PROMPTS, SITES, text_digest
+from code_api.assist._sites import NEW_FIGURE, text_digest
 from code_api.assist.models import (
     AssistantAction,
     AssistantSession,
     AssistantTurn,
     DraftProposal,
     DraftScore,
+    ProposalState,
 )
 from code_api.drafts.services import Draft
 from code_schema import Node
 from code_schema.provenance import digest
 
 __all__ = [
+    "KindName",
+    "ProposalKind",
     "NEW_FIGURE",
-    "PROMPTS",
-    "SITES",
     "Ask",
     "AssistantAction",
     "AssistantSession",
@@ -61,6 +63,7 @@ __all__ = [
     "CannotTurn",
     "CopyChanged",
     "DraftProposal",
+    "ProposalState",
     "DraftScore",
     "DraftingError",
     "InvalidEdit",

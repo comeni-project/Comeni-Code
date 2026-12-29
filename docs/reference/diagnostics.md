@@ -1662,9 +1662,9 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Name it in lowercase words joined by hyphens: figures/kmer-counts.yaml, `figure: kmer-counts`.
+**Fix.** Name it in lowercase words joined by hyphens: figures/kmer-counts.yaml, `figure: kmer-counts`. `new` is kept for a figure not yet written: choose another name.
 
-**Why.** One spelling for every name keeps placements and files matched (M6FG.1).
+**Why.** One spelling for every name keeps placements and files matched (M6FG.1). An AI proposal for a figure not yet written targets `figure/new`, so no figure may be named `new` (#579).
 
 #### CS1023 — a figure file cannot be read, or reads two ways
 
@@ -2422,6 +2422,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** An image's file and its record are saved together, so a file is never kept without the record that credits it (M6.3 spec, M6IM.4; part 7 spec, E4).
 
+#### CA0230 — the draft has no exam question with this id
+
+*Refuses.*
+
+**Fix.** Use an exam question id from the draft's Exam pool.
+
+**Why.** An exam question is named by its id within its draft's pool; its own code keeps it apart from a missing draft (the second audit).
+
 ### CA0300–CA0399 · landing
 
 #### CA0301 — landing is not configured
@@ -2528,15 +2536,15 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Fix.** Add a connection on the AI page, or choose a model for the site; with none, Code calls no model and every page still works.
 
-**Why.** A call site resolves to a model through its setting or the default (M5.1 spec, M5G.3). With no connection, or one that was removed, there is none.
+**Why.** A call site resolves to a model through its setting or the default (M5.1 spec, M5G.3). With no connection, or one that was removed, there is none. A key that is not a call site is CA0413.
 
-#### CA0401 — a model not in provider/model form
+#### CA0401 — a model the ChatGPT plan does not answer
 
 *Refuses.*
 
-**Fix.** Write the model as provider/model, as LiteLLM names it, such as openai/gpt-6.1 or ollama_chat/qwen2.5:7b.
+**Fix.** Choose a chatgpt/… model for a site on the ChatGPT plan's connection.
 
-**Why.** A hosted provider lists no models, so its model is typed; LiteLLM routes by the provider before the slash (M5G.3).
+**Why.** Any other provider would be sent with no key, and LiteLLM fills one from the host (#453); a model not written as provider/model is CA0414 (the second audit).
 
 #### CA0402 — a key without CODE_SETTINGS_KEY
 
@@ -2610,6 +2618,46 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Author conversations have idempotent turns, one in-flight response, and a 20-turn limit so the assistant cannot create an unbounded call chain (M5.5 spec).
 
+#### CA0411 — the draft has no proposal with this id
+
+*Refuses.*
+
+**Fix.** Use a proposal id from the draft's proposals; a discarded or accepted one is still named.
+
+**Why.** A proposal is named by its public id within its draft (M5.2); its own code keeps it apart from a missing draft (the second audit).
+
+#### CA0412 — no assistant session of yours has this id
+
+*Refuses.*
+
+**Fix.** Open the session from your list of conversations, or start a new one.
+
+**Why.** A session is found only by its owner (M5.5), so another author's reads as missing; its own code keeps it apart from a missing draft (the second audit).
+
+#### CA0413 — no call site has this key
+
+*Refuses.*
+
+**Fix.** Choose one of the call sites the AI page lists.
+
+**Why.** The call sites are declared (invariant 7); a site that is not one is refused with its own code, apart from a site with no model (CA0400) (the second audit).
+
+#### CA0414 — a model not in provider/model form
+
+*Refuses.*
+
+**Fix.** Write the model as provider/model, as LiteLLM names it, such as openai/gpt-6.1 or ollama_chat/qwen2.5:7b.
+
+**Why.** A hosted provider lists no models, so its model is typed; LiteLLM routes by the provider before the slash (M5G.3).
+
+#### CA0415 — no connection has this id
+
+*Refuses.*
+
+**Fix.** Reload the AI page: the connection may have been removed.
+
+**Why.** A connection is found by its id; one that is not there is refused with its own code and sentence, as every refusal is (the second audit).
+
 ### CA0500–CA0599 · drafting
 
 #### CA0500 — unsupported drafting target or operation
@@ -2680,9 +2728,9 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Read the drafting panel, resolve the indicated problem, and ask again or keep editing by hand.
+**Fix.** The prompt a call site sends is missing from the installation: reinstall Code, or report it. A drafting request can be asked again, or the work done by hand.
 
-**Why.** AI proposes an exact-revision validated edit; a failure never replaces human work (M5D.1–M5D.6).
+**Why.** Every call site's prompt is read by its id from ai/prompts (the second audit's part 3): drafting, the assistant, goal suggestions, grouping, skeletons and connecting text. The code kept its number from drafting, where it was first met; a failure never replaces human work.
 
 ### CA0600–CA0699 · requests
 
@@ -2717,3 +2765,19 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Check the allowed source, proposal references, current mapping version and human review note.
 
 **Why.** Outlines propose bounded stubs and links; only a person maps them into Requests, and no imported proposal bypasses normal content review (M7.6).
+
+#### CA0604 — a route goal is no longer in the index
+
+*Refuses.*
+
+**Fix.** Refresh the route from the goals the index still holds.
+
+**Why.** A bundle is keyed by its goals; one that left the index cannot be woven again. Its own code keeps it apart from a missing bundle (the second audit).
+
+#### CA0605 — request grouping is unavailable
+
+*Warns; never blocks.*
+
+**Fix.** Triage the request by hand, or ask for grouping again; grouping only suggests.
+
+**Why.** Grouping asks a model for duplicate suggestions (M7); when it cannot run, the request is triaged as it is. It had borrowed a drafting code and a decision's code (the second audit).

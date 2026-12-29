@@ -126,14 +126,22 @@ def test_a_rename_carries_the_question_receipt() -> None:
 
 def _three() -> Node:
     blocks = (TextBlock("One.\n"), CalloutBlock("c", "Two.\n", "caveat"), TextBlock("Three.\n"))
-    node = Node("n", "N", "A claim.", "biology", Level.FOUNDATIONS, 5, blocks)
+    node = Node(
+        id="n",
+        title="N",
+        claim="A claim.",
+        region="biology",
+        level=Level.FOUNDATIONS,
+        minutes=5,
+        blocks=blocks,
+    )
     return attach(node, BlockRef(1), R, RECEIPT)
 
 
 def test_receipts_follow_a_move() -> None:
     after = MoveBlock(at=1, to=0).run(_three())
     assert after.provenance is not None
-    assert list(after.provenance.items) == ["block/0"]
+    assert list(after.provenance.items) == [BlockRef(0)]
 
 
 def test_merged_texts_keep_both_receipts() -> None:

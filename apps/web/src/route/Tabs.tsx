@@ -5,6 +5,7 @@ import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
 import { withRoute } from "../common/url";
+import { RouteGraph } from "../graph/RouteGraph";
 import { useMenu } from "../layout/useMenu";
 import { routeKey, tabsOf } from "../learner/routes";
 import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
@@ -20,14 +21,27 @@ export const goalNames = (route: RouteOut) =>
     .map((stop) => stop.title)
     .join(", ");
 
+/** How many of the route's stops are still to learn, for this learner. */
+function leftOf(whole: RouteOut, known: readonly string[], forgotten: readonly string[]): number {
+  const { stops } = RouteGraph.ofRoute(whole).route(
+    whole.goals,
+    new Set(known),
+    new Set(forgotten),
+  );
+  return [...stops].filter((id) => !known.includes(id)).length;
+}
+
 function Tab({ goals, urlKnown, open }: { goals: string[]; urlKnown: string[]; open: boolean }) {
   const [params] = useSearchParams();
   const known = useKnown(urlKnown);
-  const route = useRoute(goals, known, useForgotten(urlKnown));
+  const forgotten = useForgotten(urlKnown);
+  // The whole route, asked once whatever is learned; what is left is walked here, by the weaver's
+  // rule (RouteGraph.route), so learning a topic asks the API nothing (the second audit).
+  const route = useRoute(goals, NONE);
   if (route.error instanceof ApiUnreachable && route.error.status === 404) return null;
   const view = params.get("view");
   const href = withRoute("/route", goals, urlKnown);
-  const left = route.data?.stops.filter((stop) => !known.includes(stop.id)).length ?? 0;
+  const left = route.data === undefined ? 0 : leftOf(route.data, known, forgotten);
   const total = route.data?.total ?? 0;
   const name = route.data === undefined ? goals.join(", ") : goalNames(route.data);
   return (

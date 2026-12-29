@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { QUEUE, REVIEW, renderReview } from "./reviewKit";
+import { QUEUE, REVIEW, renderReview } from "./reviewKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -89,7 +89,12 @@ describe("ReviewPage — verdicts", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Request changes…" }));
     await userEvent.type(screen.getByLabelText("What to change"), "a");
     expect(puts(fake)).toEqual([]);
+    // From outside the queue the key does nothing (WCAG 2.1.4; part 6, D4)…
     await userEvent.click(screen.getByRole("heading", { name: "Review" }));
+    await userEvent.keyboard("a");
+    expect(puts(fake)).toEqual([]);
+    // …and from inside it, it approves.
+    screen.getByRole("group", { name: "The queue and the open block" }).focus();
     await userEvent.keyboard("a");
     expect(puts(fake)).toHaveLength(1);
   });
@@ -97,7 +102,7 @@ describe("ReviewPage — verdicts", () => {
   it("J opens the next block", async () => {
     renderReview();
     await open(/^Title, claim, level, links/);
-    await userEvent.click(screen.getByRole("heading", { name: "Review" }));
+    screen.getByRole("group", { name: "The queue and the open block" }).focus();
     await userEvent.keyboard("j");
     expect(
       screen.getByRole("button", { name: /^A long transcript gives more fragments/ }),

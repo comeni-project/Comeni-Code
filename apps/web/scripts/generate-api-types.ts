@@ -67,6 +67,7 @@ export const readOpenApi = () => JSON.parse(readFileSync(OPENAPI_JSON, "utf8"));
 
 interface Vocabulary {
   lists: Record<string, { type: string; words: string[] }>;
+  labels: Record<string, { type: string; words: Record<string, string> }>;
   limits: Record<string, unknown>;
   blockText: Record<string, string | null>;
   itemRefs: Record<string, Record<string, "place" | "name">>;
@@ -74,22 +75,31 @@ interface Vocabulary {
 
 /** The lists and limits Python holds, as constants (code_api/vocabulary.py). */
 export function renderVocabulary(openapi: { "x-vocabulary": Vocabulary }): string {
-  const { lists, limits, blockText, itemRefs } = openapi["x-vocabulary"];
-  const types = [...new Set(Object.values(lists).map((list) => list.type))].filter(
-    (type) => type !== "string",
-  );
+  const { lists, labels, limits, blockText, itemRefs } = openapi["x-vocabulary"];
+  // A list's type is a schema's name, or one of its fields (`WorkItemOut["stage"]`).
+  const types = [
+    ...new Set([...Object.values(lists), ...Object.values(labels)].map((of) => of.type)),
+  ]
+    .map((type) => type.split("[")[0] ?? type)
+    .filter((type) => type !== "string");
   const constants = Object.entries(lists).map(
     ([name, { type, words }]) =>
       `export const ${name} = ${JSON.stringify(words)} as const satisfies readonly ${type}[];`,
   );
+  const labelled = Object.entries(labels).map(
+    ([name, { type, words }]) =>
+      `export const ${name} = ${JSON.stringify(words)} as const satisfies Record<${type}, string>;`,
+  );
   return [
     "// Generated from apps/api/openapi.json by `npm run api-types`. Do not edit.",
     // A block's kinds are its classes' tags: no schema lists them apart.
-    `import type { ${[...types.filter((type) => type !== "BlockKind"), "NodeOut"].sort().join(", ")} } from "./schema";`,
+    `import type { ${[...new Set([...types.filter((type) => type !== "BlockKind"), "NodeOut"])].sort().join(", ")} } from "./schema";`,
     "",
     'export type BlockKind = NodeOut["blocks"][number]["kind"];',
     "",
     ...constants,
+    "/** Each state's one label (states and writers spec, S4). */",
+    ...labelled,
     `export const LIMITS = ${JSON.stringify(limits)} as const;`,
     "/** The field each kind of block carries its text in; null for one that only places something. */",
     `export const BLOCK_TEXT = ${JSON.stringify(blockText)} as const satisfies Record<BlockKind, string | null>;`,

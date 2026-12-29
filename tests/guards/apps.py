@@ -57,10 +57,8 @@ WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
         {"code_api.drafts._moves.done", "code_api.drafts._moves.moving_all"}
     ),
     ("landing", "state"): frozenset({"code_api.landing._batch._set"}),
-    ("tracks", "state"): frozenset(
-        {"code_api.tracks._writing._reviewed", "code_api.tracks._writing._restored"}
-    ),
-    ("requests", "state"): frozenset({"code_api.requests._decisions._decided"}),
+    ("tracks", "state"): frozenset({"code_api.tracks._moves.moved"}),
+    ("requests", "state"): frozenset({"code_api.requests._moves.decided"}),
     ("assist", "outcome"): frozenset(
         {"code_api.assist._accepting._accepted", "code_api.assist._accepting._discarded"}
     ),
@@ -77,12 +75,16 @@ WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
     ),
 }
 FIELDS = frozenset(field for _, field in WRITERS)
+# Every state's writer: those that may name a field by a variable or spread fields in.
+ANY_WRITER = frozenset(writer for writers in WRITERS.values() for writer in writers)
+# Modules whose dicts go outward, where "state" is another's word: an API answer, GitHub's.
+OUTWARD = ("/api.py", "/schemas.py", "landing/_github.py")
 
 # Each log is made only by its state's writer (A4): the event a move writes with its state.
 LOGS: Mapping[str, frozenset[str]] = {
     "DraftEvent": frozenset({"code_api.drafts._moves.done", "code_api.drafts._moves.opened"}),
-    "RequestDecision": frozenset({"code_api.requests._decisions._decided"}),
-    "TextReviewEvent": frozenset({"code_api.tracks._writing._reviewed"}),
+    "RequestDecision": frozenset({"code_api.requests._moves.decided"}),
+    "TextReviewEvent": frozenset({"code_api.tracks._moves.moved"}),
 }
 
 # The apps whose models hold those fields. Elsewhere `state` and `outcome` are other things (a
@@ -177,6 +179,14 @@ def _ready_methods(tree: ast.Module) -> set[ast.AST]:
     }
 
 
+def _handed(node: ast.AST) -> bool:
+    """A dict, or a call that builds one or a row: what an outward module may key by state (an
+    answer's field, GitHub's). Partial: such a dict handed on to a writing helper is not seen."""
+    return isinstance(node, ast.Dict) or (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    )
+
+
 def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
     if isinstance(node, ast.Assign | ast.AugAssign | ast.AnnAssign):
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
@@ -189,7 +199,25 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
         named = node.args[1] if len(node.args) > 1 else None
         if isinstance(named, ast.Constant) and named.value in fields:
             yield str(named.value)
+        elif named is not None and not isinstance(named, ast.Constant):
+            yield "a field named by a variable"
+    # A state handed to something that writes it: a dict's key (states and writers spec, S5).
+    if isinstance(node, ast.Dict):
+        for key in node.keys:
+            if isinstance(key, ast.Constant) and key.value in fields:
+                yield str(key.value)
     makers = {"create", "update", "get_or_create", "update_or_create"}
+    # A row built with its state (`Draft(state=…)`), and a state handed over as `dict(state=…)`.
+    built = (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and (node.func.id == "dict" or node.func.id[:1].isupper())
+    )
+    if built:
+        assert isinstance(node, ast.Call)
+        for keyword in node.keywords:
+            if keyword.arg in fields:
+                yield keyword.arg
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
@@ -198,6 +226,8 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
         for keyword in node.keywords:
             if keyword.arg in fields:
                 yield keyword.arg
+            elif keyword.arg is None:
+                yield "fields spread into a write"
 
 
 def _made_log(node: ast.AST) -> str | None:
@@ -225,6 +255,30 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
         aliases: dict[str, str] = {}  # `from code_api.x import services as x`: x is app x's
         module = dotted(path, root)
         for node in ast.walk(tree):
+            # `import code_api.x._y` written whole, or `from code_api import x`, names another
+            # app's module directly: an edge, and private unless it is the app's public module
+            # (part 7, G1 and its review).
+            whole = (
+                [alias.name for alias in node.names]
+                if isinstance(node, ast.Import)
+                else [f"code_api.{alias.name}" for alias in node.names]
+                if isinstance(node, ast.ImportFrom) and node.module == "code_api" and not node.level
+                else None
+            )
+            if whole is not None and isinstance(node, ast.Import | ast.ImportFrom):
+                for name in whole:
+                    parts = name.split(".")
+                    if len(parts) < 2 or parts[0] != "code_api":
+                        continue
+                    other = parts[1]
+                    if other == app or other in SHARED or other not in NEEDS:
+                        continue
+                    if not top and other not in NEEDS.get(app, frozenset()):
+                        found.edges.append(f"{where}:{node.lineno}: {app} → {other}")
+                    public = PUBLIC | (TOP_ONLY.get(other, frozenset()) if top else frozenset())
+                    if other in apps and (len(parts) < 3 or parts[2] not in public):
+                        found.private.append(f"{where}:{node.lineno}: {name}")
+                continue
             if (
                 isinstance(node, ast.ImportFrom)
                 and node.module
@@ -274,7 +328,11 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
             for node in ast.walk(function) if app in WRITTEN_IN else ():
                 line = getattr(node, "lineno", 0)
                 for written in _writes(node, FIELDS):
-                    if writer not in WRITERS.get((app, written), frozenset()):
+                    # A field named by a variable, or spread in, is fine only in a writer; a
+                    # state's key in a dict, only where the dict goes outward (OUTWARD).
+                    allowed = WRITERS.get((app, written), ANY_WRITER)
+                    outward = _handed(node) and str(where).endswith(OUTWARD)
+                    if writer not in allowed and not outward:
                         found.writes.append(f"{where}:{line}: {written} in {function.name}")
                 made = _made_log(node)
                 if made is not None and writer not in LOGS[made]:

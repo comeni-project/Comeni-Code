@@ -20,6 +20,7 @@ from code_api.landing import services as landing
 from code_api.landing.services import Landing
 from code_schema import Level, TextBlock
 from code_schema.edits import DeleteExamQuestion, SetFields, UpdateBlock
+from code_schema.node import NodeFields
 
 pytestmark = pytest.mark.django_db
 
@@ -98,11 +99,13 @@ def test_an_exam_emptied_is_removed(ada: User, grace: User, otto: User) -> None:
 def test_a_new_node_is_new_throughout(otto: User) -> None:
     draft = drafts.open_new(
         "bubbles",
-        title="Bubbles",
-        claim="A claim.",
-        region="algorithms",
-        level=Level.INTRODUCTORY,
-        minutes=10,
+        NodeFields(
+            title="Bubbles",
+            claim="A claim.",
+            region="algorithms",
+            level=Level.INTRODUCTORY,
+            minutes=10,
+        ),
         by=otto,
     )
     approve(draft, otto)
@@ -267,11 +270,13 @@ def test_a_ready_row_names_the_drafts_it_needs(otto: User) -> None:
     def opened(node_id: str) -> Draft:
         return drafts.open_new(
             node_id,
-            title=node_id.capitalize(),
-            claim=f"The claim of {node_id}.",
-            region="transcriptomics",
-            level=Level.FOUNDATIONS,
-            minutes=10,
+            NodeFields(
+                title=node_id.capitalize(),
+                claim=f"The claim of {node_id}.",
+                region="transcriptomics",
+                level=Level.FOUNDATIONS,
+                minutes=10,
+            ),
             by=otto,
         )
 
@@ -308,3 +313,20 @@ def test_an_image_only_change_is_listed(ada: User, otto: User) -> None:
     approve(draft, otto)
     [row] = [r for r in landing.ready() if r.draft.node_id == "de-bruijn-graphs"]
     assert row.files == [("images/kmers-in-a-row.png", "changed")]
+
+
+def test_ready_costs_the_same_for_one_draft_as_for_two(ada: User, grace: User) -> None:
+    """Part 10 spec, A4, kept by part 5: each draft's first revision is read with the rest, not
+    one at a time (the review found one more query a draft)."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    def counted() -> int:
+        with CaptureQueriesContext(connection) as made:
+            assert landing.ready()
+        return len(made.captured_queries)
+
+    approve(edited("tpm", lambda n: SetFields(minutes=n.minutes + 1).run(n), ada), grace)
+    one = counted()
+    approve(edited("salmon", lambda n: SetFields(minutes=n.minutes + 1).run(n), ada), grace)
+    assert counted() == one

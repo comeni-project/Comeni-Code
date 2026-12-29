@@ -9,6 +9,7 @@ asks the same of the finished question.
 from collections.abc import Callable, Mapping
 
 from code_figures import FigureKit
+from code_figures.kmers import DNA
 from code_problems.kit import Params
 from code_problems.questions.kit import (
     Draw,
@@ -21,7 +22,6 @@ from code_problems.questions.kit import (
     whole,
     within,
 )
-from code_problems.reads import DNA
 from code_problems.rng import Rng
 
 NAME = "graph-artifact"
@@ -104,8 +104,8 @@ class GraphArtifactQuestion(QuestionKit):
     kind = "choice"
     about = (
         "Four graphs: an error mid-read (bubble), an error near an end (tip), no error (clean), "
+        "and a repeat, which holds no error either."
     )
-    "and a repeat, which holds no error either."
     slots = ("k",)
     needs = ()
     schema = schema_of(NAME)

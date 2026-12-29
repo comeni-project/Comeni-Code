@@ -10,7 +10,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useDraft, useQuestionKits } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { ExamQuestion, Level, QuestionKitOut } from "../../api/schema";
-import { type Answer, asks } from "../../body/grading";
+import { type Answer, asks, byItsFigure } from "../../body/grading";
 import { Field, TextArea } from "../../ui/Field";
 import { BOX, LABEL } from "../editing/bench";
 import { addExam, deleteExam, updateExam } from "../editing/edits";
@@ -365,7 +365,7 @@ export function ExamEditor({
                     : {
                         onNew: () =>
                           compose(composerPath(draftId, null, { question: base.id }), () => {
-                            if (!(answer.kind === "figure" && answeredBy === null)) commit();
+                            if (!(byItsFigure(answer) && answeredBy === null)) commit();
                           }),
                       }),
                   onOpen: (stem) => compose(composerPath(draftId, stem), commit),

@@ -11,22 +11,14 @@ import difflib
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 from code_schema.blocks import AnyBlock, Block, CalloutBlock, ProblemBlock, TryBlock
 from code_schema.body import parse_blocks, write_blocks
-from code_schema.exam import ExamQuestion, parse_exam
-from code_schema.fields import (
-    Spec,
-    exactly,
-    in_registry,
-    one_line,
-    one_of,
-    one_sentence,
-    slug,
-    whole_number,
-)
+from code_schema.exam import Around, ExamQuestion, parse_exam
+from code_schema.fields import slug
 from code_schema.figure_answers import figure_answers, placements
-from code_schema.figures import STEM, FigureFile, figure_problems, parse_figures
+from code_schema.figures import FigureFile, figure_problems, parse_figures, stem_ok
 from code_schema.files import (
     BODY_FILE,
     EXAM_FILE,
@@ -41,6 +33,12 @@ from code_schema.images import IMAGE_FIELD, ImageRecord, image_problems, parse_i
 # Re-exported: every earlier part imports Level from here (M1P1.3).
 from code_schema.levels import Level as Level
 from code_schema.links import Link, parse_links
+from code_schema.node_fields import CORE_FIELDS as CORE_FIELDS
+from code_schema.node_fields import LINK_FIELDS as LINK_FIELDS
+from code_schema.node_fields import MAX_MINUTES as MAX_MINUTES
+from code_schema.node_fields import SCHEMA as SCHEMA
+from code_schema.node_fields import NodeFields as NodeFields
+from code_schema.node_fields import fields as fields
 from code_schema.problem_file import ProblemFile, read_problem
 from code_schema.problems import Problem
 from code_schema.provenance import Provenance, read_provenance
@@ -50,19 +48,14 @@ from code_schema.resources import RESOURCE_FIELD, Resource, parse_resources
 from code_schema.vocabulary import LINK_KINDS, LinkKind
 from code_schema.yaml_lines import Lines, load_mapping
 
-SCHEMA = 1
-MAX_MINUTES = 600  # one sitting (#175); a larger number is a typo
 _EXAM_SPELLINGS = {f"{stem}.{ext}" for stem in ("exam", "exams") for ext in ("yaml", "yml")}
 
 
-@dataclass(frozen=True)
-class Node:
+@dataclass(frozen=True, kw_only=True)
+class Node(NodeFields):
+    """A node read whole: its own fields (`NodeFields`), then its body, links and files."""
+
     id: str
-    title: str
-    claim: str
-    region: str
-    level: Level
-    minutes: int
     blocks: tuple[AnyBlock, ...]  # body.md, read
     needs: tuple[Link, ...] = ()
     goes_deeper: tuple[Link, ...] = ()
@@ -98,22 +91,6 @@ class Node:
     def body(self) -> str:
         """The blocks as body.md holds them."""
         return write_blocks(self.blocks)
-
-
-def fields(regions: Collection[str]) -> tuple[Spec, ...]:
-    """The rows of spec M1P1.3, in the order the writer uses. Part 2 appends its links."""
-    return (
-        Spec("schema", required=True, check=exactly(SCHEMA)),
-        Spec("title", required=True, check=one_line(max_len=80)),
-        Spec("claim", required=True, check=one_sentence(max_len=200)),
-        Spec(
-            "region",
-            required=True,
-            check=in_registry(regions, noun="region", registry="regions.yaml"),
-        ),
-        Spec("level", required=True, check=one_of(tuple(Level), noun="level")),
-        Spec("minutes", required=True, check=whole_number(minimum=1, maximum=MAX_MINUTES)),
-    )
 
 
 _node_id = slug(noun="node id")
@@ -209,24 +186,12 @@ def parse_node(
     if problems:
         return None, sorted(problems, key=Problem.sort_key)
 
-    title, claim, region, level, minutes = (
-        data["title"],
-        data["claim"],
-        data["region"],
-        data["level"],
-        data["minutes"],
-    )
-    # Every check passed, so these hold; the isinstance calls are for the type checker.
-    assert isinstance(title, str) and isinstance(claim, str) and isinstance(region, str)
-    assert isinstance(level, str) and isinstance(minutes, int)
+    # Every check passed, so each value is what its spec reads.
+    own: dict[str, Any] = {spec.name: spec.read(data[spec.name]) for spec in specs[1:]}
     return (
         Node(
             id=node_id,
-            title=title,
-            claim=claim,
-            region=region,
-            level=Level(level),
-            minutes=minutes,
+            **own,
             blocks=blocks,
             needs=links["needs"],
             goes_deeper=links["goes-deeper"],
@@ -344,7 +309,20 @@ def read_node(
     root: Path | None = None,
     providers: dict[str, Provider] | None = None,
 ) -> tuple[Node | None, list[Problem]]:
-    """Read one node folder. The id is the folder's name (spec M1P1.2).
+    """Read one node folder (`read_node_files`, without the files it read)."""
+    node, problems, _ = read_node_files(folder, regions=regions, root=root, providers=providers)
+    return node, problems
+
+
+def read_node_files(
+    folder: Path,
+    *,
+    regions: Collection[str],
+    root: Path | None = None,
+    providers: dict[str, Provider] | None = None,
+) -> tuple[Node | None, list[Problem], NodeFiles | None]:
+    """Read one node folder, and the files it read, which the content reader finds link lines in
+    (so each file is read once). The id is the folder's name (spec M1P1.2).
 
     Paths in messages are relative to `root`, the content root; by default the folder's parent.
     """
@@ -371,18 +349,18 @@ def read_node(
         if not (folder / name).is_file():
             problems.append(Problem(file=where, code="CS0021", message=f"{name} is missing"))
     if problems:
-        return None, problems
+        return None, problems, None
 
     files, unread = NodeFiles.read(folder, where=where)
     if any(name not in files.texts for name in NEEDED):
-        return None, unread
+        return None, unread, files
     node, problems = parse_node_files(
         files, node_id=folder.name, regions=regions, providers=providers, where=where
     )
     problems = sorted(
         [*problems, *unread, *_near_misses_of_exam(folder, where)], key=Problem.sort_key
     )
-    return (None if any(problem.refuses for problem in problems) else node), problems
+    return (None if any(problem.refuses for problem in problems) else node), problems, files
 
 
 def parse_node_files(
@@ -409,7 +387,16 @@ def parse_node_files(
     )
     exam: tuple[ExamQuestion, ...] = ()
     if (written := texts.get(EXAM_FILE)) is not None:
-        exam, exam_problems = parse_exam(written, file=f"{where}{EXAM_FILE}", node=node)
+        around = (
+            None
+            if node is None
+            else Around(
+                level=node.level,
+                misconceptions=frozenset(node.misconceptions),
+                try_ids=frozenset(question.id for question in node.questions),
+            )
+        )
+        exam, exam_problems = parse_exam(written, file=f"{where}{EXAM_FILE}", around=around)
         problems = [*problems, *exam_problems]
     if node is not None:
         # Placed by the body or by an exam stem, as a stem's image is the node's (M6IM.1).
@@ -425,7 +412,7 @@ def parse_node_files(
         shown = placements(node.blocks, node.questions, exam)
         # A file refused for its name is not also unplaced: CS1022 says enough.
         stems_of = {name.removesuffix(".yaml") for name in files.figures if name.endswith(".yaml")}
-        names = {stem for stem in stems_of if STEM.match(stem)}
+        names = {stem for stem in stems_of if stem_ok(stem)}
         problems += figure_problems(names, shown, file=f"{where}{NODE_FILE}", where=where)
         # A figure that asks a question answers one, and its right selections are computed.
         questions, exam, asked = figure_answers(

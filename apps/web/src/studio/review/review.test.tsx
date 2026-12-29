@@ -1,10 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, renderAt, signedInAs } from "../../test-kit";
+import { answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { StudioShell } from "../StudioShell";
 import { ReviewPage } from "./ReviewPage";
-import { QUEUE } from "./reviewKit";
+import { QUEUE } from "./reviewKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 

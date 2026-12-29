@@ -4,7 +4,7 @@
 import { useId } from "react";
 import type { Component } from "../../figures/schemas";
 import type { Schema } from "../../figures/types";
-import { FieldLabel, FieldScope, Select, TextInput } from "../../ui/Field";
+import { FieldLabel, FieldNotes, FieldScope, Select, TextInput } from "../../ui/Field";
 import type { Op } from "../../yaml/document";
 import { STUDIO_KITS, type TaskWords, useKits } from "./kits";
 import type { WorkingCopy } from "./useWorkingCopy";
@@ -84,7 +84,6 @@ export function Interaction({ copy, component }: { copy: WorkingCopy; component:
             }`}
           >
             <input
-              // own control: what a learner does with a figure, each with its words
               type="radio"
               name={group}
               checked={current === name}
@@ -107,7 +106,13 @@ export function Interaction({ copy, component }: { copy: WorkingCopy; component:
         const set = (next: string) =>
           copy.edit([{ op: "set", path: ["interact", key], value: next }]);
         return (
-          <FieldScope key={key}>
+          <FieldScope
+            key={key}
+            hint={HINTS[key]}
+            errors={findings
+              .filter((finding) => finding.path === `interact.${key}`)
+              .map((finding) => `${finding.code} ${finding.message}`)}
+          >
             <div className="flex flex-col gap-1.5">
               <FieldLabel className="text-[12.5px] font-semibold">{LABELS[key] ?? key}</FieldLabel>
               {schema.enum ? (
@@ -124,16 +129,21 @@ export function Interaction({ copy, component }: { copy: WorkingCopy; component:
                   className={FIELD}
                 />
               )}
-              <span className="text-[11.5px] text-ink-3">{HINTS[key] ?? ""}</span>
+              <FieldNotes
+                hintClassName="text-[11.5px] text-ink-3"
+                errorClassName="text-[12.5px] text-open"
+              />
             </div>
           </FieldScope>
         );
       })}
-      {findings.map((finding) => (
-        <p key={`${finding.code} ${finding.path}`} className="text-[12.5px] text-open">
-          <span className="font-mono">{finding.code}</span> {finding.message}
-        </p>
-      ))}
+      {findings
+        .filter((finding) => !fields.some(([key]) => finding.path === `interact.${key}`))
+        .map((finding) => (
+          <p key={`${finding.code} ${finding.path}`} className="text-[12.5px] text-open">
+            <span className="font-mono">{finding.code}</span> {finding.message}
+          </p>
+        ))}
       {task !== undefined && findings.length === 0 && answer !== undefined && (
         <div className="flex flex-col gap-1.5">
           <span className="text-[12.5px] font-semibold">Computed</span>

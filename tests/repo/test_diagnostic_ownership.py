@@ -38,10 +38,20 @@ def live() -> set[str]:
     return {code for code, entry in DIAGNOSTICS.items() if not entry.retired}
 
 
+def foreign(prefix: str, root: Path) -> list[str]:
+    """The codes `root` writes under another package's prefix."""
+    return sorted(code for code in written(root) if not code.startswith(prefix.strip()))
+
+
 def test_each_package_writes_only_its_own_prefix() -> None:
     for prefix, root in SOURCES.items():
-        foreign = sorted(code for code in written(root) if not code.startswith(prefix.strip()))
-        assert foreign == [], f"{root} writes {foreign}"
+        assert foreign(prefix, root) == [], f"{root} writes {foreign(prefix, root)}"
+
+
+def test_the_check_sees_a_code_written_under_another_prefix(tmp_path: Path) -> None:
+    """Planted (part 7, G1): an API code written inside a package."""
+    (tmp_path / "a.py").write_text('code = "CA0201"  # and CS0101 is its own\n')
+    assert foreign("CS", tmp_path) == ["CA0201"]
 
 
 def test_every_declared_code_is_written_somewhere() -> None:

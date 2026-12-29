@@ -1,9 +1,6 @@
 """Review locks text, publication locks the bundle, and catalogue reads recheck the graph."""
 
 import json
-import re
-from importlib.resources import files
-from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
@@ -17,30 +14,26 @@ from code_api.errors import RequestError
 from code_api.jobs import services as lifecycle
 from code_api.jobs.services import Job
 from code_api.tracks import _connecting as connecting
-from code_api.tracks._writing import _restored, _reviewed
-from code_api.tracks.models import ConnectingText, NamedTrack, RouteBundle
+from code_api.tracks._flags import flags
+from code_api.tracks._moves import MOVES, NothingToApprove, RewriteReplaced, TextChange, moved
+from code_api.tracks.models import (
+    ConnectingText,
+    NamedTrack,
+    RouteBundle,
+    TextAction,
+    TextOrigin,
+    TextState,
+)
 
 DECIDE = "decide connecting text"
 
 
 def writer(item: ConnectingText) -> int | None:
     """The account whose edit wrote the current text; None for model text."""
-    if item.origin != "person":
+    if item.origin != ConnectingText.Origin.PERSON:
         return None
-    edit = item.events.filter(action="edit").order_by("-version").first()
+    edit = item.events.filter(action=TextAction.EDIT).order_by("-version").first()
     return None if edit is None else edit.actor_id
-
-
-def flags(text: str, context: dict[str, Any]) -> list[str]:
-    findings = []
-    if "http" in text.lower():
-        findings.append("Contains an external link")
-    numbers = set(re.findall(r"\b\d+(?:\.\d+)?\b", text))
-    if numbers - set(re.findall(r"\b\d+(?:\.\d+)?\b", json.dumps(context))):
-        findings.append("Contains numbers absent from the permitted claims")
-    if len(text.split()) < 5:
-        findings.append("Very short connecting text")
-    return findings
 
 
 @transaction.atomic
@@ -66,19 +59,14 @@ def review(
         raise RequestError("This text changed; reload before reviewing.")
     if len(note) > 4000:
         raise RequestError("Keep the note within 4,000 characters.")
-    if action == "edit":
+    if action == TextAction.EDIT:
         text = text.strip()
         if not text or len(text) > 1000:
             raise RequestError("Connecting text needs 1–1,000 characters.")
-        changes = {
-            "text": text,
-            "state": "ready",
-            "origin": "person",
-            "flags": flags(text, item.context),
-        }
-    elif action == "approve":
-        if item.state not in {"ready", "approved"} or not item.text:
-            raise RequestError("Write or generate text before approving.")
+        change = TextChange(text=text, origin=TextOrigin.PERSON)
+    elif action == TextAction.APPROVE:
+        if item.state not in MOVES[action].starts or not item.text:
+            raise NothingToApprove()
         # Nobody approves what they wrote; an operator may, with a reason, logged (invariant 5).
         said = judging(user, wrote=writer(item) == user.pk)
         if said is Judging.WROTE_IT:
@@ -86,14 +74,13 @@ def review(
         if said.needs_reason:
             if not note.strip():
                 raise RequestError("Approving your own text needs a reason.")
-            action = "self-approve"
-        found = flags(item.text, item.context)
-        if found and not note.strip():
+            action = TextAction.SELF_APPROVE
+        if flags(item.text, item.context) and not note.strip():
             raise RequestError("Approving flagged text needs a note.")
-        changes = {"state": "approved", "flags": found}
+        change = TextChange()
     else:
         raise RequestError("Unknown review action.")
-    _reviewed(item, action, changes, by=user, note=note.strip())
+    moved(item, action, change, by=user, note=note.strip())
     # A refused model does not prevent a reviewer from writing every item by hand.
     if bundle.state != "ready":
         bundle.by_hand = True
@@ -115,24 +102,24 @@ def rewrite(bundle: RouteBundle, key: str, *, expected: int, by: User, note: str
             or bundle.state in {"queued", "running"}
         ):
             raise RequestError("This route or text changed; reload first.")
-        _reviewed(item, "rewrite", {"state": "rewriting"}, by=user, note=note)
+        moved(item, TextAction.REWRITE, TextChange(), by=user, note=note)
         reserved = item.version
     # The rewrite is one model run, answered inside the reviewer's request (part 9 spec, J5).
     job = lifecycle.start("connecting-rewrite", by=user)
     ai.claim(job)
     try:
-        prompt = files("code_api.ai.prompts").joinpath("connecting-text.v1.txt").read_text()
+        prompt = gateway.prompt(connecting.PROMPT)
         result = gateway.call(
             "connecting-text",
             [
-                {"role": "system", "content": prompt},
+                {"role": "system", "content": prompt.text},
                 {
                     "role": "user",
                     "content": json.dumps({"items": [item.context], "reviewer_note": note}),
                 },
             ],
             by=user,
-            prompt_id="connecting-text@1",
+            prompt_id=prompt.id,
             reply=connecting.BundleReply,
             job=job,
         )
@@ -140,7 +127,7 @@ def rewrite(bundle: RouteBundle, key: str, *, expected: int, by: User, note: str
             RouteBundle.objects.select_for_update().get(pk=bundle.pk)
             item.refresh_from_db()
             if item.version != reserved:
-                raise RequestError("A newer edit replaced this rewrite.")
+                raise RewriteReplaced()
             failed = (
                 isinstance(result, Refused)
                 or not isinstance(result.value, connecting.BundleReply)
@@ -148,20 +135,14 @@ def rewrite(bundle: RouteBundle, key: str, *, expected: int, by: User, note: str
                 or result.value.texts[0].key != key
             )
             if failed:
-                back = "ready" if item.text else "pending"
-                _restored(item, {"state": back})
+                moved(item, "unrewritten", TextChange())
             else:
                 assert not isinstance(result, Refused) and isinstance(
                     result.value, connecting.BundleReply
                 )
                 answer = result.value.texts[0].text.strip()
-                changes = {
-                    "text": answer,
-                    "state": "ready",
-                    "origin": "model",
-                    "flags": flags(answer, item.context),
-                }
-                _reviewed(item, "rewritten", changes, by=user, note=note)
+                change = TextChange(text=answer, origin=TextOrigin.MODEL)
+                moved(item, TextAction.REWRITTEN, change, by=user, note=note)
     except BaseException:
         lifecycle.finish_if_running(job, Job.State.FAILED, "CA0602")
         raise
@@ -180,7 +161,7 @@ def eligible(bundle: RouteBundle, route: RouteOut | None) -> bool:
         bundle.state == "ready"
         and connecting.matches(bundle, route)
         and {item.key for item in items} == expected
-        and all(item.state == "approved" and item.text for item in items)
+        and all(item.state == TextState.APPROVED and item.text for item in items)
     )
 
 

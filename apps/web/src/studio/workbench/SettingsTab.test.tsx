@@ -3,8 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftOut } from "../../api/schema";
-import { type Answer, answering, holding, renderAt, sentEdit, signedInAs } from "../../test-kit";
-import { DRAFT, NODE } from "./fixtures";
+import {
+  type Answer,
+  answering,
+  holding,
+  renderAt,
+  sentEdit,
+  signedInAs,
+} from "../../test-kit.fixture";
+import { DRAFT, NODE } from "./draft.fixture";
 import { WorkbenchPage } from "./WorkbenchPage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -142,5 +149,23 @@ describe("SettingsTab", () => {
     bench({ ...DRAFT, contributors: [] });
     await screen.findByLabelText("Title");
     expect(screen.queryByRole("button", { name: "Discard this draft" })).toBeNull();
+  });
+});
+
+describe("SettingsTab's fields (part 6, D3)", () => {
+  it("describe their control with their hint and problems, and mark it invalid", async () => {
+    const problem = {
+      code: "CS0101",
+      field: "minutes",
+      file: "node.yaml",
+      line: 5,
+      message: "x",
+      text: "Minutes must be a whole number.",
+    };
+    bench({ ...DRAFT, problems: [problem] });
+    const minutes = await screen.findByLabelText("Minutes");
+    expect(minutes).toHaveAccessibleDescription(/1 to \d+\..*Minutes must be a whole number\./);
+    expect(minutes).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Title")).toHaveAttribute("aria-invalid", "false");
   });
 });

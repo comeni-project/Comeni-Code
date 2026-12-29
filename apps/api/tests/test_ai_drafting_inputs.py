@@ -3,13 +3,20 @@
 import pytest
 from places import SALMON
 
+from code_api.ai.services import NoSuchPrompt
 from code_api.assist._context import build_messages
 from code_api.assist._edits import candidate_edit, payload
 from code_api.assist._refusals import DraftingError
 from code_schema import Level, Node, blocks_of
 
 NODE = Node(
-    "test", "Test", "Count windows.", "biology", Level.FOUNDATIONS, 5, blocks_of("Two windows.\n")
+    id="test",
+    title="Test",
+    claim="Count windows.",
+    region="biology",
+    level=Level.FOUNDATIONS,
+    minutes=5,
+    blocks=blocks_of("Two windows.\n"),
 )
 
 
@@ -28,7 +35,7 @@ def test_messages_contain_only_selected_context_and_a_versioned_prompt() -> None
     assert "Count windows." in messages[1]["content"]
     assert "Two windows." in messages[1]["content"]
     assert "propose" in messages[0]["content"].lower()
-    with pytest.raises(DraftingError) as missing:
+    with pytest.raises(NoSuchPrompt) as missing:
         build_messages("../../secret", NODE, "block/0", "", [], [], {})
     assert missing.value.code == "CA0508"
 

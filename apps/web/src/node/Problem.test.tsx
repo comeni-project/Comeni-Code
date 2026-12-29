@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { forgetSeed, SEED_KEY } from "../api/problem";
 import type { CalloutBlock, LearnerProblemOut } from "../api/schema";
-import { answering, holding } from "../test-kit";
+import { answering, holding } from "../test-kit.fixture";
 import { Body } from "./Body";
 
 const PROBLEM: LearnerProblemOut = {

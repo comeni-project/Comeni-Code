@@ -148,7 +148,8 @@ def test_a_problem_dry_run(budget: Any, ada: User, graphs: Draft) -> None:
 
 
 def test_a_drafts_page(budget: Any, ada: User, tpm: Draft) -> None:
-    """Drafts, review and landing on one page (part 10 spec, A4): its revisions read once."""
+    """Drafts, review and landing on one page (part 10 spec, A4): its latest revision read once,
+    and its savers apart, so the bytes no longer grow with its saves (the second audit)."""
     client = signed_in(ada)
-    with budget(queries=8, reads=10):
+    with budget(queries=9, reads=10):
         assert client.get(url(tpm)).status_code == 200

@@ -13,7 +13,7 @@ def test_it_reads_a_mapping_and_records_each_key_line() -> None:
     data, lines, problems = load_mapping(GOOD, file="salmon/node.yaml")
     assert problems == []
     assert data == {"schema": 1, "title": "Salmon", "minutes": 12}
-    assert lines.root == {"schema": 1, "title": 2, "minutes": 3}
+    assert [lines.get(key) for key in ("schema", "title", "minutes")] == [1, 2, 3]
     assert lines.get("title") == 2
 
 

@@ -2,15 +2,18 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReviewItemOut, ReviewQuestionOut } from "../../api/schema";
-import { REVIEW, renderReview } from "./reviewKit";
+import { REVIEW, renderReview } from "./reviewKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 
 const now = REVIEW.items[3]?.question as ReviewQuestionOut;
-const was: ReviewQuestionOut = {
-  ...now,
-  options: ["A share of molecules", "A count of reads", "A transcript's length"],
-};
+const options = (texts: string[], right = -1) =>
+  texts.map((text, at) => ({ text, right: at === right, misconception: "", plain: false }));
+const choice = (q: ReviewQuestionOut, texts: string[], right = -1): ReviewQuestionOut => ({
+  ...q,
+  question: { ...q.question, answer: { kind: "choice", options: options(texts, right) } },
+});
+const was = choice(now, ["A share of molecules", "A count of reads", "A transcript's length"]);
 const changed: ReviewItemOut = {
   ...(REVIEW.items[3] as ReviewItemOut),
   change: "changed",
@@ -29,7 +32,14 @@ describe("ReviewPage — a question's changes (#297)", () => {
   });
 
   it("asks once more for a changed question's review after it is answered", async () => {
-    const graded = { ...now, given: 0, right: true, right_option: 0, rationale: "A share." };
+    const keyed = choice(now, ["A share of molecules", "A count of reads", "A length"], 0);
+    const graded = {
+      ...keyed,
+      shown: true,
+      given: 0,
+      right: true,
+      question: { ...keyed.question, rationale: "A share." },
+    };
     const fake = renderReview({
       "GET /api/studio/drafts/d-1/review": { body: review },
       "PUT /api/studio/drafts/d-1/review/answers/tpm-or-count": { body: graded },

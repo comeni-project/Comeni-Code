@@ -11,6 +11,7 @@ import { rankOf } from "../common/levels";
 import { withRoute } from "../common/url";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { Glass, TopBar, useSlashFocuses } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { routeKey, routesOf } from "../learner/routes";
 import { useEvidence, useForgotten } from "../learner/useEvidence";
 import { Field, TextInput } from "../ui/Field";
@@ -69,7 +70,6 @@ function Level({
   return (
     <button
       type="button"
-      // own control: the level filter's cards, each with its count
       aria-pressed={on}
       onClick={onPick}
       className={`flex h-[38px] shrink-0 items-center gap-[7px] rounded-pill border px-3.5 text-[13.5px] ${
@@ -222,16 +222,26 @@ const NO_TOPICS: ExploreTopicOut[] = [];
 function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo: GoTo }) {
   const { words, level, put } = filters;
   const catalogue = useMemo(() => new Catalogue(all.topics), [all.topics]);
-  const counts = levelCounts(all.topics, words);
-  const topics = narrowTopics(all.topics, words, level);
+  // The words narrow once, as they change: the counts and the level's topics come from that, and
+  // nothing is narrowed again as the page redraws (the second audit).
+  const matching = useMemo(() => narrowTopics(all.topics, words, null), [all.topics, words]);
+  const counts = useMemo(() => levelCounts(matching, ""), [matching]);
+  const topics = useMemo(
+    () => (level === null ? matching : narrowTopics(matching, "", level)),
+    [matching, level],
+  );
   const shown = useMemo(
     () => narrowTracks(all.tracks, catalogue, words, level),
     [all.tracks, catalogue, words, level],
   );
+  // Asked only with a level picked: whether another level has a track to offer.
+  const anyTrack = useMemo(
+    () => level !== null && narrowTracks(all.tracks, catalogue, words, null).length > 0,
+    [all.tracks, catalogue, words, level],
+  );
   const total = counts.reduce((sum, count) => sum + count, 0);
   const none = topics.length + shown.length === 0;
-  const elsewhere =
-    level !== null && total + narrowTracks(all.tracks, catalogue, words, null).length > 0;
+  const elsewhere = level !== null && (total > 0 || anyTrack);
   const counted = (count: number) => (total === 0 ? null : count);
   return (
     <>
@@ -290,6 +300,7 @@ function Found({ all, filters, goTo }: { all: ExploreOut; filters: Filters; goTo
 }
 
 export function ExplorePage() {
+  usePageTitle("Explore");
   const explore = useExplore();
   const filters = useFilters();
   const goTo = useRef(filters.picked);

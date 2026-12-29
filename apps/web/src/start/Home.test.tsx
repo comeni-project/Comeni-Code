@@ -5,7 +5,7 @@ import { type Event, entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
 import { EvidenceSync } from "../learner/useEvidence";
 import { SALMON } from "../route/salmon.fixture";
-import { answering, renderAt, SIGNED_OUT, signedInAs } from "../test-kit";
+import { answering, renderAt, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
 import { Home } from "./Home";
 
 const page = (

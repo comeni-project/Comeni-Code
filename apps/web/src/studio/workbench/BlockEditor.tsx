@@ -2,19 +2,21 @@
 // and left empty, it closes with no request; refused, it stays open with what you typed.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FormField } from "../../account/FormField";
 import { useDraft } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { TryQuestion } from "../../api/schema";
 import type { Block } from "../../body/body";
+import { byItsFigure } from "../../body/grading";
 import { SECONDARY } from "../../layout/buttons";
 import { ended, isEmpty } from "../../node/blockText";
+import { FormField } from "../../ui/FormField";
 import { type Edit, editImageRecord, insertBlock, updateBlock } from "../editing/edits";
 import { composerPath, useOpenComposer } from "../editing/open";
 import { RefusalNotice } from "../editing/RefusalNotice";
 import { reloadDraft, useDraftEdit } from "../editing/useDraftEdit";
 import { useLeaveWarning } from "../editing/useLeaveWarning";
 import { kindOf } from "./blockKinds";
+import { tidied } from "./exam";
 import { LeaveToSave } from "./LeaveToSave";
 import { TryEditor } from "./TryEditor";
 
@@ -36,13 +38,7 @@ const cleaned = (question: TryQuestion | undefined) =>
   question && {
     ...question,
     hints: question.hints.filter((hint) => hint.trim() !== ""),
-    answer:
-      question.answer.kind === "sequence"
-        ? {
-            ...question.answer,
-            accept: (question.answer.accept ?? []).filter((form) => form.trim() !== ""),
-          }
-        : question.answer,
+    answer: tidied(question.answer, "sent"),
   };
 
 export function BlockEditor({ draftId, at, insert, initial, question, onClose }: BlockEditorProps) {
@@ -111,7 +107,7 @@ export function BlockEditor({ draftId, at, insert, initial, question, onClose }:
             : {
                 onNewFigure: () =>
                   compose(composerPath(draftId, null, { question: asked.id }), () => {
-                    if (!(asked.answer.kind === "figure" && !asked.figure)) commit();
+                    if (!(byItsFigure(asked.answer) && !asked.figure)) commit();
                   }),
               })}
         />

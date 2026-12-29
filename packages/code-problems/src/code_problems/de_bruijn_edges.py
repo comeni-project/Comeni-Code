@@ -2,19 +2,16 @@
 Bruijn graph with k-mers as nodes, one `A -> B` per line, sorted, no duplicates. An edge joins two
 k-mers that follow each other in a read (M6DC.1)."""
 
-import json
 import re
-from pathlib import Path
 
+from code_figures.kmers import kmers_of
 from code_problems import reads
-from code_problems.kit import Case, Dataset, Kit, Params, Verdict, lines_of
+from code_problems.kit import Case, Dataset, Kit, Mistake, Params, Verdict, lines_of
+from code_problems.registered import schema_of
 from code_problems.rng import Rng
 
 NAME = "de-bruijn-edges"
 _EDGE = re.compile(r"^[ACGT]+ -> [ACGT]+$")
-SCHEMA = json.loads(
-    (Path(__file__).resolve().parent / "schemas" / f"{NAME}.json").read_text(encoding="utf-8")
-)
 
 
 def _int(params: Params, key: str) -> int:
@@ -54,23 +51,16 @@ def _reversed(case: Case) -> str:
 class DeBruijnEdgesKit(Kit):
     name = NAME
     rung = 3
-    schema = SCHEMA
+    schema = schema_of(NAME)
     mistakes = {
-        "duplicates": _duplicates,
-        "missing": _missing,
-        "extra": _extra,
-        "unsorted": _unsorted,
-        "reversed": _reversed,
+        "duplicates": Mistake("an edge listed more than once", _duplicates),
+        "missing": Mistake("edges left out", _missing),
+        "extra": Mistake("an edge no read holds", _extra),
+        "unsorted": Mistake("the right edges, out of order", _unsorted),
+        "reversed": Mistake("B -> A for A -> B", _reversed),
     }
     max_bytes = 120_000
     about = "k and some reads; the learner returns every edge of their de Bruijn graph, once each."
-    says = {
-        "duplicates": "an edge listed more than once",
-        "missing": "edges left out",
-        "extra": "an edge no read holds",
-        "unsorted": "the right edges, out of order",
-        "reversed": "B -> A for A -> B",
-    }
     example = {
         "params": {"k": 4, "genome": 300, "read": 30, "coverage": 8, "errors": 0},
         "sample": {
@@ -106,7 +96,7 @@ class DeBruijnEdgesKit(Kit):
         edges = {
             f"{a} -> {b}"
             for read in drawn
-            for a, b in zip(reads.kmers_of(read, k), reads.kmers_of(read, k)[1:], strict=False)
+            for a, b in zip(kmers_of(read, k), kmers_of(read, k)[1:], strict=False)
         }
         return "\n".join(sorted(edges))
 

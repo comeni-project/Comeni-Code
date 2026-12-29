@@ -3,8 +3,8 @@
 The subset: `type`, `properties`, `required`, `additionalProperties` (false, or a schema for every
 other key), `items`, `enum`, `const`, `pattern`, `minimum`/`maximum`, `minItems`/`maxItems`,
 `minLength`/`maxLength`, `oneOf` and `$ref` to the root's `$defs`. A `oneOf`'s branches differ by
-`type`, so the branch is chosen by the value's type and its findings stay specific; the web's twin
-(`apps/web/src/figures/validate.ts`) does the same, and both run tests/fixtures/figures/cases.json.
+`type`, so the branch is chosen by the value's type and its findings stay specific. Its cases are in
+tests/fixtures/figures/cases.json; the browser validates nothing, it asks the server (part 8, K5).
 
 A number is finite and smaller than 1e15 in size, so the browser holds exactly what Python read.
 """

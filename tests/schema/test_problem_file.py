@@ -116,7 +116,7 @@ def test_the_self_test_runs_once_per_text(monkeypatch: pytest.MonkeyPatch) -> No
         return real(*args, **kwargs)  # type: ignore[arg-type]
 
     monkeypatch.setattr(problem_file, "self_test", counted)
-    monkeypatch.setattr(problem_file, "_RUNS", {})
+    problem_file._run.cache_clear()  # noqa: SLF001 — count the runs, not the cache
     read()
     read()
     assert runs == ["run"]

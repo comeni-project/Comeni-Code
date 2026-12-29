@@ -1,4 +1,5 @@
 import type { FigureOut, TryQuestion } from "../../api/schema";
+import { byItsFigure } from "../../body/grading";
 import { Field, Select, TextArea } from "../../ui/Field";
 import { BOX, LABEL } from "../editing/bench";
 import { AnswerEditor } from "./AnswerEditor";
@@ -36,7 +37,7 @@ export function TryEditor({
           className={BOX}
         />
       </Field>
-      {kind !== "figure" && (
+      {!byItsFigure(question.answer) && (
         <Field label="Figure" className={LABEL}>
           <Select
             value={question.figure ?? ""}
@@ -52,7 +53,7 @@ export function TryEditor({
           </Select>
         </Field>
       )}
-      {question.figure && kind !== "figure" && onCompose && (
+      {question.figure && !byItsFigure(question.answer) && onCompose && (
         <button
           type="button"
           className="self-start text-[12.5px] font-medium text-sel hover:text-ink"
@@ -70,7 +71,7 @@ export function TryEditor({
             answer,
             figure:
               answer.kind === kind ||
-              (answer.kind !== "figure" && plain.includes(question.figure ?? ""))
+              (!byItsFigure(answer) && plain.includes(question.figure ?? ""))
                 ? (question.figure ?? null)
                 : null,
           })
@@ -78,7 +79,7 @@ export function TryEditor({
         figures={{
           tasked,
           plain,
-          chosen: kind === "figure" ? (question.figure ?? null) : null,
+          chosen: byItsFigure(question.answer) ? (question.figure ?? null) : null,
           onChoose: (stem) => answeredBy(stem || null),
           ...(onNewFigure ? { onNew: onNewFigure } : {}),
           ...(onCompose ? { onOpen: onCompose } : {}),

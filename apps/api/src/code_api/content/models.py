@@ -65,6 +65,9 @@ class IndexBuild(models.Model):
     commit = models.TextField(blank=True)
     # The kind of source it came from: "github" (main) or "folder"; empty before M4.7 (M4F.2).
     source = models.TextField(blank=True)
+    # The shape of the documents it wrote (`_builds.FORMAT`): a build of another shape, left by an
+    # older deploy, is read as none and built again (#597).
+    format = models.TextField(blank=True)
     node_count = models.PositiveIntegerField()
     # The validator's messages, exactly as it words them; empty when applied.
     problems = models.JSONField(default=list)

@@ -11,8 +11,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
-from code_figures import derived
-from code_schema.answers import FigureAnswer
 from code_schema.blocks import Block
 from code_schema.exam import ExamQuestion
 from code_schema.figures import FigureFile
@@ -25,7 +23,7 @@ ASKS = "CS1029"  # a figure with a task placed where nothing answers it
 
 def _accept(figure: FigureFile) -> tuple[tuple[str, ...], ...]:
     assert figure.interact is not None
-    answer = derived(figure.component, figure.data, figure.interact)["answer"]
+    answer = figure.derived["answer"]
     assert isinstance(answer, dict)
     return tuple(tuple(selection) for selection in answer["accept"])
 
@@ -73,15 +71,15 @@ def figure_answers(
     tries: list[TryQuestion] = []
     for question in questions:
         answer = question.answer
-        if isinstance(answer, FigureAnswer):
-            if answer.figure in tasked:
-                answer = replace(answer, accept=_accept(tasked[answer.figure]))
-            elif answer.figure in read:
+        if (figure := answer.answered_by) is not None:
+            if figure in tasked:
+                answer = answer.computed(_accept(tasked[figure]))
+            elif figure in read:
                 problems.append(
                     Problem(
                         file=f"{where}{NODE_FILE}",
                         code="CS0338",
-                        message=f"{answer.figure} has no task: give it one in the composer's "
+                        message=f"{figure} has no task: give it one in the composer's "
                         "Interaction step",
                         question=question.id,
                     )
@@ -96,15 +94,15 @@ def figure_answers(
     pool: list[ExamQuestion] = []
     for asked in exam:
         answer = asked.answer
-        if isinstance(answer, FigureAnswer):
-            if answer.figure in tasked:
-                answer = replace(answer, accept=_accept(tasked[answer.figure]))
-            elif answer.figure in read:
+        if (figure := answer.answered_by) is not None:
+            if figure in tasked:
+                answer = answer.computed(_accept(tasked[figure]))
+            elif figure in read:
                 problems.append(
                     Problem(
                         file=f"{where}{EXAM_FILE}",
                         code="CS0824",
-                        message=f"{answer.figure} has no task: give it one in the composer's "
+                        message=f"{figure} has no task: give it one in the composer's "
                         "Interaction step",
                         question=asked.id,
                     )

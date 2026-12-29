@@ -20,12 +20,10 @@ export function Failed({
   out: string;
   onRetry: () => void;
 }) {
-  const here = useFocusHere<HTMLDivElement>();
+  const here = useFocusHere<HTMLParagraphElement>();
   return (
     <div className="flex flex-col gap-5">
-      <div ref={here} role="alert" tabIndex={-1} className="outline-none">
-        <ErrorNotice error={error} />
-      </div>
+      <ErrorNotice ref={here} tabIndex={-1} error={error} />
       <div className="flex items-center gap-3">
         <button type="button" className={SECONDARY} onClick={onRetry}>
           Try again

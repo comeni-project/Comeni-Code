@@ -5,16 +5,16 @@ hints one at a time on request, and shows its rationale after either answer. Exa
 (T7.1) are a different thing and are not these.
 
 `kind` is written rather than inferred from which of options/answer is present, so a refusal can
-name what is wrong — and so `kind: figure` can be refused by name until figures arrive in M6.
+name what is wrong.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from code_schema.answers import Answer, AnyAnswer, FigureAnswer, answer_keys, read_answer
+from code_schema.answers import Answer, AnyAnswer, NeedsItsFigure, answer_keys, read_answer
 from code_schema.fields import one_line, one_of, one_sentence, shown, slug
-from code_schema.figures import STEM
+from code_schema.figures import not_a_stem, stem_ok
 from code_schema.problems import Problem
 from code_schema.records import Entry, Field
 from code_schema.yaml_lines import Lines
@@ -49,6 +49,17 @@ class TryQuestion:
         """The figures it shows, by stem: its own, and the options that are one."""
         own = [] if self.figure is None else [self.figure]
         return own + self.answer.option_figures
+
+    @property
+    def written(self) -> dict[str, object]:
+        """The spec's field order (M3P1.3); nothing empty is invented."""
+        written: dict[str, object] = {"id": self.id, "kind": self.kind, "ask": self.ask}
+        if self.figure is not None:
+            written["figure"] = self.figure
+        written |= self.answer.written
+        written["hints"] = list(self.hints)
+        written["rationale"] = self.rationale
+        return written
 
 
 def read_head(entry: Entry, *, ask: bool = True) -> tuple[str, str] | None:
@@ -142,17 +153,17 @@ def parse_questions(
         hints = _read_hints(entry, name)
         rationale = read_rationale(entry, name)
         figure = written.get("figure")
-        if "figure" in written and (not isinstance(figure, str) or not STEM.match(figure)):
+        if "figure" in written and not stem_ok(figure):
             entry.problem(
                 "CS1022",
-                f"{shown(figure)} is not a figure's name (lowercase words joined by hyphens)",
+                not_a_stem(figure),
                 key="figure",
             )
 
-        if kind == "figure" and entry.sound:
-            if isinstance(figure, str):
-                answer = FigureAnswer(figure=figure)
-            else:
+        if answer is not None and entry.sound:
+            try:
+                answer = answer.placed([figure] if isinstance(figure, str) else [])
+            except NeedsItsFigure:
                 entry.problem(
                     "CS0338",
                     f"the figure question {name} has no figure — name the figure it is answered by",

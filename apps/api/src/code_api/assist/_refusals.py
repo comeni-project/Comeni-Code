@@ -54,13 +54,8 @@ class ProposalClosed(DraftingError):
     code = "CA0507"
 
 
-class NoSuchPrompt(DraftingError):
-    code = "CA0508"
-    says = "This prompt version is unavailable."
-
-
 class NoSuchProposal(DomainError):
-    code, status = "CA0201", 404
+    code, status = "CA0411", 404
     says = "No proposal in this draft has that id."
 
 

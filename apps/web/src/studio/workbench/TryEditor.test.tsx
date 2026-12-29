@@ -4,8 +4,8 @@ import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftNodeOut, FigureOut, StudioFigureOut } from "../../api/schema";
 import { OPTIONS, TRACE_PATH } from "../../figures/answer/answers.fixture";
-import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
-import { DRAFT, NODE } from "./fixtures";
+import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit.fixture";
+import { DRAFT, NODE } from "./draft.fixture";
 import { WorkbenchPage } from "./WorkbenchPage";
 
 afterEach(() => vi.unstubAllGlobals());

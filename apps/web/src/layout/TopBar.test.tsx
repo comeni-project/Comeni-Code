@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { answering, SIGNED_OUT } from "../test-kit";
+import { answering, SIGNED_OUT } from "../test-kit.fixture";
 import { TopBar } from "./TopBar";
 
 const FIELD = "Search topics, tools and goals";

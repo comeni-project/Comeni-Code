@@ -9,7 +9,7 @@ import { routesOf } from "../learner/routes";
 import { learnerStore } from "../learner/shared";
 import { keepSitting } from "../learner/sitting";
 import { EvidenceSync } from "../learner/useEvidence";
-import { Where } from "../test-kit";
+import { Where } from "../test-kit.fixture";
 import { RoutePage } from "./RoutePage";
 import { SALMON } from "./salmon.fixture";
 
@@ -285,6 +285,18 @@ describe("a learner's routes", () => {
     expect(salmon).toHaveAttribute("aria-current", "page");
     expect(add).toHaveAccessibleName("New route");
     expect(add).toHaveAttribute("href", "/start");
+  });
+
+  it("work out a tab's progress here, from its whole route asked once (the second audit)", async () => {
+    await told(opened("salmon"), opened("tpm"), ["k-mers", KNOWN]);
+    const stub = answering(without("k-mers"));
+    open();
+    const tabs = await screen.findByRole("navigation", { name: "Your routes" });
+    await waitFor(() => expect(within(tabs).getAllByRole("link")).toHaveLength(4));
+    const asked = stub.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes("goal=tpm"));
+    expect(asked).toEqual(["/api/routes?goal=tpm"]);
   });
 
   it("past four wait behind a menu, the open one never among them", async () => {

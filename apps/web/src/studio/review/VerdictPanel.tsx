@@ -1,12 +1,13 @@
 // Your verdict on the open block, and the draft's decision (M4.9a M4V.2; M4.9b spec, M4RS.4).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { decided, reviewed, useMe, useReview } from "../../api/queries";
 import { approveDraft, putVerdicts, sendBack } from "../../api/review";
 import type { QueuedDraftOut, ReviewItemOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, TextArea } from "../../ui/Field";
+import { useShortcut } from "../../ui/shortcuts";
 
 const KEY = "rounded-[5px] border border-border-2 bg-bg px-1.5 font-mono text-[11px] text-ink-2";
 const FIELD =
@@ -58,19 +59,11 @@ export function VerdictPanel({ draft, item }: { draft: QueuedDraftOut; item: Rev
   const own = draft.contributors.some((c) => c.public_id === me.data?.user?.public_id);
   const answered = item.question === null || item.question.given !== null;
   const canApprove = answered && (!item.score || scoreAgreement !== null) && !verdict.isPending;
-  // The page's keys: A approves, R asks for changes (M4RS.4); typing in a field never reaches here.
-  useEffect(() => {
-    const approve = () => {
-      if (canApprove) verdict.mutate({ verdict: "approved" });
-    };
-    const request = () => setAsking(true);
-    document.addEventListener("review:a", approve);
-    document.addEventListener("review:r", request);
-    return () => {
-      document.removeEventListener("review:a", approve);
-      document.removeEventListener("review:r", request);
-    };
-  }, [canApprove, verdict.mutate]);
+  // The queue's keys: A approves, R asks for changes (M4RS.4), while focus is in the queue or here.
+  useShortcut("a", () => {
+    if (canApprove) verdict.mutate({ verdict: "approved" });
+  });
+  useShortcut("r", () => setAsking(true));
   const items = review.data?.items ?? [];
   const approved = items.filter((i) => i.verdict === "approved").length;
   const asks = items.filter((i) => i.verdict === "changes").length;
@@ -180,7 +173,6 @@ export function VerdictPanel({ draft, item }: { draft: QueuedDraftOut; item: Rev
             {([true, false] as const).map((answer) => (
               <label key={String(answer)} className="flex items-center gap-1.5">
                 <input
-                  // own control: a verdict, each with its words
                   type="radio"
                   name={`score-agreement-${item.key}`}
                   checked={scoreAgreement === answer}

@@ -15,8 +15,9 @@ import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { leave } from "../layout/leave";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { forgetAccount } from "../learner/useEvidence";
-import { FormField } from "./FormField";
+import { FormField } from "../ui/FormField";
 
 const METHODS: Record<string, string> = { password: "Password", github: "GitHub" };
 const DANGER =
@@ -44,6 +45,7 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 }
 
 export function AccountPage() {
+  usePageTitle("Account");
   const me = useMe();
   if (me.isPending) return null;
   if (me.data?.user == null) return <Navigate to={withNext("/sign-in", "/account")} replace />;

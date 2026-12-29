@@ -7,12 +7,14 @@ import { useAuthChange } from "../api/queries";
 import { safeNext, withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { usePageTitle } from "../layout/title";
+import { FormField } from "../ui/FormField";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
-import { FormField } from "./FormField";
 import { ProviderButtons } from "./ProviderButtons";
 import { VerifyEmail } from "./VerifyEmail";
 
 export function SignInPage() {
+  usePageTitle("Sign in");
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const navigate = useNavigate();
@@ -71,7 +73,7 @@ export function SignInPage() {
           <Link to="/reset-password" className="-mt-2 self-end text-[13px] text-sel">
             Forgot your password?
           </Link>
-          <FormErrors errors={refused[""]} />
+          <FormErrors errors={refused[""]} refused={refused} />
           {submit.error !== null && !(submit.error instanceof FormRefused) && (
             <ErrorNotice error={submit.error} />
           )}

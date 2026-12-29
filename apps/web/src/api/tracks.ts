@@ -17,3 +17,17 @@ export const fetchWeaveQueue = (signal?: AbortSignal) =>
 
 export const fetchWeaveReview = (identity: string, signal?: AbortSignal) =>
   getJson<WeaveReviewOut>(`/api/studio/tracks/${identity}`, signal);
+
+/** A reviewer's approval, edit or rewrite of one of a bundle's texts (S9). */
+export const reviewTrackText = (
+  identity: string,
+  body: { key: string; version: number; action: string; text: string; note: string },
+) => sendJson<WeaveReviewOut>("POST", `/api/studio/tracks/${identity}/review`, body);
+
+/** The route woven again and a fresh bundle asked for, when its graph or claims changed. */
+export const refreshTrack = (identity: string) =>
+  sendJson<WeaveReviewOut>("POST", `/api/studio/tracks/${identity}/refresh`, {});
+
+/** A reviewed bundle published as a named track, for the catalogue. */
+export const publishTrack = (identity: string, name: string) =>
+  sendJson<unknown>("POST", `/api/studio/tracks/${identity}/publish`, { name });

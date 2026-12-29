@@ -9,14 +9,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Literal, Self
+from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import ClassVar, Literal, Self
 
 from code_problems import (
     QUESTION_KITS,
-    Draw,
     QuestionKit,
-    named,
     params_findings,
     question_self_test,
 )
@@ -25,41 +24,50 @@ from code_figures import Finding
 from code_schema.answers import (
     TRY_OPTIONS,
     Answer,
-    ChoiceAnswer,
     NotAnAnswer,
-    NumberAnswer,
-    Option,
     OptionRules,
-    SequenceAnswer,
+    Rule,
     answer_keys,
 )
-from code_schema.body import blocks_of
 from code_schema.fields import shown
-from code_schema.figures import FigureFile, starter_text
 from code_schema.records import Entry
-
-if TYPE_CHECKING:
-    from code_schema.exam import ExamQuestion
 
 VARIANTS = "variants"
 ANSWER = "answer"  # the slot every kit has besides its values, in a rationale only
 _KEYS = {"kit", "params"}
-_SLOT = re.compile(r"\{\{([^{}\n]*)\}\}")
-# The check is deterministic: run once per kit, params and question (as a problem's is, M6PR.4).
-_RUNS: dict[tuple[str, str, str], tuple[Finding, ...]] = {}
+SLOT = re.compile(r"\{\{([^{}\n]*)\}\}")
 
 
 def forget() -> None:
     """Drop the kept runs (tests that swap a kit)."""
-    _RUNS.clear()
+    _checked_by.cache_clear()
+
+
+class _Asked:
+    """One check's question, kept as written (the params exactly as `draw` reads them) and known
+    by their `repr`, which any params have (a key need not be a word)."""
+
+    def __init__(self, kit: QuestionKit, params: Mapping[str, object], name: str) -> None:
+        self.kit, self.params, self.name = kit, params, name
+        self._key = (kit, repr(params), name)
+
+    def __hash__(self) -> int:
+        return hash(self._key)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Asked) and self._key == other._key
 
 
 def _checked(kit: QuestionKit, params: Mapping[str, object], name: str) -> tuple[Finding, ...]:
-    key = (kit.name, repr(params), name)
-    if key not in _RUNS:
-        found = params_findings(kit, params) or question_self_test(kit, params, name)
-        _RUNS[key] = tuple(found)
-    return _RUNS[key]
+    return _checked_by(_Asked(kit, params, name))
+
+
+@lru_cache(maxsize=256)
+def _checked_by(asked: _Asked) -> tuple[Finding, ...]:
+    """The check is deterministic: run once per kit, params and question (as a problem's is,
+    M6PR.4), the latest few hundred kept (#594)."""
+    kit, params, name = asked.kit, asked.params, asked.name
+    return tuple(params_findings(kit, params) or question_self_test(kit, params, name))
 
 
 @dataclass(frozen=True)
@@ -71,6 +79,16 @@ class Varied(Answer, written_as_kind=False):
     params: Mapping[str, object]
     answers: str  # the kind of question its kit makes, which the file says too
     kind: Literal["varied"] = field(default="varied", kw_only=True)
+
+    # A varied question answers by its kit: these take the place of a written kind's rules.
+    rules: ClassVar[tuple[Rule, ...]] = (
+        Rule("A kit, its params and its values", frozenset({"CS0826", "CS0827", "CS0828"})),
+        Rule("One right answer over 20 seeds", frozenset({"CS0829", "CS0830"})),
+    )
+
+    def hidden(self) -> Self:
+        """Its kit and params are no key: a reviewer is asked its first drawing (M8.6)."""
+        return self
 
     @classmethod
     def read(cls, entry: Entry, name: str, rules: OptionRules = TRY_OPTIONS) -> Self | None:
@@ -121,7 +139,7 @@ class Varied(Answer, written_as_kind=False):
 def _slots(entry: Entry, name: str, kit: QuestionKit) -> None:
     """Every `{{name}}` is a value the kit draws; the answer is one only in the rationale."""
     for key in ("stem", "rationale"):
-        for slot in dict.fromkeys(_SLOT.findall(str(entry.mapping.get(key, "")))):
+        for slot in dict.fromkeys(SLOT.findall(str(entry.mapping.get(key, "")))):
             if slot in kit.slots or (slot == ANSWER and key == "rationale" and _told(kit)):
                 continue
             if slot == ANSWER and key == "stem":
@@ -142,7 +160,7 @@ def flag_slots(entry: Entry, name: str) -> None:
     author writes the answer instead, and what a learner would read."""
     known = {ANSWER} | {slot for kit in QUESTION_KITS.values() for slot in kit.slots}
     for key in ("stem", "rationale"):
-        for slot in dict.fromkeys(_SLOT.findall(str(entry.mapping.get(key, "")))):
+        for slot in dict.fromkeys(SLOT.findall(str(entry.mapping.get(key, "")))):
             if slot in known:
                 said = (
                     f"{name} says {{{{{slot}}}}} and does not vary: a learner reads it as written"
@@ -151,56 +169,6 @@ def flag_slots(entry: Entry, name: str) -> None:
 
 
 def _told(kit: QuestionKit) -> bool:
-    """Whether the answer reads as text: a choice's is an option, drawn in no fixed place."""
-    return kit.kind != "choice"
-
-
-@dataclass(frozen=True)
-class Drawn:
-    question: ExamQuestion
-    figures: tuple[FigureFile, ...] = ()  # those its options are, which no folder holds
-
-
-def draw(question: ExamQuestion, seed: int) -> Drawn:
-    """The question with its values drawn from `seed`; one that does not vary, as it is."""
-    varied = question.answer
-    if not isinstance(varied, Varied):
-        return Drawn(question)
-    made = QUESTION_KITS[varied.kit].draw(varied.params, named(seed, question.id))
-    answer, figures = _answer(made, question.id)
-    values = dict(made.values)
-    if not isinstance(made.answer, tuple):
-        values[ANSWER] = str(made.answer)
-
-    def filled(text: str) -> str:
-        return _SLOT.sub(lambda found: values[found.group(1)], text)
-
-    return Drawn(
-        replace(
-            question,
-            stem=blocks_of(filled(question.stem_text)),
-            rationale=filled(question.rationale),
-            answer=answer,
-        ),
-        figures,
-    )
-
-
-def _answer(
-    made: Draw, name: str
-) -> tuple[ChoiceAnswer | NumberAnswer | SequenceAnswer, tuple[FigureFile, ...]]:
-    if isinstance(made.answer, int):
-        return NumberAnswer(made.answer), ()
-    if isinstance(made.answer, str):
-        return SequenceAnswer(made.answer), ()
-    options: list[Option] = []
-    figures: list[FigureFile] = []
-    for at, option in enumerate(made.answer, start=1):
-        stem = None
-        if (figure := option.figure) is not None:
-            # Two hyphens, which no figure's file can have, so a drawn one never hides one.
-            stem = f"{name}--{at}"
-            text = starter_text(figure.component, figure.alt, figure.data)
-            figures.append(FigureFile(stem, text, figure.component, figure.alt, figure.data))
-        options.append(Option(option.text, option.right, plain=not option.right, figure=stem))
-    return ChoiceAnswer(tuple(options)), tuple(figures)
+    """Whether the answer reads as text: as its kind says (a choice's is an option, drawn in no
+    fixed place)."""
+    return Answer.KINDS[kit.kind].told

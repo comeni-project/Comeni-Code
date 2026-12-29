@@ -42,28 +42,6 @@ bands:
 
 codes:
 
-  CA0603:
-    emitted_by: api
-    concern: requests
-    says: a skeleton import or mapping cannot proceed
-    refuses: true
-    fix: |
-      Check the allowed source, proposal references, current mapping version and human review note.
-    explanation: |
-      Outlines propose bounded stubs and links; only a person maps them into Requests, and no
-      imported proposal bypasses normal content review (M7.6).
-
-  CA0602:
-    emitted_by: api
-    concern: requests
-    says: connecting text is unavailable or no longer matches the current route
-    refuses: true
-    fix: |
-      Continue with the deterministic route; refresh its text or ask a reviewer to inspect it.
-    explanation: |
-      Optional model text is bound to the woven route and claims. It cannot change a route or
-      reuse approvals after the underlying graph changes (M7.4).
-
   CA0600:
     emitted_by: api
     concern: requests
@@ -87,6 +65,50 @@ codes:
   # ── CS0001–CS0099 · a node's files and fields ─────────────────────────────────────────────────
   # The field checks are shared: the same code appears on a node's fields, a resource's, a
   # question's and a registry entry's, and the field in the problem line says which.
+
+  CA0602:
+    emitted_by: api
+    concern: requests
+    says: connecting text is unavailable or no longer matches the current route
+    refuses: true
+    fix: |
+      Continue with the deterministic route; refresh its text or ask a reviewer to inspect it.
+    explanation: |
+      Optional model text is bound to the woven route and claims. It cannot change a route or
+      reuse approvals after the underlying graph changes (M7.4).
+
+  CA0603:
+    emitted_by: api
+    concern: requests
+    says: a skeleton import or mapping cannot proceed
+    refuses: true
+    fix: |
+      Check the allowed source, proposal references, current mapping version and human review note.
+    explanation: |
+      Outlines propose bounded stubs and links; only a person maps them into Requests, and no
+      imported proposal bypasses normal content review (M7.6).
+
+  CA0604:
+    emitted_by: api
+    concern: requests
+    says: a route goal is no longer in the index
+    refuses: true
+    fix: |
+      Refresh the route from the goals the index still holds.
+    explanation: |
+      A bundle is keyed by its goals; one that left the index cannot be woven again. Its own code
+      keeps it apart from a missing bundle (the second audit).
+
+  CA0605:
+    emitted_by: api
+    concern: requests
+    says: request grouping is unavailable
+    refuses: false
+    fix: |
+      Triage the request by hand, or ask for grouping again; grouping only suggests.
+    explanation: |
+      Grouping asks a model for duplicate suggestions (M7); when it cannot run, the request is
+      triaged as it is. It had borrowed a drafting code and a decision's code (the second audit).
 
   CS0001:
     emitted_by: schema
@@ -2529,8 +2551,10 @@ codes:
     refuses: true
     fix: |
       Name it in lowercase words joined by hyphens: figures/kmer-counts.yaml, `figure: kmer-counts`.
+      `new` is kept for a figure not yet written: choose another name.
     explanation: |
-      One spelling for every name keeps placements and files matched (M6FG.1).
+      One spelling for every name keeps placements and files matched (M6FG.1). An AI proposal for a
+      figure not yet written targets `figure/new`, so no figure may be named `new` (#579).
 
   CS1023:
     emitted_by: schema
@@ -3223,6 +3247,17 @@ codes:
       An image's file and its record are saved together, so a file is never kept without the
       record that credits it (M6.3 spec, M6IM.4; part 7 spec, E4).
 
+  CA0230:
+    emitted_by: api
+    concern: drafts
+    says: the draft has no exam question with this id
+    refuses: true
+    fix: |
+      Use an exam question id from the draft's Exam pool.
+    explanation: |
+      An exam question is named by its id within its draft's pool; its own code keeps it apart from
+      a missing draft (the second audit).
+
   # ── CA0300–CA0399 · landing ─────────────────────────────────────────────────────────────────
 
   CA0301:
@@ -3365,17 +3400,18 @@ codes:
     fix: |
       Add a connection on the AI page, or choose a model for the site; with none, Code calls no model and every page still works.
     explanation: |
-      A call site resolves to a model through its setting or the default (M5.1 spec, M5G.3). With no connection, or one that was removed, there is none.
+      A call site resolves to a model through its setting or the default (M5.1 spec, M5G.3). With no connection, or one that was removed, there is none. A key that is not a call site is CA0413.
 
   CA0401:
     emitted_by: api
     concern: ai
-    says: a model not in provider/model form
+    says: a model the ChatGPT plan does not answer
     refuses: true
     fix: |
-      Write the model as provider/model, as LiteLLM names it, such as openai/gpt-6.1 or ollama_chat/qwen2.5:7b.
+      Choose a chatgpt/… model for a site on the ChatGPT plan's connection.
     explanation: |
-      A hosted provider lists no models, so its model is typed; LiteLLM routes by the provider before the slash (M5G.3).
+      Any other provider would be sent with no key, and LiteLLM fills one from the host (#453); a model
+      not written as provider/model is CA0414 (the second audit).
 
   CA0402:
     emitted_by: api
@@ -3469,6 +3505,60 @@ codes:
     explanation: |
       Author conversations have idempotent turns, one in-flight response, and a 20-turn limit so
       the assistant cannot create an unbounded call chain (M5.5 spec).
+
+  CA0411:
+    emitted_by: api
+    concern: ai
+    says: the draft has no proposal with this id
+    refuses: true
+    fix: |
+      Use a proposal id from the draft's proposals; a discarded or accepted one is still named.
+    explanation: |
+      A proposal is named by its public id within its draft (M5.2); its own code keeps it apart from
+      a missing draft (the second audit).
+
+  CA0412:
+    emitted_by: api
+    concern: ai
+    says: no assistant session of yours has this id
+    refuses: true
+    fix: |
+      Open the session from your list of conversations, or start a new one.
+    explanation: |
+      A session is found only by its owner (M5.5), so another author's reads as missing; its own code
+      keeps it apart from a missing draft (the second audit).
+
+  CA0413:
+    emitted_by: api
+    concern: ai
+    says: no call site has this key
+    refuses: true
+    fix: |
+      Choose one of the call sites the AI page lists.
+    explanation: |
+      The call sites are declared (invariant 7); a site that is not one is refused with its own code,
+      apart from a site with no model (CA0400) (the second audit).
+
+  CA0414:
+    emitted_by: api
+    concern: ai
+    says: a model not in provider/model form
+    refuses: true
+    fix: |
+      Write the model as provider/model, as LiteLLM names it, such as openai/gpt-6.1 or ollama_chat/qwen2.5:7b.
+    explanation: |
+      A hosted provider lists no models, so its model is typed; LiteLLM routes by the provider before the slash (M5G.3).
+
+  CA0415:
+    emitted_by: api
+    concern: ai
+    says: no connection has this id
+    refuses: true
+    fix: |
+      Reload the AI page: the connection may have been removed.
+    explanation: |
+      A connection is found by its id; one that is not there is refused with its own code and sentence,
+      as every refusal is (the second audit).
 
   CS1200:
     emitted_by: schema
@@ -3596,6 +3686,9 @@ codes:
     says: prompt version unavailable
     refuses: true
     fix: |
-      Read the drafting panel, resolve the indicated problem, and ask again or keep editing by hand.
+      The prompt a call site sends is missing from the installation: reinstall Code, or report it. A
+      drafting request can be asked again, or the work done by hand.
     explanation: |
-      AI proposes an exact-revision validated edit; a failure never replaces human work (M5D.1–M5D.6).
+      Every call site's prompt is read by its id from ai/prompts (the second audit's part 3): drafting,
+      the assistant, goal suggestions, grouping, skeletons and connecting text. The code kept its
+      number from drafting, where it was first met; a failure never replaces human work.

@@ -13,6 +13,7 @@ import difflib
 import re
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -39,11 +40,18 @@ def shown(value: object) -> str:
     return str(value)
 
 
+def as_written(value: object) -> object:
+    """A value YAML already holds as the node does."""
+    return value
+
+
 @dataclass(frozen=True)
 class Spec:
     name: str
     required: bool
     check: Check
+    # What a value that passed its check becomes on the node (`Level` for a level).
+    read: Callable[[Any], object] = as_written
 
 
 def exactly(expected: object) -> Check:

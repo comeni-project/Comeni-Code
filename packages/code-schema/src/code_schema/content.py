@@ -14,7 +14,7 @@ from pathlib import Path
 from code_schema.files import BODY_FILE, NODE_FILE
 from code_schema.graph import graph_problems
 from code_schema.links import locate_links
-from code_schema.node import Node, read_node
+from code_schema.node import Node, read_node_files
 from code_schema.problems import Problem
 from code_schema.providers import REGISTRY as PROVIDER_REGISTRY
 from code_schema.providers import Provider, read_providers
@@ -115,11 +115,13 @@ def read_content(root: Path) -> Content:
             )
             continue
         folders[folder.name] = relative
-        node, node_problems = read_node(folder, regions=regions, root=root, providers=providers)
+        node, node_problems, files = read_node_files(
+            folder, regions=regions, root=root, providers=providers
+        )
         problems += node_problems
-        if node is not None:
+        if node is not None and files is not None:
             nodes[node.id] = node
-            text = (folder / NODE_FILE).read_text(encoding="utf-8", newline="")
+            text = files.texts[NODE_FILE]
             link_lines[node.id] = locate_links(text, file=f"{relative}/{NODE_FILE}")
 
     problems += graph_problems(nodes, folders, link_lines)

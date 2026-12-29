@@ -1,5 +1,6 @@
 """`kmer-walk` (M8.6 spec, V2): the sequence a walk of k-mers spells."""
 
+from code_figures.kmers import kmers_of
 from code_problems.kit import Params
 from code_problems.questions.kit import (
     Draw,
@@ -10,7 +11,6 @@ from code_problems.questions.kit import (
     whole,
     within,
 )
-from code_problems.reads import kmers_of
 from code_problems.rng import Rng
 
 NAME = "kmer-walk"

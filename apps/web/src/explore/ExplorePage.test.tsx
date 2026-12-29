@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NamedTrackOut } from "../api/schema";
 import { type Event, entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
-import { answering, renderAt, SIGNED_OUT } from "../test-kit";
+import { answering, renderAt, SIGNED_OUT } from "../test-kit.fixture";
 import { ExplorePage } from "./ExplorePage";
 import { TOPICS, track } from "./topics.fixture";
 

@@ -38,16 +38,45 @@ def test_a_state_is_written_only_by_its_writer() -> None:
     assert FOUND.writes == []
 
 
-def test_the_shell_names_no_app() -> None:
+def named_apps(source: str) -> list[str]:
+    """The apps a module names, as `from code_api.x …` or `import code_api.x`."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        modules = (
+            [f"code_api.{alias.name}" for alias in node.names]
+            if isinstance(node, ast.ImportFrom) and node.module == "code_api"
+            else [node.module or ""]
+            if isinstance(node, ast.ImportFrom)
+            else [alias.name for alias in node.names]
+            if isinstance(node, ast.Import)
+            else []
+        )
+        for module in modules:
+            parts = module.split(".")
+            if parts[0] == "code_api" and len(parts) > 1 and parts[1] in NEEDS:
+                found.append(module)
+    return found
+
+
+# The root modules (code_api/*.py) name no app; vocabulary.py, the web's door to the lists,
+# reads each app only through its services (part 7, G1: every root module, not two).
+DOOR = "vocabulary.py"
+
+
+def test_the_root_modules_name_no_app() -> None:
     if not SHELL_HELD:
         pytest.skip("until each app registers what it adds (part 10, the last task)")
-    for shell in ("api.py", "celery.py"):
-        tree = ast.parse((ROOT / shell).read_text(encoding="utf-8"))
-        named = [
-            node.module
-            for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom)
-            and node.module
-            and node.module.split(".")[1:2] in ([app] for app in NEEDS)
-        ]
-        assert named == [], shell
+    for root in sorted(ROOT.glob("*.py")):
+        named = named_apps(root.read_text(encoding="utf-8"))
+        if root.name == DOOR:
+            named = [module for module in named if not module.endswith(".services")]
+        assert named == [], root.name
+
+
+def test_the_root_check_sees_an_app_however_named() -> None:
+    planted = "import code_api.drafts._look\nfrom code_api.review import services\n"
+    assert named_apps(planted) == ["code_api.drafts._look", "code_api.review"]
+
+
+def test_the_root_check_sees_an_app_imported_from_the_package() -> None:
+    assert named_apps("from code_api import drafts, errors\n") == ["code_api.drafts"]

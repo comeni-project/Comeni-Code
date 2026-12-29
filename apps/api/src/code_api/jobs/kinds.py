@@ -12,9 +12,12 @@ class Kind:
     site: str
     waits: timedelta  # queued this long with no worker: stuck
     runs: timedelta  # running this long, at the least: stuck
+    # What a stuck run says, as its feature said it before part 9: a code and a sentence. Each
+    # kind names its own, so none says another feature's code (the second audit).
+    interrupted: tuple[str, str]
+    # What a run the queue refused says (`jobs.send`): a code and a sentence. Background kinds only.
+    unqueued: tuple[str, str] = ("", "")
     calls: int = 1  # model calls in one run; each may take its site's timeout (#583)
-    # What a stuck run says, as its feature said it before part 9: a code and a sentence.
-    interrupted: tuple[str, str] = ("CA0505", "The work was interrupted. Ask again.")
     background: bool = True
 
 
@@ -30,6 +33,10 @@ KINDS: dict[str, Kind] = {
             waits=5 * MINUTES,
             runs=5 * MINUTES,
             interrupted=("CA0505", "Drafting was interrupted. Ask again to start a new proposal."),
+            unqueued=(
+                "CA0505",
+                "Drafting could not be queued. Ask again when the worker is available.",
+            ),
         ),
         Kind(
             "skeleton",
@@ -38,6 +45,7 @@ KINDS: dict[str, Kind] = {
             runs=6 * MINUTES,
             calls=2,  # the drafter, then the judge
             interrupted=("CA0603", "The outline's drafting was interrupted. Ask again."),
+            unqueued=("CA0603", "The outline could not be queued."),
         ),
         Kind(
             "connecting-text",
@@ -45,6 +53,7 @@ KINDS: dict[str, Kind] = {
             waits=2 * MINUTES,
             runs=2 * MINUTES,
             interrupted=("CA0602", "The connecting text was interrupted."),
+            unqueued=("CA0602", "The connecting text could not be queued."),
         ),
         # A reviewer's rewrite of one text, answered inside their request.
         Kind(
@@ -64,7 +73,14 @@ KINDS: dict[str, Kind] = {
             interrupted=("CA0410", "The assistant was interrupted. Ask again."),
             background=False,
         ),
-        Kind("request-grouping", "request-grouping", waits=2 * MINUTES, runs=2 * MINUTES),
+        Kind(
+            "request-grouping",
+            "request-grouping",
+            waits=2 * MINUTES,
+            runs=2 * MINUTES,
+            interrupted=("CA0605", "Grouping was interrupted; ask for it again."),
+            unqueued=("CA0605", "Grouping could not be queued."),
+        ),
     )
 }
 

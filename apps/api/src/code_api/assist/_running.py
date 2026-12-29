@@ -9,18 +9,12 @@ from code_api.accounts.services import Role, User
 from code_api.ai import services as ai
 from code_api.ai import services as gateway
 from code_api.ai.services import (
-    RUBRICS,
     EvaluationAnswer,
     Refused,
     checked_score,
     evaluation_messages,
 )
-from code_api.assist._edits import (
-    add_candidate,
-    candidate_edit,
-    figure_text,
-    payload,
-)
+from code_api.assist._kinds import ProposalKind
 from code_api.assist._refusals import (
     BadSource,
     ModelRefused,
@@ -28,7 +22,7 @@ from code_api.assist._refusals import (
     model_values,
 )
 from code_api.assist._replay import Replay, replay
-from code_api.assist._sites import EVALUATION_PROMPT, NEW_FIGURE, SITES, validate
+from code_api.assist._sites import EVALUATION_PROMPT, validate
 from code_api.assist.models import DraftProposal, DraftScore
 from code_api.assist.schemas import DraftAnswer
 from code_api.drafts import services as drafts
@@ -36,8 +30,7 @@ from code_api.drafts.services import Draft, Revision
 from code_api.errors import DomainError
 from code_api.jobs import services as lifecycle
 from code_api.jobs.services import Job
-from code_schema import Node
-from code_schema.edits import Edit
+from code_schema import ItemRef, Node
 from code_schema.provenance import digest
 
 
@@ -50,42 +43,23 @@ def enqueue(identity: str) -> None:
     draft_with_ai.delay(identity)
 
 
-def _send(identity: str) -> None:
-    try:
-        enqueue(identity)
-    except Exception:
-        proposal = DraftProposal.objects.select_related("job").get(public_id=identity)
-        lifecycle.fail_unclaimed(
-            proposal.job,
-            "CA0505",
-            "Drafting could not be queued. Ask again when the worker is available.",
-        )
-
-
-def _candidate_edit(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Edit:
-    if proposal.kind == "resource":
-        if set(value) != {"candidate_id"}:
-            raise BadSource("Select a declared candidate id.")
-        candidate = next((c for c in proposal.candidates if c["id"] == value["candidate_id"]), None)
-        if candidate is None:
-            raise BadSource("The resource was not among this request's candidates.")
-        return add_candidate(node, {k: v for k, v in candidate.items() if k != "id"})
-    return candidate_edit(node, proposal.target, value)
-
-
 def _candidate_node(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Node:
-    return _candidate_edit(proposal, node, value).run(node)
+    return ProposalKind.of(proposal).edit(proposal, node, value).run(node)
 
 
 def replayed(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Replay:
     current = proposal.context["current"]
     public = proposal.base_revision.provenance
-    binding = None if public is None else public.items.get(proposal.target)
-    if proposal.kind == "resource" or binding is None:
+    if not ProposalKind.of(proposal).replays or public is None:
+        return Replay(value, [])  # a kind that does not replay may target no item (`resources`)
+    binding = public.binding(ItemRef.parse(proposal.target))
+    if binding is None:
         return Replay(value, [])
     identity = binding.baseline or (binding.receipts[-1] if len(binding.receipts) == 1 else None)
     parent = (
-        DraftProposal.objects.filter(public_id=identity, outcome="accepted").first()
+        DraftProposal.objects.filter(
+            public_id=identity, outcome=DraftProposal.Outcome.ACCEPTED
+        ).first()
         if identity
         else None
     )
@@ -125,22 +99,13 @@ def _fail(proposal: DraftProposal, error: DomainError) -> None:
 def _evaluate(
     proposal: DraftProposal, node: Node, candidate: dict[str, Any], *, by: User
 ) -> tuple[dict[str, Any] | None, int | None, str]:
-    rubric = RUBRICS[proposal.kind]
+    kind = ProposalKind.of(proposal)
+    rubric = kind.rubric
     public_sources = [
         {key: source[key] for key in ("title", "url", "licence") if source.get(key)}
         for source in proposal.sources
         if source.get("public")
     ]
-    if proposal.kind == "resource" and candidate.get("candidate_id"):
-        found = next(
-            (item for item in proposal.candidates if item["id"] == candidate["candidate_id"]), None
-        )
-        if found is None:
-            return None, None, "The selected resource is not in this proposal."
-        candidate = {key: value for key, value in found.items() if key != "id"}
-        public_sources.append(
-            {key: candidate[key] for key in ("title", "url", "licence") if candidate.get(key)}
-        )
     messages = evaluation_messages(
         rubric=rubric,
         title=node.title,
@@ -177,7 +142,7 @@ def _draft_again(
     user_message["judge_feedback"] = critique
     messages[-1]["content"] = json.dumps(user_message, ensure_ascii=False, allow_nan=False)
     reply = gateway.call(
-        SITES[proposal.kind],
+        ProposalKind.of(proposal).site,
         messages,
         by=by,
         prompt_id=proposal.prompt_id,
@@ -224,11 +189,12 @@ def run(identity: str) -> None:
     proposal = DraftProposal.objects.select_related("job").filter(public_id=identity).first()
     if proposal is None or proposal.outcome:
         return
-    route = gateway.resolve(SITES[proposal.kind])
+    site = ProposalKind.of(proposal).site
+    route = gateway.resolve(site)
     # A draft, a judge and up to `rounds` redrafts, each within the route's timeout.
     setting = gateway.setting_of("block-evaluation")
     rounds = 1 if setting is None else setting.max_redrafts
-    if not ai.claim(proposal.job, calls=2 * rounds + 2, key=SITES[proposal.kind]):
+    if not ai.claim(proposal.job, calls=2 * rounds + 2, key=site):
         return
     if (
         proposal.requested_by is None
@@ -254,8 +220,9 @@ def _propose(proposal: DraftProposal) -> None:
     """Ask, judge, redraft and replay a claimed proposal, until it is ready or refused."""
     assert proposal.requested_by is not None  # `run` claims none without its requester
     node = drafts.readable(proposal.draft, proposal.base_revision)
+    kind = ProposalKind.of(proposal)
     reply = gateway.call(
-        SITES[proposal.kind],
+        kind.site,
         proposal.context["messages"],
         by=proposal.requested_by,
         prompt_id=proposal.prompt_id,
@@ -282,33 +249,7 @@ def _propose(proposal: DraftProposal) -> None:
         if not set(current_answer.source_ids) <= allowed:
             raise BadSource("The reply cited a source outside this request.")
         value = current_answer.value
-        score_value = value
-        if proposal.kind == "figure":
-            figure_text(value, proposal.context["current"]["component"])
-            source = value.get("source")
-            if (
-                source
-                and source != proposal.context["current"].get("source")
-                and source.get("url") not in {s["url"] for s in proposal.sources if s.get("public")}
-            ):
-                raise BadSource("The figure cited an unseen source.")
-            if proposal.target != NEW_FIGURE:
-                score_value = payload(_candidate_node(proposal, node, value), proposal.target)
-        else:
-            candidate_node = _candidate_node(proposal, node, value)
-            validate(proposal.draft, proposal.base_revision, candidate_node)
-            if proposal.kind == "resource":
-                resource = next(
-                    (item for item in proposal.candidates if item["id"] == value["candidate_id"]),
-                    None,
-                )
-                score_value = (
-                    {}
-                    if resource is None
-                    else {key: field for key, field in resource.items() if key != "id"}
-                )
-            else:
-                score_value = payload(candidate_node, proposal.target)
+        score_value = kind.scored(proposal, node, value)
         score, judge_call_id, judge_detail = _evaluate(
             proposal, node, score_value, by=proposal.requested_by
         )
@@ -350,7 +291,8 @@ def _propose(proposal: DraftProposal) -> None:
         current_answer, current_call_id = next_reply, call_id
     proposal.evaluations = attempts
     merged = replayed(proposal, node, value)
-    if not merged.conflicts and proposal.kind != "figure":
+    # A figure's merged data is checked when the composer saves it, not here.
+    if not merged.conflicts and kind.applied_here:
         validate(
             proposal.draft,
             proposal.base_revision,

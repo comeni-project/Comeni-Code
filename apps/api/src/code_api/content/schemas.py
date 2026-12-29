@@ -8,11 +8,11 @@ from typing import Any, Self
 
 from ninja import Schema
 
-from code_figures import derived
 from code_schema import ExamQuestion, ImageRecord, Level, Region, Resource, TryQuestion
 from code_schema.answers import AnswerKind
 from code_schema.blocks import AnyBlock
 from code_schema.figures import FigureFile, FigureSource
+from code_schema.node import CORE_FIELDS, NodeFields
 from code_schema.provenance import Provenance
 
 
@@ -55,7 +55,7 @@ class FigureOut(Schema):
     def of(cls, figure: FigureFile, *, keyed: bool = True, **more: Any) -> Self:
         """`keyed`: with what a task makes right (`derived.answer`); a reviewer's question figure
         goes without it until they answer (#414)."""
-        computed = derived(figure.component, figure.data, figure.interact)
+        computed = dict(figure.derived)  # worked out as it was read (N3)
         if not keyed:
             computed.pop("answer", None)
         return cls(
@@ -109,6 +109,20 @@ class AnswerOut(Schema):
     said: str
     callouts: list[str]
     rationale: str | None
+
+
+class NodeFieldsSchema(Schema):
+    """A node's own fields as Studio sends and takes them: `CORE_FIELDS`, held to the record by a
+    test (second audit, part 8, R1). A shape that carries them inherits this one."""
+
+    title: str
+    claim: str
+    region: str
+    level: Level
+    minutes: int
+
+    def record(self) -> NodeFields:
+        return NodeFields(**{name: getattr(self, name) for name in CORE_FIELDS})
 
 
 class NodeOut(Schema):

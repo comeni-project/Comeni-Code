@@ -11,16 +11,20 @@ The browser grades by the same rules (`apps/web/src/body/grading.ts`), held to t
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import reduce
 from operator import or_
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, TypeGuard
 
+from code_problems import Draw
+
+from code_figures import derived
 from code_schema.fields import Wrong, one_line, shown
-from code_schema.figures import STEM
+from code_schema.figures import FigureFile, not_a_stem, starter_text, stem_ok
 from code_schema.records import Entry, Field
 
 OPTIONS = (2, 5)
+EXAM_OPTIONS = 3  # an exam's choice offers three to five (M4Q.3)
 STEPS = (3, 8)
 SLACK = 1e-9  # the web's: 0.4 - 0.3 is not 0.1 in floats
 
@@ -59,8 +63,22 @@ TRY_OPTIONS = OptionRules(
 
 
 @dataclass(frozen=True)
+class Rule:
+    """One check the exam builder lists (M4.8d spec, M4P.4): broken by any of its codes."""
+
+    says: str
+    codes: frozenset[str]
+
+
+class NeedsItsFigure(ValueError):
+    """A figure question that does not show the one figure it is answered by."""
+
+
+@dataclass(frozen=True)
 class Answer(ABC):
-    """What a question is answered by, and how right something given is."""
+    """What a question is answered by, and how right something given is. Each kind decides what
+    its kind decides — its rules, its place, its drawing, what it hides — and nobody else asks
+    which kind it is (part 2 of the second audit)."""
 
     KINDS: ClassVar[dict[str, type[Answer]]] = {}  # every kind, as each is defined
 
@@ -68,6 +86,11 @@ class Answer(ABC):
     says: ClassVar[str]  # "a choice is answered by …"
     # A field of another kind is CS0337; M3 pinned a code and a sentence for some.
     foreign: ClassVar[dict[str, Wrong]] = {}
+
+    # The exam builder's checks for its kind, beside those every question has (M4P.4).
+    rules: ClassVar[tuple[Rule, ...]] = ()
+    # Whether a kit's draw of it reads as text in a rationale: a choice's is an option.
+    told: ClassVar[bool] = True
 
     kind: str = field(kw_only=True)
 
@@ -109,6 +132,40 @@ class Answer(ABC):
     def option_figures(self) -> list[str]:
         """The stems of its options that are figures, in order (M6FA.3)."""
         return []
+
+    def placed(self, figures: Sequence[str]) -> Self:
+        """As its question places it, given the figures the question shows (a try's own; an exam
+        stem's): itself, but for a figure answer, which names the one (M6FA.3)."""
+        return self
+
+    @property
+    def answered_by(self) -> str | None:
+        """The figure it is answered by, if it is answered by one."""
+        return None
+
+    def computed(self, accept: tuple[tuple[str, ...], ...]) -> Self:
+        """With the selections its figure's task computes: itself, but for a figure answer."""
+        return self
+
+    def checked_in_exam(
+        self,
+        entry: Entry,
+        name: str,
+        written: dict[object, object],
+        misconceptions: frozenset[str] | None,
+    ) -> None:
+        """What an exam asks more of its kind (M4Q.3); nothing for most."""
+        return
+
+    @classmethod
+    def drawn(cls, made: Draw, name: str) -> tuple[Self, tuple[FigureFile, ...]]:
+        """The answer a question kit's draw makes, with the figures its options are (M8.6)."""
+        raise NotAnAnswer(f"no kit draws {cls.__name__}")
+
+    @abstractmethod
+    def hidden(self) -> Self:
+        """Itself with its key blanked, its shape kept: what a reviewer is asked before answering
+        (spec K3)."""
 
 
 def answer_keys() -> tuple[str, ...]:
@@ -189,10 +246,10 @@ class Option:
             # At the field: an option has no line of its own until it has a key we know.
             option.field.problem("CS0325", f"an option of {question} has no text or figure")
             return None
-        if "figure" in item and (not isinstance(figure, str) or not STEM.match(figure)):
+        if "figure" in item and not stem_ok(figure):
             option.problem(
                 "CS1022",
-                f"{shown(figure)} is not a figure's name (lowercase words joined by hyphens)",
+                not_a_stem(figure),
                 key="figure",
             )
             return None
@@ -236,6 +293,97 @@ class ChoiceAnswer(Answer):
 
     options: tuple[Option, ...]
     kind: Literal["choice"] = field(default="choice", kw_only=True)
+
+    rules: ClassVar[tuple[Rule, ...]] = (
+        Rule(
+            "One right option of three to five",
+            frozenset({"CS0309", "CS0327", "CS0328", "CS0329", "CS0335", "CS0818"}),
+        ),
+        Rule(
+            "Each wrong option names a misconception or is plain",
+            frozenset({"CS0809", "CS0810", "CS0819", "CS0820", "CS0821"}),
+        ),
+    )
+    told: ClassVar[bool] = False
+
+    @classmethod
+    def drawn(cls, made: Draw, name: str) -> tuple[Self, tuple[FigureFile, ...]]:
+        assert isinstance(made.answer, tuple)  # a choice kit draws options
+        options: list[Option] = []
+        figures: list[FigureFile] = []
+        for at, option in enumerate(made.answer, start=1):
+            stem = None
+            if (figure := option.figure) is not None:
+                # Two hyphens, which no figure's file can have, so a drawn one never hides one.
+                stem = f"{name}--{at}"
+                text = starter_text(figure.component, figure.alt, figure.data)
+                # Drawn, not read: its derived values are worked out here, once.
+                computed = derived(figure.component, figure.data)
+                figures.append(
+                    FigureFile(
+                        stem, text, figure.component, figure.alt, figure.data, derived=computed
+                    )
+                )
+            options.append(Option(option.text, option.right, plain=not option.right, figure=stem))
+        return cls(tuple(options)), tuple(figures)
+
+    def hidden(self) -> Self:
+        blank = tuple(replace(o, right=False, misconception="", plain=False) for o in self.options)
+        return replace(self, options=blank)
+
+    def checked_in_exam(
+        self,
+        entry: Entry,
+        name: str,
+        written: dict[object, object],
+        misconceptions: frozenset[str] | None,
+    ) -> None:
+        """An exam's choice: three options at least, and each wrong one names a misconception or
+        says it is plain on purpose (M4Q.3); a forgotten one is a warning, a contradiction a
+        refusal."""
+        lines = entry.field.lines
+        if len(self.options) < EXAM_OPTIONS:
+            entry.problem(
+                "CS0818",
+                f"the exam question {name} has {len(self.options)} options "
+                f"(an exam's choice offers {EXAM_OPTIONS} to 5)",
+                key="options",
+            )
+        written_options = written["options"]
+        assert isinstance(written_options, list)  # a sound choice wrote a list of mappings
+        for item, option in zip(written_options, self.options, strict=True):
+            if option.plain and option.misconception:
+                entry.problem(
+                    "CS0819",
+                    f"an option of {name} names a misconception and says plain — one or the other",
+                    line=lines.of(item, "plain"),
+                )
+            elif option.plain and option.right:
+                entry.problem(
+                    "CS0820", f"the right option of {name} says plain", line=lines.of(item, "plain")
+                )
+            elif option.misconception and option.right:
+                entry.problem(
+                    "CS0810",
+                    f"the right option of {name} names a misconception — only a wrong option can",
+                    line=lines.of(item, "misconception"),
+                )
+            elif (
+                option.misconception
+                and misconceptions is not None
+                and option.misconception not in misconceptions
+            ):
+                entry.problem(
+                    "CS0809",
+                    f"`{option.misconception}` names no misconception callout in body.md",
+                    line=lines.of(item, "misconception"),
+                )
+            elif not option.right and not option.plain and not option.misconception:
+                entry.flag(
+                    "CS0821",
+                    f"`{option.text}` in {name} names no misconception "
+                    "— name one, or write plain: true",
+                )
 
     @classmethod
     def read(cls, entry: Entry, name: str, rules: OptionRules) -> Self | None:
@@ -332,6 +480,18 @@ class NumberAnswer(Answer):
     tolerance: float | int | None = None
     kind: Literal["number"] = field(default="number", kw_only=True)
 
+    rules: ClassVar[tuple[Rule, ...]] = (
+        Rule("A number, with a sound tolerance", frozenset({"CS0311", "CS0312", "CS0315"})),
+    )
+
+    @classmethod
+    def drawn(cls, made: Draw, name: str) -> tuple[Self, tuple[FigureFile, ...]]:
+        assert isinstance(made.answer, int)  # a number kit draws a count
+        return cls(made.answer), ()
+
+    def hidden(self) -> Self:
+        return replace(self, value=0, tolerance=None)
+
     @classmethod
     def read(cls, entry: Entry, name: str, rules: OptionRules) -> Self | None:
         written = entry.mapping
@@ -394,6 +554,21 @@ class SequenceAnswer(Answer):
     exact: bool = False
     kind: Literal["sequence"] = field(default="sequence", kw_only=True)
 
+    rules: ClassVar[tuple[Rule, ...]] = (
+        Rule(
+            "An answer, and accepted answers as text",
+            frozenset({"CS0330", "CS0331", "CS0332"}),
+        ),
+    )
+
+    @classmethod
+    def drawn(cls, made: Draw, name: str) -> tuple[Self, tuple[FigureFile, ...]]:
+        assert isinstance(made.answer, str)  # a sequence kit draws a text
+        return cls(made.answer), ()
+
+    def hidden(self) -> Self:
+        return replace(self, value="", accept=())
+
     @classmethod
     def read(cls, entry: Entry, name: str, rules: OptionRules) -> Self | None:
         written = entry.mapping
@@ -446,6 +621,14 @@ class OrderAnswer(Answer):
 
     steps: tuple[str, ...]
     kind: Literal["order"] = field(default="order", kw_only=True)
+
+    rules: ClassVar[tuple[Rule, ...]] = (
+        Rule("Three to eight different steps", frozenset({"CS0333", "CS0334", "CS0336"})),
+    )
+
+    def hidden(self) -> Self:
+        """Its steps, but in no order they are answered in: alphabetical."""
+        return replace(self, steps=tuple(sorted(self.steps, key=str.casefold)))
 
     @classmethod
     def read(cls, entry: Entry, name: str, rules: OptionRules) -> Self | None:
@@ -502,9 +685,28 @@ class FigureAnswer(Answer):
     accept: tuple[tuple[str, ...], ...] = field(default=(), compare=False)
     kind: Literal["figure"] = field(default="figure", kw_only=True)
 
+    rules: ClassVar[tuple[Rule, ...]] = (
+        Rule("One figure in the stem, with a task, answers it", frozenset({"CS0824"})),
+    )
+
     @classmethod
     def read(cls, entry: Entry, name: str, rules: OptionRules) -> Self | None:
-        return cls(figure="")  # each pool names its figure
+        return cls(figure="")  # placed by its question: `placed`
+
+    def placed(self, figures: Sequence[str]) -> Self:
+        if len(figures) != 1:
+            raise NeedsItsFigure(f"answered by one figure, shown {len(figures)}")
+        return self if self.figure == figures[0] else replace(self, figure=figures[0])
+
+    @property
+    def answered_by(self) -> str | None:
+        return self.figure
+
+    def computed(self, accept: tuple[tuple[str, ...], ...]) -> Self:
+        return replace(self, accept=accept)
+
+    def hidden(self) -> Self:
+        return replace(self, accept=())
 
     @property
     def written(self) -> dict[str, object]:

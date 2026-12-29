@@ -14,6 +14,7 @@ from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent
 from code_api.landing import services as landing
+from code_schema.node import NodeFields
 
 pytestmark = pytest.mark.django_db
 
@@ -156,11 +157,13 @@ def test_a_missing_needed_draft_is_422_ca0312(otto: User) -> None:
     def opened(node_id: str) -> Draft:
         return drafts.open_new(
             node_id,
-            title=node_id.capitalize(),
-            claim=f"The claim of {node_id}.",
-            region="transcriptomics",
-            level=Level.FOUNDATIONS,
-            minutes=10,
+            NodeFields(
+                title=node_id.capitalize(),
+                claim=f"The claim of {node_id}.",
+                region="transcriptomics",
+                level=Level.FOUNDATIONS,
+                minutes=10,
+            ),
             by=otto,
         )
 

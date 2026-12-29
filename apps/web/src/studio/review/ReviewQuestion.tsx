@@ -3,33 +3,32 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { answeredInto, queryKeys } from "../../api/queries";
 import { putAnswer } from "../../api/review";
-import type { FigureOut, ReviewQuestionOut } from "../../api/schema";
+import type { ExamQuestion, FigureOut, ReviewQuestionOut } from "../../api/schema";
+import type { Block } from "../../body/body";
+import { answeredBy, type Given, givenOf, keyOf, optionFigures } from "../../body/grading";
+import { testAsk } from "../../exam/grade";
 import { Figure } from "../../figures/Figure";
 import { ErrorNotice } from "../../layout/ErrorNotice";
-import { type TestAsk, TestQuestion } from "../../node/TestQuestion";
-import { DrawnQuestion } from "../workbench/DrawnQuestion";
+import { TestQuestion } from "../../node/TestQuestion";
+import { DrawnQuestion } from "../shared/DrawnQuestion";
 
-const LETTERS = "ABCDE";
+/** What the reviewer gave, in words: an option by its letter. */
+export const shownGiven = (q: ReviewQuestionOut) => {
+  const said = givenOf(q.question.answer, q.given as Given | number);
+  return said.mark ?? said.words;
+};
 
-export const shownGiven = (q: ReviewQuestionOut) =>
-  q.kind === "choice" && typeof q.given === "number"
-    ? (LETTERS[q.given] ?? String(q.given))
-    : Array.isArray(q.given)
-      ? q.given.join(" → ")
-      : String(q.given);
+/** The key, once answered: an option's letter and what it says, a number with its tolerance. */
+export const theKey = (q: ReviewQuestionOut) => {
+  const { mark, words, within, figure } = keyOf(q.question.answer);
+  const shown = figure ? `the figure ${figure}` : words;
+  const said = mark === undefined ? shown : `${mark} · ${shown}`;
+  return within === undefined ? said : `${said} (${within})`;
+};
 
-export const theKey = (q: ReviewQuestionOut) =>
-  q.kind === "figure"
-    ? (q.right_selections ?? []).map((selection) => selection.join(" → ")).join(" or ")
-    : q.kind === "choice" && q.right_option !== null
-      ? `${LETTERS[q.right_option]} · ${
-          q.option_figures?.[q.right_option]
-            ? `the figure ${q.option_figures[q.right_option]}`
-            : (q.options?.[q.right_option] ?? "")
-        }`
-      : q.kind === "order"
-        ? (q.right_steps ?? []).join(" → ")
-        : `${q.value ?? ""}${q.unit ? ` ${q.unit}` : ""}${q.tolerance ? ` (± ${q.tolerance})` : ""}`;
+/** The question's stem as a test asks it: an exam question's own, a try question's ask. */
+export const reviewStem = (q: ReviewQuestionOut): Block[] =>
+  "stem" in q.question ? q.question.stem : [{ kind: "text", markdown: `${q.question.ask}\n` }];
 
 /** `kmer-count · length 8–20 · k 3–6`: what a varied question is drawn by (M8.6 spec, V6). */
 export const drawnBy = ({ kit, params }: NonNullable<ReviewQuestionOut["variants"]>) =>
@@ -64,23 +63,15 @@ export function ReviewQuestion({
       if (changed) void client.invalidateQueries({ queryKey: queryKeys.review(draftId) });
     },
   });
-  const ask: TestAsk = {
-    stem:
-      question.pool === "exam" ? question.stem : [{ kind: "text", markdown: `${question.ask}\n` }],
-    kind: question.kind as TestAsk["kind"],
-    options: question.options ?? [],
-    unit: question.unit,
-    steps: question.steps ?? [],
-    figure: question.figure ?? null,
-    optionFigures: question.option_figures ?? [],
-  };
+  const ask = testAsk({ ...question.question, stem: reviewStem(question) } as ExamQuestion);
+  const hints = "hints" in question.question ? question.question.hints : [];
   return (
     <div className="flex max-w-[620px] flex-col gap-2.5">
       {/* A try question's figure, unnumbered as on the page (M6FG.6); a stem draws its own. */}
       {question.pool === "try" &&
-        question.kind !== "figure" &&
+        answeredBy(question.question.answer) === null &&
         figures
-          .filter((f) => !(question.option_figures ?? []).includes(f.stem))
+          .filter((f) => !optionFigures(question.question.answer).includes(f.stem))
           .map((f) => <Figure key={f.stem} record={f} stem={f.stem} caption="" number={null} />)}
       {question.given === null ? (
         <TestQuestion
@@ -98,7 +89,9 @@ export function ReviewQuestion({
             <span className="text-[12px] text-btn">Right answer · </span>
             {theKey(question)}
           </p>
-          {question.rationale && <p className="text-[13.5px] text-ink-2">{question.rationale}</p>}
+          {question.question.rationale && (
+            <p className="text-[13.5px] text-ink-2">{question.question.rationale}</p>
+          )}
           {question.variants && (
             <>
               <p className="font-mono text-[12px] text-ink-3">{drawnBy(question.variants)}</p>
@@ -107,10 +100,10 @@ export function ReviewQuestion({
           )}
         </div>
       )}
-      {question.hints.length > 0 && (
+      {hints.length > 0 && (
         <div className="flex flex-col gap-1 rounded-[10px] bg-bg px-3 py-2.5 text-[12.5px] text-ink-2">
           <span className="font-semibold text-ink">Hints the learner sees</span>
-          {question.hints.map((hint, at) => (
+          {hints.map((hint, at) => (
             <span key={hint}>{`${at + 1} · ${hint}`}</span>
           ))}
         </div>

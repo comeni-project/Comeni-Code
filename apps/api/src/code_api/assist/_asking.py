@@ -5,38 +5,24 @@ from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
 
-import yaml
 from django.db import transaction
 
 from code_api.accounts.services import Role, User, active
 from code_api.ai.services import Refused
 from code_api.ai.services import resolve as route_for
+from code_api.assist import _running
 from code_api.assist._context import build_messages
-from code_api.assist._edits import (
-    add_candidate,
-    checked,
-    payload,
-    target_of,
-)
+from code_api.assist._kinds import ProposalKind
 from code_api.assist._refusals import (
     BadSource,
-    CopyChanged,
-    InvalidEdit,
     ModelRefused,
     ProposalClosed,
-    WrongTarget,
 )
-from code_api.assist._running import _send
-from code_api.assist._sites import NEW_FIGURE, PROMPTS, SITES, text_digest, validate
 from code_api.assist.models import DraftProposal
-from code_api.codec import as_json
-from code_api.content import services as live
 from code_api.drafts import services as drafts
-from code_api.drafts.services import Draft, Revision
+from code_api.drafts.services import Draft
 from code_api.jobs import services as lifecycle
-from code_schema import Node, Resource
 from code_schema.provenance import digest
-from code_schema.refs import FigureRef
 
 
 @dataclass(frozen=True)
@@ -58,7 +44,7 @@ class Ask:
 
     request_id: UUID
     based_on: int
-    kind: str  # block, resource or figure
+    kind: str  # a ProposalKind's name
     target: str
     instruction: str
     sources: tuple[Passage, ...] = ()
@@ -95,34 +81,6 @@ def _sources(body: Ask) -> list[dict[str, Any]]:
     return sources
 
 
-def _candidates(body: Ask, node: Node, draft: Draft, base: Revision) -> list[dict[str, Any]]:
-    given = list(body.candidates)
-    if not given:
-        taken = {r.url for r in node.resources}
-        offered = {
-            resource.url: (indexed.id, at, resource)
-            for indexed in live.current().nodes.values()
-            for at, resource in enumerate(indexed.resources)
-            if resource.url not in taken
-        }
-        given = [
-            {"id": f"indexed-{node_id}-{at}", **as_json(resource)}
-            for node_id, at, resource in list(offered.values())[:30]
-        ]
-    captured = []
-    for at, entry in enumerate(given):
-        identity = str(entry.get("id", f"candidate-{at}"))
-        resource = as_json(checked(Resource, {k: v for k, v in entry.items() if k != "id"}))
-        url = urlsplit(resource["url"])
-        if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
-            raise BadSource("A candidate needs an HTTP(S) URL without credentials.")
-        validate(draft, base, add_candidate(node, resource).run(node))
-        captured.append({"id": identity, **resource})
-    if not captured or len({c["id"] for c in captured}) != len(captured):
-        raise BadSource("Supply distinct resource candidates, or index resources first.")
-    return captured
-
-
 def ask(draft: Draft, body: Ask, *, by: User) -> DraftProposal:
     active(by, Role.AUTHOR, "use AI drafting")
     existing = DraftProposal.objects.filter(draft=draft, request_id=body.request_id).first()
@@ -135,7 +93,8 @@ def ask(draft: Draft, body: Ask, *, by: User) -> DraftProposal:
         ):
             raise ProposalClosed("This request id already names a different proposal.")
         return existing
-    route = route_for(SITES[body.kind])
+    kind = ProposalKind.of(body)
+    route = route_for(kind.site)
     if isinstance(route, Refused):
         raise ModelRefused(route.code, route.sentence)
     with transaction.atomic():
@@ -149,29 +108,9 @@ def ask(draft: Draft, body: Ask, *, by: User) -> DraftProposal:
             raise drafts.Stale(base)
         node = drafts.readable(locked, base)
         sources = _sources(body)
-        candidates = _candidates(body, node, locked, base) if body.kind == "resource" else []
-        if body.kind == "resource":
-            if body.target != "resources":
-                raise WrongTarget("Resource suggestions belong to Resources.")
-            current: dict[str, Any] = {}
-        elif body.kind == "figure":
-            if not isinstance(target_of(body.target), FigureRef):
-                raise WrongTarget("Choose a figure target.")
-            if body.target != NEW_FIGURE:
-                payload(node, body.target)
-            if body.copy_text is None or body.copy_digest != text_digest(body.copy_text):
-                raise CopyChanged("The figure working copy changed before asking.")
-            try:
-                current = yaml.safe_load(body.copy_text)
-            except yaml.YAMLError:
-                raise InvalidEdit("The figure working copy is not valid YAML.") from None
-            if not isinstance(current, dict) or "component" not in current:
-                raise WrongTarget("Choose a figure component first.")
-        else:
-            if isinstance(target_of(body.target), FigureRef):
-                raise WrongTarget("Use the figure composer's Ask.")
-            current = payload(node, body.target)
-        prompt_id = PROMPTS[body.kind]
+        candidates = kind.candidates(body, node, locked, base)
+        current = kind.current(body, node)
+        prompt_id = kind.prompt
         messages = build_messages(
             prompt_id, node, body.target, body.instruction, sources, candidates, current
         )
@@ -196,5 +135,5 @@ def ask(draft: Draft, body: Ask, *, by: User) -> DraftProposal:
                 "figure_question": body.figure_question,
             },
         )
-        transaction.on_commit(lambda: _send(str(proposal.public_id)))
+        lifecycle.send(proposal.job, lambda: _running.enqueue(str(proposal.public_id)))
     return proposal

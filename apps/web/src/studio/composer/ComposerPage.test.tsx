@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { Link, Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftNodeOut, StudioFigureOut } from "../../api/schema";
-import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
-import { DRAFT, FLOW, FLOW_TEXT, NODE } from "../workbench/fixtures";
+import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit.fixture";
+import { DRAFT, FLOW, FLOW_TEXT, NODE } from "../workbench/draft.fixture";
 import { ComposerPage } from "./ComposerPage";
 import { checkedFigure, FIGURE_SERVER } from "./figureServer.fixture";
 

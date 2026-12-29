@@ -1,7 +1,7 @@
 """Model help's routes (M5): a draft's proposals and their receipts, and the assistant's
 sessions (S15). Each proposed edit is an ordinary draft proposal."""
 
-from typing import Literal, cast
+from typing import cast
 from uuid import UUID
 
 from django.http import HttpRequest
@@ -26,6 +26,7 @@ from code_api.assist.services import (
     AssistantSession,
     AssistantTurn,
     DraftProposal,
+    KindName,
     NoSuchProposal,
     Passage,
 )
@@ -72,13 +73,10 @@ def shown(proposal: DraftProposal) -> ProposalOut:
     )
     return ProposalOut(
         public_id=proposal.public_id,
-        kind=cast(Literal["block", "resource", "figure"], proposal.kind),
+        kind=cast(KindName, proposal.kind),
         target=proposal.target,
         base_revision=proposal.base_revision.number,
-        state=cast(
-            Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"],
-            proposal.state,
-        ),
+        state=proposal.state,
         instruction=proposal.instruction,
         current=proposal.context.get("current", {}),
         raw=proposal.raw,
@@ -186,7 +184,7 @@ def _turn_out(turn: AssistantTurn) -> AssistantTurnOut:
         request_id=turn.request_id,
         user_text=turn.user_text,
         answer=turn.answer,
-        state=turn.state,  # type: ignore[arg-type]
+        state=turn.state,
         code=turn.code,
         created_at=turn.created_at,
         actions=[

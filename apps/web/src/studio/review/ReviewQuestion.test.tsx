@@ -4,34 +4,34 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ReviewQuestionOut } from "../../api/schema";
+import type { ReviewQuestionOut, TryQuestion } from "../../api/schema";
 import { OPTIONS, PATH, TRACE_PATH } from "../../figures/answer/answers.fixture";
-import { answering, renderAt } from "../../test-kit";
-import { ReviewQuestion, theKey } from "./ReviewQuestion";
+import { answering, renderAt } from "../../test-kit.fixture";
+import { ReviewQuestion, shownGiven, theKey } from "./ReviewQuestion";
 
 afterEach(() => vi.unstubAllGlobals());
 
+const ASKED = {
+  id: "trace-the-path",
+  ask: "Trace the path that spells ACGTTAG.",
+  figure: "trace-path",
+  hints: ["Five k-mers."],
+  rationale: "",
+};
+// As review sends it before an answer: the question whole, its key hidden (K3).
 const TRACE: ReviewQuestionOut = {
   id: "trace-the-path",
   pool: "try",
-  kind: "figure",
-  ask: "Trace the path that spells ACGTTAG.",
-  stem: [],
-  options: null,
-  option_figures: null,
-  figure: "trace-path",
-  right_selections: null,
-  unit: "",
-  steps: null,
-  hints: ["Five k-mers."],
+  shown: false,
   given: null,
   right: null,
-  right_option: null,
-  right_steps: null,
-  value: null,
-  tolerance: null,
-  rationale: null,
+  question: { ...ASKED, answer: { kind: "figure", figure: "trace-path", accept: [] } },
 };
+const keyed = (answer: TryQuestion["answer"], rationale = ""): ReviewQuestionOut => ({
+  ...TRACE,
+  shown: true,
+  question: { ...ASKED, answer, rationale },
+});
 
 const show = (question: ReviewQuestionOut, figures = [TRACE_PATH]) =>
   renderAt(
@@ -46,7 +46,11 @@ describe("ReviewQuestion — a figure question", () => {
   it("is answered by tracing its figure, drawn once, and sends the k-mers picked", async () => {
     const fake = answering({
       "PUT /api/studio/drafts/d-1/review/answers/trace-the-path": {
-        body: { ...TRACE, given: PATH, right: true, right_selections: [PATH], rationale: "Five." },
+        body: {
+          ...keyed({ kind: "figure", figure: "trace-path", accept: [PATH] }, "Five."),
+          given: PATH,
+          right: true,
+        },
       },
     });
     const { container } = show(TRACE);
@@ -60,30 +64,33 @@ describe("ReviewQuestion — a figure question", () => {
   });
 
   it("states the key as the path, and a figure option by its figure", () => {
-    expect(theKey({ ...TRACE, right_selections: [PATH] })).toBe(PATH.join(" → "));
-    const pick = { ...TRACE, figure: "error-bubble", right_selections: [["GTC"], ["TCA"]] };
+    expect(theKey(keyed({ kind: "figure", figure: "trace-path", accept: [PATH] }))).toBe(
+      PATH.join(" → "),
+    );
+    const pick = keyed({ kind: "figure", figure: "error-bubble", accept: [["GTC"], ["TCA"]] });
     expect(theKey(pick)).toBe("GTC or TCA");
-    const options = {
-      ...TRACE,
-      kind: "choice" as const,
-      figure: null,
-      options: ["", "", "", ""],
-      option_figures: OPTIONS.map((o) => o.stem),
-      right_option: 1,
-    };
+    const options = keyed({
+      kind: "choice",
+      options: OPTIONS.map((o, at) => ({ text: "", right: at === 1, figure: o.stem })),
+    });
     expect(theKey(options)).toBe("B · the figure options-bubble");
   });
 });
 
 describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
+  const QUESTION = {
+    id: "count",
+    title: "",
+    claim: "",
+    stem: [{ kind: "text" as const, markdown: "How many 3-mers in 8 bases?\n" }],
+    level: "foundations" as const,
+    rationale: "",
+  };
   const COUNT: ReviewQuestionOut = {
     ...TRACE,
     id: "count",
     pool: "exam",
-    kind: "number",
-    stem: [{ kind: "text", markdown: "How many 3-mers in 8 bases?\n" }],
-    figure: null,
-    hints: [],
+    question: { ...QUESTION, answer: { kind: "number", value: 0 } },
     variants: {
       kind: "varied",
       kit: "kmer-count",
@@ -119,7 +126,20 @@ describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
         },
       },
     });
-    show({ ...COUNT, given: 6, right: true, value: 6, rationale: "8 − 3 + 1 = 6." }, []);
+    show(
+      {
+        ...COUNT,
+        shown: true,
+        given: 6,
+        right: true,
+        question: {
+          ...QUESTION,
+          answer: { kind: "number", value: 6 },
+          rationale: "8 − 3 + 1 = 6.",
+        },
+      },
+      [],
+    );
     expect(screen.getByText("kmer-count · length 8–20 · k 3")).toBeInTheDocument();
     expect(await screen.findByText("How many 3-mers in 12 bases?")).toBeInTheDocument();
     expect(screen.getByText("Answer: 10")).toBeInTheDocument();
@@ -145,7 +165,13 @@ describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
         images: [],
       },
     });
-    const answered = { ...COUNT, given: 6, right: true, value: 6 };
+    const answered = {
+      ...COUNT,
+      shown: true,
+      given: 6,
+      right: true,
+      question: { ...QUESTION, answer: { kind: "number" as const, value: 6 } },
+    };
     const drawn = "GET /api/studio/drafts/d-1/exam/count/drawn?seed=1";
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const at = (revision: number) => (
@@ -159,5 +185,13 @@ describe("ReviewQuestion — a question that varies (M8.6 V6)", () => {
     answering({ [drawn]: pool("As sent again?") });
     rerender(at(3));
     expect(await screen.findByText("As sent again?")).toBeInTheDocument();
+  });
+});
+
+describe("ReviewQuestion — its words (part 2's review)", () => {
+  it("says a number given as it was typed, its unit with the key", () => {
+    const tpm = keyed({ kind: "number", value: 750000, unit: "TPM", tolerance: 1 });
+    expect(shownGiven({ ...tpm, given: 750000 })).toBe("750000");
+    expect(theKey(tpm)).toBe("750000 TPM (± 1)");
   });
 });
