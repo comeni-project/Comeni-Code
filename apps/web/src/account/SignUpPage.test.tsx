@@ -67,6 +67,43 @@ describe("SignUpPage", () => {
     });
   });
 
+  it("says a refusal aloud and takes focus to the first field it names (D1)", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: {
+        status: 400,
+        body: {
+          status: 400,
+          errors: [{ message: "Choose a longer password.", param: "password" }],
+        },
+      },
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Choose a longer password.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+  });
+
+  it("announces an error that is not a field's", async () => {
+    answering({
+      "GET /_allauth/browser/v1/config": CONFIG,
+      "GET /api/me": SIGNED_OUT,
+      [`POST ${AUTH}/signup`]: {
+        status: 400,
+        body: { status: 400, errors: [{ message: "Sign-up is closed." }] },
+      },
+    });
+    page();
+    await fill();
+    await userEvent.click(screen.getByLabelText("I’m 13 or older"));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    const said = await screen.findByText("Sign-up is closed.");
+    expect(said.closest("[role='alert']")).not.toBeNull();
+  });
+
   it("signs in with the right code and returns to next", async () => {
     answering({
       "GET /_allauth/browser/v1/config": CONFIG,

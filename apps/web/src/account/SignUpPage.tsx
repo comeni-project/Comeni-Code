@@ -83,7 +83,7 @@ export function SignUpPage() {
             errors={refused.password}
             autoComplete="new-password"
           />
-          <FormErrors errors={refused[""]} />
+          <FormErrors errors={refused[""]} refused={refused} />
           {submit.error !== null && !(submit.error instanceof FormRefused) && (
             <ErrorNotice error={submit.error} />
           )}

@@ -35,7 +35,7 @@ export function RequestResetPage() {
               onChange={setEmail}
               errors={refused.email}
             />
-            <FormErrors errors={refused[""]} />
+            <FormErrors errors={refused[""]} refused={refused} />
             {send.error !== null && !(send.error instanceof FormRefused) && (
               <ErrorNotice error={send.error} />
             )}
@@ -80,7 +80,10 @@ export function ResetPasswordPage() {
               errors={refused.password}
               autoComplete="new-password"
             />
-            <FormErrors errors={[...(refused.key ?? []), ...(refused[""] ?? [])]} />
+            <FormErrors
+              errors={[...(refused.key ?? []), ...(refused[""] ?? [])]}
+              refused={refused}
+            />
             {set.error !== null && !(set.error instanceof FormRefused) && (
               <ErrorNotice error={set.error} />
             )}
