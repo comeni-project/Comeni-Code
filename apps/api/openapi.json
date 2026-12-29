@@ -421,6 +421,15 @@
           "proposal_state": {
             "anyOf": [
               {
+                "enum": [
+                  "queued",
+                  "running",
+                  "ready",
+                  "refused",
+                  "failed",
+                  "accepted",
+                  "discarded"
+                ],
                 "type": "string"
               },
               {
@@ -600,6 +609,7 @@
           },
           "state": {
             "enum": [
+              "queued",
               "running",
               "ready",
               "refused",
@@ -1211,6 +1221,12 @@
             ]
           },
           "grouping_state": {
+            "enum": [
+              "pending",
+              "running",
+              "ready",
+              "unavailable"
+            ],
             "title": "Grouping State",
             "type": "string"
           },
@@ -1245,8 +1261,7 @@
             "type": "string"
           },
           "request_type": {
-            "title": "Request Type",
-            "type": "string"
+            "$ref": "#/components/schemas/RequestType"
           },
           "snoozed_until": {
             "anyOf": [
@@ -1261,8 +1276,7 @@
             "title": "Snoozed Until"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/RequestState"
           },
           "submission_notes": {
             "items": {
@@ -1457,15 +1471,7 @@
       "DecisionIn": {
         "properties": {
           "action": {
-            "enum": [
-              "accept",
-              "decline",
-              "merge",
-              "snooze",
-              "resume"
-            ],
-            "title": "Action",
-            "type": "string"
+            "$ref": "#/components/schemas/RequestAction"
           },
           "identity": {
             "format": "uuid",
@@ -1525,8 +1531,7 @@
       "DecisionOut": {
         "properties": {
           "action": {
-            "title": "Action",
-            "type": "string"
+            "$ref": "#/components/schemas/RequestAction"
           },
           "actor": {
             "title": "Actor",
@@ -1865,6 +1870,7 @@
         "type": "object"
       },
       "DraftState": {
+        "description": "A draft's state; each label is the one word Studio says it in (states spec, S4).",
         "enum": [
           "open",
           "submitted",
@@ -1957,8 +1963,7 @@
             "type": "string"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/RequestState"
           }
         },
         "required": [
@@ -2841,6 +2846,14 @@
         ],
         "title": "FilesOut",
         "type": "object"
+      },
+      "Given": {
+        "enum": [
+          "approved",
+          "changes"
+        ],
+        "title": "Given",
+        "type": "string"
       },
       "GivenIn": {
         "description": "An option's index for a choice, a number for a number. Taken as any JSON value, so that\n`true` or \"1\" reach the grader and are refused as CA0218, not coerced.",
@@ -4982,6 +4995,18 @@
             "type": "string"
           },
           "state": {
+            "enum": [
+              "requested",
+              "snoozed",
+              "accepted",
+              "merged",
+              "declined",
+              "implementing",
+              "drafted",
+              "approved",
+              "live",
+              "discarded"
+            ],
             "title": "State",
             "type": "string"
           },
@@ -5127,6 +5152,22 @@
         "title": "RenameIn",
         "type": "object"
       },
+      "RequestAction": {
+        "description": "What one decision did: a move of the request's table (`requests/_moves.py`).",
+        "enum": [
+          "accept",
+          "decline",
+          "merge",
+          "snooze",
+          "resume",
+          "region",
+          "assign",
+          "assign_review",
+          "start"
+        ],
+        "title": "RequestAction",
+        "type": "string"
+      },
       "RequestFacetsOut": {
         "properties": {
           "regions": {
@@ -5265,6 +5306,28 @@
         ],
         "title": "RequestRegionIn",
         "type": "object"
+      },
+      "RequestState": {
+        "description": "A request's state; each label is the word its queue's tab says (S4).",
+        "enum": [
+          "requested",
+          "snoozed",
+          "accepted",
+          "implementing",
+          "merged",
+          "declined"
+        ],
+        "title": "RequestState",
+        "type": "string"
+      },
+      "RequestType": {
+        "description": "What a learner asked for: a goal, or a node a route names and lacks.",
+        "enum": [
+          "goal",
+          "node"
+        ],
+        "title": "RequestType",
+        "type": "string"
       },
       "RequestsOut": {
         "description": "The last send back, while the draft has not been submitted again (M4.9a spec, M4V.4).",
@@ -5908,8 +5971,23 @@
             "type": "string"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "anyOf": [
+              {
+                "enum": [
+                  "queued",
+                  "running",
+                  "ready",
+                  "refused",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "flagged",
+                "type": "string"
+              }
+            ],
+            "title": "State"
           },
           "texts": {
             "items": {
@@ -6023,16 +6101,22 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/TextKind"
           },
           "origin": {
-            "title": "Origin",
-            "type": "string"
+            "$ref": "#/components/schemas/TextOrigin"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextState"
+              },
+              {
+                "const": "flagged",
+                "type": "string"
+              }
+            ],
+            "title": "State"
           },
           "text": {
             "title": "Text",
@@ -6834,6 +6918,13 @@
             "type": "string"
           },
           "state": {
+            "enum": [
+              "queued",
+              "running",
+              "ready",
+              "refused",
+              "failed"
+            ],
             "title": "State",
             "type": "string"
           },
@@ -7332,6 +7423,18 @@
         "title": "TeamMemberOut",
         "type": "object"
       },
+      "TextAction": {
+        "description": "What one review event did: a logging move of the text's table (`tracks/_moves.py`).",
+        "enum": [
+          "edit",
+          "approve",
+          "self-approve",
+          "rewrite",
+          "rewritten"
+        ],
+        "title": "TextAction",
+        "type": "string"
+      },
       "TextBlock": {
         "additionalProperties": false,
         "description": "Markdown: everything between the directives.",
@@ -7374,8 +7477,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/TextKind"
           }
         },
         "required": [
@@ -7390,13 +7492,7 @@
       "TextDecisionIn": {
         "properties": {
           "action": {
-            "enum": [
-              "approve",
-              "edit",
-              "rewrite"
-            ],
-            "title": "Action",
-            "type": "string"
+            "$ref": "#/components/schemas/TextAction"
           },
           "key": {
             "maxLength": 240,
@@ -7428,6 +7524,35 @@
         ],
         "title": "TextDecisionIn",
         "type": "object"
+      },
+      "TextKind": {
+        "description": "Where on a route a text stands: before it, at a stop, or between two.",
+        "enum": [
+          "introduction",
+          "why",
+          "bridge"
+        ],
+        "title": "TextKind",
+        "type": "string"
+      },
+      "TextOrigin": {
+        "description": "Who wrote the current text: the model, or a person through an edit (#500).",
+        "enum": [
+          "model",
+          "person"
+        ],
+        "title": "TextOrigin",
+        "type": "string"
+      },
+      "TextState": {
+        "enum": [
+          "pending",
+          "ready",
+          "rewriting",
+          "approved"
+        ],
+        "title": "TextState",
+        "type": "string"
       },
       "TopicPoolOut": {
         "description": "One of several pools a self-test is put together from (M8.7 spec, S6).",
@@ -7776,17 +7901,12 @@
           "verdict": {
             "anyOf": [
               {
-                "enum": [
-                  "approved",
-                  "changes"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/Given"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Verdict"
+            ]
           }
         },
         "required": [
@@ -7950,6 +8070,14 @@
             "type": "integer"
           },
           "stage": {
+            "enum": [
+              "accepted",
+              "writing",
+              "waiting for review",
+              "approved",
+              "live",
+              "discarded"
+            ],
             "title": "Stage",
             "type": "string"
           },
@@ -9992,6 +10120,7 @@
             "schema": {
               "allOf": [
                 {
+                  "description": "A draft's state; each label is the one word Studio says it in (states spec, S4).",
                   "enum": [
                     "open",
                     "submitted",
@@ -12519,9 +12648,14 @@
             "name": "state",
             "required": false,
             "schema": {
-              "default": "",
-              "title": "State",
-              "type": "string"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RequestState"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           {
@@ -13675,6 +13809,29 @@
         "question": "name"
       }
     },
+    "labels": {
+      "DRAFT_LABELS": {
+        "type": "DraftState",
+        "words": {
+          "approved": "Approved",
+          "discarded": "Discarded",
+          "landed": "Landed",
+          "open": "Open",
+          "submitted": "In review"
+        }
+      },
+      "REQUEST_LABELS": {
+        "type": "RequestState",
+        "words": {
+          "accepted": "accepted",
+          "declined": "declined",
+          "implementing": "implementing",
+          "merged": "merged",
+          "requested": "Needs triage",
+          "snoozed": "snoozed"
+        }
+      }
+    },
     "limits": {
       "examQuestions": 4,
       "goals": 3,
@@ -13741,6 +13898,26 @@
           "related"
         ]
       },
+      "LIVE_REQUESTS": {
+        "type": "RequestState",
+        "words": [
+          "requested",
+          "snoozed",
+          "accepted",
+          "implementing"
+        ]
+      },
+      "REQUEST_STATES": {
+        "type": "RequestState",
+        "words": [
+          "requested",
+          "snoozed",
+          "accepted",
+          "implementing",
+          "merged",
+          "declined"
+        ]
+      },
       "RESOURCE_KINDS": {
         "type": "ResourceKind",
         "words": [
@@ -13756,6 +13933,33 @@
           "author",
           "reviewer",
           "operator"
+        ]
+      },
+      "STAGES": {
+        "type": "WorkItemOut[\"stage\"]",
+        "words": [
+          "accepted",
+          "writing",
+          "waiting for review",
+          "approved",
+          "live",
+          "discarded"
+        ]
+      },
+      "TEXT_STATES": {
+        "type": "TextState",
+        "words": [
+          "pending",
+          "ready",
+          "rewriting",
+          "approved"
+        ]
+      },
+      "TRIAGED": {
+        "type": "RequestState",
+        "words": [
+          "requested",
+          "snoozed"
         ]
       }
     }

@@ -1,9 +1,15 @@
 """Every closed list of words is written out once."""
 
+import importlib
+import pkgutil
+from collections.abc import Iterator
+from enum import Enum, EnumType, StrEnum
 from pathlib import Path
 
+from django.db import models
 from places import REPO
 
+import code_api
 from code_schema import Answer, Block, Level
 from code_schema.vocabulary import (
     CALLOUT_KINDS,
@@ -19,9 +25,39 @@ LISTS = {
     "Level": frozenset(level.value for level in Level),
     "LINK_KINDS": frozenset(LINK_KINDS),
     "RESOURCE_KINDS": frozenset(RESOURCE_KINDS),
-    "Role": frozenset({"author", "reviewer", "operator"}),
-    "DraftState": frozenset({"open", "submitted", "approved", "landed", "discarded"}),
 }
+
+
+def _loaded() -> None:
+    """Every module of the API, so every list of choices is defined whichever tests ran first."""
+    for module in pkgutil.walk_packages(code_api.__path__, "code_api."):
+        if ".migrations" not in module.name and not module.name.endswith(".celery"):
+            importlib.import_module(module.name)
+
+
+def _subclasses(base: type) -> Iterator[type]:
+    for kind in base.__subclasses__():
+        yield kind
+        yield from _subclasses(kind)
+
+
+def _choices() -> dict[str, frozenset[str]]:
+    """Every closed list the API holds as a class (its models' `TextChoices`, and `StrEnum`s such
+    as an invite's state), by the class's name (states and writers spec, S5): a new one is guarded
+    without being written out here."""
+    _loaded()
+    found: dict[str, frozenset[str]] = {}
+    for kind in {*_subclasses(models.TextChoices), *_subclasses(StrEnum)}:
+        if kind.__module__.startswith("code_api.") and isinstance(kind, EnumType):
+            name = kind.__qualname__
+            assert name not in found and name not in LISTS, f"two lists are called {name}"
+            members: list[Enum] = list(kind)
+            found[name] = frozenset(str(choice.value) for choice in members)
+    return found
+
+
+CHOICES = _choices()
+LISTS |= CHOICES
 HOMES = {
     "packages/code-schema/src/code_schema/vocabulary.py",
     "apps/web/src/api/schema.ts",  # generated
@@ -65,3 +101,8 @@ def test_the_guard_finds_a_planted_copy(tmp_path: Path) -> None:
         (1, "RESOURCE_KINDS"),
         (6, "LINK_KINDS"),
     ]
+
+
+def test_the_lists_include_every_choice() -> None:
+    expected = {"Role", "DraftState", "RequestState", "TextState", "Job.State", "Judging"}
+    assert expected <= set(CHOICES)

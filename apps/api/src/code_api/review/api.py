@@ -2,7 +2,7 @@
 queue. Who may take a step is `review.services`' to say; too low a role is CA0102. The draft steps
 are mounted at /studio/drafts beside the drafts API, the queue at /studio/review."""
 
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from django.http import HttpRequest
@@ -23,7 +23,7 @@ from code_api.review.schemas import (
     review_out,
     review_question_out,
 )
-from code_api.review.services import label
+from code_api.review.services import Verdict, label
 
 router = Router(tags=["studio"], auth=studio(Role.AUTHOR))
 
@@ -92,7 +92,7 @@ def your_review(request: HttpRequest, public_id: UUID) -> ReviewOut:
 
 class VerdictIn(Schema):
     key: str
-    verdict: Literal["approved", "changes"] | None  # null clears it
+    verdict: Verdict.Given | None  # null clears it
     note: str = ""
     score_agreement: bool | None = None
 

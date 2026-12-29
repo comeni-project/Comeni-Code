@@ -7,6 +7,9 @@ from typing import Any
 
 from code_api.accounts.roles import Role
 from code_api.config.limits import MAX_GOALS, MIN_PASSWORD
+from code_api.drafts.services import DraftState
+from code_api.requests.services import LIVE, STAGES, TRIAGED, RequestState
+from code_api.tracks.services import TextState
 from code_schema import Block, ItemRef, Level
 from code_schema.answers import STEPS
 from code_schema.exam import MIN_EXAM
@@ -26,6 +29,18 @@ LISTS: dict[str, tuple[str, list[str]]] = {
     "DISPLAYS": ("Display", list(DISPLAYS)),
     "DRAFTED_BLOCKS": ("BlockKind", [k for k, block in Block.KINDS.items() if block.drafted]),
     "LICENCES": ("string", list(OFFERED_LICENCES)),
+    "REQUEST_STATES": ("RequestState", [state.value for state in RequestState]),
+    # The states triage decides from, and those a request may be merged into.
+    "TRIAGED": ("RequestState", [state.value for state in RequestState if state in TRIAGED]),
+    "LIVE_REQUESTS": ("RequestState", [state.value for state in RequestState if state in LIVE]),
+    "TEXT_STATES": ("TextState", [state.value for state in TextState]),
+    # A request's stages in the order work goes through them: accepted, then its draft's.
+    "STAGES": ('WorkItemOut["stage"]', ["accepted", *dict.fromkeys(STAGES.values())]),
+}
+# Each state's one label, by the name of its table in TypeScript, with the type it labels.
+LABELS: dict[str, tuple[str, dict[str, str]]] = {
+    "DRAFT_LABELS": ("DraftState", {state.value: state.label for state in DraftState}),
+    "REQUEST_LABELS": ("RequestState", {state.value: state.label for state in RequestState}),
 }
 # The field each kind of block carries its text in.
 BLOCK_TEXT = {kind: block.carries for kind, block in Block.KINDS.items()}
@@ -48,6 +63,7 @@ LIMITS = {
 OPENAPI: dict[str, Any] = {
     "x-vocabulary": {
         "lists": {name: {"type": of, "words": words} for name, (of, words) in LISTS.items()},
+        "labels": {name: {"type": of, "words": words} for name, (of, words) in LABELS.items()},
         "limits": LIMITS,
         "blockText": BLOCK_TEXT,
         "itemRefs": ITEM_REFS,

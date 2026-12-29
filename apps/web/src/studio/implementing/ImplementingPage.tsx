@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { sendJson } from "../../api/client";
 import { useMe, useRegions, useWork, useWorkers, workChanged } from "../../api/queries";
 import type { WorkItemOut } from "../../api/schema";
-import { LEVELS, LIMITS } from "../../api/vocabulary";
+import { LEVELS, LIMITS, STAGES } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
@@ -12,7 +12,6 @@ import { Segmented } from "../../ui/Segmented";
 import { SavedViews } from "../shared/SavedViews";
 
 const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
-const STAGES = ["accepted", "writing", "waiting for review", "approved", "live", "discarded"];
 export function ImplementingPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();

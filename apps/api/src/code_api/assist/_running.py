@@ -85,7 +85,9 @@ def replayed(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Repl
         return Replay(value, [])
     identity = binding.baseline or (binding.receipts[-1] if len(binding.receipts) == 1 else None)
     parent = (
-        DraftProposal.objects.filter(public_id=identity, outcome="accepted").first()
+        DraftProposal.objects.filter(
+            public_id=identity, outcome=DraftProposal.Outcome.ACCEPTED
+        ).first()
         if identity
         else None
     )

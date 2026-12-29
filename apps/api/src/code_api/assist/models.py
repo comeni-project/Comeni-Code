@@ -1,7 +1,7 @@
 """Model help with a draft: proposals, their scores, and the assistant's sessions (M5)."""
 
 import uuid
-from typing import ClassVar
+from typing import ClassVar, Literal, cast
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -11,9 +11,21 @@ from django.utils import timezone
 from code_api.drafts.services import Draft, Revision
 from code_api.jobs import services as lifecycle
 
+# A proposal as Studio says it: its run's word (`jobs.WORDS`), or what a person did with it.
+ProposalState = Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"]
+
+
+class ProposalOutcome(models.TextChoices):
+    """What a person did with a proposal (`_accepting` writes it)."""
+
+    ACCEPTED = "accepted"
+    DISCARDED = "discarded"
+
 
 class DraftProposal(models.Model):
     """Private drafting evidence; applying an answer is a separate, revision-bound action."""
+
+    Outcome = ProposalOutcome
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     request_id = models.UUIDField(default=uuid.uuid4)
@@ -34,8 +46,8 @@ class DraftProposal(models.Model):
     prompt_id = models.TextField(blank=True)
     # Its run (part 9 spec, J5): queued, running, how it ended, why, and its deadline.
     job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="proposals")
-    # What a person did with it: accepted or discarded; empty while it is only a run's answer.
-    outcome = models.CharField(max_length=16, blank=True)
+    # What a person did with it; empty while it is only a run's answer.
+    outcome = models.CharField(max_length=16, choices=ProposalOutcome.choices, blank=True)
     # The call whose answer is the candidate: its receipt names that call's model and settings.
     call = models.ForeignKey(
         "ai.AICall", null=True, on_delete=models.PROTECT, related_name="proposals"
@@ -64,10 +76,10 @@ class DraftProposal(models.Model):
                 raise ValidationError("A proposal's revisions belong to its own draft.")
 
     @property
-    def state(self) -> str:
+    def state(self) -> ProposalState:
         """The word Studio shows (unchanged by part 9): what a person did with it, else its run's
         state, a stuck run reading as failed."""
-        return self.outcome or lifecycle.word(self.job)
+        return cast(ProposalState, self.outcome) if self.outcome else lifecycle.word(self.job)
 
     @property
     def code(self) -> str:
@@ -122,7 +134,7 @@ class AssistantTurn(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
 
     @property
-    def state(self) -> str:
+    def state(self) -> lifecycle.JobWord:
         """The word Studio shows (unchanged by part 9); a turn whose request died reads failed."""
         return lifecycle.word(self.job)
 

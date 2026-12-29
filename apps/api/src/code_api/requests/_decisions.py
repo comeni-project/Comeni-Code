@@ -11,7 +11,8 @@ from code_api.accounts.services import Role, User, active
 from code_api.content import services as content
 from code_api.content import services as live
 from code_api.errors import RequestError
-from code_api.requests.models import ContentRequest, RequestDecision
+from code_api.requests._moves import MOVES, REASONED, TRIAGE_MOVES, Change, NotAvailable, decided
+from code_api.requests.models import LIVE, ContentRequest, RequestAction
 
 
 class BadRequest(RequestError):
@@ -62,36 +63,6 @@ def _current(item: ContentRequest, expected: int) -> None:
         raise RequestError("This request changed; reload first.")
 
 
-def _decided(
-    item: ContentRequest,
-    action: str,
-    *,
-    by: User,
-    before: str,
-    reason: str = "",
-    logged: Mapping[str, object] | None = None,
-    **fields: object,
-) -> None:
-    """The one writer of a request's state and its log (part 10 spec, A4): the fields that change
-    (its state among them), a new version, and the decision that says so, a move that keeps the
-    state included. `logged` is what the decision records beside them (a merge's target)."""
-    for name, value in fields.items():
-        setattr(item, name, value)
-    item.version += 1
-    item.updated_at = timezone.now()
-    item.save(update_fields=[*fields, "version", "updated_at"])
-    RequestDecision.objects.create(
-        request=item,
-        actor=by,
-        action=action,
-        before=before,
-        after=item.state,
-        version=item.version,
-        reason=reason,
-        **(logged or {}),
-    )
-
-
 @transaction.atomic
 def decide(
     item: ContentRequest,
@@ -107,26 +78,18 @@ def decide(
     """Triage one request, locked by the caller with its merge target (`locked`)."""
     actor = active(by, Role.AUTHOR, "decide a request")
     _current(item, expected)
-    if item.state not in {"requested", "snoozed"}:
-        raise RequestError("This request's state no longer allows triage.")
-    targets = {
-        "accept": "accepted",
-        "decline": "declined",
-        "merge": "merged",
-        "snooze": "snoozed",
-        "resume": "requested",
-    }
-    if action not in targets or (action == "resume" and item.state != "snoozed"):
-        raise RequestError("That action is not available in this state.")
+    if action not in TRIAGE_MOVES:
+        raise NotAvailable()
+    move = MOVES[RequestAction(action)]
+    if item.state not in move.starts:
+        raise move.refused(item.state)()
     reason = reason.strip()
-    if len(reason) > 4000 or (action in {"decline", "merge", "snooze"} and not reason):
+    if len(reason) > 4000 or (action in REASONED and not reason):
         raise RequestError("Supply a reason of at most 4,000 characters.")
     if action != "merge":
         target = None
-    elif target is not None:
-        live_states = {"requested", "snoozed", "accepted", "implementing"}
-        if target.pk == item.pk or target.state not in live_states or node_id:
-            raise NotAMergeTarget()
+    elif target is not None and (target.pk == item.pk or target.state not in LIVE or node_id):
+        raise NotAMergeTarget()
     if action == "merge" and target is None and node_id not in live.current().nodes:
         raise RequestError("Choose an existing indexed node to merge into.")
     if action == "snooze" and (
@@ -137,21 +100,17 @@ def decide(
     snoozed = until if action == "snooze" else None
     if target is not None:
         item.submissions.update(request=target)
-    _decided(
+    decided(
         item,
-        action,
+        RequestAction(action),
         by=actor,
-        before=item.state,
         reason=reason,
         logged={
             "node_id": merged,
             "target_request": None if target is None else target.public_id,
             "snoozed_until": snoozed,
         },
-        state=targets[action],
-        merged_node_id=merged,
-        merged_request=target,
-        snoozed_until=snoozed,
+        change=Change(merged_node_id=merged, merged_request=target, snoozed_until=snoozed),
     )
     return item
 
@@ -163,12 +122,11 @@ def set_region(item: ContentRequest, region: str, *, expected: int, by: User) ->
     _current(item, expected)
     if region and region not in {known.id for known in content.regions()}:
         raise RequestError("Choose a registered region.")
-    _decided(
+    decided(
         item,
-        "region",
+        RequestAction.REGION,
         by=user,
-        before=item.state,
         reason=region or "Unassigned region",
-        region=region,
+        change=Change(region=region),
     )
     return item

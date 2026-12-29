@@ -20,7 +20,7 @@ from code_api.errors import DomainError
 from code_api.jobs import services as lifecycle
 from code_api.jobs.services import Job
 from code_api.requests._intake import open_request
-from code_api.requests.models import SkeletonImport
+from code_api.requests.models import RequestType, SkeletonImport
 from code_api.requests.targets import (
     NeedKey,
     NeedTarget,
@@ -367,7 +367,7 @@ def send(
             item, _ = open_request(
                 stub.title,
                 stub.claim,
-                kind="node",
+                kind=RequestType.NODE,
                 by=user,
                 region=stub.region,
                 proposal={

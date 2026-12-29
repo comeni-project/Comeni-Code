@@ -7,7 +7,7 @@ from uuid import UUID
 from django.db import transaction
 from django.http import HttpRequest
 from ninja import Router, Schema
-from pydantic import ConfigDict, Field
+from pydantic import AfterValidator, ConfigDict, Field
 
 from code_api import rates
 from code_api.accounts.access import member, studio
@@ -16,9 +16,17 @@ from code_api.config.limits import MAX_GOALS
 from code_api.content import services as reads
 from code_api.content.schemas import ExploreTopicOut, RouteOut
 from code_api.errors import Message
+from code_api.jobs.services import JobWord
 from code_api.tracks import services as connecting
 from code_api.tracks import services as tracks
-from code_api.tracks.services import NamedTrack, RouteBundle
+from code_api.tracks.services import (
+    NamedTrack,
+    RouteBundle,
+    TextAction,
+    TextKind,
+    TextOrigin,
+    TextState,
+)
 
 router = Router(tags=["content"])
 
@@ -38,25 +46,27 @@ class RouteClaimOut(Schema):
 
 class TextContextOut(Schema):
     key: str
-    kind: str
+    kind: TextKind
     claims: list[RouteClaimOut]
     goals: list[RouteClaimOut]
 
 
 class RouteTextOut(Schema):
     key: str
-    kind: str
+    kind: TextKind
     text: str
-    state: str
+    # Its review state, or flagged with its bundle (its route changed).
+    state: TextState | Literal["flagged"]
     version: int
     flags: list[str]
-    origin: str
+    origin: TextOrigin
     context: TextContextOut
 
 
 class RouteBundleOut(Schema):
     public_id: UUID
-    state: str
+    # Its generation's word, or flagged once the route it was written for has changed.
+    state: JobWord | Literal["flagged"]
     code: str
     goals: list[str]
     texts: list[RouteTextOut]
@@ -73,12 +83,12 @@ def out(bundle: RouteBundle, route: RouteOut | None) -> RouteBundleOut:
         texts=[
             RouteTextOut(
                 key=item.key,
-                kind=item.kind,
+                kind=TextKind(item.kind),
                 text=item.text if valid else "",
-                state=item.state if valid else "flagged",
+                state=TextState(item.state) if valid else "flagged",
                 version=item.version,
                 flags=item.flags,
-                origin=item.origin,
+                origin=TextOrigin(item.origin),
                 context=item.context,
             )
             for item in bundle.connecting_texts.all()
@@ -126,10 +136,16 @@ class WeaveReviewOut(Schema):
     history: list[dict[str, Any]]
 
 
+def _reviewed(action: TextAction) -> TextAction:
+    if action not in tracks.REVIEWED:
+        raise ValueError("Choose approve, edit or rewrite.")
+    return action
+
+
 class TextDecisionIn(Schema):
     key: str = Field(max_length=240)
     version: int = Field(ge=1)
-    action: Literal["approve", "edit", "rewrite"]
+    action: Annotated[TextAction, AfterValidator(_reviewed)]
     text: str = Field(default="", max_length=1000)
     note: str = Field(default="", max_length=4000)
 

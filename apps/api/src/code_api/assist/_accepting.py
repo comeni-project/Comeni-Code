@@ -31,13 +31,17 @@ from code_schema.refs import FigureRef, ResourceRef
 
 def _accepted(held: DraftProposal, revision: Revision, by: User) -> None:
     """A proposal kept: the one writer of an accepted outcome (part 10 spec, A4)."""
-    held.outcome, held.accepted_revision, held.applied_by = "accepted", revision, by
+    held.outcome, held.accepted_revision, held.applied_by = (
+        DraftProposal.Outcome.ACCEPTED,
+        revision,
+        by,
+    )
     held.save(update_fields=["outcome", "accepted_revision", "applied_by"])
 
 
 def _discarded(held: DraftProposal) -> None:
     """A proposal let go: the one writer of a discarded outcome."""
-    held.outcome = "discarded"
+    held.outcome = DraftProposal.Outcome.DISCARDED
     held.save(update_fields=["outcome"])
 
 
@@ -128,7 +132,7 @@ def accept(
 def discard(proposal: DraftProposal) -> None:
     with transaction.atomic():
         held = DraftProposal.objects.select_for_update().get(pk=proposal.pk)
-        if held.outcome == "accepted":
+        if held.outcome == DraftProposal.Outcome.ACCEPTED:
             raise ProposalClosed("An applied proposal is part of the draft's history.")
         _discarded(held)
         # A run still going is stopped: its answer, if one comes, is kept as evidence only.

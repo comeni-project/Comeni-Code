@@ -223,7 +223,7 @@ def test_enqueue_waits_for_commit_and_broker_failure_is_visible(
         proposal = ai_drafting.ask(draft, request(draft), by=ada)
         assert proposal.state == "queued"
     proposal.refresh_from_db()
-    assert proposal.state == "failed" and proposal.code == "CA0505"
+    assert str(proposal.state) == "failed" and proposal.code == "CA0505"
     assert draft.revisions.count() == 1 and configured == []
 
 
@@ -317,7 +317,7 @@ def test_a_proposal_reads_its_run_from_its_job(
     assert proposal.state == "queued"
     ai.claim(proposal.job)
     proposal.refresh_from_db()
-    assert proposal.state == "running"
+    assert str(proposal.state) == "running"
     lifecycle.finish(proposal.job, Job.State.REFUSED, "CA0501", "No.")
     proposal.refresh_from_db()
     assert (proposal.state, proposal.code, proposal.detail) == ("refused", "CA0501", "No.")
@@ -439,7 +439,7 @@ def test_figure_receipt_is_consumed_only_by_successful_normal_save(
     assert checked.saves and proposal.state == "ready" and draft.revisions.count() == 1
     saved = ai_drafting.save_figure(draft, based_on=1, by=ada, edit=added, association=association)
     proposal.refresh_from_db()
-    assert proposal.state == "accepted" and proposal.accepted_revision_id == saved.revision.pk
+    assert str(proposal.state) == "accepted" and proposal.accepted_revision_id == saved.revision.pk
     assert saved.revision.provenance is not None
     assert any(isinstance(ItemRef.parse(k), FigureRef) for k in saved.revision.provenance.items)
 
@@ -653,7 +653,7 @@ def test_figure_saves_keep_receipts_on_failure_shared_files_and_human_changes(
     )
     assert result.status_code == 200, result.content
     p.refresh_from_db()
-    assert p.state == "accepted" and draft.revisions.count() == 3
+    assert str(p.state) == "accepted" and draft.revisions.count() == 3
     final, _ = drafts.node_of(draft)
     assert final is not None
     assert payload(final, f"figure/{stem}")["alt"] == value["alt"]

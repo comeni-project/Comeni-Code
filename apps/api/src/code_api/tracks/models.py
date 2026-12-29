@@ -23,7 +23,7 @@ class RouteBundle(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
 
     @property
-    def state(self) -> str:
+    def state(self) -> lifecycle.JobWord:
         """The word Studio shows (unchanged by part 9): ready once written by hand, else its
         generation's, a stuck one reading as failed."""
         return "ready" if self.by_hand else lifecycle.word(self.job)
@@ -33,19 +33,54 @@ class RouteBundle(models.Model):
         return "" if self.by_hand else lifecycle.said(self.job)[0]
 
 
+class TextState(models.TextChoices):
+    PENDING = "pending"
+    READY = "ready"
+    REWRITING = "rewriting"
+    APPROVED = "approved"
+
+
+class TextOrigin(models.TextChoices):
+    """Who wrote the current text: the model, or a person through an edit (#500)."""
+
+    MODEL = "model"
+    PERSON = "person"
+
+
+class TextKind(models.TextChoices):
+    """Where on a route a text stands: before it, at a stop, or between two."""
+
+    INTRODUCTION = "introduction"
+    WHY = "why"
+    BRIDGE = "bridge"
+
+
+class TextAction(models.TextChoices):
+    """What one review event did: a logging move of the text's table (`tracks/_moves.py`)."""
+
+    EDIT = "edit"
+    APPROVE = "approve"
+    SELF_APPROVE = "self-approve"
+    REWRITE = "rewrite"
+    REWRITTEN = "rewritten"
+
+
 class ConnectingText(models.Model):
+    State = TextState
+    Origin = TextOrigin
+    Kind = TextKind
+
     bundle = models.ForeignKey(
         RouteBundle, on_delete=models.CASCADE, related_name="connecting_texts"
     )
     key = models.CharField(max_length=240)
-    kind = models.CharField(max_length=16)
+    kind = models.CharField(max_length=16, choices=TextKind.choices)
     context = models.JSONField()
     text = models.TextField(blank=True)
-    state = models.CharField(max_length=16, default="pending")
+    state = models.CharField(max_length=16, choices=TextState.choices, default=TextState.PENDING)
     version = models.PositiveIntegerField(default=1)
     flags = models.JSONField(default=list)
-    # Who wrote the current text: the model, or a person through an edit (#500).
-    origin = models.CharField(max_length=16, default="model")
+    origin = models.CharField(max_length=16, choices=TextOrigin.choices, default=TextOrigin.MODEL)
 
     class Meta:
         ordering = ["pk"]
@@ -55,9 +90,11 @@ class ConnectingText(models.Model):
 
 
 class TextReviewEvent(models.Model):
+    Action = TextAction
+
     text = models.ForeignKey(ConnectingText, on_delete=models.CASCADE, related_name="events")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
-    action = models.CharField(max_length=16)
+    action = models.CharField(max_length=16, choices=TextAction.choices)
     version = models.PositiveIntegerField()
     note = models.TextField(blank=True)
     body = models.TextField()

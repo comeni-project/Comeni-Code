@@ -7,6 +7,9 @@ from uuid import UUID
 from ninja import Schema
 from pydantic import BaseModel, ConfigDict, Field
 
+from code_api.assist.models import ProposalState
+from code_api.jobs.services import JobWord
+
 
 class SourceIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -91,7 +94,7 @@ class ProposalOut(Schema):
     kind: Literal["block", "resource", "figure"]
     target: str
     base_revision: int
-    state: Literal["queued", "running", "ready", "refused", "failed", "accepted", "discarded"]
+    state: ProposalState
     instruction: str
     current: dict[str, Any]
     raw: dict[str, Any] | None
@@ -123,7 +126,7 @@ class AssistantActionOut(Schema):
     target: str
     instruction: str
     proposal_id: UUID | None
-    proposal_state: str | None
+    proposal_state: ProposalState | None
     code: str
     detail: str
 
@@ -133,7 +136,7 @@ class AssistantTurnOut(Schema):
     request_id: UUID
     user_text: str
     answer: str
-    state: Literal["running", "ready", "refused", "failed"]
+    state: JobWord
     code: str
     created_at: datetime
     actions: list[AssistantActionOut]

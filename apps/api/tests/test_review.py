@@ -13,8 +13,11 @@ from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, history, replay
 from code_api.jobs import lifecycle
 from code_api.review import services as review
+from code_api.review.models import Verdict
 from code_schema.edits import SetFields
 from code_schema.provenance import digest
+
+APPROVED, CHANGES = Verdict.Given.APPROVED, Verdict.Given.CHANGES
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -72,13 +75,13 @@ def test_scored_verdict_requires_and_keeps_each_reviewers_agreement(
         review.set_verdicts(
             draft,
             revision=revision.number,
-            verdicts=[review.Given("block/1", "approved")],
+            verdicts=[review.Given("block/1", APPROVED)],
             by=grace,
         )
     sheet = review.set_verdicts(
         draft,
         revision=revision.number,
-        verdicts=[review.Given("block/1", "approved", score_agreement=False)],
+        verdicts=[review.Given("block/1", APPROVED, score_agreement=False)],
         by=grace,
     )
     item = next(item for item in sheet.items if item.key.key == "block/1")
@@ -138,9 +141,9 @@ def test_a_send_back_carries_the_requests(ada: User, grace: User, ready: Ready) 
         draft,
         revision=2,
         verdicts=[
-            review.Given("block/1", "changes", "Say what TPM is not."),
-            review.Given("exam/tpm-of-a", "changes", "The key is off by one."),
-            review.Given("node", "approved"),
+            review.Given("block/1", CHANGES, "Say what TPM is not."),
+            review.Given("exam/tpm-of-a", CHANGES, "The key is off by one."),
+            review.Given("node", APPROVED),
         ],
         by=grace,
     )
@@ -159,7 +162,7 @@ def test_requests_come_in_reading_order(ada: User, grace: User, ready: Ready) ->
     draft = review.submit(ready(ada), revision=2, by=ada)
     for key in ("exam/tpm-of-a", "block/1"):
         review.set_verdicts(
-            draft, revision=2, verdicts=[review.Given(key, "changes", f"Fix {key}.")], by=grace
+            draft, revision=2, verdicts=[review.Given(key, CHANGES, f"Fix {key}.")], by=grace
         )
     review.send_back(draft, revision=2, reason="", by=grace)
     drafts.save(draft, based_on=2, edit=SetFields(minutes=9), by=ada)
@@ -239,8 +242,8 @@ def test_a_request_follows_its_block_through_the_authors_edits(
         draft,
         revision=2,
         verdicts=[
-            review.Given("block/1", "changes", "Say what TPM is not."),
-            review.Given("block/2", "changes", "Drop this."),
+            review.Given("block/1", CHANGES, "Say what TPM is not."),
+            review.Given("block/2", CHANGES, "Drop this."),
         ],
         by=grace,
     )

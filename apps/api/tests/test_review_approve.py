@@ -10,8 +10,11 @@ from code_api.content import live
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, history
 from code_api.review import services as review
+from code_api.review.models import Verdict
 from code_api.review.services import Review
 from code_schema.edits import SetFields
+
+APPROVED, CHANGES = Verdict.Given.APPROVED, Verdict.Given.CHANGES
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("indexed")]
 
@@ -56,7 +59,7 @@ def approved_all(draft: Draft, by: User, wrong: str | None = None) -> None:
     review.set_verdicts(
         draft,
         revision=drafts.latest(draft).number,
-        verdicts=[review.Given(key, "approved") for key in TPM_REVIEW_KEYS],
+        verdicts=[review.Given(key, APPROVED) for key in TPM_REVIEW_KEYS],
         by=by,
     )
 
@@ -108,8 +111,8 @@ def test_approval_waits_for_every_key(ada: User, grace: User, ready: Ready) -> N
     review.set_verdicts(
         draft,
         revision=2,
-        verdicts=[review.Given(key, "approved") for key in TPM_REVIEW_KEYS[:-2]]
-        + [review.Given("exam/tpm-steps", "changes", "Steps 2 and 3 overlap.")],
+        verdicts=[review.Given(key, APPROVED) for key in TPM_REVIEW_KEYS[:-2]]
+        + [review.Given("exam/tpm-steps", CHANGES, "Steps 2 and 3 overlap.")],
         by=grace,
     )
     with pytest.raises(review.NotApproved) as left:

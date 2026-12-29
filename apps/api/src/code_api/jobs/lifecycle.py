@@ -8,6 +8,7 @@ running never finishes, so a late answer for a cancelled or stuck job is dropped
 """
 
 from datetime import timedelta
+from typing import Literal
 
 from celery import shared_task
 from django.db import transaction
@@ -133,7 +134,9 @@ def prune(days: int = 30) -> int:
 
 # How Studio words a run (unchanged by part 9): a succeeded run is ready, and a run that did not end
 # by itself (stuck or cancelled) has failed.
-WORDS = {
+# A run's state as Studio says it (a stuck or cancelled run reads as failed).
+JobWord = Literal["queued", "running", "ready", "refused", "failed"]
+WORDS: dict[str, JobWord] = {
     Job.State.QUEUED: "queued",
     Job.State.RUNNING: "running",
     Job.State.SUCCEEDED: "ready",
@@ -144,7 +147,7 @@ WORDS = {
 }
 
 
-def word(job: Job) -> str:
+def word(job: Job) -> JobWord:
     """The run's state in Studio's words, as of now."""
     return WORDS[state_now(job)]
 

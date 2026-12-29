@@ -43,7 +43,7 @@ def test_two_approvals_racing_leave_one(
             draft,
             revision=2,
             verdicts=[
-                review.Given(item.key.key, "approved")
+                review.Given(item.key.key, review.Verdict.Given.APPROVED)
                 for item in review.review_of(draft, by=judge).items
             ],
             by=judge,
