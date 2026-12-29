@@ -11,7 +11,7 @@ shaped like `drafts/_moves.py`. States become `TextChoices` on their models, and
 
 **Tech Stack:** Django 6 + Ninja, pytest; React/TypeScript 7, vitest.
 
-**Spec:** `docs/superpowers/specs/2026-12-28-states-and-writers-design.md` (approved 2026-12-28).
+**Spec:** `docs/superpowers/specs/archive/2026-12-28-states-and-writers-design.md` (approved 2026-12-28).
 
 ## Global Constraints
 
