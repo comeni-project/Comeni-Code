@@ -1,0 +1,40 @@
+{
+  "_": "An uploaded image's name (N5): the web's nameFor gives each file this name (studio/workbench/ImageAdder.cases.test.ts), and the server's images.NAME accepts it (apps/api/tests/test_shared_cases.py).",
+  "cases": [
+    {
+      "original": "Figure 1.PNG",
+      "type": "image/png",
+      "name": "figure-1.png"
+    },
+    {
+      "original": "DNA  double helix (v2).jpeg",
+      "type": "image/jpeg",
+      "name": "dna-double-helix-v2.jpg"
+    },
+    {
+      "original": "--Caf\u00e9--.webp",
+      "type": "image/webp",
+      "name": "caf.webp"
+    },
+    {
+      "original": "!!!.png",
+      "type": "image/png",
+      "name": "image.png"
+    },
+    {
+      "original": "photo",
+      "type": "image/jpeg",
+      "name": "photo.jpg"
+    },
+    {
+      "original": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png",
+      "type": "image/png",
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"
+    },
+    {
+      "original": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y.png",
+      "type": "image/png",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.png"
+    }
+  ]
+}

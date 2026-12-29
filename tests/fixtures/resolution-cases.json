@@ -1,0 +1,299 @@
+{
+  "_": "Conflict resolution's cases (N5): code_api.assist._replay.resolve (apps/api/tests/test_shared_cases.py) and the web's resolved (studio/drafting/proposal.test.ts) give each case's value, or both refuse it. Written by the server's rule, which is the authority.",
+  "cases": [
+    {
+      "name": "a side, chosen",
+      "candidate": {
+        "markdown": "Model"
+      },
+      "conflicts": [
+        {
+          "path": "/markdown",
+          "base": "Base",
+          "human": "Human",
+          "model": "Model",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/markdown": {
+          "choice": "human"
+        }
+      },
+      "value": {
+        "markdown": "Human"
+      }
+    },
+    {
+      "name": "the model's side",
+      "candidate": {
+        "markdown": "Model"
+      },
+      "conflicts": [
+        {
+          "path": "/markdown",
+          "base": "Base",
+          "human": "Human",
+          "model": "Model",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/markdown": {
+          "choice": "model"
+        }
+      },
+      "value": {
+        "markdown": "Model"
+      }
+    },
+    {
+      "name": "an explicit value",
+      "candidate": {
+        "markdown": "Model"
+      },
+      "conflicts": [
+        {
+          "path": "/markdown",
+          "base": "Base",
+          "human": "Human",
+          "model": "Model",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/markdown": {
+          "value": "Mine"
+        }
+      },
+      "value": {
+        "markdown": "Mine"
+      }
+    },
+    {
+      "name": "a side that is absent removes the field",
+      "candidate": {
+        "markdown": "M",
+        "caption": "Model"
+      },
+      "conflicts": [
+        {
+          "path": "/caption",
+          "base": null,
+          "human": "Human",
+          "model": "Model",
+          "base_present": false,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/caption": {
+          "choice": "base"
+        }
+      },
+      "value": {
+        "markdown": "M"
+      }
+    },
+    {
+      "name": "the whole item",
+      "candidate": {
+        "markdown": "Model"
+      },
+      "conflicts": [
+        {
+          "path": "",
+          "base": {
+            "markdown": "B"
+          },
+          "human": {
+            "markdown": "H"
+          },
+          "model": {
+            "markdown": "Model"
+          },
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "": {
+          "choice": "human"
+        }
+      },
+      "value": {
+        "markdown": "H"
+      }
+    },
+    {
+      "name": "an escaped pointer",
+      "candidate": {
+        "a/b": {
+          "c~d": "Model"
+        }
+      },
+      "conflicts": [
+        {
+          "path": "/a~1b/c~0d",
+          "base": "B",
+          "human": "H",
+          "model": "Model",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/a~1b/c~0d": {
+          "choice": "human"
+        }
+      },
+      "value": {
+        "a/b": {
+          "c~d": "H"
+        }
+      }
+    },
+    {
+      "name": "two conflicts",
+      "candidate": {
+        "x": "mx",
+        "y": "my"
+      },
+      "conflicts": [
+        {
+          "path": "/x",
+          "base": "bx",
+          "human": "hx",
+          "model": "mx",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        },
+        {
+          "path": "/y",
+          "base": "by",
+          "human": "hy",
+          "model": "my",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/x": {
+          "choice": "base"
+        },
+        "/y": {
+          "value": 7
+        }
+      },
+      "value": {
+        "x": "bx",
+        "y": 7
+      }
+    },
+    {
+      "name": "a conflict left unresolved",
+      "candidate": {
+        "x": "mx"
+      },
+      "conflicts": [
+        {
+          "path": "/x",
+          "base": "bx",
+          "human": "hx",
+          "model": "mx",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {},
+      "refused": true
+    },
+    {
+      "name": "a choice for a path in no conflict",
+      "candidate": {
+        "x": "mx"
+      },
+      "conflicts": [
+        {
+          "path": "/x",
+          "base": "bx",
+          "human": "hx",
+          "model": "mx",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/x": {
+          "choice": "human"
+        },
+        "/z": {
+          "choice": "human"
+        }
+      },
+      "refused": true
+    },
+    {
+      "name": "a side that is not one",
+      "candidate": {
+        "x": "mx"
+      },
+      "conflicts": [
+        {
+          "path": "/x",
+          "base": "bx",
+          "human": "hx",
+          "model": "mx",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/x": {
+          "choice": "nobody"
+        }
+      },
+      "refused": true
+    },
+    {
+      "name": "a side and a value: the side is taken",
+      "candidate": {
+        "x": "mx"
+      },
+      "conflicts": [
+        {
+          "path": "/x",
+          "base": "bx",
+          "human": "hx",
+          "model": "mx",
+          "base_present": true,
+          "human_present": true,
+          "model_present": true
+        }
+      ],
+      "choices": {
+        "/x": {
+          "value": 1,
+          "choice": "human"
+        }
+      },
+      "value": {
+        "x": "hx"
+      }
+    }
+  ]
+}

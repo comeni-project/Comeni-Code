@@ -20,16 +20,32 @@ export function readable(value: unknown): string {
       .join("\n\n");
   return String(value);
 }
-/** Browser preview of explicit resolutions; the server validates the same choices on Save. */
+const SIDES = new Set(["human", "model", "base"]);
+
+/** Browser preview of explicit resolutions, by the server's rule (`assist._replay.resolve`; their
+ * shared cases are tests/fixtures/resolution-cases.json): every conflict resolved and nothing
+ * else; each by a recorded side (taken first) or by exactly a value; an absent side removes. */
 export function resolved(
   proposal: ProposalOut,
   choices: Record<string, unknown>,
 ): Record<string, unknown> {
+  const paths = proposal.conflicts.map((c) => String(c.path));
+  const named = Object.keys(choices);
+  if (named.length !== paths.length || !named.every((path) => paths.includes(path)))
+    throw new Error("Resolve every conflict, and only those, before using these data.");
   let value = structuredClone(proposal.candidate ?? {});
   for (const c of proposal.conflicts) {
-    const choice = choices[String(c.path)] as { choice?: string; value?: unknown } | undefined;
-    if (!choice) throw new Error("Resolve every conflict before using these data.");
-    const selected = Object.hasOwn(choice, "value") ? choice.value : c[String(choice.choice)];
+    const choice = choices[String(c.path)] as Record<string, unknown> | undefined;
+    let selected: unknown;
+    let present = true;
+    if (typeof choice?.choice === "string" && SIDES.has(choice.choice)) {
+      selected = c[choice.choice];
+      present = c[`${choice.choice}_present`] !== false;
+    } else if (choice !== undefined && Object.keys(choice).length === 1 && "value" in choice) {
+      selected = choice.value;
+    } else {
+      throw new Error("Choose a recorded side or supply an explicit value.");
+    }
     if (c.path === "") {
       value = selected as Record<string, unknown>;
       continue;
@@ -41,8 +57,8 @@ export function resolved(
     let parent = value;
     for (const key of path.slice(0, -1)) parent = parent[key] as Record<string, unknown>;
     const key = path.at(-1) as string;
-    if (choice.choice && c[`${choice.choice}_present`] === false) delete parent[key];
-    else parent[key] = selected;
+    if (present) parent[key] = selected;
+    else delete parent[key];
   }
   return value;
 }
