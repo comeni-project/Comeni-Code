@@ -1,7 +1,7 @@
 """One class is all a kind of answer needs (one-representation spec, N1)."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal, Self
 
 import pytest
@@ -44,6 +44,9 @@ def test_defining_a_kind_is_enough_to_read_write_and_score_it() -> None:
 
         def score(self, given: object) -> float:
             return float(given is self.holds)
+
+        def hidden(self) -> Self:
+            return replace(self, holds=False)
 
     problems: list[Problem] = []
     at = Field("try", lines=Lines(), file="node.yaml", problems=problems)

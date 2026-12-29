@@ -158,8 +158,7 @@ def test_a_question_whose_kit_is_gone_is_left_out_and_the_pool_stands(
     client: Client, index: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The index outlives a release of the app: one question cannot take the pool with it."""
-    kits = {name: kit for name, kit in QUESTION_KITS.items() if name != "kmer-count"}
-    monkeypatch.setattr("code_schema.variants.QUESTION_KITS", kits)
+    monkeypatch.delitem(QUESTION_KITS, "kmer-count")  # gone from the registry every reader asks
     questions = pool(client, "de-bruijn-graphs")["questions"]
     assert [q["id"] for q in questions] == ["error-bubble", "which-graph", "spell-a-walk"]
 

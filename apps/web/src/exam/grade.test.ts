@@ -84,14 +84,11 @@ describe("pick", () => {
   });
 });
 
-it("testAsk gives a question as TestQuestion draws it", () => {
-  expect(testAsk(choice)).toEqual({
-    stem: choice.stem,
-    kind: "choice" as const,
-    options: ["A share", "A count", "A length"],
-    optionFigures: [null, null, null],
-    unit: "",
-    steps: [],
-    figure: null,
-  });
+it("testAsk asks the question's own stem and answer", () => {
+  expect(testAsk(choice)).toEqual({ stem: choice.stem, answer: choice.answer });
+});
+
+it("testAsk refuses a question a kit has yet to draw: the server draws it first", () => {
+  const varied = asking({ kind: "varied", kit: "kmer-count", params: {}, answers: "number" });
+  expect(() => testAsk(varied)).toThrow("is asked once drawn");
 });

@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { StudioFigureOut } from "../../api/schema";
+import type { ExamQuestion, ReviewQuestionOut, StudioFigureOut } from "../../api/schema";
 import { QUEUE, REVIEW, renderReview } from "./reviewKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -42,12 +42,24 @@ describe("ReviewPage — the open block", () => {
   });
 
   it("asks a question before it shows the key, then shows it", async () => {
-    const graded = {
-      ...(REVIEW.items[3]?.question as object),
+    const asked = REVIEW.items[3]?.question as ReviewQuestionOut;
+    const exam = asked.question as ExamQuestion;
+    const options = ["A share of molecules", "A count of reads", "A length"].map((text, at) => ({
+      text,
+      right: at === 0,
+      misconception: "",
+      plain: false,
+    }));
+    const graded: ReviewQuestionOut = {
+      ...asked,
+      shown: true,
       given: 1,
       right: false,
-      right_option: 0,
-      rationale: "TPM is a share of molecules.",
+      question: {
+        ...exam,
+        answer: { kind: "choice", options },
+        rationale: "TPM is a share of molecules.",
+      },
     };
     const fake = renderReview({
       "PUT /api/studio/drafts/d-1/review/answers/tpm-or-count": { body: graded },
@@ -138,17 +150,23 @@ describe("ReviewPage — figures (M6FG.5)", () => {
     expect(screen.getByText(/component: table/)).toBeInTheDocument();
   });
 
+  const BASE = REVIEW.items[3]?.question as ReviewQuestionOut;
+
   it("draws the figure an exam question's stem places", async () => {
     renderReview(
       withItem("exam/tpm-of-a", "exam", "TPM of A", {
         figures: [TABLE],
         question: {
-          ...REVIEW.items[3]?.question,
+          ...BASE,
           id: "tpm-of-a",
-          stem: [
-            { kind: "text", markdown: "Two transcripts:\n" },
-            { kind: "figure", file: "two-transcripts", caption: "Equal reads.\n" },
-          ],
+          question: {
+            ...(BASE.question as ExamQuestion),
+            id: "tpm-of-a",
+            stem: [
+              { kind: "text", markdown: "Two transcripts:\n" },
+              { kind: "figure", file: "two-transcripts", caption: "Equal reads.\n" },
+            ],
+          },
         },
       }),
     );

@@ -2,6 +2,7 @@
 // it draws within, and the values the stem and the rationale may name.
 import { useQuestionKits } from "../../api/queries";
 import type { QuestionKitOut, Varied } from "../../api/schema";
+import { told } from "../../body/grading";
 import type { Schema } from "../../figures/types";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import type { Path, Value } from "../../yaml/document";
@@ -29,7 +30,7 @@ export function VariantsEditor({
   if (kits.isError) return <ErrorNotice error={kits.error} />;
   if (kits.data === undefined) return null;
   const kit = kits.data.find((one) => one.name === variants.kit);
-  const slots = kit ? [...kit.slots, ...(kit.kind === "choice" ? [] : ["answer"])] : [];
+  const slots = kit ? [...kit.slots, ...(told(kit.kind) ? ["answer"] : [])] : [];
   return (
     <>
       <select

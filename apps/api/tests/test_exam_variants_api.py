@@ -135,8 +135,9 @@ def test_a_reviewer_answers_the_first_drawing(ada: User, grace: User) -> None:
     items = {item["key"]: item for item in sheet["items"]}
     asked = items["exam/which-graph"]
     assert asked["question"]["variants"]["kit"] == "graph-artifact"  # what it is drawn by
-    assert asked["question"]["option_figures"] == [f"which-graph--{n}" for n in (1, 2, 3, 4)]
-    assert [figure["stem"] for figure in asked["figures"]] == asked["question"]["option_figures"]
+    options = asked["question"]["question"]["answer"]["options"]
+    assert [o["figure"] for o in options] == [f"which-graph--{n}" for n in (1, 2, 3, 4)]
+    assert [figure["stem"] for figure in asked["figures"]] == [o["figure"] for o in options]
     assert items["exam/error-bubble"]["question"]["variants"] is None
     drawn = client.get(
         f"/api/studio/drafts/{draft.public_id}/exam/which-graph/drawn?seed=0"
@@ -200,8 +201,7 @@ def test_a_review_reads_when_the_landed_question_s_kit_is_gone(
         content_type="application/json",
     )
     assert saved.status_code == 200, saved.content
-    kits = {name: kit for name, kit in QUESTION_KITS.items() if name != "kmer-count"}
-    monkeypatch.setattr("code_schema.variants.QUESTION_KITS", kits)
+    monkeypatch.delitem(QUESTION_KITS, "kmer-count")  # gone from the registry every reader asks
     submitted = client.post(
         f"/api/studio/drafts/{draft}/submit", {"revision": 2}, content_type="application/json"
     )
@@ -211,7 +211,7 @@ def test_a_review_reads_when_the_landed_question_s_kit_is_gone(
     item = next(i for i in sheet.json()["items"] if i["key"] == "exam/kmers-of-a-read")
     assert item["change"] == "changed"
     assert item["before"]["question"] is None
-    assert item["question"]["ask"] == written["title"]
+    assert item["question"]["question"]["title"] == written["title"]
 
 
 def test_a_model_is_told_how_a_varied_question_reads(ada: User) -> None:

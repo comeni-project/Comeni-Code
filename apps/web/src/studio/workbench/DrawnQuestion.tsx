@@ -3,19 +3,17 @@
 import { useState } from "react";
 import { useDrawnQuestion } from "../../api/queries";
 import type { ExamQuestion } from "../../api/schema";
-import { rightAnswer } from "../../body/grading";
+import { keyOf } from "../../body/grading";
 import { testAsk } from "../../exam/grade";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { TestQuestion } from "../../node/TestQuestion";
 
-const LETTERS = "ABCDE";
-const answerOf = ({ answer }: ExamQuestion) =>
-  answer.kind === "choice"
-    ? LETTERS[answer.options.findIndex((option) => option.right)]
-    : answer.kind === "varied"
-      ? ""
-      : rightAnswer(answer);
+/** Its key: an option by its letter, else what is right. */
+const answerOf = ({ answer }: ExamQuestion) => {
+  const { mark, words } = keyOf(answer);
+  return mark ?? words;
+};
 
 export function DrawnQuestion({
   draftId,

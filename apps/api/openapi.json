@@ -5767,74 +5767,14 @@
         "type": "object"
       },
       "ReviewQuestionOut": {
-        "description": "One question of the submitted revision, as its reviewer sees it: the key and rationale only\nonce they have answered it (M4R.4). A choice is answered by its option's index.",
+        "description": "One question of the submitted revision, as its reviewer sees it: the question whole (the\ncontent classes, N1.4), its answer `hidden()` and its rationale and claim held back until they\nhave answered it (M4R.4; part 2 of the second audit, K3). A choice is answered by its option's\nindex.",
         "properties": {
-          "ask": {
-            "title": "Ask",
-            "type": "string"
-          },
-          "figure": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Figure"
-          },
           "given": {
             "title": "Given"
-          },
-          "hints": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Hints",
-            "type": "array"
           },
           "id": {
             "title": "Id",
             "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AnswerKind"
-          },
-          "option_figures": {
-            "anyOf": [
-              {
-                "items": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Option Figures"
-          },
-          "options": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Options"
           },
           "pool": {
             "enum": [
@@ -5844,16 +5784,16 @@
             "title": "Pool",
             "type": "string"
           },
-          "rationale": {
+          "question": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/TryQuestion"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ExamQuestion"
               }
             ],
-            "title": "Rationale"
+            "title": "Question"
           },
           "right": {
             "anyOf": [
@@ -5866,131 +5806,9 @@
             ],
             "title": "Right"
           },
-          "right_option": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Right Option"
-          },
-          "right_selections": {
-            "anyOf": [
-              {
-                "items": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Right Selections"
-          },
-          "right_steps": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Right Steps"
-          },
-          "stem": {
-            "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/TextBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/TryBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/CalloutBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/SequenceBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/MathBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ExampleBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ImageBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/FigureBlock"
-                },
-                {
-                  "$ref": "#/components/schemas/ProblemBlock"
-                }
-              ]
-            },
-            "title": "Stem",
-            "type": "array"
-          },
-          "steps": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps"
-          },
-          "tolerance": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tolerance"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
+          "shown": {
+            "title": "Shown",
+            "type": "boolean"
           },
           "variants": {
             "anyOf": [
@@ -6006,20 +5824,10 @@
         "required": [
           "id",
           "pool",
-          "kind",
-          "ask",
-          "stem",
-          "options",
-          "unit",
-          "steps",
-          "hints",
+          "question",
+          "shown",
           "given",
-          "right",
-          "right_option",
-          "right_steps",
-          "value",
-          "tolerance",
-          "rationale"
+          "right"
         ],
         "title": "ReviewQuestionOut",
         "type": "object"

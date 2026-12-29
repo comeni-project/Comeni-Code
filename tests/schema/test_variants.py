@@ -9,8 +9,8 @@ from code_figures import figure_findings
 from code_schema import read_content
 from code_schema.answers import ChoiceAnswer, NumberAnswer, SequenceAnswer
 from code_schema.diagnostics import diagnostic
-from code_schema.exam import ExamQuestion, parse_exam
-from code_schema.variants import Varied, draw
+from code_schema.exam import ExamQuestion, draw, parse_exam
+from code_schema.variants import Varied
 from code_schema.writer import write_exam_yaml
 
 COUNT = """exam:
@@ -33,7 +33,7 @@ COUNT = """exam:
 
 
 def read(text: str) -> tuple[tuple[ExamQuestion, ...], list[str]]:
-    questions, problems = parse_exam(text, file="exam.yaml", node=None)
+    questions, problems = parse_exam(text, file="exam.yaml", around=None)
     return questions, [
         f"{problem.code}:{problem.line} {problem.message}"
         for problem in problems
