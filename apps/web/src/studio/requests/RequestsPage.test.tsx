@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { expect, it } from "vitest";
-import { answering, renderAt } from "../../test-kit";
+import { answering, renderAt } from "../../test-kit.fixture";
 import { RequestsPage } from "./RequestsPage";
 
 it("shows request details and sends an explicit version-bound decision", async () => {
@@ -74,4 +74,32 @@ it("asks for the decided view with no state, which the queue would refuse empty"
   const asked = fake.mock.calls.map(([url]) => String(url));
   expect(asked.some((url) => url.includes("view=decided"))).toBe(true);
   expect(asked.filter((url) => url.includes("state="))).toEqual([]);
+});
+
+it("decides with 1 from anywhere in the request, a click in it giving it focus (part 6, D4)", async () => {
+  const row = {
+    public_id: "r-1",
+    title: "DNA",
+    description: "Explain base pairing.",
+    state: "requested",
+    version: 4,
+    asked: 2,
+    created_at: "2026-11-16T10:00:00Z",
+    updated_at: "2026-11-16T10:00:00Z",
+    snoozed_until: null,
+    merged_node_id: "",
+    decisions: [],
+  };
+  const fake = answering({
+    "GET /api/studio/requests?state=requested&q=&offset=0": { body: [row] },
+    "GET /api/studio/index/nodes": { body: [] },
+    "POST /api/studio/requests/decisions": { body: [{ ...row, state: "accepted", version: 5 }] },
+  });
+  renderAt("/studio/requests", <Route path="/studio/requests" element={<RequestsPage />} />);
+  await userEvent.click(await screen.findByRole("button", { name: "DNA" }));
+  await userEvent.click(screen.getByText("Explain base pairing.")); // the panel's own text
+  expect(screen.getByRole("group", { name: "The request" })).toHaveFocus();
+  await userEvent.keyboard("1");
+  const call = fake.mock.calls.find(([, init]) => init?.method === "POST");
+  expect(JSON.parse(String(call?.[1]?.body)).decisions[0]).toMatchObject({ action: "accept" });
 });

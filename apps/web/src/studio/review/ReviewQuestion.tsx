@@ -10,7 +10,7 @@ import { testAsk } from "../../exam/grade";
 import { Figure } from "../../figures/Figure";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { TestQuestion } from "../../node/TestQuestion";
-import { DrawnQuestion } from "../workbench/DrawnQuestion";
+import { DrawnQuestion } from "../shared/DrawnQuestion";
 
 /** What the reviewer gave, in words: an option by its letter. */
 export const shownGiven = (q: ReviewQuestionOut) => {

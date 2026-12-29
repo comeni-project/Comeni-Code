@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
 import { useEvidence } from "../learner/useEvidence";
-import { answering, SIGNED_OUT } from "../test-kit";
+import { answering, SIGNED_OUT } from "../test-kit.fixture";
 import { Known } from "./Known";
 
 const NO_CHECKS = { id: "tpm", questions: [], problem: null };

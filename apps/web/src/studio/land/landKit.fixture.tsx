@@ -1,7 +1,7 @@
 // Land's tests (M4.9c): two drafts ready, landings in each state, the index, as the API answers.
 import { Route } from "react-router";
 import type { IndexOut, LandingOut, ReadyDraftOut } from "../../api/schema";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { LandPage } from "./LandPage";
 
 const GRACE = { public_id: "u-2", email: "grace@example.org", name: "Grace", role: "reviewer" };

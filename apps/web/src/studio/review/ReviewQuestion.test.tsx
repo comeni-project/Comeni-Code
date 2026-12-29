@@ -6,7 +6,7 @@ import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReviewQuestionOut, TryQuestion } from "../../api/schema";
 import { OPTIONS, PATH, TRACE_PATH } from "../../figures/answer/answers.fixture";
-import { answering, renderAt } from "../../test-kit";
+import { answering, renderAt } from "../../test-kit.fixture";
 import { ReviewQuestion, shownGiven, theKey } from "./ReviewQuestion";
 
 afterEach(() => vi.unstubAllGlobals());

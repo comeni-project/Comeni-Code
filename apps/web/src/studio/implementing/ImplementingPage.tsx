@@ -7,11 +7,11 @@ import type { WorkItemOut } from "../../api/schema";
 import { LEVELS, LIMITS, STAGES } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { CONTROL } from "../../ui/classes";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { SavedViews } from "../shared/SavedViews";
 
-const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
 export function ImplementingPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -99,7 +99,7 @@ export function ImplementingPage() {
       <div className="flex flex-wrap gap-3">
         <Field label={<>Find work </>}>
           <TextInput
-            className={FIELD}
+            className={CONTROL}
             value={params.get("q") ?? ""}
             onChange={(event) => {
               const next = new URLSearchParams(params);
@@ -111,7 +111,7 @@ export function ImplementingPage() {
         </Field>
         <Field label={<>Region </>}>
           <Select
-            className={FIELD}
+            className={CONTROL}
             value={params.get("region") ?? ""}
             onChange={(event) => {
               const next = new URLSearchParams(params);
@@ -130,7 +130,7 @@ export function ImplementingPage() {
         </Field>
         <Field label={<>Routes blocked at least </>}>
           <TextInput
-            className={`${FIELD} w-20`}
+            className={`${CONTROL} w-20`}
             type="number"
             min={0}
             value={params.get("min_routes") ?? 0}
@@ -233,7 +233,7 @@ export function ImplementingPage() {
           </ul>
           <Field label="Assignment role" className="text-sm">
             <Select
-              className={`${FIELD} block w-full`}
+              className={`${CONTROL} block w-full`}
               value={assignRole}
               onChange={(event) => {
                 setAssignRole(event.target.value);
@@ -246,7 +246,7 @@ export function ImplementingPage() {
           </Field>
           <Field label="Assign selected" className="text-sm">
             <Select
-              className={`${FIELD} block w-full`}
+              className={`${CONTROL} block w-full`}
               value={assignee}
               onChange={(e) => setAssignee(e.target.value)}
             >
@@ -297,7 +297,7 @@ export function ImplementingPage() {
           <h2 className="font-semibold">Start writing · {opening.title}</h2>
           <Field label="Node id">
             <TextInput
-              className={`${FIELD} block w-full`}
+              className={`${CONTROL} block w-full`}
               required
               pattern="[a-z0-9]+(-[a-z0-9]+)*"
               maxLength={100}
@@ -307,7 +307,7 @@ export function ImplementingPage() {
           </Field>
           <Field label="Claim">
             <TextArea
-              className={`${FIELD} block w-full`}
+              className={`${CONTROL} block w-full`}
               required
               maxLength={1000}
               value={claim}
@@ -316,7 +316,7 @@ export function ImplementingPage() {
           </Field>
           <Field label="Region">
             <Select
-              className={`${FIELD} block w-full`}
+              className={`${CONTROL} block w-full`}
               required
               value={region}
               onChange={(e) => setRegion(e.target.value)}
@@ -332,7 +332,7 @@ export function ImplementingPage() {
           {regions.isError && <ErrorNotice error={regions.error} />}
           <Field label="Level">
             <Select
-              className={`${FIELD} block w-full`}
+              className={`${CONTROL} block w-full`}
               value={level}
               onChange={(e) => setLevel(e.target.value)}
             >
@@ -343,7 +343,7 @@ export function ImplementingPage() {
           </Field>
           <Field label="Minutes">
             <TextInput
-              className={`${FIELD} block w-full`}
+              className={`${CONTROL} block w-full`}
               type="number"
               min={1}
               max={LIMITS.minutes}

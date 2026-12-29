@@ -2,7 +2,7 @@
 // its checklist with nothing to say, and any further answers the test needs.
 import { Route } from "react-router";
 import type { DraftOut, ExamQuestion } from "../../api/schema";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { APPROVED, DRAFT, NODE } from "./draft.fixture";
 import { WorkbenchPage } from "./WorkbenchPage";
 

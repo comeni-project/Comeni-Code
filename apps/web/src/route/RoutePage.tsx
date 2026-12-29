@@ -14,6 +14,7 @@ import { ErrorNotice } from "../layout/ErrorNotice";
 import { MoreMenu } from "../layout/MoreMenu";
 import { NoGoal } from "../layout/NoGoal";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { routeKey, routesOf, toOpen } from "../learner/routes";
 import { readSitting } from "../learner/sitting";
 import { useEvidence, useForgotten, useKnown } from "../learner/useEvidence";
@@ -238,6 +239,7 @@ function useGoals(written: string[]): string[] {
 }
 
 export function RoutePage() {
+  usePageTitle("Your route");
   const { goals: written, known: urlKnown } = useRouteParams();
   // The route is the goals asked for, whether or not all of them are written yet.
   const goals = useGoals(written);

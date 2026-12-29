@@ -6,9 +6,11 @@ import type { ReceiptOut } from "../api/schema";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { Field, TextArea, TextInput } from "../ui/Field";
 
 export function RequestPage() {
+  usePageTitle("Ask for a topic");
   const [params, setParams] = useSearchParams();
   const receipt = params.get("receipt") ?? "";
   const [title, setTitle] = useState(params.get("goal") ?? "");

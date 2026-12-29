@@ -5,6 +5,7 @@ import { ApiUnreachable } from "../api/client";
 import { useRoute } from "../api/queries";
 import { withRoute } from "../common/url";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 import { routesOf } from "../learner/routes";
 import { useEvidence, useForgotten, useKnown, useSynced } from "../learner/useEvidence";
 import { StartPage } from "./StartPage";
@@ -31,6 +32,7 @@ function Latest({ opened }: { opened: string[][] }) {
 }
 
 export function Home() {
+  usePageTitle(null);
   const { search } = useLocation();
   const { entries, ready } = useEvidence();
   const synced = useSynced();

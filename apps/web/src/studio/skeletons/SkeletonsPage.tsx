@@ -6,10 +6,11 @@ import { skeletonMoved, useLinkTargets, useSkeleton, useSkeletons } from "../../
 import type { SkeletonOut, SkeletonScoreOut, StubMapping } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { CONTROL } from "../../ui/classes";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { scoreText } from "../shared/refs";
 
-const FIELD = "w-full rounded-control border border-border-2 bg-bg p-2 text-sm";
+const FIELD = `w-full ${CONTROL}`;
 function ScoreDetails({ score }: { score: SkeletonScoreOut }) {
   return (
     <details className="mt-2">

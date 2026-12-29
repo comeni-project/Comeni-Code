@@ -3,6 +3,7 @@ import { ApiUnreachable } from "../api/client";
 import { useHealth } from "../api/queries";
 import type { CheckOut } from "../api/schema";
 import { TopBar } from "../layout/TopBar";
+import { usePageTitle } from "../layout/title";
 
 /** The beat heartbeat's interval (part 4); checking more often shows nothing new. */
 export const HEALTH_POLL_MS = 10_000;
@@ -29,6 +30,7 @@ function Dot({ tone }: { tone: "ok" | "down" | "stale" | "none" }) {
 }
 
 export function HealthPage({ pollMs = HEALTH_POLL_MS }: { pollMs?: number | false }) {
+  usePageTitle("Health");
   const query = useHealth(pollMs);
 
   return (

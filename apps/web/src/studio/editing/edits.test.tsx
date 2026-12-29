@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { DraftOut, ExamQuestion } from "../../api/schema";
-import { answering } from "../../test-kit";
+import { answering } from "../../test-kit.fixture";
 import {
   addExam,
   addImageUpload,

@@ -6,7 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import type { FigureOut } from "../../api/schema";
 import { findingsOf } from "../../figures/types";
 import { apply, type Op, openFile } from "../../yaml/document";
-import { type Checkable, useDryRun } from "./useDryRun";
+import { type Checkable, useDryRun } from "../editing/useDryRun";
 
 export function useWorkingCopy(
   initial: string | null,

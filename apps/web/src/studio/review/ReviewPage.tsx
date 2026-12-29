@@ -1,9 +1,10 @@
 // S6 as M4 builds it (M4.9b spec, M4RS.4): the queue, the open block, your verdict. One GET opens
 // it; a draft's review is asked once, when one of its blocks is first opened.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useReview, useReviewQueue } from "../../api/queries";
 import type { QueuedDraftOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { ShortcutScope } from "../../ui/shortcuts";
 import { TabPanel, Tabs } from "../../ui/Tabs";
 import { Origin } from "../drafting/Origin";
 import { BlockPanel } from "./BlockPanel";
@@ -30,28 +31,16 @@ export function ReviewPage() {
   const drafts = queue.data ?? [];
   // The kinds there are to filter by, from the queue itself (#560).
   const kinds = [...new Set(drafts.flatMap((d) => d.keys.map((k) => k.kind)))].sort();
-  // A and R act on the open block, J and K move through the view; never while typing (M4RS.4).
-  useEffect(() => {
-    const keys = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable]")) return;
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const flat = drafts.flatMap((d) =>
-        d.keys
-          .filter((k) => inView(view, k.verdict))
-          .map((k) => ({ draft: d.public_id, key: k.key })),
-      );
-      const at = flat.findIndex((o) => o.draft === open?.draft && o.key === open?.key);
-      const next = flat[at + 1];
-      const back = flat[at - 1];
-      if (event.key === "j" && next !== undefined) setOpen(next);
-      else if (event.key === "k" && at > 0 && back !== undefined) setOpen(back);
-      else if (event.key === "a" || event.key === "r")
-        document.dispatchEvent(new CustomEvent(`review:${event.key}`));
-    };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, [drafts, view, open]);
+  // J and K move through the view, A and R act on the open block (the panel's): only while focus is
+  // in the queue or the block, and never while typing (M4RS.4; part 6, D4).
+  const flat = drafts.flatMap((d) =>
+    d.keys.filter((k) => inView(view, k.verdict)).map((k) => ({ draft: d.public_id, key: k.key })),
+  );
+  const at = flat.findIndex((o) => o.draft === open?.draft && o.key === open?.key);
+  const move = (by: number) => {
+    const to = flat[at + by];
+    if (to !== undefined && at + by >= 0) setOpen(to);
+  };
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-3.5">
@@ -103,7 +92,11 @@ export function ReviewPage() {
           <p className="text-[14px] text-ink-2">Nothing is waiting for review.</p>
         )}
         {drafts.length > 0 && (
-          <div className="grid min-h-0 items-start gap-4 xl:grid-cols-[400px_minmax(0,1fr)_290px]">
+          <ShortcutScope
+            label="The queue and the open block"
+            keys={{ j: () => move(1), k: () => move(-1) }}
+            className="grid min-h-0 items-start gap-4 outline-none xl:grid-cols-[400px_minmax(0,1fr)_290px]"
+          >
             <div className="flex min-w-0 flex-col gap-2.5">
               <QueueList
                 queue={drafts}
@@ -118,7 +111,7 @@ export function ReviewPage() {
               <BulkBar queue={drafts} ticked={ticked} onDone={() => setTicked(new Set())} />
             </div>
             <OpenedBlock queue={drafts} open={open} />
-          </div>
+          </ShortcutScope>
         )}
       </TabPanel>
     </>

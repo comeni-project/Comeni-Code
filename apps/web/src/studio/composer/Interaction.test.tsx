@@ -8,7 +8,7 @@ import type { CheckedOut, DraftOut } from "../../api/schema";
 import { ERROR_BUBBLE, TRACE_PATH } from "../../figures/answer/answers.fixture";
 import type { Component } from "../../figures/schemas";
 import { KIT } from "../../figures/served.fixture";
-import { answering, sentEdit } from "../../test-kit";
+import { answering, sentEdit } from "../../test-kit.fixture";
 import { setFigure } from "../editing/edits";
 import { checkedFigure } from "./figureServer.fixture";
 import { Interaction } from "./Interaction";
@@ -125,6 +125,10 @@ describe("Interaction", () => {
     fireEvent.change(screen.getByLabelText("The path spells"), { target: { value: "ACGTCAG" } });
     expect(await screen.findByText(said, { exact: false }, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByTestId("codes")).toHaveTextContent("CS1030");
+    // Its control is described by the problem and marked invalid (part 6, D3).
+    const spells = screen.getByLabelText("The path spells");
+    expect(spells).toHaveAttribute("aria-invalid", "true");
+    expect(spells).toHaveAccessibleDescription(new RegExp(said));
   });
 });
 

@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { QUERIES } from "../api/queries";
-import { answering, SIGNED_OUT, signedInAs } from "../test-kit";
+import { answering, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
 import { entryOf } from "./log";
 import { learnerStore } from "./shared";
 import { keepSitting, readSitting, type Sitting } from "./sitting";

@@ -1,7 +1,7 @@
 // The review page's tests (M4.9b): TPM in review, as the queue and the review route answer.
 import { Route } from "react-router";
 import type { QueuedDraftOut, QueueKeyOut, ReviewItemOut, ReviewOut } from "../../api/schema";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { ReviewPage } from "./ReviewPage";
 
 const keyOf = (

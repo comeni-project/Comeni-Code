@@ -12,6 +12,7 @@ import { HealthPage } from "./health/HealthPage";
 import { Specimen } from "./identity/Specimen";
 import { KnowledgePage } from "./knowledge/KnowledgePage";
 import { TopBar } from "./layout/TopBar";
+import { FocusOnNavigate, usePageTitle } from "./layout/title";
 import { EvidenceSync } from "./learner/useEvidence";
 import { NodePage } from "./node/NodePage";
 import { PlacementPage } from "./placement/PlacementPage";
@@ -25,6 +26,7 @@ import { StartPage } from "./start/StartPage";
 const StudioRoutes = lazy(() => import("./studio/StudioRoutes"));
 
 function NotFound() {
+  usePageTitle("Not found");
   const { pathname } = useLocation();
   return (
     <div className="min-h-screen">
@@ -48,6 +50,7 @@ export function App() {
     <>
       {/* The evidence log kept in step with the account, on every page (M8.2 D5). */}
       <EvidenceSync />
+      <FocusOnNavigate />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/start" element={<StartPage />} />

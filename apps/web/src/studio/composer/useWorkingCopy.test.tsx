@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
 import type { CheckedOut, DraftOut, StudioFigureOut } from "../../api/schema";
-import { answering, sentEdit } from "../../test-kit";
+import { answering, sentEdit } from "../../test-kit.fixture";
 import { setFigure } from "../editing/edits";
 import { checkedFigure } from "./figureServer.fixture";
 import { useWorkingCopy } from "./useWorkingCopy";

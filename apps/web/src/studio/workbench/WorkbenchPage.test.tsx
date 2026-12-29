@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftOut } from "../../api/schema";
-import { answering, renderAt, signedInAs } from "../../test-kit";
+import { answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { DraftsPage } from "../drafts/DraftsPage";
 import { DRAFT } from "./draft.fixture";
 import { WorkbenchPage } from "./WorkbenchPage";

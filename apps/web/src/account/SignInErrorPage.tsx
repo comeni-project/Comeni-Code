@@ -2,9 +2,11 @@
 // sign-up names its three reasons (M8.1 D1, D2); anything else is named as allauth gave it.
 import { Link, useSearchParams } from "react-router";
 import { SECONDARY } from "../layout/buttons";
+import { usePageTitle } from "../layout/title";
 import { AuthCard, AuthPage } from "./AuthCard";
 
 export function SignInErrorPage() {
+  usePageTitle("Sign-in failed");
   const [params] = useSearchParams();
   const reason = params.get("error") ?? "no reason given";
   return (

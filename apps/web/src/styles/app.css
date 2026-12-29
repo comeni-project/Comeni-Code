@@ -22,3 +22,10 @@
       var(--float);
   }
 }
+
+/* A heading or main region focused on navigation (part 6, D2) is a place to start from, not a
+   control: it shows no ring. */
+h1[tabindex="-1"]:focus,
+main[tabindex="-1"]:focus {
+  outline: none;
+}

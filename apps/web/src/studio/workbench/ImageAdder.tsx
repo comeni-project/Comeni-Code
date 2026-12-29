@@ -4,7 +4,6 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FormField } from "../../account/FormField";
 import { lookUpCommons } from "../../api/drafts";
 import { refusalOf } from "../../api/refusal";
 import type { CreditOut } from "../../api/schema";
@@ -12,6 +11,7 @@ import { LICENCES } from "../../api/vocabulary";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextInput } from "../../ui/Field";
+import { FormField } from "../../ui/FormField";
 import { TabPanel, Tabs } from "../../ui/Tabs";
 import { addImageFromCommons, addImageUpload } from "../editing/edits";
 import { MarkdownField } from "../editing/MarkdownField";

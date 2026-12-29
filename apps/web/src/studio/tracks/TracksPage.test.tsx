@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { expect, it } from "vitest";
-import { answering, renderAt } from "../../test-kit";
+import { answering, renderAt } from "../../test-kit.fixture";
 import { TracksPage } from "./TracksPage";
 
 it("disables publication until all prose is reviewed and sends the selected version", async () => {
@@ -44,4 +44,40 @@ it("disables publication until all prose is reviewed and sends the selected vers
     version: 2,
     action: "approve",
   });
+});
+
+it("moves between texts with J only while focus is among them (part 6, D4)", async () => {
+  const text = (key: string) => ({
+    key,
+    kind: "why",
+    text: `Why ${key}.`,
+    state: "ready",
+    version: 1,
+    flags: [],
+    context: { key, kind: "why", claims: [], goals: [] },
+  });
+  const bundle = {
+    public_id: "b-1",
+    state: "ready",
+    code: "",
+    goals: ["dna"],
+    known: [],
+    texts: [text("why/a"), text("why/b")],
+  };
+  const review = { bundle, route: null, snapshot: {}, eligible: false, history: [] };
+  answering({
+    "GET /api/studio/tracks": { body: [bundle] },
+    "GET /api/studio/tracks/b-1": { body: review },
+  });
+  renderAt("/studio/tracks?bundle=b-1", <Route path="/studio/tracks" element={<TracksPage />} />);
+  const first = await screen.findByRole("button", { name: "why/a · ready" });
+  expect(first).toHaveAttribute("aria-pressed", "true");
+  await userEvent.keyboard("j");
+  expect(first).toHaveAttribute("aria-pressed", "true");
+  screen.getByRole("group", { name: "The texts" }).focus();
+  await userEvent.keyboard("j");
+  expect(screen.getByRole("button", { name: "why/b · ready" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });

@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExamPoolOut, ExamQuestion, QuestionKitOut } from "../../api/schema";
-import { type answering, sentEdit } from "../../test-kit";
+import { type answering, sentEdit } from "../../test-kit.fixture";
 import { DRAFT, examQuestion, NODE } from "./draft.fixture";
 import { renderPool } from "./examKit.fixture";
 

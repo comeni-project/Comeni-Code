@@ -10,10 +10,12 @@ import type { Role } from "../api/schema";
 import { withNext } from "../common/next";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { usePageTitle } from "../layout/title";
 import { signOutAfterSending } from "../learner/useEvidence";
 import { AuthCard, AuthPage } from "./AuthCard";
 
 export function JoinPage() {
+  usePageTitle("Join");
   const { token } = useParams();
   if (token === undefined) return <Navigate to="/sign-up" replace />;
   return (

@@ -6,10 +6,12 @@ import { Link, useParams } from "react-router";
 import { FormRefused, requestPasswordReset, resetPassword } from "../api/auth";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
+import { usePageTitle } from "../layout/title";
+import { FormField } from "../ui/FormField";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
-import { FormField } from "./FormField";
 
 export function RequestResetPage() {
+  usePageTitle("Reset your password");
   const [email, setEmail] = useState("");
   const send = useMutation({ mutationFn: () => requestPasswordReset(email) });
   const refused = send.error instanceof FormRefused ? send.error.byField : {};
@@ -35,7 +37,7 @@ export function RequestResetPage() {
               onChange={setEmail}
               errors={refused.email}
             />
-            <FormErrors errors={refused[""]} />
+            <FormErrors errors={refused[""]} refused={refused} />
             {send.error !== null && !(send.error instanceof FormRefused) && (
               <ErrorNotice error={send.error} />
             )}
@@ -50,6 +52,7 @@ export function RequestResetPage() {
 }
 
 export function ResetPasswordPage() {
+  usePageTitle("Reset your password");
   const { key = "" } = useParams();
   const [password, setPassword] = useState("");
   const set = useMutation({ mutationFn: () => resetPassword(key, password) });
@@ -80,7 +83,10 @@ export function ResetPasswordPage() {
               errors={refused.password}
               autoComplete="new-password"
             />
-            <FormErrors errors={[...(refused.key ?? []), ...(refused[""] ?? [])]} />
+            <FormErrors
+              errors={[...(refused.key ?? []), ...(refused[""] ?? [])]}
+              refused={refused}
+            />
             {set.error !== null && !(set.error instanceof FormRefused) && (
               <ErrorNotice error={set.error} />
             )}

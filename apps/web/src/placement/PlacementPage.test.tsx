@@ -7,7 +7,7 @@ import type { ExamPoolOut, ExamQuestion, Level, RouteOut, StopOut } from "../api
 import { OPTIONS } from "../figures/answer/answers.fixture";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
-import { answering, holding, renderAt, SIGNED_OUT } from "../test-kit";
+import { answering, holding, renderAt, SIGNED_OUT } from "../test-kit.fixture";
 import { PlacementPage } from "./PlacementPage";
 
 // a is needed by b, b and c by the goal. c has no exam pool.
@@ -513,6 +513,9 @@ describe("from the final review", () => {
     await screen.findByText("Ask b1?");
     await userEvent.click(screen.getByRole("button", { name: "I don't know" }));
     await screen.findByRole("button", { name: "Try again" });
-    expect(screen.getByRole("alert")).toHaveFocus();
+    // The notice takes focus, and is said by it, so it is no alert as well (part 6's review).
+    const notice = document.activeElement;
+    expect(notice?.tagName).toBe("P");
+    expect(notice).not.toHaveAttribute("role");
   });
 });

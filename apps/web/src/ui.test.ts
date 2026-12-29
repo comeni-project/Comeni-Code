@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { pageAt } from "./studio/pages";
 
 const SRC = import.meta.dirname;
 const NOT_APP = /\.test\.tsx?$|\.fixture\.tsx?$|\.d\.ts$|^test-kit\.tsx$|^test-setup\.ts$/;
@@ -171,5 +172,114 @@ describe("one table per answer kind", () => {
 describe("one walk", () => {
   it("walks the needs only in graph/RouteGraph", () => {
     expect(walks(SRC)).toEqual([]);
+  });
+});
+
+/** Every page a router names sets its title (part 6, D2): each routed component calls
+ * `usePageTitle` in its own function, resolved through its file's imports or found in the router's
+ * own file; a name that cannot be resolved fails, never passes (the review). Studio's shell names
+ * each Studio page from STUDIO_PAGES, so each Studio route needs an entry there. */
+function untitled(routerFile: string, read: (path: string) => string): string[] {
+  const router = read(routerFile);
+  const imported = new Map<string, string>();
+  for (const [, names, from] of router.matchAll(/import\s*\{([^}]+)\}\s*from\s*"(\.[^"]+)"/g)) {
+    for (const name of (names ?? "").split(",")) {
+      const [real, alias] = name.trim().split(/\s+as\s+/);
+      if (real) imported.set((alias ?? real).trim(), (from ?? "").replace(/^\.\//, ""));
+    }
+  }
+  const routed = [...router.matchAll(/element=\{<([A-Z][A-Za-z]+)/g)]
+    .map(([, name]) => name ?? "")
+    .filter((name) => !["Navigate", "StudioRoutes", "Suspense"].includes(name));
+  const missing: string[] = [];
+  for (const name of new Set(routed)) {
+    const from = imported.get(name);
+    const file = from === undefined ? routerFile : `${from}.tsx`;
+    let code: string;
+    try {
+      code = read(file);
+    } catch {
+      missing.push(`${name}: cannot be read at ${file}`);
+      continue;
+    }
+    const start = code.search(new RegExp(`function ${name}\\(`));
+    if (start < 0) {
+      missing.push(`${name}: not found in ${file}`);
+      continue;
+    }
+    const rest = code.slice(start + 1);
+    const next = rest.search(/\n(export )?(default )?function /);
+    const body = next < 0 ? rest : rest.slice(0, next);
+    if (!/^\s*usePageTitle\(/m.test(body)) missing.push(`${name}: no usePageTitle in ${file}`);
+  }
+  return missing;
+}
+
+describe("every page has a title", () => {
+  const read = (path: string) => readFileSync(join(SRC, path), "utf8");
+
+  it("calls usePageTitle in each page App.tsx routes to, and in Studio's shell", () => {
+    expect(untitled("App.tsx", read)).toEqual([]);
+    expect(read("studio/StudioShell.tsx")).toMatch(/^\s*usePageTitle\(/m);
+  });
+
+  it("has an entry in STUDIO_PAGES for each Studio route, which names it", () => {
+    const routes = [...read("studio/StudioRoutes.tsx").matchAll(/path="([a-z-]+)/g)].map(
+      ([, path]) => `/studio/${path}`,
+    );
+    expect(routes.filter((path) => pageAt(path) === undefined)).toEqual([]);
+  });
+
+  it("fails on a page it cannot resolve, or whose own function has no title", () => {
+    const files: Record<string, string> = {
+      "Router.tsx": [
+        'import { Gone } from "./gone/Gone";',
+        'import {\n  Shared,\n} from "./shared/Pages";',
+        "const routes = <><Route element={<Gone />} /><Route element={<Shared />} />",
+        "<Route element={<Local />} /></>;",
+        "function Local() { return null; }",
+      ].join("\n"),
+      "shared/Pages.tsx": [
+        'export function Other() {\n  usePageTitle("Other");\n}',
+        "export function Shared() {\n  return null; // usePageTitle( in a comment\n}",
+      ].join("\n"),
+    };
+    const read = (path: string) => {
+      const found = files[path];
+      if (found === undefined) throw new Error(path);
+      return found;
+    };
+    expect(untitled("Router.tsx", read)).toEqual([
+      "Gone: cannot be read at gone/Gone.tsx",
+      "Shared: no usePageTitle in shared/Pages.tsx",
+      "Local: no usePageTitle in Router.tsx",
+    ]);
+  });
+});
+
+/** A key acts within its region (part 6, D4): a document-wide key listener only where the whole page
+ * is the region, the open menu's Escape and search's slash; every other key goes through
+ * `ShortcutScope`. On the tree before, it found the review, tracks and requests pages. */
+const PAGE_KEYS =
+  /(document|window)\.addEventListener\(\s*["']key(down|up|press)["']|\b(document|window)\.onkey(down|up|press)\s*=/;
+const WHOLE_PAGE = new Set(["layout/useMenu.ts", "layout/TopBar.tsx"]);
+
+describe("keys act within their region", () => {
+  it("listens for keys on the page only for the menu and search", () => {
+    // Every folder, ui/ too (it was left out before).
+    const found = sources(SRC, "none")
+      .filter(([path, code]) => PAGE_KEYS.test(code) && !WHOLE_PAGE.has(path))
+      .map(([path]) => path);
+    expect(found).toEqual([]);
+  });
+
+  it("sees a page listener however it is written", () => {
+    for (const line of [
+      'document.addEventListener("keydown", f)',
+      "window.addEventListener('keyup', f)",
+      "window.onkeydown = f",
+      'document.addEventListener(\n  "keypress", f)',
+    ])
+      expect(PAGE_KEYS.test(line), line).toBe(true);
   });
 });

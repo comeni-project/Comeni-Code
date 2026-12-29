@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftNodeOut } from "../../api/schema";
-import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit";
+import { type Answer, answering, renderAt, sentEdit, signedInAs } from "../../test-kit.fixture";
 import { addFigureFile, removeFigure, setFigure } from "../editing/edits";
 import { DRAFT, FLOW, FLOW_TEXT, NODE } from "./draft.fixture";
 import { WorkbenchPage } from "./WorkbenchPage";

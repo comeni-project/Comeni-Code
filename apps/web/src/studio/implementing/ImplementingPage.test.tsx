@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { expect, it } from "vitest";
-import { answering, renderAt, signedInAs } from "../../test-kit";
+import { answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { ImplementingPage } from "./ImplementingPage";
 
 it("keeps accepted work separate from published content and opens its normal draft", async () => {
