@@ -1,7 +1,7 @@
 // A block's Markdown (M4K.3): a labelled text box and the board's B, I, Link and Math (M6MX.1),
 // each wrapping the selection.
 import { type ReactNode, useRef } from "react";
-import { FieldLabel, FieldNotes, FieldScope, hasHint, TextArea } from "../../ui/Field";
+import { FieldLabel, FieldNotes, FieldScope, TextArea } from "../../ui/Field";
 import { wrap } from "./markdown";
 
 const MARKS = [
@@ -38,7 +38,7 @@ export function MarkdownField({
     });
   };
   return (
-    <FieldScope hint={hasHint(hint)} errors={errors.length}>
+    <FieldScope hint={hint} errors={errors}>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
           <FieldLabel className="text-[13px] font-medium">{label}</FieldLabel>

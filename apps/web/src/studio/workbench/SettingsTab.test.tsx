@@ -144,3 +144,21 @@ describe("SettingsTab", () => {
     expect(screen.queryByRole("button", { name: "Discard this draft" })).toBeNull();
   });
 });
+
+describe("SettingsTab's fields (part 6, D3)", () => {
+  it("describe their control with their hint and problems, and mark it invalid", async () => {
+    const problem = {
+      code: "CS0101",
+      field: "minutes",
+      file: "node.yaml",
+      line: 5,
+      message: "x",
+      text: "Minutes must be a whole number.",
+    };
+    bench({ ...DRAFT, problems: [problem] });
+    const minutes = await screen.findByLabelText("Minutes");
+    expect(minutes).toHaveAccessibleDescription(/1 to \d+\..*Minutes must be a whole number\./);
+    expect(minutes).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Title")).toHaveAttribute("aria-invalid", "false");
+  });
+});

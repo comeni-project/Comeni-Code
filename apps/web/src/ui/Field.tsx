@@ -8,6 +8,9 @@ export interface FieldIds {
   /** The hint's and the errors' ids, for `aria-describedby`; undefined when there are none. */
   describedBy: string | undefined;
   invalid: boolean;
+  /** What the field says, for `FieldNotes` to draw where its page lays them out (part 6, D3). */
+  hint?: ReactNode;
+  errors?: readonly string[];
 }
 
 const FieldContext = createContext<FieldIds | null>(null);
@@ -21,22 +24,30 @@ export function useFieldId(): FieldIds {
 /** The ids of one field, for controls and a label laid out by their own page (a label beside a
  * toolbar); `Field` is this with its usual layout. */
 export function FieldScope({
-  hint = false,
-  errors = 0,
+  hint,
+  errors = [],
   children,
 }: {
-  hint?: boolean;
-  errors?: number;
+  /** What the field says of itself; `FieldNotes` draws it, and its control is described by it. */
+  hint?: ReactNode | undefined;
+  /** What is wrong with it; its control is described by them and marked invalid. */
+  errors?: readonly string[] | undefined;
   children: ReactNode;
 }) {
   const id = useId();
   const ids = [
-    ...(hint ? [`${id}-hint`] : []),
-    ...Array.from({ length: errors }, (_, at) => `${id}-error-${at}`),
+    ...(hasHint(hint) ? [`${id}-hint`] : []),
+    ...errors.map((_, at) => `${id}-error-${at}`),
   ];
   return (
     <FieldContext.Provider
-      value={{ id, describedBy: ids.join(" ") || undefined, invalid: errors > 0 }}
+      value={{
+        id,
+        describedBy: ids.join(" ") || undefined,
+        invalid: errors.length > 0,
+        hint,
+        errors,
+      }}
     >
       {children}
     </FieldContext.Provider>
@@ -67,10 +78,11 @@ const HINT = "text-[12.5px] text-ink-3";
 const ERROR = "text-[12.5px] text-open";
 
 /** The hint and the errors of the field they are in, with the ids its control names: `Field`'s,
- * and a field its page lays out (with `FieldScope`) draws them with this. */
+ * and a field its page lays out (with `FieldScope`) draws them with this. Given none, it draws
+ * its scope's. */
 export function FieldNotes({
   hint,
-  errors = [],
+  errors,
   hintClassName = HINT,
   errorClassName = ERROR,
 }: {
@@ -79,7 +91,10 @@ export function FieldNotes({
   hintClassName?: string | undefined;
   errorClassName?: string | undefined;
 }) {
-  const { id } = useFieldId();
+  const scope = useFieldId();
+  const { id } = scope;
+  hint = hint ?? scope.hint;
+  errors = errors ?? scope.errors ?? [];
   return (
     <>
       {hasHint(hint) && (
@@ -118,7 +133,7 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <FieldScope hint={hasHint(hint)} errors={errors.length}>
+    <FieldScope hint={hint} errors={errors}>
       <span className={className}>
         <FieldLabel className={labelClassName}>{label}</FieldLabel>
         {children}

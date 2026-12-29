@@ -125,6 +125,10 @@ describe("Interaction", () => {
     fireEvent.change(screen.getByLabelText("The path spells"), { target: { value: "ACGTCAG" } });
     expect(await screen.findByText(said, { exact: false }, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByTestId("codes")).toHaveTextContent("CS1030");
+    // Its control is described by the problem and marked invalid (part 6, D3).
+    const spells = screen.getByLabelText("The path spells");
+    expect(spells).toHaveAttribute("aria-invalid", "true");
+    expect(spells).toHaveAccessibleDescription(new RegExp(said));
   });
 });
 
