@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReviewItemOut, ReviewQuestionOut } from "../../api/schema";
-import { REVIEW, renderReview } from "./reviewKit";
+import { REVIEW, renderReview } from "./reviewKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 

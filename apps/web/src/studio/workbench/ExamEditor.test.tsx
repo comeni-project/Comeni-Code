@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExamQuestion, FigureOut, StudioFigureOut } from "../../api/schema";
 import { ERROR_BUBBLE } from "../../figures/answer/answers.fixture";
 import { type Answer, type answering, holding, sentEdit } from "../../test-kit";
-import { renderPool } from "./examKit";
-import { DRAFT, examQuestion, NODE } from "./fixtures";
+import { DRAFT, examQuestion, NODE } from "./draft.fixture";
+import { renderPool } from "./examKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 

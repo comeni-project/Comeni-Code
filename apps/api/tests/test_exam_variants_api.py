@@ -93,7 +93,8 @@ def test_the_preview_draws_the_saved_question_at_a_seed(ada: User) -> None:
         o["figure"] for o in question["answer"]["options"]
     ]
     assert client.get(f"{url}?seed=x").status_code == 422
-    assert client.get(url.replace("which-graph", "nope")).status_code == 404
+    missing = client.get(url.replace("which-graph", "nope"))
+    assert (missing.status_code, missing.json()["code"]) == (404, "CA0230")
 
 
 @pytest.mark.parametrize(

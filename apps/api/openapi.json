@@ -92,6 +92,7 @@
         "type": "object"
       },
       "AddExamQuestion": {
+        "additionalProperties": false,
         "properties": {
           "kind": {
             "const": "add-exam-question",
@@ -110,6 +111,7 @@
         "type": "object"
       },
       "AddFigure": {
+        "additionalProperties": false,
         "description": "A new figure and its block at `at`: the file's whole text (the composer, M6CO.2), or a\ncomponent's starter data with its alt text. Its stem is free, after its component.\n\nMade for a `question` instead (M6.6b spec, M6FA.7), it is placed by no block: it answers that\nquestion, as a try's figure or as the one figure in an exam question's stem.",
         "properties": {
           "alt": {
@@ -183,6 +185,7 @@
         "type": "object"
       },
       "AddImage": {
+        "additionalProperties": false,
         "description": "An image's record and its block at `at`, one save (M6IM.4); its file comes with the save.",
         "properties": {
           "at": {
@@ -638,6 +641,7 @@
         "type": "object"
       },
       "Binding": {
+        "additionalProperties": false,
         "description": "An item's receipts, bound to the item as it is by its fingerprint.",
         "properties": {
           "baseline": {
@@ -780,6 +784,7 @@
         "type": "object"
       },
       "CalloutBlock": {
+        "additionalProperties": false,
         "description": "A boxed note, written by its own kind: `:::{misconception} TPM is not a count`.",
         "properties": {
           "callout": {
@@ -932,6 +937,7 @@
         "type": "object"
       },
       "ChoiceAnswer": {
+        "additionalProperties": false,
         "description": "Answered by picking one of its options; exactly one is right.",
         "properties": {
           "kind": {
@@ -1551,6 +1557,7 @@
         "type": "object"
       },
       "DeleteBlock": {
+        "additionalProperties": false,
         "description": "The block at `at` removed; a `try` block takes its question with it. The problem's block\ngoes only with its problem (`RemoveProblem`), never alone (M6PR.6).",
         "properties": {
           "at": {
@@ -1571,6 +1578,7 @@
         "type": "object"
       },
       "DeleteExamQuestion": {
+        "additionalProperties": false,
         "properties": {
           "kind": {
             "const": "delete-exam-question",
@@ -2371,6 +2379,7 @@
         "type": "object"
       },
       "ExamQuestion": {
+        "additionalProperties": false,
         "description": "A question asked in a self-test (T7.1). `level` is None when it is the node's own.",
         "properties": {
           "answer": {
@@ -2470,6 +2479,7 @@
         "type": "object"
       },
       "ExampleBlock": {
+        "additionalProperties": false,
         "description": "A worked example, read step by step, never run (M6MX.2).",
         "properties": {
           "kind": {
@@ -2564,6 +2574,7 @@
         "type": "object"
       },
       "FigureAnswer": {
+        "additionalProperties": false,
         "description": "Answered by working its figure (M6.6b spec, M6FA.3): right when the k-mers picked, in\norder, are one of `accept`, which the figure's component computes and the folder's read fills.\nIn a try `figure` is the question's own; in the exam pool, the one figure its stem places.",
         "properties": {
           "accept": {
@@ -2621,6 +2632,7 @@
         "type": "object"
       },
       "FigureBlock": {
+        "additionalProperties": false,
         "description": "A figure from the node's figures/ folder, by its stem (M6.4 spec, M6FG.1).",
         "properties": {
           "caption": {
@@ -2745,6 +2757,7 @@
         "type": "object"
       },
       "FigureSource": {
+        "additionalProperties": false,
         "description": "Where a figure's data came from, when it came from elsewhere; drawn as *Data: <title>*.",
         "properties": {
           "title": {
@@ -2890,6 +2903,7 @@
         "type": "object"
       },
       "ImageBlock": {
+        "additionalProperties": false,
         "description": "An image from the node's images/ folder (M6.3 spec, M6IM.1).",
         "properties": {
           "caption": {
@@ -2915,6 +2929,7 @@
         "type": "object"
       },
       "ImageRecord": {
+        "additionalProperties": false,
         "properties": {
           "alt": {
             "title": "Alt",
@@ -3028,6 +3043,7 @@
         "type": "object"
       },
       "InsertBlock": {
+        "additionalProperties": false,
         "description": "`block` at position `at`; a `try` block brings its question in with it.",
         "properties": {
           "at": {
@@ -3453,6 +3469,7 @@
         "type": "string"
       },
       "Link": {
+        "additionalProperties": false,
         "properties": {
           "node": {
             "title": "Node",
@@ -3521,6 +3538,7 @@
         "type": "object"
       },
       "MathBlock": {
+        "additionalProperties": false,
         "description": "A display formula in TeX, drawn by KaTeX (M6.2 spec, M6MX.1).",
         "properties": {
           "kind": {
@@ -3636,6 +3654,7 @@
         "type": "object"
       },
       "MoveBlock": {
+        "additionalProperties": false,
         "description": "The block at `at` moved to position `to`. The questions list stays as it is: node.yaml's\norder is the author's, and the body's markers say where each is asked (#173).",
         "properties": {
           "at": {
@@ -4034,6 +4053,7 @@
         "type": "object"
       },
       "NumberAnswer": {
+        "additionalProperties": false,
         "description": "Answered with a value, right within its tolerance; none means exactly.",
         "properties": {
           "kind": {
@@ -4104,6 +4124,7 @@
         "type": "object"
       },
       "Option": {
+        "additionalProperties": false,
         "properties": {
           "figure": {
             "anyOf": [
@@ -4143,6 +4164,7 @@
         "type": "object"
       },
       "OrderAnswer": {
+        "additionalProperties": false,
         "description": "Answered by putting the steps in order; written in the right one (M4.8c spec, M4Q.3).",
         "properties": {
           "kind": {
@@ -4266,6 +4288,7 @@
         "type": "object"
       },
       "ProblemBlock": {
+        "additionalProperties": false,
         "description": "Where the node's problem sits (M6.7 spec, M6PR.3); the problem is problem.yaml.",
         "properties": {
           "kind": {
@@ -4572,6 +4595,7 @@
         "type": "object"
       },
       "Provenance": {
+        "additionalProperties": false,
         "description": "What provenance.json holds: public receipts, and the items each is bound to. Items are keyed\nby the ref as written (`block/3`), as the file and the API hold them.",
         "properties": {
           "items": {
@@ -4894,6 +4918,7 @@
         "type": "object"
       },
       "Receipt": {
+        "additionalProperties": false,
         "description": "Which model wrote an item, by which prompt and settings, from which sources.",
         "properties": {
           "model": {
@@ -4976,6 +5001,7 @@
         "type": "object"
       },
       "Region": {
+        "additionalProperties": false,
         "properties": {
           "id": {
             "title": "Id",
@@ -5032,6 +5058,7 @@
         "type": "object"
       },
       "RemoveFigure": {
+        "additionalProperties": false,
         "description": "A figure gone whole: its file, every block that places it on the page and in each exam\nstem, and every try question's `figure` naming it (M6FG.5; #356's lesson).",
         "properties": {
           "kind": {
@@ -5052,6 +5079,7 @@
         "type": "object"
       },
       "RemoveImage": {
+        "additionalProperties": false,
         "description": "An image gone whole: its record and every block that places it, on the page and in each\nexam stem (M6IM.3, #356). Its file goes with its record, in the save.",
         "properties": {
           "file": {
@@ -5072,6 +5100,7 @@
         "type": "object"
       },
       "RemoveProblem": {
+        "additionalProperties": false,
         "description": "The node's problem gone whole: its file and its block.",
         "properties": {
           "kind": {
@@ -5277,6 +5306,7 @@
         "type": "object"
       },
       "Resource": {
+        "additionalProperties": false,
         "properties": {
           "covers": {
             "title": "Covers",
@@ -6319,6 +6349,7 @@
         "type": "object"
       },
       "SequenceAnswer": {
+        "additionalProperties": false,
         "description": "Answered by typing: case and spaces ignored unless `exact`; any accepted form is right.",
         "properties": {
           "accept": {
@@ -6352,6 +6383,7 @@
         "type": "object"
       },
       "SequenceBlock": {
+        "additionalProperties": false,
         "description": "DNA, RNA or protein letters, drawn in groups of ten (M4.8c spec, M4Q.2).",
         "properties": {
           "kind": {
@@ -6372,6 +6404,7 @@
         "type": "object"
       },
       "SetFields": {
+        "additionalProperties": false,
         "description": "The given fields changed, the rest kept.",
         "properties": {
           "claim": {
@@ -6439,6 +6472,7 @@
         "type": "object"
       },
       "SetFigure": {
+        "additionalProperties": false,
         "description": "A figure's file replaced by `text`, kept as written; refused unless it validates.",
         "properties": {
           "kind": {
@@ -6464,6 +6498,7 @@
         "type": "object"
       },
       "SetImageRecord": {
+        "additionalProperties": false,
         "description": "An image's record added, or replaced where its file is already recorded (M6IM.1).",
         "properties": {
           "kind": {
@@ -6483,6 +6518,7 @@
         "type": "object"
       },
       "SetLinks": {
+        "additionalProperties": false,
         "description": "One kind of link replaced whole: the lists are short, and CS0111 reads across kinds.",
         "properties": {
           "kind": {
@@ -6510,6 +6546,7 @@
         "type": "object"
       },
       "SetProblem": {
+        "additionalProperties": false,
         "description": "The node's problem replaced by `text`, kept as written; its block added at the body's end\nwhen it has none. Refused unless the file validates against this node's callouts.",
         "properties": {
           "kind": {
@@ -6530,6 +6567,7 @@
         "type": "object"
       },
       "SetResources": {
+        "additionalProperties": false,
         "properties": {
           "kind": {
             "const": "set-resources",
@@ -7070,6 +7108,7 @@
         "type": "object"
       },
       "Source": {
+        "additionalProperties": false,
         "description": "A source a model was given, by its hash; what is public of it, when it is.",
         "properties": {
           "hash": {
@@ -7486,6 +7525,7 @@
         "type": "object"
       },
       "TextBlock": {
+        "additionalProperties": false,
         "description": "Markdown: everything between the directives.",
         "properties": {
           "kind": {
@@ -7624,6 +7664,7 @@
         "type": "object"
       },
       "TryBlock": {
+        "additionalProperties": false,
         "description": "Where a try question sits; the question itself is in node.yaml.",
         "properties": {
           "kind": {
@@ -7644,6 +7685,7 @@
         "type": "object"
       },
       "TryQuestion": {
+        "additionalProperties": false,
         "description": "A question asked inside the prose, with hints. Exam questions are not these (M4E.2).",
         "properties": {
           "answer": {
@@ -7708,6 +7750,7 @@
         "type": "object"
       },
       "UpdateBlock": {
+        "additionalProperties": false,
         "description": "The block at `at` replaced in place. A `try` block's question is edited through it: a try\nreplacing a try replaces its question where it is listed; a try replacing another block brings\nits question in; another block replacing a try takes the old question out.",
         "properties": {
           "at": {
@@ -7771,6 +7814,7 @@
         "type": "object"
       },
       "UpdateExamQuestion": {
+        "additionalProperties": false,
         "properties": {
           "kind": {
             "const": "update-exam-question",
@@ -7868,6 +7912,7 @@
         "type": "object"
       },
       "Varied": {
+        "additionalProperties": false,
         "description": "An exam question whose values and answer a kit draws from a seed (M8.6 spec, V1). It takes\nan answer's place until `draw` gives the question its own, of the kind it `answers`.",
         "properties": {
           "answers": {

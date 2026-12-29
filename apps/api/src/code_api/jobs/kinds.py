@@ -12,9 +12,10 @@ class Kind:
     site: str
     waits: timedelta  # queued this long with no worker: stuck
     runs: timedelta  # running this long, at the least: stuck
+    # What a stuck run says, as its feature said it before part 9: a code and a sentence. Each
+    # kind names its own, so none says another feature's code (the second audit).
+    interrupted: tuple[str, str]
     calls: int = 1  # model calls in one run; each may take its site's timeout (#583)
-    # What a stuck run says, as its feature said it before part 9: a code and a sentence.
-    interrupted: tuple[str, str] = ("CA0505", "The work was interrupted. Ask again.")
     background: bool = True
 
 
@@ -64,7 +65,13 @@ KINDS: dict[str, Kind] = {
             interrupted=("CA0410", "The assistant was interrupted. Ask again."),
             background=False,
         ),
-        Kind("request-grouping", "request-grouping", waits=2 * MINUTES, runs=2 * MINUTES),
+        Kind(
+            "request-grouping",
+            "request-grouping",
+            waits=2 * MINUTES,
+            runs=2 * MINUTES,
+            interrupted=("CA0605", "Grouping was interrupted; ask for it again."),
+        ),
     )
 }
 

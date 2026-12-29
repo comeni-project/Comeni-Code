@@ -15,6 +15,7 @@ from django.db import connection, transaction
 
 from code_api.codec import from_text
 from code_api.content import models
+from code_api.content._builds import readable
 from code_api.content.index import INDEX_LOCK
 from code_schema import Level, Link, Node, Provider, Region
 from code_weaver.graph import Graph, Need, Topic
@@ -59,12 +60,7 @@ _held: LiveIndex | None = None
 
 
 def _applied() -> int | None:
-    return (
-        models.IndexBuild.objects.filter(outcome=models.IndexBuild.Outcome.APPLIED)
-        .order_by("-pk")
-        .values_list("pk", flat=True)
-        .first()
-    )
+    return readable().order_by("-pk").values_list("pk", flat=True).first()
 
 
 def current() -> LiveIndex:
@@ -88,12 +84,10 @@ def _read() -> LiveIndex:
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [INDEX_LOCK])
         rows = list(models.Node.objects.order_by("id"))
-        build, digest = (
-            models.IndexBuild.objects.filter(outcome=models.IndexBuild.Outcome.APPLIED)
-            .order_by("-pk")
-            .values_list("pk", "digest")
-            .first()
-        ) or (None, "")
+        build, digest = (readable().order_by("-pk").values_list("pk", "digest").first()) or (
+            None,
+            "",
+        )
         return LiveIndex(
             build=build,
             digest=digest,

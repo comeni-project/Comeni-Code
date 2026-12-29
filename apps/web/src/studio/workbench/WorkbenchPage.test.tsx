@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftOut } from "../../api/schema";
 import { answering, renderAt, signedInAs } from "../../test-kit";
 import { DraftsPage } from "../drafts/DraftsPage";
-import { DRAFT } from "./fixtures";
+import { DRAFT } from "./draft.fixture";
 import { WorkbenchPage } from "./WorkbenchPage";
 
 afterEach(() => vi.unstubAllGlobals());

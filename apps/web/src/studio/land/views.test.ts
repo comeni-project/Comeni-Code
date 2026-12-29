@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landingOf } from "./landKit";
+import { landingOf } from "./landKit.fixture";
 import { landingsIn, stepsOf } from "./views";
 
 describe("Land's views", () => {

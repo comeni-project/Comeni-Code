@@ -1,9 +1,7 @@
 """Review locks text, publication locks the bundle, and catalogue reads recheck the graph."""
 
 import json
-import re
 from importlib.resources import files
-from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
@@ -17,6 +15,7 @@ from code_api.errors import RequestError
 from code_api.jobs import services as lifecycle
 from code_api.jobs.services import Job
 from code_api.tracks import _connecting as connecting
+from code_api.tracks._flags import flags
 from code_api.tracks._writing import _restored, _reviewed
 from code_api.tracks.models import ConnectingText, NamedTrack, RouteBundle
 
@@ -29,18 +28,6 @@ def writer(item: ConnectingText) -> int | None:
         return None
     edit = item.events.filter(action="edit").order_by("-version").first()
     return None if edit is None else edit.actor_id
-
-
-def flags(text: str, context: dict[str, Any]) -> list[str]:
-    findings = []
-    if "http" in text.lower():
-        findings.append("Contains an external link")
-    numbers = set(re.findall(r"\b\d+(?:\.\d+)?\b", text))
-    if numbers - set(re.findall(r"\b\d+(?:\.\d+)?\b", json.dumps(context))):
-        findings.append("Contains numbers absent from the permitted claims")
-    if len(text.split()) < 5:
-        findings.append("Very short connecting text")
-    return findings
 
 
 @transaction.atomic

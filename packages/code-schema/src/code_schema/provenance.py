@@ -195,6 +195,14 @@ def labels_of(node: Node) -> Labels:
     return [(block, [block.key(at)]) for at, block in enumerate(node.blocks)]
 
 
+class LabelsDoNotFollow(RuntimeError):
+    """An edit's labels do not follow the blocks it made: a fault in that edit's `relabel`, said
+    as itself rather than as a bare assertion (#579)."""
+
+    def __init__(self, labels: int, blocks: int) -> None:
+        super().__init__(f"an edit labelled {labels} blocks but made {blocks}")
+
+
 def carry_origins(
     before: Node,
     after: Node,
@@ -213,7 +221,8 @@ def carry_origins(
             groups[-1][1].extend(held)
         else:
             groups.append((block, list(held)))
-    assert len(groups) == len(after.blocks), "an edit's labels must follow its blocks"
+    if len(groups) != len(after.blocks):
+        raise LabelsDoNotFollow(len(groups), len(after.blocks))
     mapping: dict[ItemRef, list[ItemRef]] = {
         block.key(at): held
         for at, (block, (_, held)) in enumerate(zip(after.blocks, groups, strict=True))
@@ -237,6 +246,9 @@ def _bound(public: Provenance, node: Node, mapping: Mapping[ItemRef, list[ItemRe
         ids = list(
             dict.fromkeys(i for label in labels if label in old for i in old[label].receipts)
         )
+        # A binding with one receipt and no baseline reads as baselined by that receipt. Typed
+        # provenance holds a missing baseline and a written `"baseline": null` alike, so a file that
+        # wrote null for one receipt reads the same as one that left it out (#579).
         baselines = {
             old[label].baseline
             if old[label].baseline is not None or len(old[label].receipts) != 1

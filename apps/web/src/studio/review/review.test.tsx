@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { answering, renderAt, signedInAs } from "../../test-kit";
 import { StudioShell } from "../StudioShell";
 import { ReviewPage } from "./ReviewPage";
-import { QUEUE } from "./reviewKit";
+import { QUEUE } from "./reviewKit.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 

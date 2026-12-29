@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import TYPE_CHECKING, Literal, Self
 
 from code_problems import (
@@ -45,21 +46,38 @@ VARIANTS = "variants"
 ANSWER = "answer"  # the slot every kit has besides its values, in a rationale only
 _KEYS = {"kit", "params"}
 _SLOT = re.compile(r"\{\{([^{}\n]*)\}\}")
-# The check is deterministic: run once per kit, params and question (as a problem's is, M6PR.4).
-_RUNS: dict[tuple[str, str, str], tuple[Finding, ...]] = {}
 
 
 def forget() -> None:
     """Drop the kept runs (tests that swap a kit)."""
-    _RUNS.clear()
+    _checked_by.cache_clear()
+
+
+class _Asked:
+    """One check's question, kept as written (the params exactly as `draw` reads them) and known
+    by their `repr`, which any params have (a key need not be a word)."""
+
+    def __init__(self, kit: QuestionKit, params: Mapping[str, object], name: str) -> None:
+        self.kit, self.params, self.name = kit, params, name
+        self._key = (kit, repr(params), name)
+
+    def __hash__(self) -> int:
+        return hash(self._key)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Asked) and self._key == other._key
 
 
 def _checked(kit: QuestionKit, params: Mapping[str, object], name: str) -> tuple[Finding, ...]:
-    key = (kit.name, repr(params), name)
-    if key not in _RUNS:
-        found = params_findings(kit, params) or question_self_test(kit, params, name)
-        _RUNS[key] = tuple(found)
-    return _RUNS[key]
+    return _checked_by(_Asked(kit, params, name))
+
+
+@lru_cache(maxsize=256)
+def _checked_by(asked: _Asked) -> tuple[Finding, ...]:
+    """The check is deterministic: run once per kit, params and question (as a problem's is,
+    M6PR.4), the latest few hundred kept (#594)."""
+    kit, params, name = asked.kit, asked.params, asked.name
+    return tuple(params_findings(kit, params) or question_self_test(kit, params, name))
 
 
 @dataclass(frozen=True)

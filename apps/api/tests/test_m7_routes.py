@@ -183,7 +183,7 @@ def test_a_refresh_asks_again_and_a_lost_goal_says_so(grace: User, bundle: Route
     RouteBundle.objects.filter(pk=bundle.pk).update(
         snapshot={**bundle.snapshot, "goals": ["no-such-node"]}
     )
-    refused(ask(grace, "POST", at), "CA0602", "no longer in the index", status=404)
+    refused(ask(grace, "POST", at), "CA0604", "no longer in the index", status=404)
 
 
 def test_tracks_are_for_reviewers_and_a_missing_one_is_refused(ada: User, grace: User) -> None:

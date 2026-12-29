@@ -316,3 +316,4 @@ def test_a_grouping_whose_request_changed_mid_run_reads_unavailable(
     request_grouping.generate(str(source.public_id))
     source.refresh_from_db()
     assert source.grouping_state == "unavailable"
+    assert source.grouping_job is not None and source.grouping_job.code == "CA0605"

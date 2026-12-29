@@ -33,7 +33,7 @@ MAX_BLOCKS = 40
 
 
 class NoSuchSession(DomainError):
-    code, status = "CA0201", 404
+    code, status = "CA0412", 404
     says = "No assistant session has that id."
 
 

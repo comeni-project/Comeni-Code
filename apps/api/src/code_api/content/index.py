@@ -13,6 +13,7 @@ from pathlib import Path
 from django.db import connection, transaction
 
 from code_api.codec import to_text
+from code_api.content._builds import FORMAT
 from code_api.content.models import IndexBuild, Node, NodeImage, Provider, Region
 from code_schema import Content, read_content
 from code_schema.files import IMAGE_FOLDER
@@ -102,6 +103,7 @@ def rebuild_index(root: Path, *, commit: str = "", source: str = "") -> IndexBui
     digest = content_digest(root, content)
     if content.errors:
         return IndexBuild.objects.create(
+            format=FORMAT,
             outcome=IndexBuild.Outcome.REFUSED,
             digest=digest,
             commit=commit,
@@ -121,6 +123,7 @@ def rebuild_index(root: Path, *, commit: str = "", source: str = "") -> IndexBui
         Node.objects.bulk_create(_node_rows(content))
         NodeImage.objects.bulk_create(_image_rows(root, content))
         return IndexBuild.objects.create(
+            format=FORMAT,
             outcome=IndexBuild.Outcome.APPLIED,
             digest=digest,
             commit=commit,

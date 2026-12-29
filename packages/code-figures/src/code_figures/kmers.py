@@ -2,8 +2,8 @@
 how many reads hold each, and the walk a path takes.
 
 An edge joins two k-mers that follow each other in some read: they overlap by k - 1, and a read
-shows the step. Everything is listed in first-seen order, reads in order and each left to right,
-so the server and the browser compute the same lists.
+shows the step. Everything is listed in first-seen order, reads in order and each left to right;
+the browser draws what this derives and works out none of it (part 8, K5).
 """
 
 import re

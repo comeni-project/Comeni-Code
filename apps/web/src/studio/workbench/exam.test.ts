@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
+import { examQuestion, NODE } from "./draft.fixture";
 import { newExamQuestion, sent, stemIn, testAskOf } from "./exam";
-import { examQuestion, NODE } from "./fixtures";
 
 describe("exam questions as the editor holds them", () => {
   it("names a new one by the first id free in both pools (CS0811)", () => {

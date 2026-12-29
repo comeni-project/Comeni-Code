@@ -43,7 +43,7 @@ from code_schema.problem_file import ProblemFile
 def checked[T](kind: type[T], value: dict[str, Any]) -> T:
     """A model's reply as one of the format's classes, holding nothing else."""
     try:
-        return read(kind, value, closed=True)
+        return read(kind, value)
     except ValueError as wrong:
         raise WrongTarget("The reply is not this item's shape.") from wrong
 

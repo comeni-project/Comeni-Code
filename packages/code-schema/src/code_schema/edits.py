@@ -152,7 +152,8 @@ def _check_position(node: Node, at: int, *, inserting: bool = False) -> None:
 
 
 def _check_lines(node: Node, block: Block) -> None:
-    """A text, callout or sequence block ends its last line, in the body's line endings (#173):
+    """A block that holds its own text (every kind but a try or a problem, which only place one)
+    ends its last line, in the body's line endings (#173):
     otherwise its prose runs into the next block, or the body would not read back as its blocks."""
     if isinstance(block, TryBlock | ProblemBlock):
         return

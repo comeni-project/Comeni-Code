@@ -23,7 +23,8 @@ from code_api.tracks._connecting import (
     snapshot,
     woven,
 )
-from code_api.tracks._texts import eligible, flags, publish, rewrite, writer
+from code_api.tracks._flags import flags
+from code_api.tracks._texts import eligible, publish, rewrite, writer
 from code_api.tracks._texts import review as review_text
 from code_api.tracks.models import ConnectingText, NamedTrack, RouteBundle, TextReviewEvent
 

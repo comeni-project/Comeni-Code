@@ -212,3 +212,10 @@ def test_the_de_bruijn_pool_passes_its_twenty_seeds_and_draws_its_figures() -> N
         walk = draw(pool["spell-a-walk"], seed).question
         assert isinstance(walk.answer, SequenceAnswer)
         assert walk.answer.value in walk.rationale
+
+
+def test_a_params_key_that_is_not_a_word_is_refused_never_raised() -> None:
+    """#597 part 1's review: a number among the params' keys crashed the cached check."""
+    text = COUNT.replace("        k:\n", "        1: 2\n        k:\n")
+    _, said = read(text)
+    assert any(line.startswith("CS0828") for line in said), said
