@@ -108,3 +108,9 @@ def test_a_write_in_an_outward_module_is_still_seen(tmp_path: Path) -> None:
         },
     )
     assert [found.split(": ", 1)[1] for found in scan(root, HELD).writes] == ["state in f"]
+
+
+def test_another_apps_module_imported_whole_is_seen(tmp_path: Path) -> None:
+    root = planted(tmp_path, {"review/_x.py": "import code_api.drafts._look\n"})
+    found = scan(root, HELD)
+    assert any("code_api.drafts._look" in each for each in found.private)

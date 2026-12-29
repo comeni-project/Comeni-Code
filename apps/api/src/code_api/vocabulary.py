@@ -5,7 +5,7 @@ apps/web/src/api/vocabulary.ts (one-representation spec, N4)."""
 from dataclasses import fields
 from typing import Any
 
-from code_api.accounts.roles import Role
+from code_api.accounts.services import Role
 from code_api.config.limits import MAX_GOALS, MIN_PASSWORD
 from code_api.drafts.services import DraftState
 from code_api.requests.services import LIVE, STAGES, TRIAGED, RequestState, SkeletonSource

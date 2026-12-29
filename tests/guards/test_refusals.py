@@ -12,10 +12,23 @@ API = REPO / "apps" / "api" / "src" / "code_api"
 ANSWERS = {"health/api.py"}
 
 
+# Django's own refusals answer with no code and no sentence of ours (part 7, G1).
+CODELESS = {"get_object_or_404", "get_list_or_404", "Http404"}
+
+
 def by_hand(source: str) -> list[int]:
-    """Each line that builds an error answer: `Status(404, …)`, or a `Message(…)`."""
+    """Each line that builds an error answer: `Status(404, …)`, a `Message(…)`, or one of Django's
+    codeless refusals (`get_object_or_404`, `Http404`), however it is named."""
     found = []
     for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Name | ast.Attribute):
+            name = node.id if isinstance(node, ast.Name) else node.attr
+            if name in CODELESS:
+                found.append(node.lineno)
+            continue
+        if isinstance(node, ast.ImportFrom):
+            found += [node.lineno for alias in node.names if alias.name in CODELESS]
+            continue
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
             continue
         first = node.args[0] if node.args else None
@@ -34,6 +47,9 @@ def test_the_guard_sees_an_answer_built_by_hand() -> None:
     planted = 'def r():\n    return Status(404, Message(detail="No.", code="CA0201"))\n'
     assert by_hand(planted) == [2, 2]
     assert by_hand("def r():\n    return Status(201, made)\n") == []
+    codeless = "from django.shortcuts import get_object_or_404\nrow = get_object_or_404(C, pk=1)\n"
+    assert sorted(set(by_hand(codeless))) == [1, 2]
+    assert by_hand("raise django.http.Http404\n") == [1]
 
 
 def test_no_route_builds_an_error_answer() -> None:
