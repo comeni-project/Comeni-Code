@@ -92,7 +92,7 @@ variables). Tests marked `django_db` need Postgres running, and tests that use R
    outside resources, skeletons, step backs, evidence, block scores, and what is deferred.
 4. The architecture spec,
    `docs/superpowers/specs/2026-09-17-comeni-code-architecture-and-roadmap-design.md`, which you
-   build from: R1 stack, R2 repository shape, R3 content flow, R4 phases M0–M9 with *done when*,
+   build from: R1 stack, R2 repository shape, R3 content flow, R4 phases M0–M8 with *done when* (M9 dropped),
    R5 how a phase is built, R7 what part specs decide, R8 open questions.
 5. As needed: the 2026-09-16 spec (W-sections: weaving, pages, AI, identity) and the 2026-09-02
    spec. **The newest spec wins** where they disagree. Finished part specs and plans are in
@@ -196,7 +196,6 @@ never the learner; stages of education such as "AP" are for authors' writing gui
 - **Accounts:** django-allauth (ORCID, GitHub, email/password), with a session cookie.
 - **Labs** (`../Comeni-Labs`) is a reference for its purity guard (`tests/guards/`), CI and repo
   shape. **Read it; never import from it.**
-- **v1 demo:** "learn Salmon", end to end (M9).
 
 ## Building a phase (architecture spec R5, required)
 

@@ -224,7 +224,9 @@ decided part by part (R5).
 - *2026-12-18 (operator): **step backs (#527) and review (#528) are skipped for v1**, and their **done
   when** with them.*
 
-### M9 — The Salmon demo
+### M9 — The Salmon demo (dropped)
+- *2026-12-29 (operator): **M9 is dropped.** No milestone follows M8; after the walkthrough and M4.9d's
+  real landing, the operator chooses what to test and build next. What follows is kept as it was decided.*
 - *2026-11-16 (operator): starts after the operator walkthrough, its fixes and M4.9d's real landing.*
 - The whole Salmon route authored, reviewed and landed, ending in a Labs pipeline.
 - **Done when** a new learner goes from *learn Salmon* to a pipeline they can run. *Against W12.*
@@ -254,6 +256,9 @@ accepted: the GitHub side of landing (the App, the pull request, auto-merge, `re
 goes unexercised against real GitHub until the first landing.*
 
 ---
+
+*Revised 2026-12-29 (operator): **M9 is dropped**; the order ends at M4.9d's real landing, and the
+operator chooses what comes after it.*
 
 *Revised 2026-11-16 (operator): **M7 → M8 → operator walkthrough and fixes → M4.9d real landing → M9**. Complete the author and learner workflows before reviewing the whole tool against the original design. Real GitHub publication remains deferred; local approval does not satisfy the real-landing acceptance. DNA is the first content candidate.*
 
