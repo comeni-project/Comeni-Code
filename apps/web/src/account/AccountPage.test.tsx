@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { leave } from "../layout/leave";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
-import { answering, renderAt, signedInAs } from "../test-kit";
+import { answering, renderAt, signedInAs } from "../test-kit.fixture";
 import { AccountPage } from "./AccountPage";
 
 vi.mock("../layout/leave", () => ({ leave: vi.fn() }));

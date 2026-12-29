@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { describe, expect, it } from "vitest";
-import { answering, renderAt, signedInAs } from "../../test-kit";
+import { answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { AssistantPage } from "./AssistantPage";
 
 const draft = {

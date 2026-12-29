@@ -13,6 +13,7 @@ import type { DecisionIn, RequestState } from "../../api/schema";
 import { LIVE_REQUESTS, REQUEST_LABELS, REQUEST_STATES, TRIAGED } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { FIELD } from "../../ui/classes";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { ShortcutScope } from "../../ui/shortcuts";
@@ -20,7 +21,6 @@ import { mergeText, readMergeTarget } from "../shared/refs";
 import { SavedViews } from "../shared/SavedViews";
 import { ProposalDetails } from "./ProposalDetails";
 
-const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
 // The queue's tabs: every state but implementing, whose requests the implementing page holds.
 const STATES = REQUEST_STATES.filter((state) => state !== "implementing");
 const among = (states: readonly RequestState[], state: string) =>

@@ -2,7 +2,6 @@
 // and left empty, it closes with no request; refused, it stays open with what you typed.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FormField } from "../../account/FormField";
 import { useDraft } from "../../api/queries";
 import { refusalOf } from "../../api/refusal";
 import type { TryQuestion } from "../../api/schema";
@@ -10,6 +9,7 @@ import type { Block } from "../../body/body";
 import { byItsFigure } from "../../body/grading";
 import { SECONDARY } from "../../layout/buttons";
 import { ended, isEmpty } from "../../node/blockText";
+import { FormField } from "../../ui/FormField";
 import { type Edit, editImageRecord, insertBlock, updateBlock } from "../editing/edits";
 import { composerPath, useOpenComposer } from "../editing/open";
 import { RefusalNotice } from "../editing/RefusalNotice";

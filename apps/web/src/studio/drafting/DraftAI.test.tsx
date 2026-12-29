@@ -39,7 +39,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
 import { queryKeys } from "../../api/queries";
 import type { ProposalOut } from "../../api/schema";
-import { answering, holding } from "../../test-kit";
+import { answering, holding } from "../../test-kit.fixture";
 import { DRAFT } from "../workbench/draft.fixture";
 import { DraftAI, resolved } from "./DraftAI";
 

@@ -17,7 +17,7 @@ import { leave } from "../layout/leave";
 import { TopBar } from "../layout/TopBar";
 import { usePageTitle } from "../layout/title";
 import { forgetAccount } from "../learner/useEvidence";
-import { FormField } from "./FormField";
+import { FormField } from "../ui/FormField";
 
 const METHODS: Record<string, string> = { password: "Password", github: "GitHub" };
 const DANGER =

@@ -4,11 +4,11 @@
 // says it is plain on purpose; a try option has neither (#257).
 
 import { type ReactNode, useId, useRef, useState } from "react";
-import { FormField } from "../../account/FormField";
 import type { FigureOut, Option } from "../../api/schema";
 import { LIMITS } from "../../api/vocabulary";
 import { type Answer, type AnswerOf, accepted, type Kind } from "../../body/grading";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
+import { FormField } from "../../ui/FormField";
 import { Segmented } from "../../ui/Segmented";
 import { BOX, LABEL } from "../editing/bench";
 import { blankOptions } from "./question";

@@ -7,7 +7,7 @@ import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
 import { keepSitting, readSitting, type Sitting } from "../learner/sitting";
 import { EvidenceSync } from "../learner/useEvidence";
-import { type Answer, answering, renderAt, SIGNED_OUT } from "../test-kit";
+import { type Answer, answering, renderAt, SIGNED_OUT } from "../test-kit.fixture";
 import { TestPage } from "./TestPage";
 
 // Five topics of four questions, then the goal, with none. Asking for 10 covers all five.

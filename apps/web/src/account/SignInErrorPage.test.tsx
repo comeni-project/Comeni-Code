@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, renderAt, SIGNED_OUT } from "../test-kit";
+import { answering, renderAt, SIGNED_OUT } from "../test-kit.fixture";
 import { SignInErrorPage } from "./SignInErrorPage";
 
 afterEach(() => vi.unstubAllGlobals());

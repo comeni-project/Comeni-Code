@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, renderAt } from "../../test-kit";
+import { answering, renderAt } from "../../test-kit.fixture";
 import { INDEX, landingOf, READY, renderLand } from "./landKit.fixture";
 import { ReadyTable } from "./ReadyTable";
 

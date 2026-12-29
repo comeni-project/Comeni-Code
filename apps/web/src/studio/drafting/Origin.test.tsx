@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { answering } from "../../test-kit";
+import { answering } from "../../test-kit.fixture";
 import { Origin } from "./Origin";
 
 afterEach(() => vi.unstubAllGlobals());

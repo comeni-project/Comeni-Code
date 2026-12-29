@@ -8,8 +8,8 @@ import { ErrorNotice } from "../../layout/ErrorNotice";
 import { TestQuestion } from "../../node/TestQuestion";
 import { Segmented } from "../../ui/Segmented";
 import { TabPanel, Tabs } from "../../ui/Tabs";
+import { DrawnQuestion } from "../shared/DrawnQuestion";
 import { CheckItems } from "./CheckItems";
-import { DrawnQuestion } from "./DrawnQuestion";
 import { testAskOf } from "./exam";
 
 type Look = "Desktop" | "Phone" | "Dark";

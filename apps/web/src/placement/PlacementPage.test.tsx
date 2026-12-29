@@ -7,7 +7,7 @@ import type { ExamPoolOut, ExamQuestion, Level, RouteOut, StopOut } from "../api
 import { OPTIONS } from "../figures/answer/answers.fixture";
 import { entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
-import { answering, holding, renderAt, SIGNED_OUT } from "../test-kit";
+import { answering, holding, renderAt, SIGNED_OUT } from "../test-kit.fixture";
 import { PlacementPage } from "./PlacementPage";
 
 // a is needed by b, b and c by the goal. c has no exam pool.

@@ -193,7 +193,7 @@ form is in [the archive](journal/archive/).
   picks k-mers along arrows. **The composer (S4)**: Choose, Data, Interaction, Describe over a `yaml`
   document edited by ops, untouched lines kept (#385), checked by the server's dry run. (10-16 to 12-22)
 - **One of each**: `sendJson` writes (`sendForm` uploads), `useMe`, `api/queries.ts` (every key and hook),
-  `common/url.ts`, `ErrorNotice`; `test-kit.tsx` fakes fetch. (09-21 to 12-23)
+  `common/url.ts`, `ErrorNotice`; `test-kit.fixture.tsx` fakes fetch. (09-21 to 12-23)
 
 ## The stack, CI and guardrails
 

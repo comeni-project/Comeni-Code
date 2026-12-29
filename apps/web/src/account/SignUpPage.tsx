@@ -11,8 +11,8 @@ import { safeNext, withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { usePageTitle } from "../layout/title";
+import { FormField } from "../ui/FormField";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
-import { FormField } from "./FormField";
 import { ProviderButtons } from "./ProviderButtons";
 import { VerifyEmail } from "./VerifyEmail";
 

@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { expect, it } from "vitest";
-import { answering, renderAt } from "../../test-kit";
+import { answering, renderAt } from "../../test-kit.fixture";
 import { TracksPage } from "./TracksPage";
 
 it("disables publication until all prose is reviewed and sends the selected version", async () => {

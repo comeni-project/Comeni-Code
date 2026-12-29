@@ -7,8 +7,8 @@ import { FormRefused, requestPasswordReset, resetPassword } from "../api/auth";
 import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { usePageTitle } from "../layout/title";
+import { FormField } from "../ui/FormField";
 import { AuthCard, AuthPage, FormErrors } from "./AuthCard";
-import { FormField } from "./FormField";
 
 export function RequestResetPage() {
   usePageTitle("Reset your password");

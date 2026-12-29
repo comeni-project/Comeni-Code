@@ -7,11 +7,11 @@ import type { WorkItemOut } from "../../api/schema";
 import { LEVELS, LIMITS, STAGES } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
+import { FIELD } from "../../ui/classes";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { SavedViews } from "../shared/SavedViews";
 
-const FIELD = "rounded-control border border-border-2 bg-bg p-2 text-sm";
 export function ImplementingPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();

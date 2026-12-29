@@ -7,10 +7,11 @@ import type { WeaveReviewOut } from "../../api/schema";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { RouteMap } from "../../route/RouteMap";
+import { FIELD as CONTROL } from "../../ui/classes";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { ShortcutScope } from "../../ui/shortcuts";
 
-const FIELD = "w-full rounded-control border border-border-2 bg-bg p-2 text-sm";
+const FIELD = `w-full ${CONTROL}`;
 export function TracksPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();

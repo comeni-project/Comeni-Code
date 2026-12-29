@@ -9,7 +9,7 @@ import { routesOf } from "../learner/routes";
 import { learnerStore } from "../learner/shared";
 import { keepSitting } from "../learner/sitting";
 import { EvidenceSync } from "../learner/useEvidence";
-import { Where } from "../test-kit";
+import { Where } from "../test-kit.fixture";
 import { RoutePage } from "./RoutePage";
 import { SALMON } from "./salmon.fixture";
 

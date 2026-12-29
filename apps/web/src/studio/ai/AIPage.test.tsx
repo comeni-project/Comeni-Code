@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AISettingsOut, UsageOut } from "../../api/schema";
-import { answering, holding, renderAt, signedInAs } from "../../test-kit";
+import { answering, holding, renderAt, signedInAs } from "../../test-kit.fixture";
 import { pagesFor } from "../pages";
 import { AIPage } from "./AIPage";
 

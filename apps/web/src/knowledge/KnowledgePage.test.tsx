@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Event, entryOf } from "../learner/log";
 import { learnerStore } from "../learner/shared";
 import { EvidenceSync } from "../learner/useEvidence";
-import { answering, renderAt, SIGNED_OUT } from "../test-kit";
+import { answering, renderAt, SIGNED_OUT } from "../test-kit.fixture";
 import { KnowledgePage } from "./KnowledgePage";
 
 const KNOWN: Event = { kind: "known", source: "checks" };

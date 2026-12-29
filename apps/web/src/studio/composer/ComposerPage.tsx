@@ -24,6 +24,7 @@ import {
 } from "../editing/edits";
 import { RefusalNotice } from "../editing/RefusalNotice";
 import { reloadDraft, useDraftEdit } from "../editing/useDraftEdit";
+import { useLeaveGuard } from "../editing/useLeaveGuard";
 import { figureRef, refText } from "../shared/refs";
 import { ChecksList } from "./ChecksList";
 import { Choose } from "./Choose";
@@ -36,7 +37,6 @@ import { KitsContext, useKits } from "./kits";
 import { StateStrip } from "./StateStrip";
 import { headline } from "./summary";
 import { ThisFigure } from "./ThisFigure";
-import { useLeaveGuard } from "./useLeaveGuard";
 import { useWorkingCopy } from "./useWorkingCopy";
 
 /** What a proposal for a figure not yet made is asked for: its stem is free only once made. */

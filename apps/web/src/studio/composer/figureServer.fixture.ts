@@ -4,7 +4,7 @@
 import { parse } from "yaml";
 import type { CheckedOut, StudioFigureOut } from "../../api/schema";
 import { FIGURE_KITS, type Finding, servedFor } from "../../figures/served.fixture";
-import { type Answer, sentEdit } from "../../test-kit";
+import { type Answer, sentEdit } from "../../test-kit.fixture";
 
 const problem = (code: string, field: string | null, message: string) => ({
   code,

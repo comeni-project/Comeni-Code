@@ -1,9 +1,9 @@
 // A callout's kind, title and Markdown (M4K.3), the three kinds the body format knows.
 
-import { FormField } from "../../account/FormField";
 import type { CalloutBlock } from "../../api/schema";
 import { CALLOUT_KINDS } from "../../api/vocabulary";
 import { Field, Select } from "../../ui/Field";
+import { FormField } from "../../ui/FormField";
 import { MarkdownField } from "../editing/MarkdownField";
 
 export function CalloutFields({

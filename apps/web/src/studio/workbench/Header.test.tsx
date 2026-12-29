@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { Route } from "react-router";
 import { expect, it } from "vitest";
 import { DRAFT_LABELS } from "../../api/vocabulary";
-import { renderAt } from "../../test-kit";
+import { renderAt } from "../../test-kit.fixture";
 import { DraftsTable } from "../drafts/DraftsTable";
 import { Header } from "./Header";
 
