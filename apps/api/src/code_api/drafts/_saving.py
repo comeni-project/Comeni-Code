@@ -41,7 +41,7 @@ from code_api.errors import sentence
 from code_schema import Node, NodeFiles, Problem, TextBlock
 from code_schema.edits import Edit, EditError, Unfaithful
 from code_schema.images import sniff
-from code_schema.node import NodeFields
+from code_schema.node import CORE_FIELDS, NodeFields
 from code_schema.writer import node_texts
 
 
@@ -135,7 +135,8 @@ def open_new(node_id: str, fields: NodeFields, *, by: User) -> Draft:
         raise AlreadyOpen(held, contributors(held))
     # The format refuses an empty body, so a new node's starts as its claim: valid from revision
     # 1, and the first thing an author rewrites.
-    node = Node(id=node_id, **vars(fields), blocks=(TextBlock(f"{fields.claim}\n"),))
+    own = {name: getattr(fields, name) for name in CORE_FIELDS}  # a Node passed in, too
+    node = Node(id=node_id, **own, blocks=(TextBlock(f"{fields.claim}\n"),))
     return _start(node, f"{fields.region}/{node_id}", "", by, "opened as a new node")
 
 

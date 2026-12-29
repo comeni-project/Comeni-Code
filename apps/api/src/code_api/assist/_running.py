@@ -50,8 +50,10 @@ def _candidate_node(proposal: DraftProposal, node: Node, value: dict[str, Any]) 
 def replayed(proposal: DraftProposal, node: Node, value: dict[str, Any]) -> Replay:
     current = proposal.context["current"]
     public = proposal.base_revision.provenance
-    binding = None if public is None else public.binding(ItemRef.parse(proposal.target))
-    if not ProposalKind.of(proposal).replays or binding is None:
+    if not ProposalKind.of(proposal).replays or public is None:
+        return Replay(value, [])  # a kind that does not replay may target no item (`resources`)
+    binding = public.binding(ItemRef.parse(proposal.target))
+    if binding is None:
         return Replay(value, [])
     identity = binding.baseline or (binding.receipts[-1] if len(binding.receipts) == 1 else None)
     parent = (
