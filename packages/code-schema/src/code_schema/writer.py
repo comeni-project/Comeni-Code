@@ -12,7 +12,7 @@ from typing import cast
 
 import yaml
 
-from code_schema.exam import EXAM_FIELD, ExamQuestion
+from code_schema.exam import EXAM_FIELD
 from code_schema.files import (
     BODY_FILE,
     EXAM_FILE,
@@ -22,11 +22,11 @@ from code_schema.files import (
     PROVENANCE_FILE,
     NodeFiles,
 )
-from code_schema.images import IMAGE_FIELD, ImageRecord
+from code_schema.images import IMAGE_FIELD
 from code_schema.node import SCHEMA, Node
 from code_schema.provenance import write_provenance
-from code_schema.questions import TRY_FIELD, TryQuestion
-from code_schema.resources import RESOURCE_FIELD, Resource
+from code_schema.questions import TRY_FIELD
+from code_schema.resources import RESOURCE_FIELD
 
 # PyYAML folds long strings at 80 columns by default; a claim or a reason must stay on one line.
 _NO_FOLDING = 1_000_000
@@ -49,54 +49,6 @@ def _literal(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
 
 
 _IndentedDumper.add_representer(str, _literal)
-
-
-def _image(image: ImageRecord) -> dict[str, object]:
-    written: dict[str, object] = {"file": image.file, "alt": image.alt, "author": image.author}
-    if image.source is not None:
-        written["source"] = image.source
-    written["licence"] = image.licence
-    return written
-
-
-def _resource(resource: Resource) -> dict[str, object]:
-    """The spec's field order (M3P1.2, M3P5.3); video and part only when the author wrote them."""
-    written: dict[str, object] = {"kind": resource.kind, "provider": resource.provider}
-    written["url"] = resource.url
-    if resource.video:
-        written["video"] = resource.video
-    if resource.part:
-        written["part"] = resource.part
-    written["covers"] = resource.covers
-    written["licence"] = resource.licence
-    written["display"] = resource.display
-    written["level"] = resource.level.value
-    return written
-
-
-def _question(question: TryQuestion) -> dict[str, object]:
-    """The spec's field order (M3P1.3); nothing empty is invented."""
-    written: dict[str, object] = {"id": question.id, "kind": question.kind, "ask": question.ask}
-    if question.figure is not None:
-        written["figure"] = question.figure
-    written |= question.answer.written
-    written["hints"] = list(question.hints)
-    written["rationale"] = question.rationale
-    return written
-
-
-def _exam_question(question: ExamQuestion) -> dict[str, object]:
-    """M4Q.2's order: a claim and a level only when the question sets its own."""
-    written: dict[str, object] = {"id": question.id, "title": question.title}
-    if question.claim:
-        written["claim"] = question.claim
-    written["kind"] = question.kind
-    if question.level is not None:
-        written["level"] = question.level.value
-    written["stem"] = question.stem_text
-    written |= question.answer.written
-    written["rationale"] = question.rationale
-    return written
 
 
 def _dump(fields: dict[str, object]) -> str:
@@ -126,17 +78,17 @@ def write_node_yaml(node: Node) -> str:
         written = cast(list[object], fields.setdefault(kind, []))
         written.append({"node": link.node, "reason": link.reason})
     if node.resources:
-        fields[RESOURCE_FIELD] = [_resource(resource) for resource in node.resources]
+        fields[RESOURCE_FIELD] = [resource.written for resource in node.resources]
     if node.images:
-        fields[IMAGE_FIELD] = [_image(image) for image in node.images]
+        fields[IMAGE_FIELD] = [image.written for image in node.images]
     if node.questions:
-        fields[TRY_FIELD] = [_question(question) for question in node.questions]
+        fields[TRY_FIELD] = [question.written for question in node.questions]
     return _dump(fields)
 
 
 def write_exam_yaml(node: Node) -> str:
     """The node's exam pool, as exam.yaml holds it (spec M4E.1)."""
-    return _dump({EXAM_FIELD: [_exam_question(question) for question in node.exam]})
+    return _dump({EXAM_FIELD: [question.written for question in node.exam]})
 
 
 def node_texts(node: Node) -> dict[str, str]:

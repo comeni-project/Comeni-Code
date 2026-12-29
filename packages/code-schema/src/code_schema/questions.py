@@ -50,6 +50,17 @@ class TryQuestion:
         own = [] if self.figure is None else [self.figure]
         return own + self.answer.option_figures
 
+    @property
+    def written(self) -> dict[str, object]:
+        """The spec's field order (M3P1.3); nothing empty is invented."""
+        written: dict[str, object] = {"id": self.id, "kind": self.kind, "ask": self.ask}
+        if self.figure is not None:
+            written["figure"] = self.figure
+        written |= self.answer.written
+        written["hints"] = list(self.hints)
+        written["rationale"] = self.rationale
+        return written
+
 
 def read_head(entry: Entry, *, ask: bool = True) -> tuple[str, str] | None:
     """A question's id and kind, its ask checked; None when it cannot be named or checked further.
