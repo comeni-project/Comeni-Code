@@ -8,6 +8,7 @@ import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { RouteMap } from "../../route/RouteMap";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
+import { ShortcutScope } from "../../ui/shortcuts";
 
 const FIELD = "w-full rounded-control border border-border-2 bg-bg p-2 text-sm";
 export function TracksPage() {
@@ -29,30 +30,12 @@ export function TracksPage() {
     setText(item?.text ?? "");
     setNote("");
   }, [item]);
-  useEffect(() => {
-    function navigate(event: KeyboardEvent) {
-      if (
-        event.ctrlKey ||
-        event.altKey ||
-        event.metaKey ||
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement ||
-        (event.target instanceof HTMLElement && event.target.isContentEditable)
-      )
-        return;
-      if (event.key !== "j" && event.key !== "k") return;
-      const at = items.findIndex((text) => text.key === item?.key);
-      const next =
-        items[Math.max(0, Math.min(items.length - 1, at + (event.key === "j" ? 1 : -1)))];
-      if (next) {
-        event.preventDefault();
-        setParams({ bundle: id, text: next.key });
-      }
-    }
-    document.addEventListener("keydown", navigate);
-    return () => document.removeEventListener("keydown", navigate);
-  }, [id, item?.key, items, setParams]);
+  // J and K move between the texts, while focus is among them (part 6, D4).
+  const move = (by: number) => {
+    const at = items.findIndex((text) => text.key === item?.key);
+    const next = items[Math.max(0, Math.min(items.length - 1, at + by))];
+    if (next) setParams({ bundle: id, text: next.key });
+  };
   async function act(action: string) {
     if (busy) return;
     setBusy(true);
@@ -141,7 +124,11 @@ export function TracksPage() {
         />
       )}
       {item && (
-        <div className="grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)_340px]">
+        <ShortcutScope
+          label="The texts"
+          keys={{ j: () => move(1), k: () => move(-1) }}
+          className="grid gap-5 outline-none xl:grid-cols-[300px_minmax(0,1fr)_340px]"
+        >
           <ol className="flex flex-col gap-2">
             {items.map((entry) => (
               <li key={entry.key}>
@@ -247,7 +234,7 @@ export function TracksPage() {
                 </p>
               ))}
           </aside>
-        </div>
+        </ShortcutScope>
       )}
       {detail.data && (
         <form

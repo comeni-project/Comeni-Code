@@ -197,3 +197,18 @@ describe("every page has a title", () => {
     expect(readFileSync(join(SRC, "studio/StudioShell.tsx"), "utf8")).toContain("usePageTitle(");
   });
 });
+
+/** A key acts within its region (part 6, D4): a document-wide key listener only where the whole page
+ * is the region, the open menu's Escape and search's slash; every other key goes through
+ * `ShortcutScope`. On the tree before, it found the review, tracks and requests pages. */
+const DOCUMENT_KEYS = /document\.addEventListener\(\s*["']keydown["']/;
+const WHOLE_PAGE = new Set(["layout/useMenu.ts", "layout/TopBar.tsx"]);
+
+describe("keys act within their region", () => {
+  it("listens for keys on the document only for the menu and search", () => {
+    const found = sources(SRC, "ui")
+      .filter(([path, code]) => DOCUMENT_KEYS.test(code) && !WHOLE_PAGE.has(path))
+      .map(([path]) => path);
+    expect(found).toEqual([]);
+  });
+});

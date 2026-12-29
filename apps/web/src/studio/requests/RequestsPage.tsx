@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { sendJson } from "../../api/client";
 import {
@@ -15,6 +15,7 @@ import { PRIMARY, SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextArea, TextInput } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
+import { ShortcutScope } from "../../ui/shortcuts";
 import { mergeText, readMergeTarget } from "../shared/refs";
 import { SavedViews } from "../shared/SavedViews";
 import { ProposalDetails } from "./ProposalDetails";
@@ -92,33 +93,16 @@ export function RequestsPage() {
       setBusy(false);
     }
   }
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement ||
-        (event.target instanceof HTMLElement && event.target.isContentEditable)
-      )
-        return;
-      const ids: Record<string, string> = {
-        "1": "request-accept",
-        "2": "request-merge",
-        "3": "request-decline",
-        h: "request-snooze",
-      };
-      const button = document.getElementById(ids[event.key] ?? "");
-      if (button instanceof HTMLButtonElement && !button.disabled) {
-        event.preventDefault();
-        button.click();
-      }
-    }
-    document.addEventListener("keydown", shortcut);
-    return () => document.removeEventListener("keydown", shortcut);
-  }, []);
+  // What each decision needs before it may go, for its button and its key alike.
+  const may = {
+    accept: !busy,
+    merge: !busy && reason.trim() !== "" && target !== "",
+    decline: !busy && reason.trim() !== "",
+    snooze: !busy && reason.trim() !== "" && until !== "",
+  };
+  const pressed = (action: keyof typeof may) => () => {
+    if (may[action]) void decide(action);
+  };
   return (
     <>
       <header>
@@ -400,7 +384,17 @@ export function RequestsPage() {
             <p className="text-sm text-ink-2">Select a request to read its details.</p>
           )}
           {picked.length > 0 && among(TRIAGED, state) && (
-            <>
+            // 1 accept · 2 merge · 3 decline · H snooze, while focus is in the decision (D4).
+            <ShortcutScope
+              label="The decision"
+              keys={{
+                "1": pressed("accept"),
+                "2": pressed("merge"),
+                "3": pressed("decline"),
+                h: pressed("snooze"),
+              }}
+              className="contents"
+            >
               <h3 className="font-medium">Decide {picked.length} selected</h3>
               <Field label="Reason" className="text-sm">
                 <TextArea
@@ -467,37 +461,33 @@ export function RequestsPage() {
               </Field>
               <div className="flex flex-wrap gap-2">
                 <button
-                  id="request-accept"
                   type="button"
                   className={PRIMARY}
-                  disabled={busy}
+                  disabled={!may.accept}
                   onClick={() => void decide("accept")}
                 >
                   Accept
                 </button>
                 <button
-                  id="request-merge"
                   type="button"
                   className={SECONDARY}
-                  disabled={busy || !reason.trim() || !target}
+                  disabled={!may.merge}
                   onClick={() => void decide("merge")}
                 >
                   Merge
                 </button>
                 <button
-                  id="request-decline"
                   type="button"
                   className={SECONDARY}
-                  disabled={busy || !reason.trim()}
+                  disabled={!may.decline}
                   onClick={() => void decide("decline")}
                 >
                   Decline
                 </button>
                 <button
-                  id="request-snooze"
                   type="button"
                   className={SECONDARY}
-                  disabled={busy || !reason.trim() || !until}
+                  disabled={!may.snooze}
                   onClick={() => void decide("snooze")}
                 >
                   Snooze
@@ -538,7 +528,7 @@ export function RequestsPage() {
               >
                 Assign region
               </button>
-            </>
+            </ShortcutScope>
           )}
         </aside>
       </div>
