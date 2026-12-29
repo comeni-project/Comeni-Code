@@ -4,15 +4,16 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-26** (the refactor, parts 1–11, merged).
+**Compacted through: 2026-12-29** (the second audit, its seven parts: PRs #599–#605 and part 7's).
 
 ## Where the work is
 
 - **Done**: M0–M3 (#79); M4 but its landing (#74); M5 (#445); M6 (#325); M7 (#481); **M8, the learner
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
-- **The refactor to one source per fact is done** (11 parts and their minors, #577–#590, each with a fresh
-  final review). **Now: the second audit** of what it promised → the operator's walkthrough → M4.9d's real
-  landing (#324) → M9, the Salmon demo. DNA is the first content candidate. (12-20 to 12-26)
+- **The refactor to one source per fact is done** (11 parts, #577–#590), and **so is the second audit**
+  (#598; seven parts, #597, each with a fresh review): stacked PRs
+  wait for the operator's merges. **Next**: the walkthrough → M4.9d's landing (#324) → M9; the packages'
+  structural items (a `written` per record, one field-spec tuple, typed provenance refs, two kit bases) unordered. (12-20 to 12-29)
 
 ## How work is done now
 
@@ -42,17 +43,18 @@ form is in [the archive](journal/archive/).
 - **Formulas** (`code_schema.math`): `$…$` in text, callouts, examples and stems, found as
   remark-math finds them (`tests/fixtures/math-cases.json`, run by pytest and vitest); refused when
   unbalanced, linking, colouring or defining macros (CS0419–CS0425). (2026-10-16)
-- **Every problem has a declared code** in `diagnostics.yml`, never renumbered. (09-29)
 - **Three link kinds, each with a reason**: *needs*, *goes deeper*, *related* (both ways, at most
   four); *helps* and *any-of* refused until needed; registries (`regions.yaml`, `providers.yaml`) are content. **A need is what understanding the claim
   requires**, never a tool: *de Bruijn graphs* sits below *Salmon*, not on its route. (09-18, 09-19)
 - **A question composes an answer** (choice, number, sequence, order, figure) in a `TryQuestion`
-  (ask, hints, optional `figure:`) or an `ExamQuestion` (title, claim, a stem of blocks). A figure
-  answer is a try's figure or a stem's one figure (CS0338, CS0824), right when the k-mers picked are
-  one of `accept`, filled at read (`compare=False`). An option is text or a figure. (09-20 to 11-06)
+  (ask, hints, optional `figure:`) or an `ExamQuestion` (title, claim, a stem of blocks). **An answer kind is
+  its class**: its rules, `placed`, `checked_in_exam`, `drawn`, `told`, `hidden`; nothing else asks its kind
+  (`tests/guards/test_answer_kinds.py`). A figure answer is a try's or a stem's one figure (CS0338, CS0824). (to 12-28)
+- **code-schema's modules import downward** through one list of layers (`tests/guards/test_schema_layers.py`; #596). A
+  figure keeps its `derived` values, worked out once as read (`code_figures.checked`). (12-28)
 - **An exam pool** (`code_schema.exam`, CS08xx): at most 40, ids apart from try questions; under 4
   is a *warning*. **Exam answers are not a secret in v1** (M4E.6). (10-05)
-- Warnings never refuse; one block codec (`block_json`); edits are pure (`code_schema.edits`). (10-05, 10-09)
+- Warnings never refuse; every problem has a code in `diagnostics.yml`, never renumbered; edits are pure. (09-29 to 10-09)
 - `tests/fixtures/salmon/`: 26 real nodes, a 17-stop route to *Salmon*; ten hold pools. (to 12-18)
 - **Variants** (CS0826–31): `variants: {kit, params}` for an answer; a question kit draws and solves it. (12-19)
 
@@ -66,16 +68,16 @@ form is in [the archive](journal/archive/).
 - **An indexed node is one JSON document of its `Node`**, kept as text (jsonb drops exponents);
   `code_api/content/live.py` reads a build once and holds it. The API sends the content classes themselves; views
   only where something is computed or hidden (figures, problems, review questions). Exam pools are drawn
-  from a seed (`/api/nodes/{id}/exam?seed=`, `/api/exam` for ≤ 15 topics). (12-18 to 12-20)
-- **The learner's problem** (`code_api/content/problems.py`): `NodeOut.problem` with a `version`; `…/problem/
-  dataset` and `…/problem/answer` run the kit, keep nothing, never send the answer (CA0009–12). (11-09)
+  from a seed (`/api/nodes/{id}/exam?seed=`, `/api/exam` for ≤ 15 topics). Review sends a question whole,
+  its key `hidden()` with its rationale and claim until answered. (12-18 to 12-28)
+- **The learner's problem** (`code_api/content/problems.py`): `…/problem/dataset` and `…/problem/answer` run
+  the kit, keep nothing, never send the answer (CA0009–12); 120 an hour per address (#595). (11-09, 12-28)
 
 ## Accounts (`code_api.accounts`)
 
-- **django-allauth, headless**; `/api/me` hands out the CSRF cookie (#234). A user: email, a `public_id`,
-  no role (a learner) or author < reviewer < operator; the integer key never leaves the database. (to 12-03)
-- **Sign-up is open, 13+**, by a mailed code or GitHub; **an invite grants a role** (single-use, seven days;
-  `invite_operator` makes the first); unverified accounts go after seven days. (10-05, 12-03)
+- **django-allauth, headless**; `/api/me` hands out the CSRF cookie (#234). A user: email, a `public_id`, no role
+  (a learner) or author < reviewer < operator. **Sign-up is open, 13+** (a mailed code or GitHub); **an invite
+  grants a role** (single-use, seven days; `invite_operator` makes the first). (10-05 to 12-03)
 - **`studio(min_role)`** gates Studio: 401 `CA0101` (before CSRF), 403 `CA0102`; learning needs no
   account; the last active operator stays one. (2026-10-05)
 - **`/api/account`**: rename, export, delete; deleting anonymises the row, after a real recent
@@ -106,12 +108,14 @@ form is in [the archive](journal/archive/).
   30 days; the ten call sites stay ten. (12-22)
 - **One edit endpoint**: every draft change is one `POST …/edits` of an edit command (`code_schema.edits`),
   with receipts (`provenance.py`) and a dry run the composer and the Problem tab ask while typing. (12-21, 12-22)
+- **States are choices** (`TextChoices`, else a `Literal`), labelled once and sent as `x-vocabulary`; requests
+  and connecting texts move only by their own `MOVES` tables, as drafts do; `jobs.send` queues every run. (12-28)
 
 ## Drafts (`code_api.drafts`, `code_api.review`)
 
 - **A draft is a working copy of one node**, opened from the index or new; one live draft (open,
   submitted, approved) per node. Its state moves only by `MOVES` (`moving`, `Move.done`); `Look` is one
-  request's view of it. **A save is one edit, one `Revision`**, or none: stale is 409
+  request's view of it, reading the latest revision alone. **A save is one edit, one `Revision`**, or none: stale is 409
   CA0203; the files must re-read as exactly the edit (CA0208, CA0210). (2026-10-05, 10-06)
 - **Verify** runs the graph rules with every live draft that reads in place over the index; a link
   to a draft of a new node is CA0224, a warning. A draft is shown the problems in its folder and
@@ -125,32 +129,29 @@ form is in [the archive](journal/archive/).
 
 ## Landing (`code_api/landing/_batch.py`)
 
-- **An operator lands approved drafts as one commit and one pull request** by the GitHub App's Git Data
-  API, **no checkout anywhere**, auto-merge on; provenance `@login` or a name, never an email; off unless
-  `CODE_GITHUB_APP_*` are set. **A draft is in one live landing**; a stale one is dropped (CA0306–8); a
-  failed landing holds its drafts until closed. (10-06 to 10-21)
-- **A batch carries every draft its links need**, else CA0312; Ready rows name what they `needs`.
-  **The App is `comeni-code-studio`**; the content repository holds its login (*studio-app*). (10-16)
+- **An operator lands approved drafts as one commit and one PR** by the App's Git Data API (`comeni-code-studio`),
+  no checkout, auto-merge on, off unless `CODE_GITHUB_APP_*` are set; provenance never an email. **A draft is in
+  one live landing** (stale ones dropped, CA0306–8); a batch carries every draft its links need (CA0312). (to 10-21)
 
 ## Following `main` (`code_api/landing/_follow.py`)
 
-- **One reconciler, `follow(source)`**: if `main`'s head differs from the live build, build from its
-  tarball; merged landings in the live build mark their drafts **`landed`**. One try-lock. Sources:
-  `GitHubSource`, `FolderSource`; beat, the landing poller and `rebuild_index` all call it. (10-06)
-- **`main` wins**: a stray folder build is put back next round; a refused head falls back to
-  `main`'s last good build; the command exits 2 (CA0007) when its source cannot be read. (10-06)
+- **One reconciler, `follow(source)`** (`GitHubSource`, `FolderSource`; beat, the poller, `rebuild_index`): a new
+  head is built from its tarball and marks merged landings' drafts **`landed`**; one try-lock. **`main` wins**: a
+  stray build is put back, a refused head falls back to the last good; exit 2 (CA0007) on an unreadable source. (10-06)
 
 ## AI (`code_api.ai`, M5.1)
 
 - **One in-process LiteLLM door** (1.105.1; only `ai` imports it): declared sites, per-site models, caps
   and settings, encrypted keys, the Models/Usage page; `.env` locks the default; keyless hosted calls
-  refuse; learner records discard identity, no prompt logs; tests make no model call. (11-15)
-- **ChatGPT tokens belong to Code** (shared folder, atomic writes, Redis locks); live sign-in unverified (#461). (11-15)
+  refuse; learner records discard identity, no prompt logs; tests make no model call. ChatGPT tokens are Code's
+  (shared folder, Redis locks); live sign-in unverified (#461). (11-15)
 - **Drafting (M5.2)**: Redraft, Suggest a resource and figure Ask make proposals; nothing changes a draft
   before the author's Keep. **Scores (M5.3)**: a fresh judge on a versioned rubric, one bounded redraft,
   bound to revision and digest, Studio only; a scored key needs agree/disagree before approval. (11-16)
-- **Goal suggestions (M5.4)**: ≤ 3 ids from search and *related* peers, else plain search, anonymous.
-  **The assistant (M5.5)**: private, one open draft a session; it only proposes. (11-16)
+- **Goal suggestions (M5.4)**: ≤ 3 ids from search and *related* peers, else plain search, anonymous; past 20
+  an hour per address the model is skipped, never the page (#595). **The assistant (M5.5)**: private. (to 12-28)
+- **Kinds are classes**: `code_api.assist._kinds` (block, resource, figure), `code_api.ai.connections` (hosted,
+  self-hosted, ChatGPT); `ai.prompt(id)` reads every prompt; the AI routes only route. (12-28)
 
 ## Requests, tracks and skeletons (M7, `code_api.requests`, `code_api.tracks`)
 
@@ -161,8 +162,8 @@ form is in [the archive](journal/archive/).
 - **Connecting text**: one bundle per goals, with no learner state (#506, #507), labelled unreviewed,
   hidden on a graph change; a failure is retried after 15 minutes. **Tracks (S9)**: a reviewer
   passes each text but their own; stale tracks leave the catalogue. GETs never write. (to 12-03)
-- **Skeletons (S18)**: a pasted outline with source, version and licence; ≤ 20 stubs, ≤ 4 needs
-  each; a judge scores 1–5, one redraft, ≤ 4 calls; a person maps stubs and sends them to Requests. (11-16)
+- **Skeletons (S18)**: an outline (source, version, licence) → ≤ 20 stubs, ≤ 4 needs each, judged 1–5 with one
+  redraft → mapped by a person → Requests. (11-16)
 
 ## The weaver and search (`code-weaver`, pure)
 
@@ -179,12 +180,12 @@ form is in [the archive](journal/archive/).
   lives in the URL. (09-21, 10-07)
 - **Accounts**: sign-up, `/account`, Join's three states; `safeNext` keeps returns on the site. **Studio
   has one gate**: `STUDIO_PAGES` lists each page and its role. (10-07 to 12-03)
-- **The workbench (S3)**: `studio/editing/` (`edits.ts` commands sent by `useDraftEdit`, one write a save);
-  editors save when left; a click during a save waits (#255); Checks asked only while shown. (10-09 to 12-23)
+- **The workbench (S3)**: `studio/editing/` (`edits.ts` commands by `useDraftEdit`); editors save when left, a
+  click during a save waits (#255), Checks are asked only while shown. (10-09 to 12-23)
 - **One of each control**: `apps/web/src/ui/`'s `Tabs`, `Segmented` and `Field` (a field's hint and errors wired to its
   control), held by `ui.test.ts`; **the folders import downward only**, in `apps/web/src/folders.test.ts`'s layers. (12-23)
-- **Review (S6)**: the queue, a colourless word diff, a verdict per key, bulk approval. **Land
-  (S10)**: Ready, the landings (a moving one asked every 15 s), Close, main and the index. (10-14 to 10-16)
+- **Review (S6)**: the queue, a word diff, a verdict per key, bulk approval. **Land (S10)**: Ready, landings
+  (a moving one asked every 15 s), Close, main and the index. (10-14 to 10-16)
 - **Problems**: `node/Problem.tsx` (a seed per browser); the Problem tab (S5), a form over
   `problem.yaml` (`yaml/document.ts`) with an explicit Save. (11-09 to 11-13)
 - **Formulas**: KaTeX 0.19.0 strict in a `try`, bounded; unreadable shows as source. **The exam builder**:
@@ -193,7 +194,10 @@ form is in [the archive](journal/archive/).
   picks k-mers along arrows. **The composer (S4)**: Choose, Data, Interaction, Describe over a `yaml`
   document edited by ops, untouched lines kept (#385), checked by the server's dry run. (10-16 to 12-22)
 - **One of each**: `sendJson` writes (`sendForm` uploads), `useMe`, `api/queries.ts` (every key and hook),
-  `common/url.ts`, `ErrorNotice`; `test-kit.fixture.tsx` fakes fetch. (09-21 to 12-23)
+  `common/url.ts`, `ErrorNotice`; `test-kit.fixture.tsx` fakes fetch. Changes are `useMutation`s over its
+  fetchers; parts are keyed rather than reset by effects. (09-21 to 12-29)
+- **Access**: errors are `role="alert"`; every page has a title (`usePageTitle`); navigation focuses the new
+  `h1`; a key acts only inside its `ShortcutScope` (WCAG 2.1.4). (12-29)
 
 ## The stack, CI and guardrails
 
@@ -201,6 +205,8 @@ form is in [the archive](journal/archive/).
   Policy on the app's pages, not `/api/`; no `form-action` (GitHub sign-in). (2026-09-21, 10-21)
 - CI runs `python`, `web` and `stack`. In `comeni-code-content`, `review` passes Studio's app and
   `MAINTAINERS`; anyone else needs a maintainer (#102). Test names stop at 300 characters. (to 11-13)
+- **Every guard has a planted case**; rules written in both languages share a fixture (`tests/fixtures/`:
+  needs, math, grading, rng, resolution, image names, evidence entries). (12-29)
 
 ## Decided, and not to reopen
 
@@ -218,33 +224,27 @@ form is in [the archive](journal/archive/).
   boards: which account holds it is not known. *What you know* was planned as connected maps (L9). Walk S7's
   *asked before* line, route bridges, the Account page, signed-in Join, GitHub sign-up and CS0340 in Checks.
   (12-03, 12-15)
-- **Unplaced**: citations (W5.1's `cite`, S3's Sources), the Graph screen (S2), a rate limit on the
-  problem routes before the site is public, pruning `IndexBuild` rows, R8's questions. (to 11-13)
+- **Unplaced**: citations (W5.1's `cite`, S3's Sources), the Graph screen (S2), pruning `IndexBuild` rows,
+  R8's questions; an answer's `stepBack` is always null (#606, protocol). (to 12-29)
 - **Deferred**: #131, #134, #176, #188, #189, #203, #204, #216, #217, #234, #235, PR #139's minors;
-  **#260 … #407, #421, #426, #433, #442, #539 at the end of the MVP's first loop**. The refactor
-  deferred nothing. (to 12-26)
+  **#260 … #407, #421, #433, #442, #539 at the end of the MVP's first loop**. The refactor and the
+  second audit deferred nothing. (to 12-29)
 
 ## Known traps
 
-- **Trust a check's exit code**, not a pipe's; use CI's env. Link checks read tracked files only.
-- **Compose rebuilds nothing by itself**: `rebuild_index` after a fixture change (and migrations 0007,
-  0009), `--build` after code, reload the browser. Restart Postgres/Redis after reboot. (09-21 to 11-13)
-- **An app declares every workspace package it imports**. **Stop a server by its PID**, never
-  `pkill -f`. Concurrent pytest runs collide. Check ports with `ss -ltnp`. (09-17 to 11-13)
-- **`comeni-code-content` holds no nodes yet**; its `code-schema` is pinned at `38d09dc`. (09-18, 10-05)
-- **A walk that must not reach GitHub**: `runserver` with an `.env` leaving the app out, Compose's
-  worker and beat stopped; tests turn the app off unless one sets it (#337). (10-16)
-- **Browser walks**: CDP on port 0 with `DevToolsActivePort`; `force_login` (container
-  `SERVER_NAME="localhost"`); Enter is `text: "\r"`; use multi-node drafts (CA0202); screenshot
-  headless (Dark Reader). Stubbed web tests miss schema errors. (10-16 to 11-13)
-- zsh: an unquoted `$var` never splits. `Closes #1, #2` closes only #1. CI may need a PR reopen;
-  nginx forwards `Host $http_host` for CSRF. GitHub compares ≤ 300 files. (10-05, 10-06)
-- Celery acknowledges delivery; `on_commit` needs `robust=True`; importlib mode omits test folders;
-  tarfile `data` drops a leading `/`. Rebuild breaks `vite preview`. (10-06, 10-07)
-- **A query that failed is pending again as each reader mounts**: never unmount on pending. A page test
-  needs `EvidenceSync` beside the page to sync. A `fieldset` needs `min-w-0`. (12-19)
-- **`useBlocker` needs the data router** (page tests use `renderAt`); `userEvent.type` reads `[`, `{`
-  as keys: double them. React Router moves in a transition. (10-07 to 11-06)
-- **`select_for_update()` with `select_related` locks every joined table**: lock `of=("self",)`. (12-26)
-- Pin `accounts` in migration tests. Tailwind 4: third-party CSS in `layer(base)`; Ninja fixed routes precede
-  `{param}` routes. Ninja silently replaces a schema of the same name in the OpenAPI document. (10-05 to 12-15)
+- **Trust a check's exit code**, not a pipe's; use CI's env; run tests/repo and the guards before a commit.
+- **Compose rebuilds nothing by itself**: `rebuild_index` after a fixture change, `--build` after code, reload
+  the browser; restart Postgres/Redis after reboot. Concurrent pytest runs collide. (09-21 to 11-13)
+- **An app declares every workspace package it imports**. **Stop a server by its PID**, never `pkill -f`;
+  ports with `ss -ltnp`; 8000 is another project's (use 8010). (09-17 to 12-29)
+- **`comeni-code-content` holds no nodes yet**; its `code-schema` is pinned at `38d09dc`. A walk that must not
+  reach GitHub: an `.env` leaving the app out, worker and beat stopped (#337). (09-18 to 10-16)
+- **Browser walks**: CDP with `DevToolsActivePort`; `force_login`; Enter is `text: "\r"`; multi-node drafts
+  (CA0202); a signed-in session never shows sign-in. Stubbed web tests miss schema errors. (10-16 to 12-29)
+- zsh: an unquoted `$var` never splits. `Closes #1, #2` closes only #1; nginx forwards `Host $http_host`.
+  Celery acknowledges delivery; `on_commit` needs `robust=True`. (10-05, 10-06)
+- **A query that failed is pending again as each reader mounts**: never unmount on pending. A page test needs
+  `EvidenceSync` to sync; `useBlocker` needs the data router (`renderAt`); `userEvent.type` reads `[`, `{` as
+  keys. A `fieldset` needs `min-w-0`. (10-07 to 12-19)
+- **`select_for_update()` with `select_related` locks every joined table**: lock `of=("self",)`. Ninja silently
+  replaces a schema of the same name; fixed routes precede `{param}` ones. (10-05 to 12-26)
