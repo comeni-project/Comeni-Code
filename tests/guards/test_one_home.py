@@ -11,6 +11,7 @@ from places import REPO
 
 import code_api
 from code_api.assist.services import ProposalKind
+from code_api.vocabulary import LISTS as VOCABULARY
 from code_schema import Answer, Block, Level
 from code_schema.vocabulary import (
     CALLOUT_KINDS,
@@ -60,12 +61,24 @@ def _choices() -> dict[str, frozenset[str]]:
 
 CHOICES = _choices()
 LISTS |= CHOICES
+# Every list the API sends the web (`x-vocabulary`), by its name there (part 7, G1).
+SENT = {
+    name: frozenset(words)
+    for name, (_, words) in VOCABULARY.items()
+    if name not in {"LICENCES"}  # words of the world (licence names), not a closed list of ours
+}
+# Each only once: one already guarded by its own name (LEVELS is Level) is not named twice.
+LISTS |= {
+    f"vocabulary.{name}": words for name, words in SENT.items() if words not in LISTS.values()
+}
 HOMES = {
     "packages/code-schema/src/code_schema/vocabulary.py",
     "apps/web/src/api/schema.ts",  # generated
     "apps/web/src/api/vocabulary.ts",  # generated
     # The kinds' names as a Literal for the API's schemas, held to the classes by a test.
     "apps/api/src/code_api/assist/_kinds.py",
+    # A request's stages, the Literal the API's schemas take (STAGES and SETTLED with it).
+    "apps/api/src/code_api/requests/_implementing.py",
 }
 
 

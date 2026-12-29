@@ -6807,14 +6807,7 @@
       "SkeletonIn": {
         "properties": {
           "kind": {
-            "enum": [
-              "college-board",
-              "openstax",
-              "galaxy-training",
-              "carpentries"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/SkeletonSource"
           },
           "licence": {
             "maxLength": 240,
@@ -7005,6 +6998,17 @@
         ],
         "title": "SkeletonScoreOut",
         "type": "object"
+      },
+      "SkeletonSource": {
+        "description": "Where an outline may come from (S18), in the order Studio offers them.",
+        "enum": [
+          "openstax",
+          "college-board",
+          "galaxy-training",
+          "carpentries"
+        ],
+        "title": "SkeletonSource",
+        "type": "string"
       },
       "Source": {
         "additionalProperties": false,
