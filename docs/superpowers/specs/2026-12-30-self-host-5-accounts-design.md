@@ -1,6 +1,6 @@
 # Self-hosting part 5: accounts an operator runs
 
-**Draft, for the operator's approval.** Part 5 of #624 (#629). Checked against the code by a fresh reviewer, and
+**Approved by the operator, 2026-12-30.** Part 5 of #624 (#629). Checked against the code by a fresh reviewer, and
 revised. Closes gaps 9, 26, 29, 32, 37, 40, 54, 55 and 71 of [the
 research](../../notes/research/2026-12-30-self-hosting.md); 68 was closed by #622.
 
