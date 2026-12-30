@@ -69,3 +69,12 @@ if printf '%s' "$logs" | grep -E 'logged-(topic|gone|referer|token)' >&2; then
   fail "a log holds what a learner knows, or a token"
 fi
 echo "ok   no log holds a known topic or a token"
+
+# The page is asked for every time, its hashed files are kept, and a missing one is a 404 (#617).
+curl -s -D - -o /dev/null "$BASE/route" | grep -qi '^cache-control: no-cache' || fail "/route may be cached"
+script=$(curl -sf "$BASE/" | grep -o '/assets/[^"]*\.js' | head -n 1)
+[ -n "$script" ] || fail "/ names no script"
+curl -s -D - -o /dev/null "$BASE$script" | grep -qi '^cache-control: .*immutable' || fail "$script is not kept"
+status=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/assets/gone-00000000.js" || true)
+[ "$status" = "404" ] || fail "a missing script answered $status, not 404"
+echo "ok   the page is never stale, and a missing script is a 404"

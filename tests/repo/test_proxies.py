@@ -60,3 +60,14 @@ def test_only_nginx_logs_requests_and_never_what_follows_the_question_mark() -> 
     assert re.search(r"access_log \S+ code;", NGINX)
     # An error names the whole request line, so only what stops nginx is written.
     assert re.search(r"error_log \S+ crit;", NGINX)
+
+
+def test_nginx_never_answers_an_old_app_with_a_new_page() -> None:
+    """#617: `index.html` is asked for every time; a hashed file is kept for good, and one that is
+    gone is a 404, never the page. `ops/stack-check.sh` asks the running stack."""
+    app = NGINX[NGINX.index("location / {") :]
+    assert 'add_header Cache-Control "no-cache" always;' in app[: app.index("}")]
+    assets = NGINX[NGINX.index("location /assets/ {") :]
+    assets = assets[: assets.index("}")]
+    assert "try_files $uri =404;" in assets
+    assert 'add_header Cache-Control "public, max-age=31536000, immutable";' in assets
