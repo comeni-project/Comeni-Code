@@ -31,7 +31,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
     CODE_STATIC_ROOT=/app/staticfiles
 USER code
 EXPOSE 8000
-# No control socket: nothing uses gunicorn's control interface (Compose restarts the container), and
+# No access log: nginx writes the one there is, without what a request says about a person
+# (ops/nginx/default.conf). No control socket: nothing uses gunicorn's control interface (Compose restarts the container), and
 # its default path is under a home directory this user doesn't have.
 CMD ["gunicorn", "code_api.config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", \
-     "--access-logfile", "-", "--no-control-socket"]
+     "--no-control-socket"]

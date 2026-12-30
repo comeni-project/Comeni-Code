@@ -54,3 +54,18 @@ status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -F "upload=@$blob" \
 rm -f "$blob"
 [ "$status" != "413" ] || fail "a 2 MB upload was refused by nginx (413)"
 echo "ok   a 2 MB upload reaches the API ($status)"
+
+# No log says what a learner knows, or holds a link's token: neither the request's own address, nor
+# the page's, sent as the Referer.
+curl -s -o /dev/null -H "Referer: $BASE/route?goal=salmon&known=logged-referer" \
+  "$BASE/api/routes?goal=salmon&known=logged-topic&forgotten=logged-gone" || true
+for path in join/logged-token api/invites/logged-token api/invites/logged-token/accept \
+  reset-password/logged-token verify-email/logged-token; do
+  curl -s -o /dev/null "$BASE/$path" || true
+done
+logs=$(docker compose logs --no-color)
+printf '%s' "$logs" | grep -q 'GET /api/routes ' || fail "the access log has no line for /api/routes"
+if printf '%s' "$logs" | grep -E 'logged-(topic|gone|referer|token)' >&2; then
+  fail "a log holds what a learner knows, or a token"
+fi
+echo "ok   no log holds a known topic or a token"
