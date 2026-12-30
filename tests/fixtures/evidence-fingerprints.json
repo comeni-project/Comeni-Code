@@ -1,0 +1,22 @@
+{
+  "about": "One fingerprint of the answers a log holds (self-hosting part 2, A1): their ids as 128-bit numbers, combined with exclusive or. The browser (learner/fingerprint.test.ts) and Postgres (apps/api/tests/test_shared_cases.py) must agree.",
+  "cases": [
+    { "name": "none", "ids": [], "fingerprint": "00000000000000000000000000000000" },
+    { "name": "one", "ids": ["0123abcd-0000-4000-8000-00000000000f"], "fingerprint": "0123abcd00004000800000000000000f" },
+    {
+      "name": "one in upper case",
+      "ids": ["0123ABCD-0000-4000-8000-00000000000F"],
+      "fingerprint": "0123abcd00004000800000000000000f"
+    },
+    {
+      "name": "three",
+      "ids": ["f0000000-0000-4000-8000-000000000001", "0f000000-0000-4000-9000-000000000002", "00f00000-0000-4000-a000-000000000004"],
+      "fingerprint": "fff0000000004000b000000000000007"
+    },
+    {
+      "name": "the same three in another order",
+      "ids": ["00f00000-0000-4000-a000-000000000004", "f0000000-0000-4000-8000-000000000001", "0f000000-0000-4000-9000-000000000002"],
+      "fingerprint": "fff0000000004000b000000000000007"
+    }
+  ]
+}

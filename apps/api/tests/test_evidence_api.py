@@ -1,7 +1,7 @@
 """The account keeps its evidence log (M8.2 D4): stored, never derived, only its own."""
 
+import json
 import uuid
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -54,25 +54,65 @@ def ada(client: Client) -> Client:
     return client
 
 
-def test_a_batch_is_stored_and_answers_the_highest_seq(ada: Client) -> None:
-    entries = [
-        answer(),
-        {"id": str(uuid.uuid4()), "v": 1, "at": "2026-12-15T10:01:00Z", "node": "tpm",
-         "kind": "shown", "check": "kmer-count"},
-        {"id": str(uuid.uuid4()), "v": 1, "at": "2026-12-15T10:02:00Z", "node": "tpm",
-         "kind": "known", "source": "own-word"},
-        {"id": str(uuid.uuid4()), "v": 1, "at": "2026-12-15T10:03:00Z", "node": "tpm",
-         "kind": "forgotten"},
-    ]  # fmt: skip
+def test_a_batch_is_kept_and_answered_with_the_logs_fingerprint(ada: Client) -> None:
+    entries = [answer(), answer(node="k-mers")]
     answered = post(ada, entries)
     assert answered.status_code == 200, answered.content
-    assert answered.json() == {"seq": Evidence.objects.order_by("-seq").first().seq}  # type: ignore[union-attr]
-    assert [row.kind for row in Evidence.objects.order_by("seq")] == [
-        "answer",
-        "shown",
-        "known",
-        "forgotten",
-    ]
+    either = int(entries[0]["id"].replace("-", ""), 16) ^ int(entries[1]["id"].replace("-", ""), 16)
+    assert answered.json() == {"evidence": f"{either:032x}"}
+
+
+# ── The server keeps what it is given (self-hosting part 2, A4) ────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "strange",
+    [
+        {"v": 9, "kind": "dreamt", "colour": {"of": ["the", 1.5, None, True]}},
+        {"at": "yesterday"},
+        {"node": None},
+        {"check": "a NUL \x00, half a pair \ud800 and 日本"},
+        {"hints": 123456789012345678901234567890},
+    ],
+    ids=["a later kind", "no time", "no node", "odd text", "a long number"],
+)
+def test_what_the_server_cannot_read_is_kept_and_blocks_nothing(
+    ada: Client, strange: dict[str, Any]
+) -> None:
+    entries = [answer(), answer(**strange), answer()]
+    assert post(ada, entries).status_code == 200
+    assert newer(ada).json()["entries"] == entries
+    assert ada.get("/api/account/export").json()["evidence"] == entries
+
+
+def with_id(identity: object) -> dict[str, Any]:
+    return answer(id=identity)
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        *("text", 7, None, [], {}),
+        *(with_id("not-a-uuid"), with_id(7), with_id(None)),
+        # Read as a number by one side and not by the other, so the two could never agree.
+        *(with_id("0123abcd000040008000000000000000"), with_id("{0123abcd-0000-4000-8000-0}")),
+        answer(check="x" * 16_384),
+    ],
+    ids=lambda wrong: repr(wrong)[:60],
+)
+def test_what_is_no_entry_refuses_the_batch_naming_its_place(ada: Client, wrong: Any) -> None:
+    refused = post(ada, [answer(), wrong])
+    assert (refused.status_code, refused.json()["code"]) == (422, "CA0115")
+    assert "entry 1" in refused.json()["detail"]
+    assert Evidence.objects.count() == 0
+
+
+def test_a_number_json_does_not_have_is_refused(ada: Client) -> None:
+    """Python would read `NaN` and write it back, and no browser could then read the page."""
+    entry = json.dumps(answer(hints=float("nan")))
+    body = f'{{"account": "{account()}", "entries": [{entry}]}}'
+    refused = ada.post(URL, body, content_type="application/json")
+    assert (refused.status_code, refused.json()["code"]) == (422, "CA0115")
 
 
 def test_a_resent_batch_adds_nothing(ada: Client) -> None:
@@ -88,34 +128,7 @@ def test_a_batch_over_100_is_refused_ca0115_and_nothing_is_stored(ada: Client) -
     answered = post(ada, [answer() for _ in range(101)])
     assert answered.status_code == 422
     assert answered.json()["code"] == "CA0115"
-    assert answered.json()["entry"] is None
     assert Evidence.objects.count() == 0
-
-
-def test_an_invalid_entry_is_refused_ca0115_naming_its_index(ada: Client) -> None:
-    entries = [answer(), answer(), answer(), answer(hints=21)]
-    answered = post(ada, entries)
-    assert answered.status_code == 422
-    body = answered.json()
-    assert body["code"] == "CA0115"
-    assert "entry 3" in body["detail"]
-    assert body["entry"] == 3  # the browser stops resending that one (final review)
-    assert Evidence.objects.count() == 0
-
-
-@pytest.mark.parametrize(
-    "wrong",
-    [
-        {"v": 2},
-        {"kind": "guess"},
-        {"node": "x" * 201},
-        {"check": "x" * 201},
-        {"id": "not-a-uuid"},
-        {"hints": -1},
-    ],
-)
-def test_each_invalid_field_is_refused(ada: Client, wrong: dict[str, Any]) -> None:
-    assert post(ada, [answer(**wrong)]).json()["code"] == "CA0115"
 
 
 @pytest.mark.parametrize("at", ["2031-01-01T00:00:00.000Z", "1999-01-01T00:00:00.000Z"])
@@ -125,29 +138,19 @@ def test_a_wrong_clock_loses_no_answer(ada: Client, at: str) -> None:
     assert newer(ada).json()["entries"][0]["at"] == at
 
 
-@pytest.mark.parametrize(
-    "at", ["yesterday", "", 1767090000, "0001-01-01T00:00:00+23:00", "9999-12-31T23:59:59-23:00"]
-)
-def test_what_is_not_a_time_is_refused_not_a_500(ada: Client, at: object) -> None:
-    refused = post(ada, [answer(at=at)])
-    assert (refused.status_code, refused.json()["code"]) == (422, "CA0115")
-
-
-def test_a_node_missing_from_the_index_is_kept(ada: Client) -> None:
-    assert post(ada, [answer(node="a-node-that-never-was")]).status_code == 200
-    assert Evidence.objects.get().node == "a-node-that-never-was"
-
-
-def test_get_after_pages_by_1000_with_next(ada: Client) -> None:
+def test_get_after_pages_by_1000(ada: Client) -> None:
     for _ in range(10):
         post(ada, [answer() for _ in range(100)])
     post(ada, [answer()])
     first = newer(ada).json()
     assert len(first["entries"]) == 1000
-    assert first["next"] == Evidence.objects.order_by("seq")[999].seq
-    rest = newer(ada, first["next"]).json()
-    assert len(rest["entries"]) == 1
-    assert rest["next"] is None
+    assert (first["seen"], first["more"]) == (Evidence.objects.order_by("seq")[999].seq, True)
+    rest = newer(ada, first["seen"]).json()
+    assert len(rest["entries"]) == 1 and rest["more"] is False
+    assert rest["evidence"] == first["evidence"] == ada.get("/api/me").json()["evidence"]
+    # Nothing newer: the place to ask from next is where it was.
+    level = newer(ada, rest["seen"]).json()
+    assert (level["entries"], level["seen"]) == ([], rest["seen"])
 
 
 def test_get_hands_back_each_entry_as_written(ada: Client) -> None:
@@ -172,7 +175,7 @@ def test_one_account_never_reads_anothers_evidence(client: Client) -> None:
     client.logout()
     member("grace@example.org")
     signed_in(client, "grace@example.org")
-    assert newer(client, email="grace@example.org").json() == {"entries": [], "next": None}
+    assert newer(client, email="grace@example.org").json()["entries"] == []
     post(client, [answer()], "grace@example.org")
     assert Evidence.objects.count() == 2
 
@@ -235,126 +238,25 @@ def test_pruning_an_unverified_account_deletes_its_evidence() -> None:
     Evidence.objects.create(
         user=stale,
         client_id=uuid.uuid4(),
-        at=datetime.now(UTC),
-        node="tpm",
-        kind="forgotten",
-        payload={},
+        payload="{}",
     )
     prune_unverified()
     assert Evidence.objects.count() == 0
 
 
-def test_me_says_the_highest_seq(client: Client) -> None:
-    assert client.get("/api/me").json()["evidence_seq"] is None  # signed out
+def test_me_says_the_logs_fingerprint(client: Client) -> None:
+    assert client.get("/api/me").json()["evidence"] is None  # signed out
     member()
     signed_in(client)
-    assert client.get("/api/me").json()["evidence_seq"] is None  # none held
-    seq = post(client, [answer(), answer()]).json()["seq"]
-    assert client.get("/api/me").json()["evidence_seq"] == seq
+    assert client.get("/api/me").json()["evidence"] == "0" * 32  # none held
+    held = post(client, [answer(), answer()]).json()["evidence"]
+    assert client.get("/api/me").json()["evidence"] == held != "0" * 32
 
 
-def test_a_time_with_no_zone_is_refused_not_a_500(ada: Client) -> None:
-    answered = post(ada, [answer(at="2026-12-15T10:00:00")])
-    assert answered.status_code == 422
-    assert answered.json()["code"] == "CA0115"
-
-
-def unsure(**overrides: Any) -> dict[str, Any]:
-    """*I don't know*, said to an exam question in placement (M8.3 P4): a new kind, so a new v."""
-    entry = {
-        "id": str(uuid.uuid4()),
-        "v": 2,
-        "at": "2026-12-18T10:00:00.000Z",
-        "node": "k-mers",
-        "kind": "unsure",
-        "check": "count-k-mers",
-    }
-    return entry | overrides
-
-
-def test_unsure_is_kept_handed_back_and_exported_as_written(ada: Client) -> None:
-    entry = unsure()
-    assert post(ada, [entry]).status_code == 200
-    [back] = newer(ada).json()["entries"]
-    [exported] = ada.get("/api/account/export").json()["evidence"]
-    for held in (back, exported):
-        assert {key: held[key] for key in entry if key != "at"} == {
-            key: entry[key] for key in entry if key != "at"
-        }
-
-
-def test_unsure_is_refused_at_version_1(ada: Client) -> None:
-    assert post(ada, [unsure(v=1)]).json()["code"] == "CA0115"
-
-
-def test_placement_can_make_a_node_known(ada: Client) -> None:
-    entry = {
-        "id": str(uuid.uuid4()),
-        "v": 1,
-        "at": "2026-12-18T10:00:00.000Z",
-        "node": "k-mers",
-        "kind": "known",
-        "source": "placement",
-    }
-    assert post(ada, [entry]).status_code == 200
-
-
-def shown_by_a_test(**overrides: Any) -> dict[str, Any]:
-    """What a self-test showed of one topic (M8.7 spec, S5)."""
-    entry = {
-        "id": str(uuid.uuid4()),
-        "v": 3,
-        "at": "2026-12-19T10:00:00.000Z",
-        "node": "k-mers",
-        "kind": "tested",
-        "result": "not-yet",
-    }
-    return entry | overrides
-
-
-def test_a_self_tests_result_is_kept_at_version_3(ada: Client) -> None:
-    assert (
-        post(ada, [shown_by_a_test(result=r) for r in ("solid", "shaky", "not-yet")]).status_code
-        == 200
-    )
-    kept = newer(ada).json()["entries"]
-    assert [entry["result"] for entry in kept] == ["solid", "shaky", "not-yet"]
-
-
-@pytest.mark.parametrize("wrong", [{"v": 1}, {"v": 2}, {"result": "failed"}])
-def test_a_result_it_cannot_be_is_refused(ada: Client, wrong: dict[str, Any]) -> None:
-    assert post(ada, [shown_by_a_test(**wrong)]).json()["code"] == "CA0115"
-
-
-def test_a_self_test_can_make_a_node_known(ada: Client) -> None:
-    entry = shown_by_a_test(v=1, kind="known", source="self-test")
-    del entry["result"]
-    assert post(ada, [entry]).status_code == 200
-
-
-def opened_route(**overrides: Any) -> dict[str, Any]:
-    """A route a learner opened, or took off their Home (M8.8 spec, H4)."""
-    entry = {
-        "id": str(uuid.uuid4()),
-        "v": 4,
-        "at": "2026-12-19T10:00:00.000Z",
-        "node": "salmon",
-        "kind": "route",
-        "goals": ["salmon", "tpm"],
-        "open": True,
-    }
-    return entry | overrides
-
-
-def test_a_route_is_kept_as_written(ada: Client) -> None:
-    assert post(ada, [opened_route(), opened_route(open=False)]).status_code == 200
-    kept = newer(ada).json()["entries"]
-    assert [(entry["goals"], entry["open"]) for entry in kept] == [
-        (["salmon", "tpm"], True),
-        (["salmon", "tpm"], False),
-    ]
-
-
-@pytest.mark.parametrize("wrong", [{"v": 1}, {"goals": []}, {"goals": ["a"] * 11}, {"open": "x"}])
-def test_a_route_it_cannot_be_is_refused(ada: Client, wrong: dict[str, Any]) -> None:
-    assert post(ada, [opened_route(**wrong)]).json()["code"] == "CA0115"
+def test_another_accounts_answers_are_not_in_it(ada: Client) -> None:
+    mine = post(ada, [answer()]).json()["evidence"]
+    member("grace@example.org")
+    grace = Client()
+    signed_in(grace, "grace@example.org")
+    post(grace, [answer()], "grace@example.org")
+    assert ada.get("/api/me").json()["evidence"] == mine

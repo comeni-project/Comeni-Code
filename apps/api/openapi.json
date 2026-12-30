@@ -2305,53 +2305,6 @@
         "title": "EventOut",
         "type": "object"
       },
-      "EvidenceRefusedOut": {
-        "description": "Nothing was kept; `entry` is the batch's index of the entry refused, if one was, so the\nbrowser stops resending it (final review).",
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "entry": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Entry"
-          },
-          "items": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ItemOut"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "problems": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ProblemOut"
-            },
-            "title": "Problems",
-            "type": "array"
-          }
-        },
-        "required": [
-          "detail",
-          "code",
-          "entry"
-        ],
-        "title": "EvidenceRefusedOut",
-        "type": "object"
-      },
       "ExamPoolOut": {
         "description": "A node's exam pool, its answers included: exam answers are not a secret in v1, so the\nbrowser grades (M4E.6, M8.3 P5). With the figures and images its stems and options place.",
         "properties": {
@@ -3579,16 +3532,16 @@
       },
       "MeOut": {
         "properties": {
-          "evidence_seq": {
+          "evidence": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Evidence Seq"
+            "title": "Evidence"
           },
           "user": {
             "anyOf": [
@@ -4217,21 +4170,24 @@
             "title": "Entries",
             "type": "array"
           },
-          "next": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next"
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "integer"
           }
         },
         "required": [
           "entries",
-          "next"
+          "seen",
+          "more",
+          "evidence"
         ],
         "title": "PageOut",
         "type": "object"
@@ -7232,20 +7188,13 @@
       },
       "StoredOut": {
         "properties": {
-          "seq": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Seq"
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
           }
         },
         "required": [
-          "seq"
+          "evidence"
         ],
         "title": "StoredOut",
         "type": "object"
@@ -8415,7 +8364,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EvidenceRefusedOut"
+                  "$ref": "#/components/schemas/Message"
                 }
               }
             },

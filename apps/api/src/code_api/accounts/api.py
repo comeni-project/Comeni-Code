@@ -49,8 +49,8 @@ class SignInToAccept(DomainError):
 
 class MeOut(Schema):
     user: MemberOut | None
-    # The account's highest evidence seq: the browser fetches when it is ahead (M8.2 D5).
-    evidence_seq: int | None = None
+    # What the account's log holds (self-hosting part 2, A1); a browser with the same asks nothing.
+    evidence: str | None = None
 
 
 class InviteIn(Schema):
@@ -101,7 +101,7 @@ def me(request: HttpRequest) -> MeOut:
     user = request.user
     if not isinstance(user, User):
         return MeOut(user=None)
-    return MeOut(user=MemberOut.of(user), evidence_seq=evidence.highest(user))
+    return MeOut(user=MemberOut.of(user), evidence=evidence.fingerprint(user))
 
 
 @router.get("/invites/{token}", response={200: InviteOut, 404: Message, 410: Message})

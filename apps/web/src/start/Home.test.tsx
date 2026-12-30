@@ -75,7 +75,7 @@ describe("/", () => {
     });
     const fake = answering({
       ...API,
-      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence_seq: 4 } },
+      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence: null } },
     });
     const through = fake.getMockImplementation();
     fake.mockImplementation(async (url, init) => {
@@ -109,11 +109,10 @@ describe("/", () => {
   });
 
   it("goes on with this browser's log when the sync throws", async () => {
-    await held(opened("salmon", 1));
-    const broken = vi
-      .spyOn(await learnerStore(), "dropSent")
-      .mockRejectedValue(new Error("disk full"));
-    answering(API);
+    const store = await learnerStore();
+    await store.add([{ ...opened("salmon", 1), owner: "u-1", sent: false }]);
+    const broken = vi.spyOn(store, "adopt").mockRejectedValue(new Error("disk full"));
+    answering({ ...API, "GET /api/me": signedInAs("learner") });
     at("/");
     expect((await where()).textContent).toBe("/route?goal=salmon");
     broken.mockRestore();

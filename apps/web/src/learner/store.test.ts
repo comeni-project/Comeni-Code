@@ -62,18 +62,25 @@ describe.each([
     expect((await store.owned("ada"))[0]?.sent).toBe(true);
   });
 
-  it("drops other owners' sent entries and keeps their unsent ones and all of its own", async () => {
+  it("marks each of an owner's entries by whether the server holds it", async () => {
     const store = await open();
-    const [sentTheirs, unsentTheirs, sentMine, unsentMine] = [
-      stored("grace", true),
-      stored("grace", false),
-      stored("ada", true),
-      stored("ada", false),
-    ];
-    await store.add([sentTheirs, unsentTheirs, sentMine, unsentMine]);
-    await store.dropSent("ada");
-    expect(ids(await store.owned("grace"))).toEqual([unsentTheirs.id]);
-    expect(ids(await store.owned("ada"))).toEqual(ids([sentMine, unsentMine]));
+    const [lost, kept, theirs] = [stored("ada", true), stored("ada"), stored("grace", true)];
+    await store.add([lost, kept, theirs]);
+    await store.hold("ada", new Set([kept.id]));
+    const mine = await store.owned("ada");
+    expect(mine.filter((e) => e.sent).map((e) => e.id)).toEqual([kept.id]);
+    expect((await store.owned("grace"))[0]?.sent).toBe(true);
+  });
+
+  it("forgets only what was sent, when asked, and nobody else's", async () => {
+    const store = await open();
+    const [sent, unsent, theirs] = [stored("ada", true), stored("ada"), stored("grace", true)];
+    await store.add([sent, unsent, theirs]);
+    await store.setSeen("ada", 5);
+    await store.forget("ada", "sent");
+    expect(ids(await store.owned("ada"))).toEqual([unsent.id]);
+    expect(await store.seen("ada")).toBe(0);
+    expect(await store.owned("grace")).toHaveLength(1);
   });
 
   it("forgets every entry of an owner", async () => {
@@ -82,17 +89,6 @@ describe.each([
     await store.forget("ada");
     expect(await store.owned("ada")).toEqual([]);
     expect(await store.owned("grace")).toHaveLength(1);
-  });
-
-  it("forgets how far other owners had fetched when their sent entries go", async () => {
-    const store = await open();
-    await store.setSeen("ada", 5);
-    await store.setSeen("grace", 7);
-    await store.dropSent("grace");
-    expect(await store.seen("ada")).toBe(0);
-    expect(await store.seen("grace")).toBe(7);
-    await store.forget("grace");
-    expect(await store.seen("grace")).toBe(0);
   });
 
   it("keeps the last seq seen per owner, 0 at first", async () => {
@@ -118,4 +114,10 @@ it("falls back to memory when IndexedDB cannot be opened", async () => {
   const entry = stored("ada");
   await store.add([entry]);
   expect(await store.owned("ada")).toEqual([entry]);
+});
+
+it("keeps the database at version 1 (A6): an older tab or release must still open it", async () => {
+  await openStore();
+  const [held] = await indexedDB.databases();
+  expect(held).toEqual({ name: "code-learner", version: 1 });
 });

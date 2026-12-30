@@ -2174,9 +2174,9 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Send at most 100 entries, each in a version and kind the server reads; the detail names the first entry refused. Nothing in the batch was kept, so send it again once it is fixed.
+**Fix.** Send at most 100 entries, each an object with a UUID for its `id` and no longer than 16 KB; the detail names the first entry refused. Nothing in the batch was kept.
 
-**Why.** A batch is all or nothing, so a browser can mark exactly what was acknowledged as sent (M8.2 D4, D5). Entries are checked per version and kind; the node need not be in the index.
+**Why.** The server keeps an answer whatever its kind or version, and hands it back as written: only the browser reads one (self-hosting part 2, A4). What is refused is no answer at all.
 
 #### CA0116 — an account sent more than 60 evidence batches in a minute
 

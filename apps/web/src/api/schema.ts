@@ -112,7 +112,6 @@ export interface ApiSchemas {
   EvaluationPartOut: EvaluationPartOut;
   EvaluationScoreOut: EvaluationScoreOut;
   EventOut: EventOut;
-  EvidenceRefusedOut: EvidenceRefusedOut;
   ExamPoolOut: ExamPoolOut;
   ExamQuestion: ExamQuestion;
   ExampleBlock: ExampleBlock;
@@ -1233,17 +1232,6 @@ export interface EventOut {
   wrong: number | null;
 }
 /**
- * Nothing was kept; `entry` is the batch's index of the entry refused, if one was, so the
- * browser stops resending it (final review).
- */
-export interface EvidenceRefusedOut {
-  code: string;
-  detail: string;
-  entry: number | null;
-  items?: ItemOut[];
-  problems?: ProblemOut[];
-}
-/**
  * A node's exam pool, its answers included: exam answers are not a secret in v1, so the
  * browser grades (M4E.6, M8.3 P5). With the figures and images its stems and options place.
  */
@@ -1442,7 +1430,7 @@ export interface LinkTargetOut {
   title: string;
 }
 export interface MeOut {
-  evidence_seq?: number | null;
+  evidence?: string | null;
   user: MemberOut | null;
 }
 /**
@@ -1537,7 +1525,9 @@ export interface PageOut {
   entries: {
     [k: string]: unknown;
   }[];
-  next: number | null;
+  evidence: string;
+  more: boolean;
+  seen: number;
 }
 export interface PartScore {
   reason: string;
@@ -2176,7 +2166,7 @@ export interface StartWorkIn {
   version: number;
 }
 export interface StoredOut {
-  seq: number | null;
+  evidence: string;
 }
 export interface SubmitIn {
   revision: number;

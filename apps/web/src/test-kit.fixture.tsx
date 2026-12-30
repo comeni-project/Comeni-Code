@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { createMemoryRouter, Route, RouterProvider, Routes, useLocation } from "react-router";
 import { vi } from "vitest";
 import { QUERIES } from "./api/queries";
-import type { MeOut } from "./api/schema";
+import type { MeOut, PageOut } from "./api/schema";
 
 export interface Answer {
   status?: number;
@@ -111,6 +111,13 @@ export const signedInAs = (role: string, name = "Ada"): Answer => ({
     user: { public_id: "u-1", email: "ada@example.org", name, role },
   } satisfies MeOut,
 });
+
+/** An account that holds no answers, asked for them: signing out asks first. */
+export const NO_ANSWERS: Record<string, Answer> = {
+  "GET /api/account/evidence?account=u-1&after=0": {
+    body: { entries: [], seen: 0, more: false, evidence: "0".repeat(32) } satisfies PageOut,
+  },
+};
 
 /** What a request sent, as one flat value: to `…/edits`, its revision and its edit's fields, kind
  * included, and an AI proposal when one came with it; any other body as it is. */

@@ -2,7 +2,7 @@
 // sentence and its code, then the problems a save's files would have and the checklist's items
 // when there are any (M4K.3).
 import { ApiUnreachable, sentenceOf } from "./client";
-import type { EvidenceRefusedOut, ItemOut, Message, ProblemOut } from "./schema";
+import type { ItemOut, Message, ProblemOut } from "./schema";
 
 export interface Refusal {
   sentence: string;
@@ -10,8 +10,6 @@ export interface Refusal {
   code: string | null;
   problems: ProblemOut[];
   items: ItemOut[];
-  /** The batch's entry refused, when an evidence batch was. */
-  entry: number | null;
   /** Someone else saved first. */
   stale: boolean;
 }
@@ -19,7 +17,7 @@ export interface Refusal {
 export function refusalOf(error: Error | null): Refusal | null {
   if (error === null) return null;
   const body = (error instanceof ApiUnreachable ? error.body : undefined) as
-    | Partial<Message & EvidenceRefusedOut>
+    | Partial<Message>
     | undefined;
   const code = body?.code ?? null;
   return {
@@ -27,7 +25,6 @@ export function refusalOf(error: Error | null): Refusal | null {
     code,
     problems: body?.problems ?? [],
     items: body?.items ?? [],
-    entry: body?.entry ?? null,
     stale: code === "CA0203",
   };
 }

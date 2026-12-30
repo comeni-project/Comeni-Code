@@ -138,7 +138,6 @@ describe("useDraftEdit", () => {
       code: "CA0203",
       problems: [],
       items: [],
-      entry: null,
       stale: true,
     });
   });
