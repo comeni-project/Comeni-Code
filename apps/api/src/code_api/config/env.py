@@ -202,7 +202,9 @@ def database_from_url(url: str) -> dict[str, Any]:
 
 
 def export_for_libraries(env: Env) -> None:
-    """The one place Code writes a library's variable (M5G.4): LiteLLM reads its ChatGPT token
-    folder from `CHATGPT_TOKEN_DIR`, so `CODE_AI_CHATGPT_DIR` is handed to it at start."""
+    """The one place Code writes a library's variables (M5G.4), both LiteLLM's: its ChatGPT token
+    folder is `CODE_AI_CHATGPT_DIR`, and its price list is the one it ships with. It would download
+    another each time it is imported, and a start that could not reach GitHub died of it (#640)."""
+    os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
     if env.ai_chatgpt_dir is not None:
         os.environ["CHATGPT_TOKEN_DIR"] = str(env.ai_chatgpt_dir)

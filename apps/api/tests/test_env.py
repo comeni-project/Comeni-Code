@@ -1,5 +1,8 @@
 """The environment is validated once, and only `CODE_*` variables count (spec P2.3)."""
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -254,8 +257,6 @@ def test_the_chatgpt_folder_is_handed_to_litellm(monkeypatch: pytest.MonkeyPatch
     """M5G.4: LiteLLM reads CHATGPT_TOKEN_DIR; Code sets it from CODE_AI_CHATGPT_DIR, once."""
     base = {"secret_key": KEY, "database_url": URL, "redis_url": REDIS}
     monkeypatch.delenv("CHATGPT_TOKEN_DIR", raising=False)
-    import os
-
     export_for_libraries(make_env(monkeypatch, **base))
     assert "CHATGPT_TOKEN_DIR" not in os.environ
     export_for_libraries(make_env(monkeypatch, **base, ai_chatgpt_dir="/tmp/chatgpt"))
@@ -353,3 +354,33 @@ def test_mail_says_how_it_is_protected(monkeypatch: pytest.MonkeyPatch, value: s
     assert make_env(monkeypatch, **BASE, smtp_security=value).smtp_security == value
     with pytest.raises(ValidationError, match="smtp_security"):
         make_env(monkeypatch, **BASE, smtp_security="ssl")
+
+
+def test_starting_asks_nobody_for_a_price_list() -> None:
+    """#640: LiteLLM downloads one as it is imported, and an API that could not reach it died."""
+    ran = subprocess.run(
+        [sys.executable, "-c", DEAF],
+        env={"PATH": os.environ["PATH"]} | {f"CODE_{k.upper()}": v for k, v in BASE.items()},
+        cwd=Path(__file__).parents[3],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ran.returncode == 0, ran.stderr[-2000:]
+    assert ran.stdout.strip() == "[]"
+
+
+# Loads the settings as every process does, then LiteLLM, noting each address looked up.
+DEAF = """
+import socket
+asked = []
+def refuse(host, *rest, **more):
+    asked.append(host)
+    raise OSError("no network")
+socket.getaddrinfo = refuse
+import sys
+sys.path.insert(0, "apps/api/src")
+import code_api.config.settings
+import litellm
+print(asked)
+"""
