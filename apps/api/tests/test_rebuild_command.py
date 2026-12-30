@@ -132,3 +132,12 @@ def test_a_source_github_cannot_serve_exits_2(
     with pytest.raises(CommandError, match="^CA0007 GitHub answered 502") as caught:
         run()
     assert caught.value.returncode == 2
+
+
+def test_a_refusal_is_said_every_time_it_is_asked_for(tmp_path: Path) -> None:
+    """#614: beat skips an unchanged folder; a person who runs the command is told again."""
+    (tmp_path / "node.yaml").write_text("x: 1\n")
+    for _ in range(2):
+        with pytest.raises(SystemExit) as stopped:
+            run("--root", str(tmp_path))
+        assert stopped.value.code == 1

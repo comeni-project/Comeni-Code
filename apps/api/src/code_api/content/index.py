@@ -13,7 +13,7 @@ from pathlib import Path
 from django.db import connection, transaction
 
 from code_api.codec import to_text
-from code_api.content._builds import FORMAT
+from code_api.content._builds import FORMAT, latest, reader
 from code_api.content.models import IndexBuild, Node, NodeImage, Provider, Region
 from code_schema import Content, read_content
 from code_schema.files import IMAGE_FOLDER
@@ -93,24 +93,25 @@ def _image_rows(root: Path, content: Content) -> list[NodeImage]:
     return rows
 
 
-def rebuild_index(root: Path, *, commit: str = "", source: str = "") -> IndexBuild:
-    """Replace the index with `root`'s content, or change nothing and record why.
+def _attempt(root: Path, content: Content, commit: str, source: str) -> IndexBuild:
+    """The build this content makes, not yet written."""
+    outcome = IndexBuild.Outcome.REFUSED if content.errors else IndexBuild.Outcome.APPLIED
+    return IndexBuild(
+        format=FORMAT,
+        reader=reader(),
+        outcome=outcome,
+        digest=content_digest(root, content),
+        commit=commit,
+        source=source,
+        node_count=len(content.folders if content.errors else content.nodes),
+        problems=[str(problem) for problem in content.errors],
+    )
 
-    A refusal is an outcome, returned; only an unexpected failure while applying raises, after
-    the transaction has rolled back and left the old index standing.
-    """
-    content = read_content(root)
-    digest = content_digest(root, content)
+
+def _write(root: Path, content: Content, made: IndexBuild) -> IndexBuild:
     if content.errors:
-        return IndexBuild.objects.create(
-            format=FORMAT,
-            outcome=IndexBuild.Outcome.REFUSED,
-            digest=digest,
-            commit=commit,
-            source=source,
-            node_count=len(content.folders),
-            problems=[str(problem) for problem in content.errors],
-        )
+        made.save()
+        return made
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [INDEX_LOCK])
@@ -122,11 +123,30 @@ def rebuild_index(root: Path, *, commit: str = "", source: str = "") -> IndexBui
         Provider.objects.bulk_create(_provider_rows(content))
         Node.objects.bulk_create(_node_rows(content))
         NodeImage.objects.bulk_create(_image_rows(root, content))
-        return IndexBuild.objects.create(
-            format=FORMAT,
-            outcome=IndexBuild.Outcome.APPLIED,
-            digest=digest,
-            commit=commit,
-            source=source,
-            node_count=len(content.nodes),
-        )
+        made.save()
+        return made
+
+
+def rebuild_index(root: Path, *, commit: str = "", source: str = "") -> IndexBuild:
+    """Replace the index with `root`'s content, or change nothing and record why.
+
+    A refusal is an outcome, returned; only an unexpected failure while applying raises, after
+    the transaction has rolled back and left the old index standing.
+    """
+    content = read_content(root)
+    return _write(root, content, _attempt(root, content, commit, source))
+
+
+# What makes two attempts the same one. The problems too: a stray file outside every node refuses
+# a build without changing its digest.
+SAME = ("format", "reader", "outcome", "digest", "commit", "source", "problems")
+
+
+def refresh_index(root: Path, *, commit: str = "", source: str = "") -> IndexBuild | None:
+    """`rebuild_index`, unless the latest attempt was this one already: then nothing is written,
+    and None (#614)."""
+    content = read_content(root)
+    made, last = _attempt(root, content, commit, source), latest()
+    if last is not None and all(getattr(last, name) == getattr(made, name) for name in SAME):
+        return None
+    return _write(root, content, made)
