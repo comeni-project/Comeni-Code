@@ -24,7 +24,7 @@ const LAYERS: readonly (readonly string[])[] = [
   ["studio/Rail", "studio/StudioHome"],
   ["studio/StudioBar", "studio/shared", "studio/ai", "studio/land"],
   ["studio/StudioShell", "studio/editing", "studio/drafts", "studio/implementing"],
-  ["studio/requests", "studio/skeletons", "studio/team"],
+  ["studio/requests", "studio/skeletons", "studio/people"],
   ["studio/drafting"],
   ["studio/composer", "studio/assistant"],
   ["studio/problem", "studio/tracks"],

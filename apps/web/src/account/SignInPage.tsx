@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { FormRefused, signIn } from "../api/auth";
-import { useAuthChange } from "../api/queries";
+import { useAuthChange, useSite } from "../api/queries";
 import { safeNext, withNext } from "../common/next";
 import { PRIMARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
@@ -19,6 +19,7 @@ export function SignInPage() {
   const next = safeNext(params.get("next"));
   const navigate = useNavigate();
   const changed = useAuthChange();
+  const signUp = useSite()?.sign_up === true;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const finish = async () => {
@@ -81,12 +82,14 @@ export function SignInPage() {
             Sign in
           </button>
         </form>
-        <p className="text-center text-[13.5px] text-ink-2">
-          New here?{" "}
-          <Link to={withNext("/sign-up", next)} className="text-sel">
-            Create an account
-          </Link>
-        </p>
+        {signUp && (
+          <p className="text-center text-[13.5px] text-ink-2">
+            New here?{" "}
+            <Link to={withNext("/sign-up", next)} className="text-sel">
+              Create an account
+            </Link>
+          </p>
+        )}
       </AuthCard>
     </AuthPage>
   );

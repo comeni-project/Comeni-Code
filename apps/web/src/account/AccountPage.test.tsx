@@ -21,10 +21,21 @@ const ACCOUNT = {
   role: "",
   created_at: "2026-12-01T10:00:00Z",
   methods: ["password", "github"],
+  last_link: null,
 };
 const page = () => renderAt("/account", <Route path="/account" element={<AccountPage />} />);
 
 describe("AccountPage", () => {
+  it("shows who made the last password link", async () => {
+    const last_link = { at: "2026-12-02T10:00:00Z", by: "Op" };
+    answering({
+      "GET /api/me": signedInAs(""),
+      "GET /api/account": { body: { ...ACCOUNT, last_link } },
+    });
+    page();
+    expect(await screen.findByText(/Made by Op on/)).toBeInTheDocument();
+  });
+
   it("shows the account, and renames it", async () => {
     const fake = answering({
       "GET /api/me": signedInAs(""),

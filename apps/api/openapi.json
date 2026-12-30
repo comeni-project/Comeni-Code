@@ -54,6 +54,89 @@
         "title": "AcceptProposalIn",
         "type": "object"
       },
+      "AccessChangeOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AccessKind"
+          },
+          "role_from": {
+            "title": "Role From",
+            "type": "string"
+          },
+          "role_to": {
+            "title": "Role To",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "who",
+          "role_from",
+          "role_to",
+          "by"
+        ],
+        "title": "AccessChangeOut",
+        "type": "object"
+      },
+      "AccessChangesOut": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AccessChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "more"
+        ],
+        "title": "AccessChangesOut",
+        "type": "object"
+      },
+      "AccessKind": {
+        "enum": [
+          "added",
+          "link",
+          "role",
+          "deactivated",
+          "reactivated",
+          "removed"
+        ],
+        "title": "AccessKind",
+        "type": "string"
+      },
       "AccountOut": {
         "properties": {
           "created_at": {
@@ -847,77 +930,6 @@
           "convention"
         ],
         "type": "string"
-      },
-      "ChangeOut": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "By"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/Kind"
-          },
-          "role_from": {
-            "title": "Role From",
-            "type": "string"
-          },
-          "role_to": {
-            "title": "Role To",
-            "type": "string"
-          },
-          "who": {
-            "title": "Who",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "at",
-          "kind",
-          "who",
-          "role_from",
-          "role_to",
-          "by"
-        ],
-        "title": "ChangeOut",
-        "type": "object"
-      },
-      "ChangesOut": {
-        "properties": {
-          "changes": {
-            "items": {
-              "$ref": "#/components/schemas/ChangeOut"
-            },
-            "title": "Changes",
-            "type": "array"
-          },
-          "more": {
-            "title": "More",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "changes",
-          "more"
-        ],
-        "title": "ChangesOut",
-        "type": "object"
       },
       "CheckOut": {
         "properties": {
@@ -3233,18 +3245,6 @@
         "title": "JudgeScoreOut",
         "type": "object"
       },
-      "Kind": {
-        "enum": [
-          "added",
-          "link",
-          "role",
-          "deactivated",
-          "reactivated",
-          "removed"
-        ],
-        "title": "Kind",
-        "type": "string"
-      },
       "KitMistakeOut": {
         "properties": {
           "name": {
@@ -3544,36 +3544,6 @@
         ],
         "type": "string"
       },
-      "LinkOut": {
-        "description": "The password link, shown this once. `mailed` is null on a site that sends no mail.",
-        "properties": {
-          "link": {
-            "title": "Link",
-            "type": "string"
-          },
-          "mailed": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mailed"
-          },
-          "person": {
-            "$ref": "#/components/schemas/PersonOut"
-          }
-        },
-        "required": [
-          "person",
-          "link",
-          "mailed"
-        ],
-        "title": "LinkOut",
-        "type": "object"
-      },
       "LinkTargetOut": {
         "description": "A node a link may name: a landed node, or a live draft of a new one (M6.1 spec, M6LD.4).",
         "properties": {
@@ -3651,7 +3621,7 @@
             "title": "Evidence"
           },
           "site": {
-            "$ref": "#/components/schemas/SiteOut"
+            "$ref": "#/components/schemas/SiteFactsOut"
           },
           "user": {
             "anyOf": [
@@ -4326,6 +4296,36 @@
         "title": "PartScore",
         "type": "object"
       },
+      "PasswordLinkOut": {
+        "description": "The password link, shown this once. `mailed` is null on a site that sends no mail.",
+        "properties": {
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "mailed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailed"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonOut"
+          }
+        },
+        "required": [
+          "person",
+          "link",
+          "mailed"
+        ],
+        "title": "PasswordLinkOut",
+        "type": "object"
+      },
       "PeopleOut": {
         "properties": {
           "learners": {
@@ -4410,7 +4410,7 @@
             "type": "string"
           },
           "state": {
-            "$ref": "#/components/schemas/State"
+            "$ref": "#/components/schemas/PersonState"
           }
         },
         "required": [
@@ -4422,6 +4422,16 @@
         ],
         "title": "PersonOut",
         "type": "object"
+      },
+      "PersonState": {
+        "enum": [
+          "active",
+          "no-password",
+          "not-verified",
+          "deactivated"
+        ],
+        "title": "PersonState",
+        "type": "string"
       },
       "PersonUsageOut": {
         "properties": {
@@ -6704,6 +6714,30 @@
         "title": "SignInStateOut",
         "type": "object"
       },
+      "SiteFactsOut": {
+        "description": "What a page must know about its site (self-hosting part 5, A5).",
+        "properties": {
+          "authoring": {
+            "title": "Authoring",
+            "type": "boolean"
+          },
+          "mail": {
+            "title": "Mail",
+            "type": "boolean"
+          },
+          "sign_up": {
+            "title": "Sign Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "authoring",
+          "sign_up",
+          "mail"
+        ],
+        "title": "SiteFactsOut",
+        "type": "object"
+      },
       "SiteIn": {
         "properties": {
           "cap": {
@@ -7322,16 +7356,6 @@
         ],
         "title": "StartWorkIn",
         "type": "object"
-      },
-      "State": {
-        "enum": [
-          "active",
-          "no-password",
-          "not-verified",
-          "deactivated"
-        ],
-        "title": "State",
-        "type": "string"
       },
       "StopOut": {
         "description": "A stop as the Route board draws it (L4), with why it is on this route (M2P2.2).",
@@ -9237,7 +9261,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LinkOut"
+                  "$ref": "#/components/schemas/PasswordLinkOut"
                 }
               }
             },
@@ -9308,7 +9332,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChangesOut"
+                  "$ref": "#/components/schemas/AccessChangesOut"
                 }
               }
             },
@@ -9404,7 +9428,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LinkOut"
+                  "$ref": "#/components/schemas/PasswordLinkOut"
                 }
               }
             },

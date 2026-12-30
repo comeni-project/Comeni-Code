@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { safeNext } from "./next";
 
 describe("safeNext", () => {
-  it("keeps a path on this site", () => expect(safeNext("/studio/team")).toBe("/studio/team"));
+  it("keeps a path on this site", () => expect(safeNext("/studio/people")).toBe("/studio/people"));
 
   it("refuses another site", () => {
     expect(safeNext("//evil.example")).toBe("/");
@@ -34,8 +34,8 @@ describe("safeNext", () => {
     expect(safeNext("/sign-up?x=1")).toBe("/");
   });
 
-  it("comes back to an invite (M8.1)", () => {
-    expect(safeNext("/join/tok")).toBe("/join/tok");
+  it("does not come back to a password link's page", () => {
+    expect(safeNext("/set-password#secret")).toBe("/");
   });
 
   it("does not come back to the account pages", () => expect(safeNext("/sign-in")).toBe("/"));

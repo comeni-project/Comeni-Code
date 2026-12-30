@@ -22,7 +22,7 @@ from django.utils import timezone
 from code_api.accounts.access import active
 from code_api.accounts.account import anonymise, unproven
 from code_api.accounts.links import link_for
-from code_api.accounts.models import AccessEvent, User
+from code_api.accounts.models import AccessEvent, AccessKind, User
 from code_api.accounts.roles import Role
 from code_api.errors import DomainError
 
@@ -30,7 +30,6 @@ log = logging.getLogger(__name__)
 
 _TEAM_LOCK = 0x7EA4  # one advisory lock for every change to who has access
 PAGE = 50
-Kind = AccessEvent.Kind
 
 
 class AlreadyThere(DomainError):
@@ -74,7 +73,7 @@ class NotYourself(DomainError):
     says = "You cannot stop your own account here. Delete it from your Account page."
 
 
-class State(StrEnum):
+class PersonState(StrEnum):
     ACTIVE = "active"
     NO_PASSWORD = "no-password"  # nor any linked sign-in
     NOT_VERIFIED = "not-verified"  # a sign-up that never proved its address
@@ -92,14 +91,18 @@ def _people() -> QuerySet[User]:
     )
 
 
-def state(person: User) -> State:
+def state(person: User) -> PersonState:
     """How an account `_people` read stands."""
     held: Any = person
     if not person.is_active:
-        return State.DEACTIVATED
+        return PersonState.DEACTIVATED
     if held.unproven:
-        return State.NOT_VERIFIED
-    return State.ACTIVE if held.linked or person.has_usable_password() else State.NO_PASSWORD
+        return PersonState.NOT_VERIFIED
+    return (
+        PersonState.ACTIVE
+        if held.linked or person.has_usable_password()
+        else PersonState.NO_PASSWORD
+    )
 
 
 def listed(*, learners: bool, find: str, page: int) -> tuple[list[User], bool, dict[str, int]]:
@@ -150,12 +153,12 @@ def _found(public_id: UUID) -> User:
 
 def _proven(public_id: UUID) -> User:
     person = _found(public_id)
-    if state(person) is State.NOT_VERIFIED:
+    if state(person) is PersonState.NOT_VERIFIED:
         raise NotVerified()
     return person
 
 
-def _keep(person: User, kind: Kind, by: User | None, *, was: str = "", now: str = "") -> None:
+def _keep(person: User, kind: AccessKind, by: User | None, *, was: str = "", now: str = "") -> None:
     AccessEvent.objects.create(account=person, kind=kind, by=by, role_from=was, role_to=now)
 
 
@@ -173,7 +176,7 @@ def _change(person: User, **fields: Any) -> None:
 
 def _end_links_of(operator: User) -> None:
     lately = timezone.now() - timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT)
-    made = AccessEvent.objects.filter(by=operator, kind__in=Kind.links(), at__gte=lately)
+    made = AccessEvent.objects.filter(by=operator, kind__in=AccessKind.links(), at__gte=lately)
     User.objects.filter(pk__in=made.values("account")).update(link_count=F("link_count") + 1)
 
 
@@ -205,7 +208,7 @@ def add(email: str, *, name: str = "", role: str = "", by: User) -> tuple[User, 
             EmailAddress.objects.create(user=made, email=email, verified=True, primary=True)
     except IntegrityError:  # someone signed up with it this moment
         raise AlreadyThere(User.objects.get(email__iexact=email)) from None
-    _keep(made, Kind.ADDED, by, now=role)
+    _keep(made, AccessKind.ADDED, by, now=role)
     return _found(made.public_id), link_for(made)
 
 
@@ -217,7 +220,7 @@ def link(public_id: UUID, *, by: User) -> tuple[User, str]:
     if not person.is_active:
         raise Stopped()
     _change(person)
-    _keep(person, Kind.LINK, by)
+    _keep(person, AccessKind.LINK, by)
     return person, link_for(person)
 
 
@@ -230,7 +233,7 @@ def change_role(public_id: UUID, role: str, *, by: User) -> User:
         if role != Role.OPERATOR:
             _stop(person)
         _change(person, role=role)
-        _keep(person, Kind.ROLE, by, was=was, now=role)
+        _keep(person, AccessKind.ROLE, by, was=was, now=role)
     return person
 
 
@@ -244,7 +247,7 @@ def deactivate(public_id: UUID, *, by: User) -> User:
     if person.is_active:
         _stop(person)
         _change(person, is_active=False, sessions_ended=person.sessions_ended + 1)
-        _keep(person, Kind.DEACTIVATED, by)
+        _keep(person, AccessKind.DEACTIVATED, by)
     return person
 
 
@@ -254,7 +257,7 @@ def reactivate(public_id: UUID, *, by: User) -> User:
     person = _found(public_id)
     if not person.is_active:
         _change(person, is_active=True)
-        _keep(person, Kind.REACTIVATED, by)
+        _keep(person, AccessKind.REACTIVATED, by)
     return person
 
 
@@ -282,7 +285,7 @@ def _remove(person: User, by: User) -> None:
     anonymise(person)
     if operated:
         _end_links_of(person)
-    _keep(person, Kind.REMOVED, by, was=was)
+    _keep(person, AccessKind.REMOVED, by, was=was)
 
 
 # ── Telling them ─────────────────────────────────────────────────────────────────────────────────

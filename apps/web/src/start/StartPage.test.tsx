@@ -30,7 +30,8 @@ const json = (body: unknown, status = 200) =>
 /** One stub for both endpoints: whichever URL is asked for gets its own answer. */
 function answering(search: unknown, route?: unknown, status = 200, authoring = true) {
   const stub = vi.fn(async (url: string) => {
-    if (url === "/api/me") return json({ user: null, authoring });
+    if (url === "/api/me")
+      return json({ user: null, site: { authoring, sign_up: true, mail: true } });
     return url.startsWith("/api/goals/suggest") ? json(search, status) : json(route ?? {}, status);
   });
   vi.stubGlobal("fetch", stub);

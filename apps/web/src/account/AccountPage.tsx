@@ -75,7 +75,7 @@ function Details() {
   });
   if (account.isPending) return <p className="text-ink-2">Loading your account…</p>;
   if (account.isError) return <ErrorNotice error={account.error} />;
-  const { name, email, role, created_at, methods } = account.data;
+  const { name, email, role, created_at, methods, last_link } = account.data;
   return (
     <>
       <Section title="Your account">
@@ -116,6 +116,13 @@ function Details() {
         <Row name="Since">
           <span>{new Date(created_at).toLocaleDateString()}</span>
         </Row>
+        {last_link !== null && (
+          <Row name="Last password link">
+            <span>
+              Made by {last_link.by} on {new Date(last_link.at).toLocaleDateString()}
+            </span>
+          </Row>
+        )}
         {rename.error !== null && <ErrorNotice error={rename.error} />}
       </Section>
       <Section

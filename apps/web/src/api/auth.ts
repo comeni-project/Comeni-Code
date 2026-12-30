@@ -113,6 +113,18 @@ export const confirmAge = () => sendJson<void>("POST", "/api/account/age", undef
 
 export const requestPasswordReset = (email: string) => post("/auth/password/request", { email });
 
+/** Whose account a password link opens, or null when it no longer works. The secret goes in a header,
+ * never an address, so no log holds it (self-hosting part 5, A2). */
+export async function fetchPasswordLink(key: string, signal?: AbortSignal): Promise<string | null> {
+  const answer = await getJson<{ data?: { user?: { email?: string } } }>(
+    `${BASE}/auth/password/reset`,
+    signal,
+    [400],
+    { "X-Password-Reset-Key": key },
+  );
+  return answer.data?.user?.email ?? null;
+}
+
 // A reset that worked answers 401 here: the password is set, and nobody is signed in by it.
 export const resetPassword = async (key: string, password: string): Promise<void> => {
   await post("/auth/password/reset", { key, password }, [200, 401]);

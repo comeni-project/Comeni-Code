@@ -12,7 +12,7 @@ from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from code_api.accounts._personal import personal
-from code_api.accounts.models import AccessEvent, User
+from code_api.accounts.models import AccessEvent, AccessKind, User
 from code_api.accounts.schemas import MemberOut
 
 UNVERIFIED_FOR = timedelta(days=7)
@@ -43,7 +43,7 @@ def last_link(user: User) -> AccessEvent | None:
     """The last password link an operator made for the account: it opens the account, so its owner
     sees who made one and when (A9)."""
     links = AccessEvent.objects.filter(account=user, by__isnull=False)
-    made = links.filter(kind__in=AccessEvent.Kind.links()).select_related("by")
+    made = links.filter(kind__in=AccessKind.links()).select_related("by")
     return made.order_by("-pk").first()
 
 

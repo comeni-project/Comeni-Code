@@ -27,7 +27,7 @@ class UserManager(BaseUserManager["User"]):
         # One verified address, as everyone else has, so the one-address rule holds for an
         # operator made from the command line too (#163).
         EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
-        AccessEvent.objects.create(account=user, kind="added", role_to=Role.OPERATOR)
+        AccessEvent.objects.create(account=user, kind=AccessKind.ADDED, role_to=Role.OPERATOR)
         return user
 
 
@@ -87,28 +87,29 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.email
 
 
+class AccessKind(models.TextChoices):
+    ADDED = "added"  # with a password link
+    LINK = "link"
+    ROLE = "role"
+    DEACTIVATED = "deactivated"
+    REACTIVATED = "reactivated"
+    REMOVED = "removed"
+
+    @classmethod
+    def links(cls) -> tuple[str, ...]:
+        """The changes that made a password link."""
+        return (cls.ADDED, cls.LINK)
+
+
 class AccessEvent(models.Model):
     """One change to who may do what, and who made it (self-hosting part 5, A9). Append-only; no
     `by` is the command line."""
-
-    class Kind(models.TextChoices):
-        ADDED = "added"  # with a password link
-        LINK = "link"
-        ROLE = "role"
-        DEACTIVATED = "deactivated"
-        REACTIVATED = "reactivated"
-        REMOVED = "removed"
-
-        @classmethod
-        def links(cls) -> tuple[str, ...]:
-            """The changes that made a password link."""
-            return (cls.ADDED, cls.LINK)
 
     account = models.ForeignKey(User, on_delete=models.CASCADE, related_name="access_events")
     by = models.ForeignKey(
         User, null=True, blank=True, on_delete=models.SET_NULL, related_name="access_changes"
     )
-    kind = models.CharField(max_length=16, choices=Kind.choices)
+    kind = models.CharField(max_length=16, choices=AccessKind.choices)
     role_from = models.CharField(max_length=16, blank=True)
     role_to = models.CharField(max_length=16, blank=True)
     at = models.DateTimeField(default=timezone.now)

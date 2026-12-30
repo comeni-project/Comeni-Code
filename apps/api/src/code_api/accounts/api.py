@@ -21,7 +21,7 @@ class AgeNeedsCsrf(DomainError):
     says = "Confirming your age needs the page's CSRF token."
 
 
-class SiteOut(Schema):
+class SiteFactsOut(Schema):
     """What a page must know about its site (self-hosting part 5, A5)."""
 
     authoring: bool  # whether lessons are written here; false where they are published ones
@@ -29,8 +29,8 @@ class SiteOut(Schema):
     mail: bool  # whether it sends mail: a forgotten password, a code
 
     @staticmethod
-    def now() -> SiteOut:
-        return SiteOut(
+    def now() -> SiteFactsOut:
+        return SiteFactsOut(
             authoring=site.authoring(), sign_up=site.sign_up_open(), mail=site.sends_mail()
         )
 
@@ -39,7 +39,7 @@ class MeOut(Schema):
     user: MemberOut | None
     # What the account's log holds (self-hosting part 2, A1); a browser with the same asks nothing.
     evidence: str | None = None
-    site: SiteOut
+    site: SiteFactsOut
 
 
 @router.get("/me", response=MeOut)
@@ -52,8 +52,10 @@ def me(request: HttpRequest) -> MeOut:
     get_token(request)
     user = request.user
     if not isinstance(user, User):
-        return MeOut(user=None, site=SiteOut.now())
-    return MeOut(user=MemberOut.of(user), evidence=evidence.fingerprint(user), site=SiteOut.now())
+        return MeOut(user=None, site=SiteFactsOut.now())
+    return MeOut(
+        user=MemberOut.of(user), evidence=evidence.fingerprint(user), site=SiteFactsOut.now()
+    )
 
 
 @router.post("/account/age", response={204: None, 403: Message})

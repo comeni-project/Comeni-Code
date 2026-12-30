@@ -3,8 +3,7 @@
 // The address is parsed as a browser would, so a backslash or a tab that turns `/…` into `//host`
 // cannot leave the site (#234), and an account page is matched however it is spelled.
 const HERE = "http://code.invalid";
-// /join/<token> is a destination: signing in or up from an invite comes back to accept it.
-const ACCOUNT_PAGES = ["/sign-in", "/sign-up", "/reset-password"];
+const ACCOUNT_PAGES = ["/sign-in", "/sign-up", "/reset-password", "/set-password"];
 
 function decoded(path: string): string | null {
   try {

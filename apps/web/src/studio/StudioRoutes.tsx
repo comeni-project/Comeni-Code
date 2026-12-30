@@ -6,12 +6,12 @@ import { ComposerPage } from "./composer/ComposerPage";
 import { DraftsPage } from "./drafts/DraftsPage";
 import { ImplementingPage } from "./implementing/ImplementingPage";
 import { LandPage } from "./land/LandPage";
+import { PeoplePage } from "./people/PeoplePage";
 import { RequestsPage } from "./requests/RequestsPage";
 import { ReviewPage } from "./review/ReviewPage";
 import { StudioHome } from "./StudioHome";
 import { StudioShell } from "./StudioShell";
 import { SkeletonsPage } from "./skeletons/SkeletonsPage";
-import { TeamPage } from "./team/TeamPage";
 import { TracksPage } from "./tracks/TracksPage";
 import { PreviewPage } from "./workbench/PreviewPage";
 import { WorkbenchPage } from "./workbench/WorkbenchPage";
@@ -33,7 +33,7 @@ export default function StudioRoutes() {
         <Route path="review" element={<ReviewPage />} />
         <Route path="land" element={<LandPage />} />
         <Route path="ai" element={<AIPage />} />
-        <Route path="team" element={<TeamPage />} />
+        <Route path="people" element={<PeoplePage />} />
         <Route path="*" element={<p className="text-[15px] text-ink-2">Nothing lives here.</p>} />
       </Route>
     </Routes>

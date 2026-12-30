@@ -27,7 +27,7 @@ const studio = (path: string) =>
     path,
     <Route path="/studio" element={<StudioShell />}>
       <Route index element={<StudioHome />} />
-      <Route path="team" element={<h1>Team page</h1>} />
+      <Route path="people" element={<h1>People page</h1>} />
       <Route path="tracks" element={<h1>Tracks page</h1>} />
       <Route path="drafts/:id" element={<h1>Workbench</h1>} />
       <Route path="drafts/:id/figures/:stem" element={<h1>Composer</h1>} />
@@ -56,8 +56,10 @@ describe("StudioShell", () => {
 
   it("sends the signed-out to Sign in, coming back here", async () => {
     answering({ "GET /api/me": SIGNED_OUT });
-    studio("/studio/team");
-    expect(await screen.findByTestId("where")).toHaveTextContent("/sign-in?next=%2Fstudio%2Fteam");
+    studio("/studio/people");
+    expect(await screen.findByTestId("where")).toHaveTextContent(
+      "/sign-in?next=%2Fstudio%2Fpeople",
+    );
   });
 
   it("tells a member without a role that Studio is for the team", async () => {
@@ -76,7 +78,7 @@ describe("StudioShell", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Workbench")).toBeNull();
     const rail = screen.getByRole("navigation", { name: "Studio" });
-    expect(rail).toHaveTextContent(/^TracksAITeam$/);
+    expect(rail).toHaveTextContent(/^TracksAIPeople$/);
   });
 
   it("opens a learners' site's Studio on Tracks, and tells an author there is nothing", async () => {
@@ -94,16 +96,16 @@ describe("StudioShell", () => {
 
   it("names the role a page needs", async () => {
     answering({ "GET /api/me": signedInAs("author") });
-    studio("/studio/team");
+    studio("/studio/people");
     expect(await screen.findByText("This page needs the operator role.")).toBeInTheDocument();
-    expect(screen.queryByText("Team page")).toBeNull();
+    expect(screen.queryByText("People page")).toBeNull();
   });
 
   it("shows the page to a member who can open it, with its rail entry", async () => {
     answering({ "GET /api/me": signedInAs("operator") });
-    studio("/studio/team");
-    expect(await screen.findByText("Team page")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Team" })).toHaveAttribute("aria-current", "page");
+    studio("/studio/people");
+    expect(await screen.findByText("People page")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
   });
 
   it("opens Drafts for an author", async () => {
@@ -114,7 +116,7 @@ describe("StudioShell", () => {
 
   it("shows the API's sentence when it cannot say who you are", async () => {
     answering({ "GET /api/me": { status: 503, body: { detail: "The database is down." } } });
-    studio("/studio/team");
+    studio("/studio/people");
     expect(await screen.findByText("The database is down.")).toBeInTheDocument();
     expect(screen.queryByTestId("where")).toBeNull();
   });
@@ -129,7 +131,7 @@ describe("StudioShell", () => {
         return { status: 401, body: { status: 401 } };
       },
     });
-    studio("/studio/team");
+    studio("/studio/people");
     await userEvent.click(await screen.findByRole("button", { name: "Account" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(leave).toHaveBeenCalledWith("/"));
@@ -146,8 +148,8 @@ describe("StudioShell", () => {
           : { status: 503, body: { detail: "The database is down." } };
       },
     });
-    studio("/studio/team");
-    expect(await screen.findByText("Team page")).toBeInTheDocument();
+    studio("/studio/people");
+    expect(await screen.findByText("People page")).toBeInTheDocument();
     const later = Date.now() + 61_000; // past the 60s the app keeps an answer fresh
     vi.spyOn(Date, "now").mockReturnValue(later);
     act(() => {
@@ -155,6 +157,6 @@ describe("StudioShell", () => {
       focusManager.setFocused(true);
     });
     await waitFor(() => expect(asked).toBe(2));
-    expect(screen.getByText("Team page")).toBeInTheDocument();
+    expect(screen.getByText("People page")).toBeInTheDocument();
   });
 });

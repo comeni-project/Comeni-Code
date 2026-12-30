@@ -762,7 +762,7 @@ function signIn() {
   </main>`);
 }
 
-// M8.1: anyone 13+ signs up; an invite only grants a role to an account with its address.
+// M8.1: anyone 13+ signs up, where sign-up is open.
 const tickBox = (on, text) => `<label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:${c.ink}"><span style="flex:none;margin-top:2px;width:18px;height:18px;border-radius:5px;border:1.5px solid ${on ? c.btn : c.border2};background:${on ? c.btn : c.surface};display:flex;align-items:center;justify-content:center">${on ? ic.check(c.btnInk) : ''}</span><span>${text}</span></label>`;
 const codeBoxes = (digits) => `<div style="display:flex;gap:8px">${[...digits.padEnd(6, ' ')].map((d) => `<span style="width:46px;height:54px;border-radius:10px;border:1px solid ${d.trim() ? c.border2 : c.border};background:${c.surface};display:flex;align-items:center;justify-content:center;font-family:${MONO};font-size:22px;font-weight:600">${d.trim()}</span>`).join('')}</div>`;
 // Three cards side by side fit 1440 only when each counts its padding in its width.
@@ -798,24 +798,24 @@ function signUp() {
   </main>`);
 }
 
-function join() {
-  const invite = (extra) => `${blueTag('Invite · author').replace('display:inline-flex;', 'display:inline-flex;align-self:flex-start;')}
-    <div style="display:flex;flex-direction:column;gap:6px">${h1('Join the Studio team', 26)}<span style="font-size:14px;line-height:1.6;color:${c.ink2}">[Operator name] invited <b style="font-weight:600;color:${c.ink}">[invitee email]</b> to write nodes for Comeni Code. The invite works once and expires on [date].</span></div>${extra}`;
-  const matched = authCard3(invite(`
-    <span style="font-size:14px;line-height:1.6;color:${c.ink2}">You’re signed in as [invitee email]. Accepting adds the author role to this account; what you know stays as it is.</span>
-    ${wide(primary(c, 'Accept'))}`));
-  const other = authCard3(invite(`
-    <span style="font-size:14px;line-height:1.6;color:${c.ink2}">You’re signed in as <b style="font-weight:600;color:${c.ink}">[other email]</b>. This invite is for another address: sign out, then sign in or create an account with [invitee email].</span>
-    ${secondary(c, 'Sign out').replace('display:inline-flex;', 'display:inline-flex;align-self:flex-start;')}`));
-  const out = authCard3(invite(`
-    <span style="font-size:14px;line-height:1.6;color:${c.ink2}">Sign in with that address, or create an account with it. You’ll come back here to accept.</span>
-    ${wide(primary(c, 'Sign in'))}
-    ${wide(secondary(c, 'Create an account'))}`));
+// Self-hosting part 5: the one link that sets a password, mailed or passed on by an operator.
+function setPassword() {
+  const said = (text) => `<span style="font-size:14px;line-height:1.6;color:${c.ink2}">${text}</span>`;
+  const head = (title, lead) => `<div style="display:flex;flex-direction:column;gap:6px">${h1(title, 26)}${said(lead)}</div>`;
+  const works = authCard3(`
+    ${head('Set your password', `for <b style="font-weight:600;color:${c.ink}">[email]</b>.`)}
+    ${field('New password', '', { mask: true, hint: 'At least 10 characters.' })}
+    ${wide(primary(c, 'Set the password'))}`);
+  const dead = authCard3(head('This link no longer works', 'A link works once, for three days, and a newer one replaces it. Ask whoever runs this site for a new one.'));
+  const closed = authCard3(`
+    ${head('Ask for an account', 'Whoever runs this site adds its people. Everything works without an account.')}
+    ${secondary(c, 'Sign in').replace('display:inline-flex;', 'display:inline-flex;align-self:flex-start;')}`);
+  const forgot = authCard3(head('Forgot your password?', 'Ask whoever runs this site for a new password link.'));
   return page(1440, 860, `${signedOutBar}
-  <main style="flex:1;display:flex;justify-content:center;align-items:flex-start;gap:32px;padding-top:56px">
-    ${authCol('/join/[token] · signed in with its address', matched)}
-    ${authCol('signed in with another address', other)}
-    ${authCol('signed out', out)}
+  <main style="flex:1;display:grid;grid-template-columns:repeat(3, 400px);justify-content:center;align-items:start;gap:32px;padding-top:56px">
+    ${authCol('/set-password#[secret]', works)}
+    ${authCol('a link used, replaced or too old', dead)}
+    <div style="display:flex;flex-direction:column;gap:28px">${authCol('/sign-up, where sign-up is closed', closed)}${authCol('/reset-password, without mail', forgot)}</div>
   </main>`);
 }
 
@@ -824,10 +824,10 @@ function accountPage() {
   const section = (title, sub, inner) => `<section style="${panel(c)};padding:20px 24px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;flex-direction:column;gap:3px;padding-bottom:6px"><span style="font-size:15.5px;font-weight:600">${title}</span>${sub ? `<span style="font-size:13px;color:${c.ink2}">${sub}</span>` : ''}</div>${inner}</section>`;
   const danger = (s) => `<span style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:9px;background:${c.surface};border:1px solid ${c.open};color:${c.open};font-size:13px;font-weight:600">${s}</span>`;
   const learner = `
-    ${section('Your account', '', `${row('Name', '[Learner name]', secondary(c, 'Edit'))}${row('Email', '[email]')}${row('Role', 'Learner')}${row('Signs in with', 'Password · GitHub')}${row('Since', '[date]')}`)}
+    ${section('Your account', '', `${row('Name', '[Learner name]', secondary(c, 'Edit'))}${row('Email', '[email]')}${row('Role', 'Learner')}${row('Signs in with', 'Password · GitHub')}${row('Since', '[date]')}${row('Last password link', 'Made by [Operator name] on [date]')}`)}
     ${section('Your data', 'Everything Code keeps for you: your account and, from M8.2, what you’ve answered.', `<div>${secondary(c, 'Download my data')}</div><span style="font-size:12.5px;color:${c.ink3}">A JSON file. Nobody on the team sees an individual learner’s record.</span>`)}
     ${section('Delete account', 'Removes your account and everything Code keeps for you. It can’t be undone.', `<div>${danger('Delete account…')}</div><span style="font-size:12.5px;color:${c.ink3}">You’ll confirm with your password, or by signing in with GitHub again.</span>`)}`;
-  const staff = section('Delete account', 'You’re the only active operator.', `<span style="font-size:13.5px;line-height:1.6;color:${c.ink2}">Make someone else an operator on the Team page first; then you can delete your account here. Your work in Studio stays, shown as <i>Former member</i>.</span>`);
+  const staff = section('Delete account', 'You’re the only active operator.', `<span style="font-size:13.5px;line-height:1.6;color:${c.ink2}">Make someone else an operator on the People page first; then you can delete your account here. Your work in Studio stays, shown as <i>Former member</i>.</span>`);
   return page(1440, 1000, `${learnBar()}
   <main style="flex:1;display:grid;grid-template-columns:minmax(0,720px) 360px;justify-content:center;gap:32px;padding:32px">
     <div style="display:flex;flex-direction:column;gap:18px">
@@ -838,42 +838,41 @@ function accountPage() {
   </main>`);
 }
 
-function team() {
-  const roles = (on) => seg(c, ['Author', 'Reviewer', 'Operator'], on);
-  const th = (s, extra = '') => `<span style="${label(c)};${extra}">${s}</span>`;
-  const row = (cells, cols, extra = '') => `<div style="display:grid;grid-template-columns:${cols};align-items:center;justify-items:start;gap:16px;padding:12px 18px;border-top:1px solid ${c.border};font-size:13.5px;${extra}">${cells.join('')}</div>`;
-  const MCOLS = '1.2fr 1.5fr 260px 110px 120px';
+function people() {
+  const roles = (on) => seg(c, ['Learner', 'Author', 'Reviewer', 'Operator'], on);
+  const th = (t) => `<span style="${label(c)}">${t}</span>`;
+  const COLS = '1.1fr 1.5fr 330px 170px 44px';
+  const row = (cells, extra = '') => `<div style="display:grid;grid-template-columns:${COLS};align-items:center;justify-items:start;gap:16px;padding:12px 18px;border-top:1px solid ${c.border};font-size:13.5px;${extra}">${cells.join('')}</div>`;
   const who = (n, e) => [`<span style="font-weight:500">${n}</span>`, `<span style="color:${c.ink2}">${e}</span>`];
-  const members = [
-    [...who('[Operator name]', '[email]'), roles(2), `<span style="color:${c.ink3}">you</span>`, ''],
-    [...who('[Reviewer name]', '[email]'), roles(1), greenTag('Active'), secondary(c, 'Deactivate')],
-    [...who('[Author name]', '[email]'), roles(0), greenTag('Active'), secondary(c, 'Deactivate')],
-    [...who('[Former author]', '[email]'), roles(0), greyTag('Deactivated'), ''],
-  ];
-  const ICOLS = '1.6fr 110px 1fr 100px';
-  const invites = [
-    [`<span>[invitee email]</span>`, `<span style="color:${c.ink2}">Author</span>`, `<span style="color:${c.ink2}">Expires [date]</span>`, secondary(c, 'Withdraw')],
-    [`<span>[invitee email]</span>`, `<span style="color:${c.ink2}">Reviewer</span>`, `<span style="color:${c.ink2}">Expires [date]</span>`, secondary(c, 'Withdraw')],
-  ];
-  const inviteForm = card(`
-    <span style="font-size:14.5px;font-weight:600">Invite someone</span>
-    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:12px">
-      ${field('Email', '[their email]')}
+  const more = `<span style="display:inline-flex;gap:3px;padding:9px 10px;border-radius:9px;border:1px solid ${c.border2};background:${c.surface}">${'<i style="width:3px;height:3px;border-radius:50%;background:currentColor"></i>'.repeat(3)}</span>`;
+  const tab = (t, n, on) => `<span style="display:flex;gap:7px;padding:9px 14px;font-size:13.5px;${on ? `font-weight:600;color:${c.ink};box-shadow:inset 0 -2px 0 ${c.ink}` : `color:${c.ink2}`}">${t}${n === '' ? '' : `<span style="color:${c.ink3};font-weight:400">${n}</span>`}</span>`;
+  const menu = `<div style="position:absolute;right:18px;top:252px;width:208px;${panel(c)};padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.14);display:flex;flex-direction:column;font-size:14px">${['New password link', 'History', 'Deactivate', 'Remove…'].map((t) => `<span style="padding:10px 14px">${t}</span>`).join('')}</div>`;
+  const passed = card(`
+    <span style="font-size:14.5px;font-weight:600">A password link for [Reviewer name]</span>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px"><span style="display:flex;align-items:center;height:42px;padding:0 13px;border-radius:10px;border:1px solid ${c.border2};font-family:${MONO};font-size:13px;overflow:hidden;white-space:nowrap">https://[site]/set-password#[secret]</span>${primary(c, 'Copy')}${secondary(c, 'Done')}</div>
+    <span style="font-size:12.5px;color:${c.ink3}">Shown only now. It works once, for three days. This site sends no mail, so pass it on yourself.</span>`);
+  const add = card(`
+    <span style="font-size:14.5px;font-weight:600">Add a person</span>
+    <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto auto;align-items:end;gap:12px">
+      ${field('Email', '[their email]')}${field('Name', '[optional]')}
       <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500">Role</span>${roles(0)}</div>
-      ${primary(c, 'Send invite')}
+      ${primary(c, 'Continue')}
     </div>
-    <span style="font-size:12.5px;color:${c.ink3}">They get a link that works once, for 7 days. Authors write; reviewers also approve; operators also land and manage the team.</span>`);
-  return studio('Team', `
-    ${titleRow('Team', 'Who writes, reviews and lands content. Only operators see this page.')}
-    ${inviteForm}
-    <div style="${panel(c)};overflow:hidden">
-      <div style="padding:14px 18px;display:flex;justify-content:space-between"><span style="font-size:14.5px;font-weight:600">Members</span><span style="font-size:12.5px;color:${c.ink3}">4</span></div>
-      ${row([th('Name'), th('Email'), th('Role'), th('Status'), ''], MCOLS, 'padding-block:8px')}
-      ${members.map((m) => row(m, MCOLS)).join('')}
-    </div>
-    <div style="${panel(c)};overflow:hidden">
-      <div style="padding:14px 18px;display:flex;justify-content:space-between"><span style="font-size:14.5px;font-weight:600">Pending invites</span><span style="font-size:12.5px;color:${c.ink3}">2</span></div>
-      ${invites.map((r) => row(r, ICOLS)).join('')}
+    <span style="font-size:12.5px;color:${c.ink3}">Only people who are 13 or older. When someone leaves, remove them, so nobody given their address later can get in.</span>`);
+  return studio('People', `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">${titleRow('People', 'Everyone with an account here. Only operators see this page.')}${primary(c, 'Add a person')}</div>
+    ${add}
+    ${passed}
+    <div style="position:relative;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid ${c.border}"><div style="display:flex;gap:2px">${tab('Team', 4, true)}${tab('Learners', 212, false)}${tab('All changes', '', false)}</div>${qSearch('Find by name or address', 280)}</div>
+      <div style="${panel(c)};overflow:hidden">
+        ${row([th('Name'), th('Email'), th('Role'), th('State'), ''], 'padding-block:8px;border-top:0')}
+        ${row([...who('[Operator name]', '[email]'), roles(3), `<span style="color:${c.ink3}">you</span>`, ''])}
+        ${row([...who('[Reviewer name]', '[email]'), roles(2), greyTag('Password not set'), more])}
+        ${row([...who('[Author name]', '[email]'), roles(1), greenTag('Active'), more])}
+        ${row([...who('[Former author]', '[email]'), roles(1), greyTag('Deactivated'), more])}
+      </div>
+      ${menu}
     </div>`, 1680, 1060);
 }
 
@@ -1001,7 +1000,7 @@ const NAV_ICON = {
   Assistant: 'M2.5 3h11v7.5h-6l-3.2 2.7v-2.7H2.5zM5.5 6.8h5',
   AI: 'M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.8-3.2M2.5 11.5h1.5M12 11.5h1.5',
   Library: 'M3 2.5h7a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2zM3 11.5a2 2 0 0 1 2-2h7',
-  Team: 'M6 7a2.3 2.3 0 1 0 0-.01M1.8 13.5c.6-2.3 2.2-3.5 4.2-3.5s3.6 1.2 4.2 3.5M11 6.5a2 2 0 1 0 0-.01M11.5 9.8c1.4.2 2.4 1.3 2.8 3.2',
+  People: 'M6 7a2.3 2.3 0 1 0 0-.01M1.8 13.5c.6-2.3 2.2-3.5 4.2-3.5s3.6 1.2 4.2 3.5M11 6.5a2 2 0 1 0 0-.01M11.5 9.8c1.4.2 2.4 1.3 2.8 3.2',
 };
 const navIcon = (n, col) => `<svg width="18" height="18" viewBox="0 0 16 16"><path d="${NAV_ICON[n]}" style="fill:none;stroke:${col};stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"></path></svg>`;
 function studio(active, inner, w = 1440, h = 900, { collapsed = false } = {}) {
@@ -1013,12 +1012,12 @@ function studio(active, inner, w = 1440, h = 900, { collapsed = false } = {}) {
     ? `<nav style="width:64px;flex:none;display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 0;border-right:1px solid ${c.border}">
       ${toggle('out')}
       ${groups.map(([, items], gi) => `${gi ? `<span style="width:24px;height:1px;background:${c.border}"></span>` : ''}<div style="display:flex;flex-direction:column;gap:4px">${items.map(([n, k]) => icn(n, k)).join('')}</div>`).join('')}
-      <div style="margin-top:auto;display:flex;flex-direction:column;gap:4px">${icn('AI')}${icn('Library')}${icn('Team')}</div>
+      <div style="margin-top:auto;display:flex;flex-direction:column;gap:4px">${icn('AI')}${icn('Library')}${icn('People')}</div>
     </nav>`
     : `<nav style="width:210px;flex:none;display:flex;flex-direction:column;gap:16px;padding:14px 14px 18px;border-right:1px solid ${c.border}">
       <div style="display:flex;justify-content:flex-end">${toggle('in')}</div>
       ${groups.map(([g, items]) => `<div style="display:flex;flex-direction:column;gap:2px"><span style="${label(c)};padding:0 10px 6px">${g}</span>${items.map(([n, k]) => it(n, k)).join('')}</div>`).join('')}
-      <div style="margin-top:auto;display:flex;flex-direction:column;gap:2px">${it('AI')}${it('Library')}${it('Team')}</div>
+      <div style="margin-top:auto;display:flex;flex-direction:column;gap:2px">${it('AI')}${it('Library')}${it('People')}</div>
     </nav>`;
   return `${head(c)}
 <div style="width:${w}px;height:${h}px;display:flex;flex-direction:column;background:${c.bg};color:${c.ink};font-family:${UI};overflow:hidden">
@@ -3301,9 +3300,9 @@ const LEARN = [
   ['ExploreLevel', 'L12 · Explore — one level', explore({ level: 1 }), 1440, 760, 'M8.9. Foundations only: the topics of that level, and the tracks that pass through it.'],
   ['ExploreDark', 'L12 · Explore — dark', inDark(() => explore({ picked: 'The EM algorithm' })), 1440, 1060, 'The same page in the dark tokens.'],
   ['AccountMenu', 'Account menu', account(), 320, 420, 'Opened from the avatar on every learner page: knowledge, solved problems, routes, theme, and Studio for the team.'],
-  ['SignIn', 'L14 · Sign in — one button per configured provider', signIn(), 1440, 860, 'Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth\u2019s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account leads to Join.'],
-  ['SignUp', 'L16 · Sign up — 13 or older, a code for email', signUp(), 1440, 860, 'Reached from: Create an account on Sign in, Start and the account menu (signed out); the Join page signed out.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked. Staff sign up the same way and accept an invite after.'],
-  ['Join', 'L15 · Join — an invite grants a role', join(), 1440, 860, 'Reached from: an invite email (/join/<token>).\nM8.1: an invite no longer creates an account; it adds its role to the account signed in with its address. Signed out, it sends you to sign in or sign up and back.'],
+  ['SignIn', 'L14 · Sign in — one button per configured provider', signIn(), 1440, 860, 'Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth\u2019s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account is hidden where sign-up is closed.'],
+  ['SignUp', 'L16 · Sign up — 13 or older, a code for email', signUp(), 1440, 860, 'Reached from: Create an account on Sign in, Start and the account menu (signed out); closed where an operator adds people.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked.'],
+  ['SetPassword', 'L15 · Set your password — the one link, and a site that adds its people', setPassword(), 1440, 860, 'Reached from: the link an operator passes on, or a mailed one (/set-password#<secret>).\nSelf-hosting part 5: the secret is after the #, which no browser sends. The page asks first whether the link still works, and says whose account it is. On a site where sign-up is closed, or that sends no mail, Sign up and Forgot your password say whom to ask.'],
   ['Account', 'L17 · Account — your data, and deleting the account', accountPage(), 1440, 1000, 'Reached from: Account in the account menu.\nM8.1: name, email, role and sign-in methods; Download my data (JSON); Delete account behind a fresh sign-in: the account is anonymised, Studio history reads Former member; refused only to the last active operator.'],
   ['FigureKits', 'L5 · Figures — the general kits (M6.4)', figureKits(), 1440, 3060, 'M6.4: the four general kits on a node page, each a library component drawn from a data file in the node\u2019s folder (figures/<name>.yaml): table, chart (Vega-Lite, an allowlisted subset), flow (laid out from nodes and edges) and sequence-track. Figures and images share one Figure N. sequence. A try question may show a figure; answering by the figure is M6.6. A figure whose data fails the browser\u2019s own check is never half-drawn: its alt text stands in.\nOne series spends no colour beyond the categorical palette S16 uses; settled spends none.'],
 ];
@@ -3341,7 +3340,7 @@ const STUDIO = [
   ['WorkbenchProblemNew', 'S5 · Workbench — Problem, M6.8: a node with none', workbench({ tab: 'Problem', body: benchProblemNew(), preview: `<div style="font-size:13px;color:${c.ink3};padding:20px 4px">No problem to preview.</div>`, checks: 0 }), 1680, 1060, 'M6.8: a node without a problem. Each kit is shown with its sample; starting from one writes a first file from the kit\u2019s example params and adds the block at the body\u2019s end.'],
   ['ReviewProblem', 'S6 · Review, M6.8b — a problem key', reviewProblem(), 1680, 1000, 'M6.8b: the problem key drawn as the learner page draws it, with no Download or answer, then what only a reviewer judges: the rationale, which mistakes name which callout, the kit and its params, the self-test, and the file itself. Changes shows the file before and after.'],
   ['WorkbenchExamFigure', 'S3 · Workbench — Exam pool, M6.6b: a figure answer and figure options', workbench({ tab: 'Exam pool', body: benchExamFigure(), preview: benchExamFigurePreview() }), 1680, 1060, 'M6.6b: the answer kind Figure takes a figure whose file has a task, made in the composer; its right answers are computed and named. A choice option holds text or a figure. The preview answers it as a learner would, then shows the results view with the marks.'],
-  ['Team', 'S14 · Team — members, roles and invites', team(), 1680, 1060, 'Reached from: Team at the bottom of the rail (operators only).\nM4.8a: invite by email and role (a one-use link for 7 days), withdraw a pending invite, change a role, deactivate a member. Studio always keeps an active operator (CA0108, shown as the API words it).'],
+  ['People', 'S14 · People — accounts, roles, password links', people(), 1680, 1060, 'Reached from: People at the bottom of the rail (operators only).\nSelf-hosting part 5: every account by name, address, role and state; never what someone learned or when they last signed in. Add a person makes the account and shows its password link once. History and All changes say who changed what. The site always keeps an operator who can sign in (CA0108).'],
 ];
 const IDENTITY = [
   ['IdentityCodeLight', 'Identity · Code light', code(T.light), 1280, 860],

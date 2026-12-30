@@ -258,8 +258,8 @@
       "page": "learn"
     },
     {
-      "file": "Join.dc.html",
-      "title": "L15 · Join — an invite grants a role",
+      "file": "SetPassword.dc.html",
+      "title": "L15 · Set your password — the one link, and a site that adds its people",
       "x": 0,
       "y": 18340,
       "w": 1440,
@@ -583,8 +583,8 @@
       "page": "studio"
     },
     {
-      "file": "Team.dc.html",
-      "title": "S14 · Team — members, roles and invites",
+      "file": "People.dc.html",
+      "title": "S14 · People — accounts, roles, password links",
       "x": 0,
       "y": 17100,
       "w": 1680,
@@ -879,7 +879,7 @@
       "x": 440,
       "y": 16870,
       "w": 620,
-      "text": "Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth’s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account leads to Join.",
+      "text": "Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth’s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account is hidden where sign-up is closed.",
       "page": "learn"
     },
     {
@@ -887,15 +887,15 @@
       "x": 2000,
       "y": 16870,
       "w": 620,
-      "text": "Reached from: Create an account on Sign in, Start and the account menu (signed out); the Join page signed out.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked. Staff sign up the same way and accept an invite after.",
+      "text": "Reached from: Create an account on Sign in, Start and the account menu (signed out); closed where an operator adds people.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked.",
       "page": "learn"
     },
     {
-      "id": "note-join",
+      "id": "note-setpassword",
       "x": 0,
       "y": 18090,
       "w": 620,
-      "text": "Reached from: an invite email (/join/<token>).\nM8.1: an invite no longer creates an account; it adds its role to the account signed in with its address. Signed out, it sends you to sign in or sign up and back.",
+      "text": "Reached from: the link an operator passes on, or a mailed one (/set-password#<secret>).\nSelf-hosting part 5: the secret is after the #, which no browser sends. The page asks first whether the link still works, and says whose account it is. On a site where sign-up is closed, or that sends no mail, Sign up and Forgot your password say whom to ask.",
       "page": "learn"
     },
     {
@@ -1179,11 +1179,11 @@
       "page": "studio"
     },
     {
-      "id": "note-team",
+      "id": "note-people",
       "x": 0,
       "y": 16850,
       "w": 620,
-      "text": "Reached from: Team at the bottom of the rail (operators only).\nM4.8a: invite by email and role (a one-use link for 7 days), withdraw a pending invite, change a role, deactivate a member. Studio always keeps an active operator (CA0108, shown as the API words it).",
+      "text": "Reached from: People at the bottom of the rail (operators only).\nSelf-hosting part 5: every account by name, address, role and state; never what someone learned or when they last signed in. Add a person makes the account and shows its password link once. History and All changes say who changed what. The site always keeps an operator who can sign in (CA0108).",
       "page": "studio"
     },
     {

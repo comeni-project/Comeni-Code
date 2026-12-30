@@ -13,7 +13,7 @@ from pydantic import Field, field_validator
 
 from code_api.accounts import people
 from code_api.accounts.access import member, studio
-from code_api.accounts.models import AccessEvent, User
+from code_api.accounts.models import AccessEvent, AccessKind, User
 from code_api.accounts.roles import Role
 from code_api.accounts.schemas import MemberOut
 from code_api.errors import Message
@@ -24,7 +24,7 @@ LEARNER: Literal[""] = ""
 
 
 class PersonOut(MemberOut):
-    state: people.State
+    state: people.PersonState
 
     @staticmethod
     def of(person: User) -> PersonOut:
@@ -59,7 +59,7 @@ class RoleIn(Schema):
     role: Role | Literal[""]
 
 
-class LinkOut(Schema):
+class PasswordLinkOut(Schema):
     """The password link, shown this once. `mailed` is null on a site that sends no mail."""
 
     person: PersonOut
@@ -67,21 +67,21 @@ class LinkOut(Schema):
     mailed: bool | None
 
 
-class ChangeOut(Schema):
+class AccessChangeOut(Schema):
     id: int
     at: datetime
-    kind: AccessEvent.Kind
+    kind: AccessKind
     who: str
     role_from: str
     role_to: str
     by: str | None  # null: from the command line
 
     @staticmethod
-    def of(event: AccessEvent) -> ChangeOut:
-        return ChangeOut(
+    def of(event: AccessEvent) -> AccessChangeOut:
+        return AccessChangeOut(
             id=event.pk,
             at=event.at,
-            kind=AccessEvent.Kind(event.kind),
+            kind=AccessKind(event.kind),
             who=event.account.called,
             role_from=event.role_from,
             role_to=event.role_to,
@@ -89,8 +89,8 @@ class ChangeOut(Schema):
         )
 
 
-class ChangesOut(Schema):
-    changes: list[ChangeOut]
+class AccessChangesOut(Schema):
+    changes: list[AccessChangeOut]
     more: bool
 
 
@@ -105,26 +105,26 @@ def listed(
     return PeopleOut(people=[PersonOut.of(row) for row in rows], more=more, **counts)
 
 
-@router.get("/changes", response=ChangesOut)
+@router.get("/changes", response=AccessChangesOut)
 def changes(
     request: HttpRequest, account: UUID | None = None, before: int | None = None
-) -> ChangesOut:
+) -> AccessChangesOut:
     rows, more = people.changes(account=account, before=before)
-    return ChangesOut(changes=[ChangeOut.of(row) for row in rows], more=more)
+    return AccessChangesOut(changes=[AccessChangeOut.of(row) for row in rows], more=more)
 
 
-@router.post("", response={201: LinkOut, 409: Message})
-def add(request: HttpRequest, body: PersonIn) -> Status[LinkOut]:
+@router.post("", response={201: PasswordLinkOut, 409: Message})
+def add(request: HttpRequest, body: PersonIn) -> Status[PasswordLinkOut]:
     made, link = people.add(body.email, name=body.name, role=body.role, by=member(request))
     mailed = people.tell(made, link, added=True)
-    return Status(201, LinkOut(person=PersonOut.of(made), link=link, mailed=mailed))
+    return Status(201, PasswordLinkOut(person=PersonOut.of(made), link=link, mailed=mailed))
 
 
-@router.post("/{public_id}/link", response={200: LinkOut, 404: Message, 409: Message})
-def new_link(request: HttpRequest, public_id: UUID) -> LinkOut:
+@router.post("/{public_id}/link", response={200: PasswordLinkOut, 404: Message, 409: Message})
+def new_link(request: HttpRequest, public_id: UUID) -> PasswordLinkOut:
     person, link = people.link(public_id, by=member(request))
     mailed = people.tell(person, link, added=False)
-    return LinkOut(person=PersonOut.of(person), link=link, mailed=mailed)
+    return PasswordLinkOut(person=PersonOut.of(person), link=link, mailed=mailed)
 
 
 @router.post("/{public_id}/role", response={200: PersonOut, 404: Message, 409: Message})

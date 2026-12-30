@@ -50,7 +50,7 @@ export function StudioShell() {
     } else if (page !== undefined && !canActAs(user.role, page.minRole)) {
       role = user.role;
       inside = <Refused needs={page.minRole} />;
-    } else if (page?.writing && !me.data.authoring) {
+    } else if (page?.writing && !me.data.site.authoring) {
       role = user.role;
       inside = <WrittenElsewhere />;
     } else {
