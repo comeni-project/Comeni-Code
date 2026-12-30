@@ -10,9 +10,9 @@ form is in [the archive](journal/archive/).
 
 - **Done**: M0–M3 (#79); M4 but its landing (#74); M5 (#445); M6 (#325); M7 (#481); **M8, the learner
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
-- **The refactor to one source per fact (#577–#590) and the second audit (#598; eight parts, #597) are merged**,
-  each part freshly reviewed. **Next**: the walkthrough → M4.9d's landing (#324). **M9 is dropped**: the operator
-  picks what to test and build after that. DNA is the first content candidate. (12-20 to 12-29)
+- **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
+- **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
+  for one online lab. **Now**: part 1 (#625). The first landing (#324) follows part 4; DNA comes first. (12-30)
 
 ## How work is done now
 
