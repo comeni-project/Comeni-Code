@@ -1,16 +1,15 @@
-// An exam question as the builder holds and sends it (M4.8d spec, M4P.5): a new one named in both
-// pools, and the stem as it is sent.
-import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
+// An exam question as the builder holds and sends it (M4.8d spec, M4P.5): a new one, and the stem as it is sent.
+import type { ExamQuestion } from "../../api/schema";
 import type { Block } from "../../body/body";
 import type { AnswerOf, Kind } from "../../body/grading";
 import { testAsk } from "../../exam/grade";
 import { ended, textOf, withText } from "../../node/blockText";
 import type { TestAsk } from "../../node/TestQuestion";
 import { blankExamOptions } from "./AnswerEditor";
-import { freeId } from "./question";
+import { freshId } from "./question";
 
-export const newExamQuestion = (nodeId: string, node: DraftNodeOut): ExamQuestion => ({
-  id: freeId(nodeId, [...node.questions, ...node.exam]),
+export const newExamQuestion = (nodeId: string): ExamQuestion => ({
+  id: freshId(nodeId),
   title: "",
   claim: "",
   stem: [{ kind: "text", markdown: "" }],

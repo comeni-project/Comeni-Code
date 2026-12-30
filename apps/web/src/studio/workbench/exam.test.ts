@@ -1,18 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { DraftNodeOut, ExamQuestion } from "../../api/schema";
+import type { ExamQuestion } from "../../api/schema";
 import { answeredBy, optionFigures } from "../../body/grading";
-import { examQuestion, NODE } from "./draft.fixture";
+import { examQuestion } from "./draft.fixture";
 import { newExamQuestion, sent, stemIn, testAskOf } from "./exam";
 
 describe("exam questions as the editor holds them", () => {
-  it("names a new one by the first id free in both pools (CS0811)", () => {
-    const node = {
-      ...NODE,
-      questions: [{ id: "k-mers-q1" }],
-      exam: [examQuestion("k-mers-q2", "draft")],
-    } as DraftNodeOut;
-    const q = newExamQuestion("k-mers", node);
-    expect(q.id).toBe("k-mers-q3");
+  it("names a new one by an id no question had (issue 616)", () => {
+    const q = newExamQuestion("k-mers");
+    expect(q.id).toMatch(/^k-mers-q-[a-z2-7]{8}$/);
+    expect(newExamQuestion("k-mers").id).not.toBe(q.id);
     expect(q).toMatchObject({
       answer: { kind: "choice" },
       title: "",
