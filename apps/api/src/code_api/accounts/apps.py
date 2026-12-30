@@ -19,6 +19,11 @@ class AccountsConfig(AppConfig):
             "task": "code_api.accounts.account.prune_unverified",
             "schedule": 24 * 60 * 60,
         },
+        # Expired sessions are deleted, once a day.
+        "accounts-clear-sessions": {
+            "task": "code_api.accounts.account.clear_sessions",
+            "schedule": 24 * 60 * 60,
+        },
     }
 
     def ready(self) -> None:

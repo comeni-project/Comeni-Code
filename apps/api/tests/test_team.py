@@ -5,7 +5,8 @@ import uuid
 import pytest
 from django.test import Client
 
-from code_api.accounts.models import User
+from code_api.accounts import invites
+from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
 
 pytestmark = pytest.mark.django_db
@@ -106,3 +107,27 @@ def test_a_reviewer_cannot_manage_the_team(client: Client) -> None:
     assert client.get("/api/team/members").status_code == 403
     assert patch_role(client, ada, "reviewer")[0] == 403
     assert client.post(f"/api/team/members/{ada.public_id}/deactivate").status_code == 403
+
+
+@pytest.mark.parametrize("how", ["deactivated", "demoted"])
+def test_an_operators_invites_go_when_they_stop_operating(client: Client, how: str) -> None:
+    """Whoever leaves cannot come back by an invite they made while they could."""
+    op, ada = members()
+    leaving = User.objects.create_user("leaving@example.org", role=Role.OPERATOR)
+    theirs, _ = invites.mint("back@example.org", Role.OPERATOR, by=leaving)
+    others, _ = invites.mint("new@example.org", Role.AUTHOR, by=op)
+    client.force_login(op)
+    if how == "deactivated":
+        client.post(f"/api/team/members/{leaving.public_id}/deactivate")
+    else:
+        assert patch_role(client, leaving, "author")[0] == 200
+    states = {invite.pk: invites.state(invite) for invite in Invite.objects.all()}
+    assert states == {theirs.pk: invites.State.REVOKED, others.pk: invites.State.PENDING}
+
+
+def test_a_change_that_keeps_an_operator_keeps_their_invites(client: Client) -> None:
+    op, _ = members()
+    invites.mint("new@example.org", Role.AUTHOR, by=op)
+    client.force_login(op)
+    assert patch_role(client, op, "operator")[0] == 200
+    assert invites.state(Invite.objects.get()) is invites.State.PENDING
