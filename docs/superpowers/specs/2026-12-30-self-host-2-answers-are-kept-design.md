@@ -45,7 +45,7 @@ merely ended hides them, as it hides unsent ones today, and signing in shows the
 
 **A4. The server keeps what it is given.** An entry is an object with a UUID for its `id`, at most 16 KB. Anything else refuses the batch (CA0115): our browser never writes such a thing, so
 it is a fault in a program, not in an answer. The seven Python classes that describe each kind go, and so do the columns `at`, `node` and `kind`, which nothing reads. The entry is stored as
-JSON text, as the index's documents are, so it comes back exactly as written. A migration turns today's rows into text.
+JSON text, as the index's documents are, so it comes back with every field and value it had. A migration turns today's rows into text.
 
 **A5. The browser reads what it understands.** One function, `readable`, checks each entry as the log is read from the store, and leaves out what it does not know. It hides, never deletes: a
 newer app may read it. The kinds and versions are then said once, in `log.ts`.
@@ -59,7 +59,7 @@ is a second store beside this one. A test holds the version at 1.
 
 - **Shared cases** for the fingerprint: none, one, several, and the same several in another order.
 - **Browser tests** of `reconcile` against a server that lost its newest answers, some in the middle, or all; one that gained some; one that refuses; one that never agrees (step 3 runs once).
-- **API tests:** an unknown kind kept and handed back byte for byte; 101 entries, an id that is not one, and one over 16 KB refused; the fingerprint after sends, resends and deletion.
+- **API tests:** an unknown kind kept and handed back with every value; 101 entries, an id that is not one, and one over 16 KB refused; the fingerprint after sends, resends and deletion.
 - **The real stack, in a browser, once:** answer, back up, answer more, restore, sign in, and count.
 
 ## Rejected
@@ -75,6 +75,12 @@ is a second store beside this one. A test holds the version at 1.
 - **The server no longer notices when our own browser writes nonsense.** The shared cases of what the browser writes stay, and `readable` is tested on them.
 - **Two devices that are both offline** are still ordered by their own clocks (#539). Nothing can know better.
 - **A signed-in person can store what they like**, up to 16 KB an entry and 60 batches a minute. The rate limit is as today; the size limit is new.
+
+**Found by the review of the build, and accepted:**
+- **Two tabs, one signing out while the other is part-way through a fetch:** what that fetch brings lands after the deletion. It stays hidden in the browser, on no page, until the next sign-out.
+- **An answer held under two accounts in one browser** never lets the second one agree, so each new answer costs a full read. Only the fault mended in #622 could make one.
+- **Going back to the older server** needs a backup from before the migration. Part 9 upgrades into a new database, so the old one is still there.
+- **An account made after the backup** is gone after a restore. Signing up again makes a new account, and the answers in the browser stay under the old one, hidden. A question for part 8.
 
 ## What this changes in older decisions
 
