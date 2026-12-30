@@ -1,7 +1,7 @@
 // What the log says a learner knows (M8.2 D2). Pure, and the only copy of the rule: the server
 // stores the log and derives nothing.
 import type { Entry, Result } from "./log";
-import { PROBLEM } from "./log";
+import { problemCheck } from "./log";
 
 const KINDS = new Set(["answer", "shown", "known", "forgotten"]);
 
@@ -62,10 +62,10 @@ export function passed(
 /** A node's checks: its try questions' ids, and the problem when it has one. */
 export function checksOf(node: {
   questions: readonly { id: string }[];
-  problem?: unknown;
+  problem?: { kit: string } | null;
 }): string[] {
   const tries = node.questions.map((question) => question.id);
-  return node.problem ? [...tries, PROBLEM] : tries;
+  return node.problem ? [...tries, problemCheck(node.problem.kit)] : tries;
 }
 
 /** Each topic's last self-test: when, and what it showed. */

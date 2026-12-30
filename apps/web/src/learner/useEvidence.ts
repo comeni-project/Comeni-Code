@@ -6,7 +6,7 @@ import { signOut } from "../api/auth";
 import { queryKeys, useMe } from "../api/queries";
 import { evidenceApi } from "./evidence";
 import { forgotten as forgottenOf, known as knownOf } from "./known";
-import { type Entry, type Event, entryOf } from "./log";
+import { type Entry, type Event, entryOf, nextTime } from "./log";
 import { learnerStore } from "./shared";
 import { adoptSittings, dropSittings } from "./sitting";
 import { flush, reconcile } from "./sync";
@@ -74,7 +74,8 @@ export function useEvidence(): {
   const append = useCallback(
     (node: string, event: Event) => {
       const who = owner ?? null;
-      const entry = { ...entryOf(node, event), owner: who, sent: false };
+      const held = client.getQueryData<Entry[]>(queryKeys.evidence(who)) ?? [];
+      const entry = { ...entryOf(node, event, nextTime(held)), owner: who, sent: false };
       client.setQueryData(queryKeys.evidence(who), (old: Entry[] | undefined) => [
         ...(old ?? []),
         entry,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checksOf, forgotten, known, passed } from "./known";
-import { type Entry, type Event, entryOf } from "./log";
+import { type Entry, type Event, entryOf, problemCheck } from "./log";
 
 // Entries a minute apart, in the order given, so `at` orders them as written.
 function log(...events: [string, Event][]): Entry[] {
@@ -170,11 +170,24 @@ describe("passed", () => {
   });
 });
 
+describe("a replaced problem (#621)", () => {
+  it("does not take the old one's right answer", () => {
+    const entries = log(["tpm", right(problemCheck("de-bruijn"))]);
+    const checks = (kit: string) => checksOf({ questions: [], problem: { kit } });
+    expect(passed(checks("de-bruijn"), "tpm", entries)).toBe(true);
+    expect(passed(checks("overlap"), "tpm", entries)).toBe(false);
+  });
+});
+
 describe("checksOf", () => {
   it("is the try ids, and problem when the node has one", () => {
     const questions = [{ id: "q1" }, { id: "q2" }];
     expect(checksOf({ questions, problem: null })).toEqual(["q1", "q2"]);
-    expect(checksOf({ questions, problem: { version: "x" } })).toEqual(["q1", "q2", "problem"]);
+    expect(checksOf({ questions, problem: { kit: "de-bruijn" } })).toEqual([
+      "q1",
+      "q2",
+      "problem:de-bruijn",
+    ]);
     expect(checksOf({ questions: [] })).toEqual([]);
   });
 });
