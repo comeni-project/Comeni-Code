@@ -16,6 +16,6 @@ class Provider:
 
 
 PROVIDERS = (
-    # The profile and the verified addresses; the account takes the invite's email (M4A.2).
+    # The profile and the verified addresses; the account takes the verified one (M8.1 D1).
     Provider("github", "github_client_id", "github_client_secret", ("read:user", "user:email")),
 )

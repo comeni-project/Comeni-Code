@@ -75,7 +75,7 @@ def test_a_password_reset_verifies_an_unverified_account(client: Client) -> None
     other = Client()
     mail.outbox.clear()
     assert post(other, "/password/request", {"email": "ada@example.org"}).status_code == 200
-    (key,) = re.findall(r"/reset-password/([^\s]+)", str(mail.outbox[-1].body))
+    (key,) = re.findall(r"/set-password#([^\s]+)", str(mail.outbox[-1].body))
     new = "another horse battery staple"
     post(other, "/password/reset", {"key": key, "password": new})
     assert EmailAddress.objects.get(email="ada@example.org").verified
@@ -99,3 +99,11 @@ def test_without_a_proxy_header_allauth_reads_the_socket() -> None:
 
 def test_allauth_sends_sign_up_to_the_sign_up_page(settings: Any) -> None:
     assert settings.HEADLESS_FRONTEND_URLS["account_signup"].endswith("/sign-up")
+
+
+def test_a_closed_site_signs_nobody_up_by_email(client: Client, settings: Any) -> None:
+    """Self-hosting part 5, A4."""
+    settings.CODE_SIGN_UP = "closed"
+    assert sign_up(client).status_code == 403
+    assert not User.objects.exists()
+    assert client.get("/api/me").json()["site"]["sign_up"] is False

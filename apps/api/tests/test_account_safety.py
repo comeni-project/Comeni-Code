@@ -96,8 +96,8 @@ def test_a_deleted_account_is_found_by_no_action(ada: User, otto: User) -> None:
     client = Client()
     client.force_login(otto)
     account.anonymise(ada)
-    at = f"/api/team/members/{ada.public_id}"
-    role = client.patch(at, {"role": "operator"}, content_type="application/json")
+    at = f"/api/people/{ada.public_id}"
+    role = client.post(f"{at}/role", {"role": "operator"}, content_type="application/json")
     assert (role.status_code, client.post(f"{at}/deactivate").status_code) == (404, 404)
     ada.refresh_from_db()
     assert ada.role == ""
@@ -108,7 +108,7 @@ def test_a_browser_signed_in_before_a_deactivation_stays_signed_out(ada: User, o
     hers, his = Client(), Client()
     hers.force_login(ada)
     his.force_login(otto)
-    assert his.post(f"/api/team/members/{ada.public_id}/deactivate").status_code == 200
+    assert his.post(f"/api/people/{ada.public_id}/deactivate").status_code == 200
     User.objects.filter(pk=ada.pk).update(is_active=True)
     assert hers.get("/api/me").json()["user"] is None
 

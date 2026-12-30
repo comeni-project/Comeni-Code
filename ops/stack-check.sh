@@ -62,10 +62,7 @@ echo "ok   a 2 MB upload reaches the API ($status)"
 # the page's, sent as the Referer.
 curl -s -o /dev/null -H "Referer: $BASE/route?goal=salmon&known=logged-referer" \
   "$BASE/api/routes?goal=salmon&known=logged-topic&forgotten=logged-gone" || true
-for path in join/logged-token api/invites/logged-token api/invites/logged-token/accept \
-  reset-password/logged-token verify-email/logged-token; do
-  curl -s -o /dev/null "$BASE/$path" || true
-done
+curl -s -o /dev/null "$BASE/verify-email/logged-token" || true
 logs=$(docker compose logs --no-color)
 grep -q 'GET /api/routes ' <<<"$logs" || fail "the access log has no line for /api/routes"
 if grep -E 'logged-(topic|gone|referer|token)' <<<"$logs" >&2; then

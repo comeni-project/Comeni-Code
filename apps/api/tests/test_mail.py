@@ -110,3 +110,10 @@ def test_a_mail_arrives_protected_as_the_setting_says(relay: Relay) -> None:
         EmailMessage("Your code", "123456", "code@lab.example", ["ada@lab.example"]).send()
     [(protected, body)] = relay.got
     assert "123456" in body and protected == (relay.security != "none")
+
+
+def test_a_real_address_without_a_relay_writes_no_mail_to_its_log() -> None:
+    """Self-hosting part 5, A3: the console backend printed codes and password links there."""
+    lab = env(web_origin="https://lab.example", sign_up="closed", secret_key="k" * 60, debug=False)
+    assert mailers(lab)["default"]["BACKEND"].endswith(".dummy.EmailBackend")
+    assert mailers(env())["default"]["BACKEND"].endswith(".console.EmailBackend")

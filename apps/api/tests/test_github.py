@@ -106,7 +106,7 @@ def test_a_deactivated_members_github_signs_nobody_in(client: Client) -> None:
     User.objects.update(is_active=False)
     again = Client()
     sign_in_with_github(again)
-    assert again.get("/api/me").json() == {"user": None, "evidence": None, "authoring": True}
+    assert again.get("/api/me").json()["user"] is None
     assert User.objects.count() == 1
 
 
@@ -202,3 +202,21 @@ def test_a_fresh_github_sign_in_may_delete_the_account(client: Client) -> None:
     confirmed(client)
     sign_in_with_github(client)
     assert client.post("/api/account/delete").status_code == 204
+
+
+def test_a_closed_site_makes_no_github_account_and_signs_a_linked_one_in(
+    client: Client, settings: Any
+) -> None:
+    """Self-hosting part 5, A4; the unverified sign-up that would give way stays too."""
+    squatter = User.objects.create_user("ada@personal.example", password="x" * 12)
+    confirmed(client)
+    settings.CODE_SIGN_UP = "closed"
+    assert "error=" in sign_in_with_github(client)
+    assert list(User.objects.all()) == [squatter]
+    settings.CODE_SIGN_UP = "open"
+    confirmed(client)
+    sign_in_with_github(client)
+    settings.CODE_SIGN_UP = "closed"
+    again = Client()
+    assert "error=" not in sign_in_with_github(again)
+    assert again.get("/api/me").json()["user"] is not None

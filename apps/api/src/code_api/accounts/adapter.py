@@ -1,7 +1,7 @@
-"""allauth's hooks (M8.1): anyone 13 or older signs up, with a verified address.
+"""allauth's hooks (M8.1): where sign-up is open, anyone 13 or older signs up, with a verified
+address; elsewhere an operator adds people (`people.add`).
 
-Sign-up never looks at invites; an invite grants its role to a signed-in account afterwards
-(`invites.accept`, D3). An email account verifies its address with a mailed six-digit code
+An email account verifies its address with a mailed six-digit code
 (D1); a GitHub account takes the address GitHub verified, after the page recorded the 13-or-older
 confirmation in the session (D2).
 """
@@ -21,7 +21,9 @@ from allauth.socialaccount.models import SocialLogin
 from allauth.socialaccount.providers.base import AuthProcess
 from django.http import HttpRequest, HttpResponseRedirect, JsonResponse
 
+from code_api.accounts.account import unproven
 from code_api.accounts.models import User
+from code_api.site import sign_up_open
 
 # Where `POST /api/account/age` records the confirmation until GitHub's sign-up reads it.
 AGE_KEY = "code_age_confirmed"
@@ -33,7 +35,7 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
         return f"{secrets.randbelow(10**6):06d}"
 
     def is_open_for_signup(self, request: HttpRequest) -> bool:
-        return True
+        return sign_up_open()
 
     def set_password(self, user: User, password: str) -> None:
         """Write the password and nothing else, and only over the one the caller read, on an
@@ -41,7 +43,9 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
         deactivation made meanwhile, and let one link be used twice at once (#648)."""
         read = user.password
         user.set_password(password)
-        same = User.objects.filter(pk=user.pk, is_active=True, password=read)
+        same = User.objects.filter(
+            pk=user.pk, is_active=True, password=read, link_count=user.link_count
+        )
         if not same.update(password=user.password):
             stale = self.validation_error("invalid_password_reset")
             body = {
@@ -74,7 +78,8 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
         address, and no verified account holds it. Otherwise allauth answers signup_closed."""
         address = _verified_address(sociallogin)
         return (
-            request.session.get(AGE_KEY) is not None
+            sign_up_open()
+            and request.session.get(AGE_KEY) is not None
             and address is not None
             and not _held_by_a_verified_account(address)
         )
@@ -88,11 +93,9 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
             query = urlencode({"error": "denied", "error_process": "connect"})
             raise ImmediateHttpResponse(HttpResponseRedirect(f"{back}?{query}"))
         address = _verified_address(sociallogin)
-        if sociallogin.is_existing or address is None or request.session.get(AGE_KEY) is None:
-            return
-        if _held_by_a_verified_account(address):
-            return
-        User.objects.filter(email__iexact=address, role="", socialaccount__isnull=True).delete()
+        new = address is not None and not sociallogin.is_existing
+        if new and self.is_open_for_signup(request, sociallogin):
+            unproven().filter(email__iexact=address).delete()
 
     def populate_user(self, request: HttpRequest, sociallogin: SocialLogin, data: Any) -> User:
         user: User = super().populate_user(request, sociallogin, data)

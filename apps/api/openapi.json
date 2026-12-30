@@ -65,6 +65,16 @@
             "title": "Email",
             "type": "string"
           },
+          "last_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "methods": {
             "items": {
               "type": "string"
@@ -86,7 +96,8 @@
           "email",
           "role",
           "created_at",
-          "methods"
+          "methods",
+          "last_link"
         ],
         "title": "AccountOut",
         "type": "object"
@@ -836,6 +847,77 @@
           "convention"
         ],
         "type": "string"
+      },
+      "ChangeOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "role_from": {
+            "title": "Role From",
+            "type": "string"
+          },
+          "role_to": {
+            "title": "Role To",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "who",
+          "role_from",
+          "role_to",
+          "by"
+        ],
+        "title": "ChangeOut",
+        "type": "object"
+      },
+      "ChangesOut": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "more"
+        ],
+        "title": "ChangesOut",
+        "type": "object"
       },
       "CheckOut": {
         "properties": {
@@ -3078,42 +3160,6 @@
         "title": "InsertBlock",
         "type": "object"
       },
-      "InviteIn": {
-        "properties": {
-          "email": {
-            "title": "Email",
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          }
-        },
-        "required": [
-          "email",
-          "role"
-        ],
-        "title": "InviteIn",
-        "type": "object"
-      },
-      "InviteOut": {
-        "description": "What an invitee sees before signing up.",
-        "properties": {
-          "email": {
-            "title": "Email",
-            "type": "string"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          }
-        },
-        "required": [
-          "email",
-          "role"
-        ],
-        "title": "InviteOut",
-        "type": "object"
-      },
       "ItemOut": {
         "description": "One of the checklist's rules, and whether it passes.",
         "properties": {
@@ -3186,6 +3232,18 @@
         ],
         "title": "JudgeScoreOut",
         "type": "object"
+      },
+      "Kind": {
+        "enum": [
+          "added",
+          "link",
+          "role",
+          "deactivated",
+          "reactivated",
+          "removed"
+        ],
+        "title": "Kind",
+        "type": "string"
       },
       "KitMistakeOut": {
         "properties": {
@@ -3353,6 +3411,25 @@
         "title": "LandingState",
         "type": "string"
       },
+      "LastLinkOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by"
+        ],
+        "title": "LastLinkOut",
+        "type": "object"
+      },
       "LearnerProblemOut": {
         "description": "The problem on a learner's page, with the version its datasets are made from (M6LP.2).",
         "properties": {
@@ -3467,6 +3544,36 @@
         ],
         "type": "string"
       },
+      "LinkOut": {
+        "description": "The password link, shown this once. `mailed` is null on a site that sends no mail.",
+        "properties": {
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "mailed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailed"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonOut"
+          }
+        },
+        "required": [
+          "person",
+          "link",
+          "mailed"
+        ],
+        "title": "LinkOut",
+        "type": "object"
+      },
       "LinkTargetOut": {
         "description": "A node a link may name: a landed node, or a live draft of a new one (M6.1 spec, M6LD.4).",
         "properties": {
@@ -3532,10 +3639,6 @@
       },
       "MeOut": {
         "properties": {
-          "authoring": {
-            "title": "Authoring",
-            "type": "boolean"
-          },
           "evidence": {
             "anyOf": [
               {
@@ -3546,6 +3649,9 @@
               }
             ],
             "title": "Evidence"
+          },
+          "site": {
+            "$ref": "#/components/schemas/SiteOut"
           },
           "user": {
             "anyOf": [
@@ -3560,7 +3666,7 @@
         },
         "required": [
           "user",
-          "authoring"
+          "site"
         ],
         "title": "MeOut",
         "type": "object"
@@ -4220,15 +4326,78 @@
         "title": "PartScore",
         "type": "object"
       },
-      "PendingInviteOut": {
+      "PeopleOut": {
+        "properties": {
+          "learners": {
+            "title": "Learners",
+            "type": "integer"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "team": {
+            "title": "Team",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "more",
+          "team",
+          "learners"
+        ],
+        "title": "PeopleOut",
+        "type": "object"
+      },
+      "PersonIn": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "const": "",
+                "type": "string"
+              }
+            ],
+            "default": "",
+            "title": "Role"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "PersonIn",
+        "type": "object"
+      },
+      "PersonOut": {
         "properties": {
           "email": {
             "title": "Email",
             "type": "string"
           },
-          "expires_at": {
-            "format": "date-time",
-            "title": "Expires At",
+          "name": {
+            "title": "Name",
             "type": "string"
           },
           "public_id": {
@@ -4239,15 +4408,19 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
           }
         },
         "required": [
           "public_id",
           "email",
+          "name",
           "role",
-          "expires_at"
+          "state"
         ],
-        "title": "PendingInviteOut",
+        "title": "PersonOut",
         "type": "object"
       },
       "PersonUsageOut": {
@@ -5911,7 +6084,16 @@
       "RoleIn": {
         "properties": {
           "role": {
-            "$ref": "#/components/schemas/Role"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "const": "",
+                "type": "string"
+              }
+            ],
+            "title": "Role"
           }
         },
         "required": [
@@ -7141,6 +7323,16 @@
         "title": "StartWorkIn",
         "type": "object"
       },
+      "State": {
+        "enum": [
+          "active",
+          "no-password",
+          "not-verified",
+          "deactivated"
+        ],
+        "title": "State",
+        "type": "string"
+      },
       "StopOut": {
         "description": "A stop as the Route board draws it (L4), with why it is on this route (M2P2.2).",
         "properties": {
@@ -7352,40 +7544,6 @@
           "revision"
         ],
         "title": "SubmitIn",
-        "type": "object"
-      },
-      "TeamMemberOut": {
-        "properties": {
-          "active": {
-            "title": "Active",
-            "type": "boolean"
-          },
-          "email": {
-            "title": "Email",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "public_id": {
-            "format": "uuid",
-            "title": "Public Id",
-            "type": "string"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          }
-        },
-        "required": [
-          "public_id",
-          "email",
-          "name",
-          "role",
-          "active"
-        ],
-        "title": "TeamMemberOut",
         "type": "object"
       },
       "TextAction": {
@@ -8606,141 +8764,6 @@
         ]
       }
     },
-    "/api/invites/{token}": {
-      "get": {
-        "operationId": "code_api_accounts_api_look_up",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "title": "Token",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InviteOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "410": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Gone"
-          }
-        },
-        "summary": "Look Up",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
-    "/api/invites/{token}/accept": {
-      "post": {
-        "description": "The signed-in account takes the invite's role (M8.1 D3), if it verified the invite's\naddress and holds no role yet. It needs the CSRF token.",
-        "operationId": "code_api_accounts_api_accept",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "title": "Token",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MeOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "410": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Gone"
-          }
-        },
-        "summary": "Accept",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
     "/api/me": {
       "get": {
         "description": "Who is signed in, or null. Always 200: signed out is not an error (M4A.3).\n\nIt also hands out the CSRF cookie: every page asks this first, so the first write in a fresh\nbrowser (a password reset opened from an email) carries a token (#234).",
@@ -9130,6 +9153,469 @@
         "summary": "A learner's dataset for the node's problem",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/people": {
+      "get": {
+        "operationId": "code_api_accounts_people_api_listed",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "default": "team",
+              "enum": [
+                "team",
+                "learner"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Listed",
+        "tags": [
+          "people"
+        ]
+      },
+      "post": {
+        "operationId": "code_api_accounts_people_api_add",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Add",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/people/changes": {
+      "get": {
+        "operationId": "code_api_accounts_people_api_changes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Changes",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/people/{public_id}/deactivate": {
+      "post": {
+        "operationId": "code_api_accounts_people_api_deactivate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Deactivate",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/people/{public_id}/link": {
+      "post": {
+        "operationId": "code_api_accounts_people_api_new_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "New Link",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/people/{public_id}/reactivate": {
+      "post": {
+        "operationId": "code_api_accounts_people_api_reactivate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Reactivate",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/people/{public_id}/remove": {
+      "post": {
+        "operationId": "code_api_accounts_people_api_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Remove",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/people/{public_id}/role": {
+      "post": {
+        "operationId": "code_api_accounts_people_api_change_role",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Change Role",
+        "tags": [
+          "people"
         ]
       }
     },
@@ -13491,281 +13977,6 @@
         "summary": "Review",
         "tags": [
           "studio"
-        ]
-      }
-    },
-    "/api/team/invites": {
-      "get": {
-        "operationId": "code_api_accounts_api_pending_invites",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PendingInviteOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Pending Invites",
-        "tags": [
-          "accounts"
-        ]
-      },
-      "post": {
-        "operationId": "code_api_accounts_api_invite",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InviteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PendingInviteOut"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Invite",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
-    "/api/team/invites/{public_id}": {
-      "delete": {
-        "operationId": "code_api_accounts_api_revoke",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Revoke",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
-    "/api/team/members": {
-      "get": {
-        "operationId": "code_api_accounts_api_members",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TeamMemberOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Members",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
-    "/api/team/members/{public_id}": {
-      "patch": {
-        "operationId": "code_api_accounts_api_change_role",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoleIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TeamMemberOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Change Role",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
-    "/api/team/members/{public_id}/deactivate": {
-      "post": {
-        "description": "The account and its history stay; it can no longer sign in, and its session ends.",
-        "operationId": "code_api_accounts_api_deactivate",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TeamMemberOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Conflict"
-          }
-        },
-        "security": [
-          {
-            "Studio": []
-          }
-        ],
-        "summary": "Deactivate",
-        "tags": [
-          "accounts"
         ]
       }
     },

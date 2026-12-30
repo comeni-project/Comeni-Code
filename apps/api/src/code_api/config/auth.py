@@ -9,6 +9,9 @@ from typing import Any
 from code_api.config.env import Env
 from code_api.config.providers import PROVIDERS
 
+# How long a request waits for the relay: one that hangs would hold a web worker.
+MAIL_SECONDS = 10
+
 
 def social_providers(env: Env) -> dict[str, Any]:
     """allauth's provider table: every provider in `PROVIDERS` whose client is set (M4S.2)."""
@@ -37,10 +40,12 @@ def caches(env: Env) -> dict[str, Any]:
 
 
 def mailers(env: Env) -> dict[str, Any]:
-    """Django's MAILERS (6.1, replacing EMAIL_BACKEND): the console in development and tests,
-    SMTP when a host is set, protected as `CODE_SMTP_SECURITY` says (H8)."""
+    """Django's MAILERS (6.1, replacing EMAIL_BACKEND): SMTP when a host is set, protected as
+    `CODE_SMTP_SECURITY` says (H8); else the console on this computer, and nowhere on a real
+    address, whose log must hold no code and no password link."""
     if env.smtp_host is None:
-        return {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+        backend = "console" if env.mail else "dummy"
+        return {"default": {"BACKEND": f"django.core.mail.backends.{backend}.EmailBackend"}}
     password = "" if env.smtp_password is None else env.smtp_password.get_secret_value()
     return {
         "default": {
@@ -52,6 +57,7 @@ def mailers(env: Env) -> dict[str, Any]:
                 "password": password,
                 "use_tls": env.smtp_security == "starttls",
                 "use_ssl": env.smtp_security == "tls",
+                "timeout": MAIL_SECONDS,
             },
         }
     }

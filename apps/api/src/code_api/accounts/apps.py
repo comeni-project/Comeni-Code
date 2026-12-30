@@ -14,6 +14,7 @@ class AccountsConfig(AppConfig):
     routes: ClassVar[tuple[Mount, ...]] = (
         Mount("", "code_api.accounts.api.router", writing=False),
         Mount("/account", "code_api.accounts.account_api.router", writing=False),
+        Mount("/people", "code_api.accounts.people_api.router", writing=False),
     )
     beat: ClassVar[dict[str, dict[str, object]]] = {
         # Accounts unverified for seven days are deleted, once a day (M8.1 D1).

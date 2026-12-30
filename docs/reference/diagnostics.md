@@ -2134,7 +2134,7 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Sign in, by email and password or GitHub; an account comes only from an invite.
+**Fix.** Sign in, by email and password or GitHub; an operator adds people, or anyone signs up where that is open.
 
 **Why.** Studio is for the team, and the team signs in (M4.3 spec, M4A.4). Learner routes need no account and never answer this.
 
@@ -2150,6 +2150,8 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
+**Retired** 2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)
+
 **Fix.** Check the link was copied whole, or ask an operator for a new invite.
 
 **Why.** An invite is found by its token's hash; a link that matches none is not an invite (M4A.2).
@@ -2157,6 +2159,8 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 #### CA0104 — the invite has expired
 
 *Refuses.*
+
+**Retired** 2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)
 
 **Fix.** Ask an operator for a new invite.
 
@@ -2166,6 +2170,8 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
+**Retired** 2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)
+
 **Fix.** Ask an operator for a new invite.
 
 **Why.** An operator revoked it, or a newer invite to the same address replaced it (M4A.2).
@@ -2174,37 +2180,41 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
+**Retired** 2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)
+
 **Fix.** Sign in with the account it made; an invite opens one sign-up.
 
 **Why.** An invite is single-use, so a forwarded link cannot make a second account (M4A.2).
 
-#### CA0107 — the address's account already holds a Studio role
+#### CA0107 — an address being added already has an account
 
 *Refuses.*
 
-**Fix.** Change the member's role on the Team page instead of inviting them.
+**Fix.** Change that account on the People page: its role, a new password link, or Reactivate. To start afresh for a new holder of the address, remove it first.
 
-**Why.** One person has one account and one role (M4A.1). Since M8.1 an invite grants a role to an account without one (a learner); a member's role is changed, not granted twice.
+**Why.** One address is one account, so whoever is given an address later must never fall into the account of the person before (self-hosting part 5, A1, A8).
 
-#### CA0108 — the change would leave Studio without an active operator
-
-*Refuses.*
-
-**Fix.** Make another member an operator first, then demote or deactivate this one.
-
-**Why.** Only an operator invites and changes roles, so without one Studio could never be managed again (M4.3 spec, M4A.1).
-
-#### CA0109 — no member has this id
+#### CA0108 — the change would leave the site without an operator who can sign in
 
 *Refuses.*
 
-**Fix.** Use a public id from the team list.
+**Fix.** Make another person an operator, wait until they have set a password, then change this one.
 
-**Why.** Members are named by their public id, never the database's key (M4A.1).
+**Why.** Only an operator adds people and changes roles. One who has never set a password is no help: their link stops working with the operator who made it. `manage.py changepassword` rescues a site (self-hosting part 5, A6, A8).
+
+#### CA0109 — no account has this id, or it was removed
+
+*Refuses.*
+
+**Fix.** Use a public id from the People page.
+
+**Why.** Accounts are named by their public id, never the database's key (M4A.1), and a removed one is found by no action (self-hosting part 5, A7).
 
 #### CA0110 — accepting an invite needs the CSRF token
 
 *Refuses.*
+
+**Retired** 2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)
 
 **Fix.** Accept the invite from Code's own page, which sends the token from its csrftoken cookie.
 
@@ -2214,6 +2224,8 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
+**Retired** 2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)
+
 **Fix.** Sign in, or create an account, with the address the invite was sent to, then accept.
 
 **Why.** An invite grants its role to an account (M8.1 D3); it no longer creates one.
@@ -2221,6 +2233,8 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 #### CA0112 — the invite is for another address
 
 *Refuses.*
+
+**Retired** 2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)
 
 **Fix.** Sign out, then sign in or create an account with the address the invite was sent to.
 
@@ -2273,6 +2287,30 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Write it on the site where lessons are written. To write on this one, give it the GitHub App or a content folder instead of CODE_CONTENT_PACKAGES.
 
 **Why.** What such a site shows comes whole, as a published version, so a lesson written there could never be landed. Its Studio keeps tracks, models and people (self-hosting part 4, P9).
+
+#### CA0119 — an account whose address was never verified can only be removed or added over
+
+*Refuses.*
+
+**Fix.** Add the person on the People page, which replaces the account, or remove it.
+
+**Why.** Someone signed up with the address and never proved it is theirs. A role or a password link would hand the account to whoever claimed it (self-hosting part 5, A7).
+
+#### CA0120 — a deactivated account gets no password link
+
+*Refuses.*
+
+**Fix.** Reactivate the account, then make the link.
+
+**Why.** Nobody can sign in to a deactivated account, so its link would open nothing (self-hosting part 5, A8).
+
+#### CA0121 — an operator cannot deactivate or remove their own account on the People page
+
+*Refuses.*
+
+**Fix.** Delete your account from your Account page, or ask another operator.
+
+**Why.** Stopping yourself by a slip would be hard to undo; deleting your own account asks you to sign in again first (self-hosting part 5, A8).
 
 ### CA0200–CA0299 · drafts
 

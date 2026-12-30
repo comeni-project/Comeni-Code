@@ -40,7 +40,7 @@ SHELL_HELD = True
 
 # Modules any app may import: the shared ground under every app (A3).
 SHARED = frozenset(
-    {"errors", "authoring", "mounts", "codec", "rates", "redis", "vocabulary", "config", "celery"}
+    {"errors", "site", "mounts", "codec", "rates", "redis", "vocabulary", "config", "celery"}
 )
 
 # An app's public modules (A3.2); `accounts.access` only for the top layer.
@@ -54,6 +54,17 @@ TOP = frozenset({"api.py", "adapter.py", "forms.py"})
 # A field of these apps written anywhere else (an attribute, a tuple target, `setattr` with the
 # field's name, `state=` in `create` or `update`) is a finding.
 WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
+    # Who has a role and who may sign in; a removal wipes the row, a first operator is made whole.
+    ("accounts", "role"): frozenset(
+        {
+            "code_api.accounts.people._change",
+            "code_api.accounts.account.anonymise",
+            "code_api.accounts.models.create_superuser",
+        }
+    ),
+    ("accounts", "is_active"): frozenset(
+        {"code_api.accounts.people._change", "code_api.accounts.account.anonymise"}
+    ),
     # moving_all only copies what done wrote onto the caller's drafts, from the rows it locked.
     ("drafts", "state"): frozenset(
         {"code_api.drafts._moves.done", "code_api.drafts._moves.moving_all"}
@@ -76,14 +87,27 @@ WRITERS: Mapping[tuple[str, str], frozenset[str]] = {
         )
     ),
 }
-FIELDS = frozenset(field for _, field in WRITERS)
+# Apps whose field names are other things elsewhere: a model prompt has a `role` too. Theirs are
+# read in their own code only, and only theirs there; the run-time guard (A6) sees another app
+# writing their table.
+LOCAL = frozenset({"accounts"})
+
+
+def fields_held(app: str) -> frozenset[str]:
+    """The fields the writer check looks for in an app's code."""
+    return frozenset(field for held, field in WRITERS if held == app or not {held, app} & LOCAL)
+
+
 # Every state's writer: those that may name a field by a variable or spread fields in.
 ANY_WRITER = frozenset(writer for writers in WRITERS.values() for writer in writers)
 # Modules whose dicts go outward, where "state" is another's word: an API answer, GitHub's.
-OUTWARD = ("/api.py", "/schemas.py", "landing/_github.py")
+OUTWARD = ("/api.py", "/schemas.py", "/account_api.py", "landing/_github.py")
 
 # Each log is made only by its state's writer (A4): the event a move writes with its state.
 LOGS: Mapping[str, frozenset[str]] = {
+    "AccessEvent": frozenset(
+        {"code_api.accounts.people._keep", "code_api.accounts.models.create_superuser"}
+    ),
     "DraftEvent": frozenset({"code_api.drafts._moves.done", "code_api.drafts._moves.opened"}),
     "RequestDecision": frozenset({"code_api.requests._moves.decided"}),
     "TextReviewEvent": frozenset({"code_api.tracks._moves.moved"}),
@@ -91,7 +115,9 @@ LOGS: Mapping[str, frozenset[str]] = {
 
 # The apps whose models hold those fields. Elsewhere `state` and `outcome` are other things (a
 # settings check's outcome, an index build's), so the writer check reads only these.
-WRITTEN_IN = frozenset({"jobs", "drafts", "landing", "assist", "review", "requests", "tracks"})
+WRITTEN_IN = frozenset(
+    {"accounts", "jobs", "drafts", "landing", "assist", "review", "requests", "tracks"}
+)
 
 
 @dataclass
@@ -209,11 +235,13 @@ def _writes(node: ast.AST, fields: frozenset[str]) -> Iterator[str]:
             if isinstance(key, ast.Constant) and key.value in fields:
                 yield str(key.value)
     makers = {"create", "update", "get_or_create", "update_or_create"}
-    # A row built with its state (`Draft(state=…)`), and a state handed over as `dict(state=…)`.
+    # A row built with its state (`Draft(state=…)`), and a state handed over as `dict(state=…)`; a
+    # `Q(state=…)` only asks.
     built = (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)
         and (node.func.id == "dict" or node.func.id[:1].isupper())
+        and node.func.id != "Q"
     )
     if built:
         assert isinstance(node, ast.Call)
@@ -329,7 +357,7 @@ def scan(root: Path = ROOT, apps: frozenset[str] = MOVED) -> Findings:
             writer = f"{module}.{function.name}"
             for node in ast.walk(function) if app in WRITTEN_IN else ():
                 line = getattr(node, "lineno", 0)
-                for written in _writes(node, FIELDS):
+                for written in _writes(node, fields_held(app)):
                     # A field named by a variable, or spread in, is fine only in a writer; a
                     # state's key in a dict, only where the dict goes outward (OUTWARD).
                     allowed = WRITERS.get((app, written), ANY_WRITER)

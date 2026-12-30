@@ -20,8 +20,8 @@ from code_api.ai.schemas import (
     SiteOut,
 )
 from code_api.ai.sites import SITES, Site, site
-from code_api.authoring import WrittenElsewhere, authoring
 from code_api.errors import DomainError
+from code_api.site import WrittenElsewhere, authoring
 
 
 class NoSuchConnection(DomainError):
