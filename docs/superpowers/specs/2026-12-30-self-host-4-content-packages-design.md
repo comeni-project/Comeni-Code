@@ -24,7 +24,7 @@ Today a site gets content in one way that works: through our GitHub App, from th
 
 ```yaml
 version: 13
-commit: b6956619aab578817ef68335830af9f117f8ae84   # of comeni-code-content
+commit: "b6956619aab578817ef68335830af9f117f8ae84"   # of comeni-code-content
 ```
 
 It holds nothing else: no `.github/`, no README. Order, times and owners inside are fixed, so the same content and version give the same bytes with the same tools. `code-schema package` writes it and `code_schema` reads it: one writer and one reader, with no web or Django in either.

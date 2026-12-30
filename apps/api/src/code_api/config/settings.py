@@ -162,6 +162,8 @@ STATIC_ROOT = ENV.static_root
 
 # The content folder `manage.py rebuild_index` reads; `--root` overrides it (M1P6.2).
 CODE_CONTENT_ROOT = ENV.content_root
+# Where published packages come from: an address, or `files` for by hand (self-hosting part 4, P5).
+CODE_CONTENT_PACKAGES = ENV.content_packages
 
 # The GitHub App Studio lands as (M4L.4); None while landing is off.
 CODE_GITHUB_APP = github_app(ENV)

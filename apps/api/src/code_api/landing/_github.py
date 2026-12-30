@@ -7,7 +7,6 @@ call has a timeout, and every failure is a `GitHubError` whose message is a sent
 
 import base64
 import functools
-import tarfile
 import threading
 import time
 from collections.abc import Callable
@@ -22,6 +21,7 @@ from django.conf import settings
 
 from code_api.config.landing import GitHubApp
 from code_api.errors import DomainError
+from code_schema.packages import BadArchive, unpack
 
 TIMEOUT: float = 10
 MAX_TARBALL = 500 * 1024 * 1024  # bytes; text and images, each image at most 2 MB (M6IM.3)
@@ -267,8 +267,8 @@ class Client:
     def tarball(self, commit: str, into: Path) -> Path:
         """A commit's content, unpacked in `into`; its root folder is returned. GitHub answers
         with a redirect to a signed download, which `requests` follows without our token. The
-        archive is capped in size and unpacked with tarfile's `data` filter, which refuses
-        absolute paths, `..` and links that leave the folder (M4F.2)."""
+        archive is capped in size and unpacked by `code_schema`, which refuses paths and links
+        that leave the folder (M4F.2)."""
         url = f"{self.repo}/tarball/{commit}"
         archive = into / f"{commit}.tar.gz"
         try:
@@ -300,16 +300,10 @@ class Client:
         except requests.RequestException as error:
             raise GitHubError(f"GitHub could not be reached: {error}.") from error
         try:
-            with tarfile.open(archive) as unpacked:
-                for member in unpacked.getmembers():
-                    # tarfile's `data` filter would strip a leading / quietly; refuse it, and `..`.
-                    if member.name.startswith("/") or ".." in Path(member.name).parts:
-                        raise GitHubError(
-                            f"The tarball of {commit} has a path outside its folder: {member.name}."
-                        )
-                unpacked.extractall(into, filter="data")
-        except (tarfile.TarError, OSError) as error:
-            raise GitHubError(f"The tarball of {commit} could not be unpacked: {error}.") from error
+            with archive.open("rb") as packed:
+                unpack(packed, into)
+        except BadArchive as error:
+            raise GitHubError(f"The tarball of {commit} cannot be used: {error}.") from error
         finally:
             archive.unlink(missing_ok=True)
         roots = [path for path in into.iterdir() if path.is_dir()]

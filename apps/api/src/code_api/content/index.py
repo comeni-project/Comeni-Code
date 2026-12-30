@@ -104,7 +104,9 @@ def _image_rows(root: Path, content: Content) -> list[NodeImage]:
     return rows
 
 
-def _attempt(root: Path, content: Content, commit: str, source: str) -> IndexBuild:
+def _attempt(
+    root: Path, content: Content, commit: str, source: str, version: int | None
+) -> IndexBuild:
     """The build this content makes, not yet written."""
     outcome = IndexBuild.Outcome.REFUSED if content.errors else IndexBuild.Outcome.APPLIED
     return IndexBuild(
@@ -114,6 +116,7 @@ def _attempt(root: Path, content: Content, commit: str, source: str) -> IndexBui
         digest=content_digest(root, content),
         commit=commit,
         source=source,
+        version=version,
         node_count=len(content.folders if content.errors else content.nodes),
         problems=[str(problem) for problem in content.errors],
     )
@@ -140,26 +143,30 @@ def _write(root: Path, content: Content, made: IndexBuild) -> IndexBuild:
         return made
 
 
-def rebuild_index(root: Path, *, commit: str = "", source: str = "") -> IndexBuild:
+def rebuild_index(
+    root: Path, *, commit: str = "", source: str = "", version: int | None = None
+) -> IndexBuild:
     """Replace the index with `root`'s content, or change nothing and record why.
 
     A refusal is an outcome, returned; only an unexpected failure while applying raises, after
     the transaction has rolled back and left the old index standing.
     """
     content = read_content(root)
-    return _write(root, content, _attempt(root, content, commit, source))
+    return _write(root, content, _attempt(root, content, commit, source, version))
 
 
 # What makes two attempts the same one. The problems too: a stray file outside every node refuses
 # a build without changing its digest.
-SAME = ("format", "reader", "outcome", "digest", "commit", "source", "problems")
+SAME = ("format", "reader", "outcome", "digest", "commit", "source", "version", "problems")
 
 
-def refresh_index(root: Path, *, commit: str = "", source: str = "") -> IndexBuild | None:
+def refresh_index(
+    root: Path, *, commit: str = "", source: str = "", version: int | None = None
+) -> IndexBuild | None:
     """`rebuild_index`, unless the latest attempt was this one already: then nothing is written,
     and None (#614)."""
     content = read_content(root)
-    made, last = _attempt(root, content, commit, source), latest()
+    made, last = _attempt(root, content, commit, source, version), latest()
     if last is not None and all(getattr(last, name) == getattr(made, name) for name in SAME):
         return None
     return _write(root, content, made)

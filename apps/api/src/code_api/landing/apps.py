@@ -30,4 +30,6 @@ class LandingConfig(AppConfig):
             "schedule": FOLLOW_SECONDS,
         },
     }
+    # A round when the worker starts, so an upgrade shows its content without waiting for beat.
+    at_start: ClassVar[tuple[str, ...]] = ("code_api.landing._follow.follow_main",)
     draft_parts = ("code_api.landing.services.LiveLanding",)

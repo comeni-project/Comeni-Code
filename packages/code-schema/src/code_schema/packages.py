@@ -44,7 +44,8 @@ class BadArchive(ValueError):
 
 
 def _text(package: Package) -> bytes:
-    return f"version: {package.version}\ncommit: {package.commit}\n".encode()
+    # In quotes: a commit of digits alone would read back as a number.
+    return f'version: {package.version}\ncommit: "{package.commit}"\n'.encode()
 
 
 def write_package(root: Path, package: Package) -> bytes:

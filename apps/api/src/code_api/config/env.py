@@ -49,6 +49,9 @@ class Env(BaseSettings):
     # The content folder `manage.py rebuild_index` reads (M1 part 6 spec, M1P6.2). Optional: only
     # the command needs a content checkout, so the API, worker and beat start without one.
     content_root: Path | None = None
+    # Published content (self-hosting part 4, P5): the address of the newest package, or `files`
+    # for those given by hand. A site that has it shows published versions and offers no writing.
+    content_packages: str | None = None
     # The site's one address, as a browser shows it (self-hosting part 1, H1): a scheme, a host and
     # an optional port. The hosts Django answers, the scheme of a link and Secure cookies follow it.
     web_origin: str = "http://127.0.0.1:5173"
@@ -153,6 +156,24 @@ class Env(BaseSettings):
             ):
                 first, second = provider.client_id.upper(), provider.secret.upper()
                 raise ValueError(f"set both CODE_{first} and CODE_{second}, or neither")
+        return self
+
+    @field_validator("content_packages")
+    @classmethod
+    def _an_address_or_files(cls, value: str | None) -> str | None:
+        if value is None or value == "files" or re.fullmatch(r"https?://[^\s/]+/\S+", value):
+            return value
+        raise ValueError("must be a package's http or https address, or `files`")
+
+    @model_validator(mode="after")
+    def _one_source_of_content(self) -> Self:
+        if self.content_packages is not None:
+            for other in ("github_app_id", "content_root"):
+                if getattr(self, other) is not None:
+                    raise ValueError(
+                        f"set CODE_CONTENT_PACKAGES or CODE_{other.upper()}, not both: a site has "
+                        "one source of content"
+                    )
         return self
 
     @field_validator("github_api_url")

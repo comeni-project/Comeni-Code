@@ -33,7 +33,7 @@ def archive(files: dict[str, bytes], **member: object) -> bytes:
     return out.getvalue()
 
 
-MANIFEST = f"version: 13\ncommit: {COMMIT}\n".encode()
+MANIFEST = f'version: 13\ncommit: "{COMMIT}"\n'.encode()
 
 
 def test_a_package_read_back_is_the_content(tmp_path: Path) -> None:
@@ -67,6 +67,11 @@ def test_the_same_content_gives_the_same_bytes(tmp_path: Path) -> None:
     first = write_package(SALMON, THIS)
     read_package(first, into)  # files with other times and another order on disk
     assert write_package(into, THIS) == first
+
+
+def test_a_commit_of_digits_alone_reads_back(tmp_path: Path) -> None:
+    digits = Package(version=1, commit="0" * 38 + "16")
+    assert read_package(write_package(SALMON, digits), tmp_path) == (digits, [])
 
 
 BAD: dict[str, Callable[[], bytes]] = {

@@ -39,16 +39,19 @@ from code_api.landing._follow import (
     MAIN_KEY,
     FolderSource,
     GitHubSource,
+    PackageSource,
     configured_source,
     follow,
     follow_main,
     mark_landed,
 )
 from code_api.landing._github import GitHub, GitHubError, Pull, PullState, forget_tokens
+from code_api.landing._packages import ASKED_KEY
 from code_api.landing.apps import FOLLOW_SECONDS
 from code_api.landing.models import Landing, LandingDraft, LandingState
 
 __all__ = [
+    "ASKED_KEY",
     "FOLLOW_LOCK",
     "FOLLOW_SECONDS",
     "MAIN_KEY",
@@ -69,6 +72,7 @@ __all__ = [
     "NotApproved",
     "NotConfigured",
     "NotFailed",
+    "PackageSource",
     "Pull",
     "PullState",
     "Ready",

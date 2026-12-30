@@ -60,6 +60,20 @@ class NodeImage(models.Model):
         constraints = [models.UniqueConstraint(fields=["node", "file"], name="content_image_once")]
 
 
+class ContentPackage(models.Model):
+    """A published package this site keeps (self-hosting part 4, P6): the one in use, and a newer
+    one it could not read. Only `code_api.content._packages` writes them."""
+
+    version = models.PositiveIntegerField(unique=True)
+    commit = models.TextField()
+    data = models.BinaryField()
+    # Where it came from and what that address called it, so asking again costs no download. Empty
+    # when it was given by hand.
+    address = models.TextField(blank=True)
+    etag = models.TextField(blank=True)
+    kept_at = models.DateTimeField(auto_now_add=True)
+
+
 class IndexBuild(models.Model):
     """One rebuild attempt, kept. The live index is the latest applied build (M1P5.5)."""
 
@@ -73,8 +87,10 @@ class IndexBuild(models.Model):
     digest = models.TextField()
     # The content commit, when the caller knows it; the rebuild never runs git.
     commit = models.TextField(blank=True)
-    # The kind of source it came from: "github" (main) or "folder"; empty before M4.7 (M4F.2).
+    # The kind of source it came from: "github" (main), "package" or "folder"; empty before M4.7
+    # (M4F.2).
     source = models.TextField(blank=True)
+    version = models.PositiveIntegerField(null=True)  # a package's
     # The shape of the documents it wrote (`_builds.FORMAT`): a build of another shape, left by an
     # older deploy, is read as none and built again (#597).
     format = models.TextField(blank=True)
