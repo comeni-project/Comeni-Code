@@ -1212,6 +1212,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Two changes that each pass can merge into a list that does not. Refusing the change that mends it would leave it broken for good, so it is let through and said (self-hosting part 3, I4).
 
+#### CS0711 — the file is not a content package
+
+*Refuses.*
+
+**Fix.** Download it again. A package is made by `code-schema package`, and by nothing else.
+
+**Why.** A site keeps a package only when all of it arrived, so what is damaged, too large or not a package never replaces what the site has (self-hosting part 4, P7).
+
 ### CS0800–CS0899 · exam
 
 #### CS0801 — exam.yaml holds a key other than exam

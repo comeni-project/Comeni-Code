@@ -1,6 +1,6 @@
 # Self-hosting, part 4: content packages
 
-Part 4 of nine (#628, under #624). It closes gaps 13, 14, 16–18, 39, 52 and 53 in [the research](../../notes/research/2026-12-30-self-hosting.md); 15, 19, 51 and 62 were closed earlier (#597, #613, #614, part 3). **Draft: not yet approved.**
+Part 4 of nine (#628, under #624). It closes gaps 13, 14, 16–18, 39, 52 and 53 in [the research](../../notes/research/2026-12-30-self-hosting.md); 15, 19, 51 and 62 were closed earlier (#597, #613, #614, part 3). **Approved by the operator, 2026-12-30.**
 
 ## Why
 

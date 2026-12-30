@@ -81,6 +81,12 @@ ALLOWED: Mapping[str, frozenset[str]] = {
             "sys",
             "typing",
             "yaml",
+            # Self-hosting part 4: a package is written and read here, as bytes given by a caller.
+            "gzip",
+            "io",
+            "tarfile",
+            "tempfile",
+            "zlib",
         }
     ),
     "code-weaver": frozenset(
