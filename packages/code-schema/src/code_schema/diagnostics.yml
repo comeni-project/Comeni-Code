@@ -1529,6 +1529,48 @@ codes:
     explanation: |
       providers.yaml is needed once a resource cites a provider, and not before (M3P1.2).
 
+  CS0613:
+    emitted_by: schema
+    concern: registries
+    says: names.yaml is not in the form it is read in
+    refuses: true
+    fix: |
+      Write `renamed:` as each id with the list of its later names, and `removed:` as a list of ids.
+    explanation: |
+      The file says which node a renamed folder is, so none of it is read until all of it can be
+      (self-hosting part 3, I2).
+
+  CS0614:
+    emitted_by: schema
+    concern: registries
+    says: one name is listed for two nodes
+    refuses: true
+    fix: |
+      Pick another name for one of them.
+    explanation: |
+      An address or a stored id would then mean either node (self-hosting part 3, I3).
+
+  CS0615:
+    emitted_by: schema
+    concern: registries
+    says: a renamed node's folder is missing
+    refuses: true
+    fix: |
+      Rename the folder to the last name listed, or correct the list.
+    explanation: |
+      The last name listed is what the folder is called now (self-hosting part 3, I2).
+
+  CS0616:
+    emitted_by: schema
+    concern: registries
+    says: a name was taken off names.yaml
+    refuses: true
+    fix: |
+      Put the names back, in their order, and add new ones after them.
+    explanation: |
+      An old name still opens its node, and no other node may take it, so the list only grows
+      (self-hosting part 3, I4).
+
   # ── CS0700–CS0799 · finding nodes ───────────────────────────────────────────────────────────
 
   CS0701:
@@ -1578,7 +1620,7 @@ codes:
     says: two folders have the same name
     refuses: true
     fix: |
-      Rename one folder; a node's id is its folder's name.
+      Rename one folder; a node's id is its folder's first name.
     explanation: |
       Ids are unique across the content, wherever the folders sit (M1P3.2).
 
@@ -1592,6 +1634,39 @@ codes:
     explanation: |
       exam.yml or exams.yaml would otherwise be skipped silently, and a node would lose its pool
       without a word (M4E.3).
+
+  CS0707:
+    emitted_by: schema
+    concern: discovery
+    says: a file in a node's folder that nothing reads
+    refuses: true
+    fix: |
+      Take the file out, or give it the name it should have.
+    explanation: |
+      A file nothing reads would never reach a learner, and nobody would be told
+      (self-hosting part 3, I3).
+
+  CS0708:
+    emitted_by: schema
+    concern: discovery
+    says: a folder has a name that belongs to another node
+    refuses: true
+    fix: |
+      Pick a name no node has had. names.yaml lists the ones that were.
+    explanation: |
+      What learners and tracks stored about the first node would pass to the second
+      (self-hosting part 3, I3).
+
+  CS0709:
+    emitted_by: schema
+    concern: discovery
+    says: a node that was there is gone
+    refuses: true
+    fix: |
+      Say in names.yaml what became of it: renamed, or removed.
+    explanation: |
+      Learners' answers, tracks and links name a node by its id, so it never disappears without a
+      word (self-hosting part 3, I4).
 
   # ── CS0800–CS0899 · exam pools ──────────────────────────────────────────────────────────────
 

@@ -1,8 +1,8 @@
 """A node as it is written on disk (spec M1P1.2, M1P1.3).
 
-The folder name is the id; there is no id field. The field set is closed, so a typo is a problem
-rather than a silently ignored key — and when a typo matches a missing required field, it is one
-problem, not two.
+The folder's first name is the id (`names.py`); there is no id field. The field set is closed, so
+a typo is a problem rather than a silently ignored key — and when a typo matches a missing required
+field, it is one problem, not two.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from code_schema.files import (
     PROBLEM_FILE,
     PROVENANCE_FILE,
     NodeFiles,
+    unread,
 )
 from code_schema.images import IMAGE_FIELD, ImageRecord, image_problems, parse_images
 
@@ -318,11 +319,13 @@ def read_node_files(
     folder: Path,
     *,
     regions: Collection[str],
+    node_id: str | None = None,
     root: Path | None = None,
     providers: dict[str, Provider] | None = None,
 ) -> tuple[Node | None, list[Problem], NodeFiles | None]:
     """Read one node folder, and the files it read, which the content reader finds link lines in
-    (so each file is read once). The id is the folder's name (spec M1P1.2).
+    (so each file is read once). The id is the folder's name, unless it was renamed since
+    (`names.py`): then the caller gives it.
 
     Paths in messages are relative to `root`, the content root; by default the folder's parent.
     """
@@ -351,15 +354,13 @@ def read_node_files(
     if problems:
         return None, problems, None
 
-    files, unread = NodeFiles.read(folder, where=where)
+    files, garbled = NodeFiles.read(folder, where=where)
     if any(name not in files.texts for name in NEEDED):
-        return None, unread, files
+        return None, garbled, files
     node, problems = parse_node_files(
-        files, node_id=folder.name, regions=regions, providers=providers, where=where
+        files, node_id=node_id or folder.name, regions=regions, providers=providers, where=where
     )
-    problems = sorted(
-        [*problems, *unread, *_near_misses_of_exam(folder, where)], key=Problem.sort_key
-    )
+    problems = sorted([*problems, *garbled, *_strays(folder, where)], key=Problem.sort_key)
     return (None if any(problem.refuses for problem in problems) else node), problems, files
 
 
@@ -456,18 +457,20 @@ def _problem(
     return read_problem(text, file=file, misconceptions=node.misconceptions)
 
 
-def _near_misses_of_exam(folder: Path, where: str) -> list[Problem]:
-    """A spelling of exam.yaml that is not read: otherwise a pool goes missing silently.
-
-    Only the name `exam` or `exams` with a YAML extension, in any case (#150). A fuzzy match would
-    refuse ordinary data files such as `edam.yaml` or `team.yaml`, which node folders may hold.
-    """
+def _strays(folder: Path, where: str) -> list[Problem]:
+    """The files in the folder that nothing reads. A spelling of exam.yaml is told apart, by the
+    name `exam` or `exams` with a YAML extension, in any case (#150): a pool would go missing."""
     return [
         Problem(
             file=where,
             code="CS0706",
-            message=f"{path.name} is not read — did you mean {EXAM_FILE}?",
+            message=f"{name} is not read — did you mean {EXAM_FILE}?",
         )
-        for path in sorted(folder.iterdir())
-        if path.is_file() and path.name != EXAM_FILE and path.name.casefold() in _EXAM_SPELLINGS
+        if name.casefold() in _EXAM_SPELLINGS
+        else Problem(
+            file=where,
+            code="CS0707",
+            message=f"{name} is not read — take it out of the node's folder",
+        )
+        for name in unread(folder)
     ]

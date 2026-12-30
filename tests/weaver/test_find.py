@@ -113,3 +113,9 @@ def test_the_order_does_not_depend_on_the_hash_seed() -> None:
         for seed in ("0", "1", "random")
     }
     assert len(outputs) == 1
+
+
+def test_a_renamed_topic_is_found_by_its_new_name_not_its_first() -> None:
+    renamed = Target("k-mers", "Words", "A word of a read.", "read-words")
+    assert find([renamed], "read-words").ids == ("k-mers",)
+    assert find([renamed], "mers").ids == ()

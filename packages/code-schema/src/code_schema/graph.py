@@ -12,6 +12,7 @@ import difflib
 
 from code_graph import rings
 from code_schema.files import NODE_FILE
+from code_schema.names import Names
 from code_schema.node import Level, Node
 from code_schema.problems import Problem
 
@@ -22,6 +23,7 @@ def graph_problems(
     nodes: dict[str, Node],
     folders: dict[str, str],
     link_lines: dict[str, dict[tuple[str, str], int]],
+    names: Names | None = None,
 ) -> list[Problem]:
     """Targets exist, related is on both nodes, goes-deeper never points down, no cycles."""
     problems: list[Problem] = []
@@ -40,9 +42,7 @@ def graph_problems(
         for kind, link in node.links:
             target = link.node
             if target not in folders:
-                message = f"{target} is not a node"
-                if close := difflib.get_close_matches(target, ids, n=1):
-                    message += f" — closest is `{close[0]}`"
+                message = _missing(target, names or Names(), ids)
                 problems.append(at(node, kind, target, "CS0501", message))
                 continue
             other = nodes.get(target)
@@ -71,6 +71,15 @@ def graph_problems(
                 )
     problems += _cycles(nodes, folders, link_lines)
     return problems
+
+
+def _missing(target: str, names: Names, ids: list[str]) -> str:
+    if target in names.removed:
+        return f"{target} was removed"
+    if (node_id := names.id_of(target)) != target:
+        return f"{target} is a later name of {node_id} — a link names the id, `{node_id}`"
+    close = difflib.get_close_matches(target, ids, n=1)
+    return f"{target} is not a node" + (f" — closest is `{close[0]}`" if close else "")
 
 
 def _cycles(

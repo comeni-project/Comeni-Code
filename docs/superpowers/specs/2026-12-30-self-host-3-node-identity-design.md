@@ -1,6 +1,6 @@
 # Self-hosting, part 3: node identity
 
-Part 3 of nine (#627, under #624). It closes gaps 46 and 63 in [the research](../../notes/research/2026-12-30-self-hosting.md). **Draft, awaiting the operator.**
+Part 3 of nine (#627, under #624). It closes gaps 46 and 63 in [the research](../../notes/research/2026-12-30-self-hosting.md). **Approved by the operator, 2026-12-30.**
 
 ## Why
 
@@ -48,7 +48,7 @@ CI puts both versions in two folders; the package still runs no git. **An id may
 **I5. A node's digest** is a SHA-256 of its files: each one's path inside the folder, its size and its bytes. `NodeFiles` works it out, in one place. The index keeps it beside each node, and the digest
 of a whole build is made from the registries, the folders and these.
 
-**I6. A draft keeps the digest of the node it began from**, instead of the digest of the whole build, **and no folder.** Its folder is where the index says its node is; for a new node, its region and id.
+**I6. A draft keeps the digest of the node it began from**, instead of the digest of the whole build. **Its folder is where the index says its node is now.** The folder it was opened in is kept only for a node the index does not have: a new one, or one since removed.
 - Landing first brings the index to `main`'s head, then compares digests: the same means nobody changed the node, wherever it now is. The comparison no longer asks GitHub about folders.
 - If the index cannot reach the head, because `main` is broken, the landing is refused with that sentence and the drafts stay approved.
 - A node removed since is left out, and says so. A new node whose name was taken since is left out, as today (CA0307).
@@ -64,7 +64,7 @@ one, since a rename usually says the old word was wrong. Nothing else reads mean
 | `code-schema` | `names.py` (the file, read and checked), `NodeFiles.digest`, the stray-file rule, `--since`; `read_content` gives each folder its id |
 | `code-weaver` | search takes a topic's name apart from its id |
 | `content` app | a `digest` on each node; a table of every name and its id, written by the rebuild |
-| `drafts`, `landing` | I6; a migration gives a live draft its node's digest, worked out from its first revision, and drops `folder` |
+| `drafts`, `landing` | I6; a migration gives a live draft its node's digest, worked out from its first revision, and renames `folder` to `opened_in` |
 | web | the node page follows the answer's id |
 | `comeni-code-content` | a pull request: its checker moved to the new version, and given the content before the change |
 

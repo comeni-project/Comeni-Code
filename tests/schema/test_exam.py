@@ -309,11 +309,11 @@ def test_a_pool_of_forty_is_accepted(tmp_path: Path) -> None:
 # #150: the near miss is the file's name, not any YAML file that looks alike.
 
 
-def test_a_data_file_that_merely_looks_alike_is_not_a_near_miss(tmp_path: Path) -> None:
+def test_a_file_that_merely_looks_alike_is_said_to_be_unread_and_no_more(tmp_path: Path) -> None:
     folder = make(tmp_path, None)
     for name in ("edam.yaml", "team.yaml", "beam.yaml", "example.yaml", "exam-figure.yaml"):
         (folder / name).write_text("data: 1\n", encoding="utf-8")
-    assert read_content(tmp_path).problems == ()
+    assert {problem.code for problem in read_content(tmp_path).problems} == {"CS0707"}
 
 
 def test_each_spelling_of_exam_yaml_is_a_near_miss(tmp_path: Path) -> None:

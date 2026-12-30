@@ -4,6 +4,7 @@ One value for all three, texts by their path in the folder, so a new file in a n
 read in `node.py`, written in `writer.py`, and needs nothing where files are only carried.
 """
 
+import hashlib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +39,17 @@ class NodeFiles:
             if path.startswith(inside)
         }
 
+    @property
+    def digest(self) -> str:
+        """SHA-256 of the files, each its path in the folder, its size and its bytes: the node's
+        version, the same wherever its folder is (self-hosting part 3, I5)."""
+        held = {path: text.encode() for path, text in self.texts.items()}
+        held |= {f"{IMAGE_FOLDER}/{name}": data for name, data in (self.images or {}).items()}
+        digest = hashlib.sha256()
+        for path, data in sorted(held.items()):
+            digest.update(path.encode() + b"\0" + len(data).to_bytes(8, "big") + data)
+        return digest.hexdigest()
+
     @classmethod
     def read(cls, folder: Path, *, where: str) -> tuple[NodeFiles, list[Problem]]:
         """The folder's files, and a problem for each text that is not UTF-8, which is left out."""
@@ -64,6 +76,18 @@ class NodeFiles:
             path = folder / name
             path.parent.mkdir(exist_ok=True)
             path.write_text(text, encoding="utf-8", newline="")
+
+
+def unread(folder: Path) -> list[str]:
+    """The files in a node's folder that nothing reads, by path; hidden ones are let be."""
+    known = {*_texts_in(folder), *_inside(folder / IMAGE_FOLDER)}
+    return [
+        path.relative_to(folder).as_posix()
+        for path in sorted(folder.rglob("*"))
+        if path.is_file()
+        and path not in known
+        and not any(part.startswith(".") for part in path.relative_to(folder).parts)
+    ]
 
 
 def _texts_in(folder: Path) -> Iterator[Path]:

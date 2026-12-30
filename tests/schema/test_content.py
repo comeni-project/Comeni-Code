@@ -69,12 +69,12 @@ def test_the_content_root_is_not_a_node(tmp_path: Path) -> None:
     ]
 
 
-def test_a_nodes_data_folder_is_not_searched_for_near_misses(tmp_path: Path) -> None:
+def test_a_nodes_data_folder_is_said_to_be_unread_and_once(tmp_path: Path) -> None:
     root = content_root(tmp_path)
     folder = make_node(root, "salmon")
     (folder / "data").mkdir()
     (folder / "data" / "mode.yaml").write_text("x: 1\n", encoding="utf-8")
-    assert rendered(root) == []
+    assert [line.split()[1] for line in rendered(root)] == ["CS0707"]
 
 
 def test_the_region_registry_itself_is_not_a_near_miss(tmp_path: Path) -> None:
