@@ -286,3 +286,32 @@ def test_an_answer_that_comes_after_the_turn_went_stuck_is_not_kept(
     [turn] = AssistantTurn.objects.all()
     assert (turn.state, turn.answer) == ("failed", "")
     assert not turn.actions.exists() and not DraftProposal.objects.exists()
+
+
+def test_a_persons_chats_are_in_their_export_and_go_with_their_account(
+    client: Client, draft: tuple[Any, Any]
+) -> None:
+    """The Account page says *everything Code keeps for you*: a private chat is part of it."""
+    from code_api.accounts.services import anonymise, export
+
+    opened, ada = draft
+    session = AssistantSession.objects.create(draft=opened, owner=ada)
+    turn = AssistantTurn.objects.create(
+        session=session,
+        number=1,
+        request_id=uuid.uuid4(),
+        user_text="Is this clear?",
+        answer="Mostly.",
+        job=lifecycle.start("assistant-turn", by=ada),
+    )
+    AssistantAction.objects.create(
+        turn=turn, number=1, target="claim", instruction="Shorten the claim"
+    )
+    [chat] = export(ada)["assistant"]
+    assert chat["draft"] == str(opened.public_id)
+    [said] = chat["turns"]
+    assert (said["you"], said["assistant"]) == ("Is this clear?", "Mostly.")
+    assert said["suggested"] == ["Shorten the claim"]
+    anonymise(ada)
+    assert not AssistantSession.objects.exists() and not AssistantTurn.objects.exists()
+    assert type(opened).objects.filter(pk=opened.pk).exists()  # the draft itself stays

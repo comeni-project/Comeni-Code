@@ -45,3 +45,18 @@ def test_nginx_takes_an_image_upload() -> None:
     api = NGINX[NGINX.index("location /api/ {") :]
     api = api[: api.index("}")]
     assert re.search(r"client_max_body_size 3m;", api)
+
+
+def test_only_nginx_logs_requests_and_never_what_follows_the_question_mark() -> None:
+    """A route's address carries what a learner knows, and an invite's or a reset's its token.
+    `ops/stack-check.sh` reads the running stack's logs; here, that nothing else
+    writes a request down."""
+    api = (REPO / "apps" / "api" / "Dockerfile").read_text(encoding="utf-8")
+    assert "--access-logfile" not in api
+    [log_format] = re.findall(r"log_format code ([^;]+);", NGINX)
+    assert "$logged_path" in log_format
+    for leaks in ("$request ", '$request"', "$request_uri", "$args", "$http_referer"):
+        assert leaks not in log_format
+    assert re.search(r"access_log \S+ code;", NGINX)
+    # An error names the whole request line, so only what stops nginx is written.
+    assert re.search(r"error_log \S+ crit;", NGINX)

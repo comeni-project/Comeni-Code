@@ -638,6 +638,11 @@
       },
       "BatchIn": {
         "properties": {
+          "account": {
+            "format": "uuid",
+            "title": "Account",
+            "type": "string"
+          },
           "entries": {
             "items": {},
             "title": "Entries",
@@ -645,6 +650,7 @@
           }
         },
         "required": [
+          "account",
           "entries"
         ],
         "title": "BatchIn",
@@ -8320,6 +8326,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "after",
             "required": false,
             "schema": {
@@ -8339,6 +8355,16 @@
               }
             },
             "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [
@@ -8374,6 +8400,16 @@
               }
             },
             "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {

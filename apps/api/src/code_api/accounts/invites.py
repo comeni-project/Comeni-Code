@@ -13,7 +13,7 @@ from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import connection, transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from code_api.accounts.models import Invite, User
@@ -180,6 +180,19 @@ def accept(invite: Invite, user: User) -> User:
     locked.accepted_by = member
     locked.save(update_fields=["accepted_at", "accepted_by"])
     return member
+
+
+def withdraw_from(operator: User) -> None:
+    """Withdraw what an operator who stops operating had sent, so none of it outlives their say:
+    an invite made for themselves would let them back in."""
+    pending_invites().filter(invited_by=operator).update(revoked_at=timezone.now())
+
+
+def forget(user: User) -> None:
+    """Take a deleted person's address off every invite, and withdraw those still waiting."""
+    theirs = Invite.objects.filter(Q(accepted_by=user) | Q(email__iexact=user.email))
+    pending_invites().filter(pk__in=theirs.values("pk")).update(revoked_at=timezone.now())
+    theirs.update(email=f"deleted-{user.public_id}@invalid")
 
 
 def revoke(invite: Invite) -> None:

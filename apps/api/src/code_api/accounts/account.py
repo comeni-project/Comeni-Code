@@ -6,10 +6,12 @@ from typing import Any
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from celery import shared_task
+from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
+from code_api.accounts import invites
 from code_api.accounts._personal import personal
 from code_api.accounts.models import Invite, User
 
@@ -66,6 +68,8 @@ def anonymise(user: User) -> None:
     """Delete what identifies the person and keep the row, so Studio's history (drafts,
     reviews, skeleton owners) still points at it as a former member (D4). Their other sessions
     end: the password hash changes and the account is inactive."""
+    invites.withdraw_from(user)
+    invites.forget(user)
     EmailAddress.objects.filter(user=user).delete()
     SocialAccount.objects.filter(user=user).delete()
     for held in personal():  # the learner's record goes with them (M8.2 D4)
@@ -88,3 +92,9 @@ def prune_unverified() -> int:
         user.delete()
         deleted += 1
     return deleted
+
+
+@shared_task(name="code_api.accounts.account.clear_sessions")
+def clear_sessions() -> None:
+    """Delete expired sessions: allauth writes the address used to sign in into each."""
+    call_command("clearsessions")
