@@ -1,5 +1,5 @@
-// The team or the learners (S14): a role switch and a menu per person. Stopping someone asks first,
-// in the row; a refusal shows above the table, and the switch keeps showing the stored role.
+// The team or the learners (S14): a role switch and a menu per person. A change asks first,
+// in the row, so arrow keys pass over roles without saving them; a refusal shows above the table.
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -14,7 +14,7 @@ import type { PasswordLinkOut, PersonOut, PersonState } from "../../api/schema";
 import { SECONDARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { type MenuItem, MoreMenu } from "../../layout/MoreMenu";
-import { type Held, RoleSwitch } from "./RoleSwitch";
+import { type Held, heldName, RoleSwitch } from "./RoleSwitch";
 
 const CELL = "px-[18px] py-3 text-left text-[13.5px]";
 const HEAD = "px-[18px] py-2 text-left text-[12px] font-medium text-ink-3";
@@ -38,20 +38,44 @@ function StateTag({ state }: { state: PersonState }) {
   );
 }
 
-type Ending = "deactivate" | "remove";
-const ENDING: Record<Ending, { act: (id: string) => Promise<unknown>; go: string; says: string }> =
-  {
-    deactivate: {
-      act: deactivate,
-      go: "Deactivate",
-      says: "They will be signed out everywhere, and cannot sign in until you reactivate the account. Nothing is lost.",
-    },
-    remove: {
-      act: removePerson,
-      go: "Remove",
-      says: "Their answers and what they know are deleted for good. Work in Studio stays, as a former member’s. The address is free for a new account.",
-    },
-  };
+/** What was chosen for a person and waits for a yes. */
+type Asked =
+  | { who: string; what: "deactivate" | "remove" }
+  | { who: string; what: "role"; to: Held };
+
+const act = (asked: Asked): Promise<unknown> => {
+  if (asked.what === "role") return changeRole(asked.who, asked.to);
+  return asked.what === "remove" ? removePerson(asked.who) : deactivate(asked.who);
+};
+
+/** The question: what it asks, what follows, and its button. */
+function question(asked: Asked, person: PersonOut, you: boolean) {
+  const name = person.name || person.email;
+  switch (asked.what) {
+    case "role":
+      return {
+        asks: you
+          ? `Make yourself ${heldName(asked.to).toLowerCase()}?`
+          : `Make ${name} ${heldName(asked.to).toLowerCase()}?`,
+        says: you
+          ? "You will no longer run this site, and links you made stop working."
+          : "A password link they have not used stops working.",
+        go: "Change role",
+      };
+    case "deactivate":
+      return {
+        asks: `Deactivate ${name}?`,
+        says: "They will be signed out everywhere, and cannot sign in until you reactivate the account. Nothing is lost.",
+        go: "Deactivate",
+      };
+    case "remove":
+      return {
+        asks: `Remove ${name}?`,
+        says: "Their answers and what they know are deleted for good. Work in Studio stays, as a former member’s. The address is free for a new account.",
+        go: "Remove",
+      };
+  }
+}
 
 interface Props {
   people: PersonOut[];
@@ -64,29 +88,24 @@ interface Props {
 
 export function PeopleTable({ people, you, onLink, onChanged, onHistory }: Props) {
   const changed = usePeopleChange();
-  const [ending, setEnding] = useState<{ who: string; how: Ending } | null>(null);
-  const role = useMutation({
-    mutationFn: ({ id, to }: { id: string; to: Held }) => changeRole(id, to),
-    onSuccess: (_, { id }) => onChanged(id),
-    onSettled: changed,
-  });
+  const [asked, setAsked] = useState<Asked | null>(null);
   const link = useMutation({ mutationFn: newPasswordLink, onSuccess: onLink, onSettled: changed });
   const back = useMutation({ mutationFn: reactivate, onSettled: changed });
-  const end = useMutation({
-    mutationFn: ({ who, how }: { who: string; how: Ending }) => ENDING[how].act(who),
+  const change = useMutation({
+    mutationFn: act,
     onSuccess: (_, { who }) => onChanged(who),
     onSettled: async () => {
-      setEnding(null);
-      await changed();
+      await changed(); // the row first, so its switch never shows the old role again
+      setAsked(null);
     },
   });
-  const all = [role, link, back, end];
+  const all = [link, back, change];
   // The refusal of the last thing asked, not of one before it.
   const last = all.reduce((a, b) => (b.submittedAt > a.submittedAt ? b : a));
 
   function menu(person: PersonOut): MenuItem[] {
     const id = person.public_id;
-    const stop = (how: Ending) => () => setEnding({ who: id, how });
+    const stop = (what: "deactivate" | "remove") => () => setAsked({ who: id, what });
     const history = { name: "History", onPick: () => onHistory(person) };
     const remove = { name: "Remove…", onPick: stop("remove") };
     if (person.state === "not-verified") return [history, remove];
@@ -100,6 +119,10 @@ export function PeopleTable({ people, you, onLink, onChanged, onHistory }: Props
       remove,
     ];
   }
+
+  /** The role its switch shows: the one waiting for a yes, else the stored one. */
+  const chosen = (person: PersonOut): Held =>
+    asked?.what === "role" && asked.who === person.public_id ? asked.to : (person.role as Held);
 
   return (
     <div className="flex flex-col gap-3">
@@ -129,9 +152,13 @@ export function PeopleTable({ people, you, onLink, onChanged, onHistory }: Props
                   ) : (
                     <RoleSwitch
                       label={`Role for ${person.email}`}
-                      value={person.role as Held}
-                      onChange={(to) => role.mutate({ id: person.public_id, to })}
-                      disabled={role.isPending}
+                      value={chosen(person)}
+                      onChange={(to) =>
+                        setAsked(
+                          to === person.role ? null : { who: person.public_id, what: "role", to },
+                        )
+                      }
+                      disabled={change.isPending}
                     />
                   )}
                 </td>
@@ -146,28 +173,15 @@ export function PeopleTable({ people, you, onLink, onChanged, onHistory }: Props
                   {person.public_id !== you && <MoreMenu items={menu(person)} />}
                 </td>
               </tr>
-              {ending?.who === person.public_id && (
+              {asked?.who === person.public_id && (
                 <tr>
                   <td colSpan={5} className="px-[18px] pb-4">
-                    <div className="flex flex-wrap items-center gap-3 rounded-control bg-bg px-4 py-3">
-                      <p className="min-w-60 flex-1 text-[13.5px]">
-                        <b className="font-semibold">
-                          {ENDING[ending.how].go} {person.name || person.email}?
-                        </b>{" "}
-                        {ENDING[ending.how].says}
-                      </p>
-                      <button
-                        type="button"
-                        className={SECONDARY}
-                        disabled={end.isPending}
-                        onClick={() => end.mutate(ending)}
-                      >
-                        {ENDING[ending.how].go}
-                      </button>
-                      <button type="button" className={SECONDARY} onClick={() => setEnding(null)}>
-                        Cancel
-                      </button>
-                    </div>
+                    <Question
+                      {...question(asked, person, person.public_id === you)}
+                      busy={change.isPending}
+                      onYes={() => change.mutate(asked)}
+                      onNo={() => setAsked(null)}
+                    />
                   </td>
                 </tr>
               )}
@@ -175,6 +189,31 @@ export function PeopleTable({ people, you, onLink, onChanged, onHistory }: Props
           ))}
         </table>
       </div>
+    </div>
+  );
+}
+
+interface QuestionProps {
+  asks: string;
+  says: string;
+  go: string;
+  busy: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}
+
+function Question({ asks, says, go, busy, onYes, onNo }: QuestionProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-control bg-bg px-4 py-3">
+      <p className="min-w-60 flex-1 text-[13.5px]">
+        <b className="font-semibold">{asks}</b> {says}
+      </p>
+      <button type="button" className={SECONDARY} disabled={busy} onClick={onYes}>
+        {go}
+      </button>
+      <button type="button" className={SECONDARY} disabled={busy} onClick={onNo}>
+        Cancel
+      </button>
     </div>
   );
 }

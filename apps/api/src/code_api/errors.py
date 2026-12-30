@@ -9,6 +9,7 @@ import json
 from collections.abc import Sequence
 from typing import ClassVar
 
+from django.db import DataError
 from django.http import HttpRequest, HttpResponse
 from ninja import NinjaAPI, Schema
 from ninja.errors import ValidationError
@@ -127,6 +128,13 @@ def install_refusals(api: NinjaAPI) -> None:
         assert isinstance(error, ValidationError)  # Ninja types a handler for either
         return refuse(request, Unreadable.of(error))
 
+    def unkept(request: HttpRequest, error: DataError | type[DataError]) -> HttpResponse:
+        """Postgres keeps every character but NUL, which no one types and any text may hold."""
+        if "NUL" not in str(error):
+            raise error
+        return refuse(request, Unreadable("the text holds a NUL character, which cannot be kept."))
+
+    api.add_exception_handler(DataError, unkept)
     api.add_exception_handler(DomainError, refuse)
     api.add_exception_handler(ValidationError, unreadable)
 

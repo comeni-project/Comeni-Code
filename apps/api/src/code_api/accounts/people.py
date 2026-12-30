@@ -13,7 +13,6 @@ from uuid import UUID
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
-from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.core.mail import send_mail
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet
@@ -24,6 +23,7 @@ from code_api.accounts.account import anonymise, unproven
 from code_api.accounts.links import link_for
 from code_api.accounts.models import AccessEvent, AccessKind, User
 from code_api.accounts.roles import Role
+from code_api.config.limits import LINK_DAYS
 from code_api.errors import DomainError
 
 log = logging.getLogger(__name__)
@@ -84,8 +84,10 @@ class PersonState(StrEnum):
 
 
 def _people() -> QuerySet[User]:
-    """Every account but the removed, with what `state` reads."""
-    linked = SocialAccount.objects.filter(user=OuterRef("pk"))
+    """Every account but the removed, with what `state` reads. A linked sign-in counts only where
+    this site still offers it."""
+    offered = SocialAccount.objects.filter(provider__in=settings.SOCIALACCOUNT_PROVIDERS)
+    linked = offered.filter(user=OuterRef("pk"))
     return User.objects.filter(deleted_at__isnull=True).annotate(
         linked=Exists(linked), unproven=Exists(unproven().filter(pk=OuterRef("pk")))
     )
@@ -162,15 +164,19 @@ def _keep(person: User, kind: AccessKind, by: User | None, *, was: str = "", now
     AccessEvent.objects.create(account=person, kind=kind, by=by, role_from=was, role_to=now)
 
 
+def _operates(person: User) -> bool:
+    return person.role == Role.OPERATOR and person.is_active
+
+
 def _change(person: User, **fields: Any) -> None:
     """Write the fields, and end the links the change makes stale: the account's own and, when an
     operator stops being one, those they made that could still work."""
-    operated = person.role == Role.OPERATOR and person.is_active
+    operated = _operates(person)
     for name, value in fields.items():
         setattr(person, name, value)
     person.link_count += 1
     person.save(update_fields=[*fields, "link_count"])
-    if operated and not (person.role == Role.OPERATOR and person.is_active):
+    if operated and not _operates(person):
         _end_links_of(person)
 
 
@@ -184,11 +190,10 @@ def _stop(person: User) -> None:
     """Refused when nobody else could run the site. Read while the lock is held, so two operators
     stepping down at once cannot both succeed. One who never set a password is no help: their
     link may end with whoever made it."""
-    if person.role != Role.OPERATOR or not person.is_active:
+    if not _operates(person):
         return
-    others = _people().filter(role=Role.OPERATOR, is_active=True).exclude(pk=person.pk)
-    can = Q(linked=True) | ~Q(password__startswith=UNUSABLE_PASSWORD_PREFIX)
-    if not others.filter(can).exists():
+    others = _people().filter(role=Role.OPERATOR).exclude(pk=person.pk)
+    if not any(state(other) is PersonState.ACTIVE for other in others):
         raise LastOperator()
 
 
@@ -197,7 +202,7 @@ def add(email: str, *, name: str = "", role: str = "", by: User) -> tuple[User, 
     """An account for someone the operator knows, and the link that sets its password. The address
     counts as verified on the operator's word; a sign-up that only claimed it gives way."""
     by = _operator(by)
-    email = email.strip().lower()  # as allauth keeps one
+    email = email.strip()
     unproven().filter(email__iexact=email).delete()
     held = User.objects.filter(email__iexact=email).first()
     if held is not None:
@@ -205,7 +210,7 @@ def add(email: str, *, name: str = "", role: str = "", by: User) -> tuple[User, 
     try:
         with transaction.atomic():
             made = User.objects.create_user(email, name=name.strip(), role=role)
-            EmailAddress.objects.create(user=made, email=email, verified=True, primary=True)
+            EmailAddress.objects.create(user=made, email=made.email, verified=True, primary=True)
     except IntegrityError:  # someone signed up with it this moment
         raise AlreadyThere(User.objects.get(email__iexact=email)) from None
     _keep(made, AccessKind.ADDED, by, now=role)
@@ -281,7 +286,7 @@ def leave(person: User) -> None:
 
 def _remove(person: User, by: User) -> None:
     _stop(person)
-    was, operated = person.role, person.role == Role.OPERATOR and person.is_active
+    was, operated = person.role, _operates(person)
     anonymise(person)
     if operated:
         _end_links_of(person)
@@ -306,7 +311,7 @@ def tell(person: User, link: str, *, added: bool) -> bool | None:
         send_mail(
             subject="Your Comeni Code account" if added else "Set a new Comeni Code password",
             message=(
-                f"{first}\n\nSet your password here, within three days:\n\n{link}\n\n"
+                f"{first}\n\nSet your password here, within {LINK_DAYS} days:\n\n{link}\n\n"
                 "The link works once. If it stops working, ask them for another.\n"
             ),
             from_email=None,

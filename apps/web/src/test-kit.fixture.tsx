@@ -95,13 +95,13 @@ export const renderAt = (path: string, routes: ReactNode) => {
     ],
     { initialEntries: [path] },
   );
-  return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { ...QUERIES, retry: false } } })}
-    >
+  const client = new QueryClient({ defaultOptions: { queries: { ...QUERIES, retry: false } } });
+  const page = render(
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { ...page, client };
 };
 
 /** A site that writes lessons, lets anyone sign up and sends mail. */

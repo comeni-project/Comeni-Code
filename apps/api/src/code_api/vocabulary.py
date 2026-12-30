@@ -6,7 +6,7 @@ from dataclasses import fields
 from typing import Any
 
 from code_api.accounts.services import Role
-from code_api.config.limits import MAX_GOALS, MIN_PASSWORD
+from code_api.config.limits import LINK_DAYS, MAX_GOALS, MIN_PASSWORD
 from code_api.drafts.services import DraftState
 from code_api.requests.services import LIVE, STAGES, TRIAGED, RequestState, SkeletonSource
 from code_api.tracks.services import TextState
@@ -59,6 +59,7 @@ LIMITS = {
     "peers": MAX_PEERS,
     "goals": MAX_GOALS,
     "password": MIN_PASSWORD,
+    "linkDays": LINK_DAYS,
     "imageBytes": MAX_IMAGE_BYTES,
 }
 

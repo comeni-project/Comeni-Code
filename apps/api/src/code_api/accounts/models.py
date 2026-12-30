@@ -14,7 +14,8 @@ from code_api.accounts.roles import Role, can_act_as
 
 class UserManager(BaseUserManager["User"]):
     def create_user(self, email: str, password: str | None = None, **fields: Any) -> User:
-        user = self.model(email=self.normalize_email(email), **fields)
+        # In lower case, as allauth looks one up: any other could never sign in.
+        user = self.model(email=email.strip().lower(), **fields)
         user.set_password(password)  # None stores an unusable password: GitHub-only accounts
         user.save(using=self._db)
         return user

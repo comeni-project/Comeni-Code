@@ -1,7 +1,7 @@
 // /sign-in/error, where allauth sends a provider sign-in it stopped (M4A.3). A closed GitHub
 // sign-up names its three reasons (M8.1 D1, D2); anything else is named as allauth gave it.
 import { Link, useSearchParams } from "react-router";
-import { useSite } from "../api/queries";
+import { useMe } from "../api/queries";
 import { SECONDARY } from "../layout/buttons";
 import { usePageTitle } from "../layout/title";
 import { AuthCard, AuthPage } from "./AuthCard";
@@ -9,8 +9,10 @@ import { AuthCard, AuthPage } from "./AuthCard";
 export function SignInErrorPage() {
   usePageTitle("Sign-in failed");
   const [params] = useSearchParams();
-  const closed = useSite()?.sign_up === false;
+  const me = useMe();
+  const closed = me.data?.site.sign_up === false;
   const reason = params.get("error") ?? "no reason given";
+  if (me.isPending) return <AuthPage>{null}</AuthPage>; // which words are true is not known yet
   return (
     <AuthPage>
       {reason === "signup_closed" && closed ? (

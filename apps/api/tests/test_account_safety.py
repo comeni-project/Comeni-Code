@@ -15,7 +15,7 @@ from allauth.socialaccount.models import SocialAccount
 from django.db import connection, transaction
 from django.test import Client, override_settings
 
-from code_api.accounts import account
+from code_api.accounts import access, account, account_api
 from code_api.accounts.access import NotSignedIn
 from code_api.accounts.adapter import AccountAdapter
 from code_api.accounts.models import User
@@ -61,7 +61,9 @@ def test_a_reset_writes_the_password_and_nothing_else(ada: User) -> None:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("changed", [{"is_active": False}, {"password": "!used"}])
+@pytest.mark.parametrize(
+    "changed", [{"is_active": False}, {"password": "!used"}, {"link_count": 1}]
+)
 def test_a_reset_under_way_is_refused_once_the_account_is_stopped_or_the_link_used(
     ada: User, changed: dict[str, object]
 ) -> None:
@@ -160,3 +162,21 @@ def test_linking_a_github_account_is_refused(ada: User) -> None:
         where = gh.sign_in_with_github(client, process="connect")
     assert "error=" in where
     assert not SocialAccount.objects.exists()
+
+
+@pytest.mark.django_db
+def test_a_rename_under_way_gives_a_deleted_account_no_name(ada: User) -> None:
+    client = Client()
+    client.force_login(ada)
+    real = access.member
+
+    def late(request: Any) -> User:
+        user = real(request)
+        account.anonymise(User.objects.get(pk=user.pk))
+        return user
+
+    with mock.patch.object(account_api, "member", late):
+        answer = client.patch("/api/account", {"name": "Ada"}, content_type="application/json")
+    assert answer.status_code == 401
+    ada.refresh_from_db()
+    assert ada.name == ""

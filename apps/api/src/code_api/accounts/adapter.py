@@ -19,6 +19,7 @@ from allauth.headless.adapter import DefaultHeadlessAdapter
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialLogin
 from allauth.socialaccount.providers.base import AuthProcess
+from django.db import transaction
 from django.http import HttpRequest, HttpResponseRedirect, JsonResponse
 
 from code_api.accounts.account import unproven
@@ -47,12 +48,23 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
             pk=user.pk, is_active=True, password=read, link_count=user.link_count
         )
         if not same.update(password=user.password):
-            stale = self.validation_error("invalid_password_reset")
-            body = {
-                "status": 400,
-                "errors": [{"message": stale.message, "code": stale.code, "param": "key"}],
-            }
-            raise ImmediateHttpResponse(JsonResponse(body, status=400))
+            raise self._refused("invalid_password_reset")
+
+    @transaction.atomic
+    def confirm_email(self, request: HttpRequest, email_address: EmailAddress) -> bool:
+        """The mailed code proves an address for an account still there. A browser may hold its
+        code step after an operator removed the account, and allauth would write the address back
+        onto what is left of it."""
+        there = User.objects.select_for_update().filter(pk=email_address.user_id, is_active=True)
+        if not there.exists():
+            raise self._refused("incorrect_code")
+        return bool(super().confirm_email(request, email_address))
+
+    def _refused(self, code: str) -> ImmediateHttpResponse:
+        """allauth's own refusal of a key, where it leaves its hook no way to refuse."""
+        said = self.validation_error(code)
+        errors = [{"message": said.message, "code": said.code, "param": "key"}]
+        return ImmediateHttpResponse(JsonResponse({"status": 400, "errors": errors}, status=400))
 
 
 def _verified_address(sociallogin: SocialLogin) -> str | None:

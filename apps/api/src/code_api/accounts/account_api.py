@@ -7,13 +7,14 @@ from typing import Any
 from allauth.account import app_settings as allauth_account
 from allauth.account.authentication import get_authentication_records
 from django.contrib.auth import logout
+from django.db import transaction
 from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
 from ninja import Router, Schema, Status
 from pydantic import Field
 
 from code_api.accounts import account, people
-from code_api.accounts.access import member, signed_in
+from code_api.accounts.access import hold, member, signed_in
 from code_api.accounts.models import AccessEvent, User
 from code_api.errors import DomainError, Message
 
@@ -76,8 +77,10 @@ def read(request: HttpRequest) -> AccountOut:
 
 
 @router.patch("", response=AccountOut)
+@transaction.atomic
 def rename(request: HttpRequest, body: RenameIn) -> AccountOut:
     user = member(request)
+    hold(user)
     user.name = body.name.strip()
     user.save(update_fields=["name"])
     return AccountOut.of(user)

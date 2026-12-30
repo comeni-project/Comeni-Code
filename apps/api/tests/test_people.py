@@ -2,6 +2,7 @@
 and Redis."""
 
 import json
+import re
 import threading
 import uuid
 from datetime import datetime, timedelta
@@ -14,7 +15,7 @@ from allauth.socialaccount.models import SocialAccount
 from django.core import mail
 from django.core.management import call_command
 from django.db import connection
-from django.test import Client
+from django.test import Client, override_settings
 from django.utils import timezone
 
 from code_api.accounts import people
@@ -319,6 +320,7 @@ def test_only_an_operator_runs_accounts(client: Client, who: str) -> None:
 # ── The list ─────────────────────────────────────────────────────────────────────────────────────
 
 
+@override_settings(SOCIALACCOUNT_PROVIDERS={"github": {}})
 def test_the_list_says_who_there_is_and_how_they_stand(his: Client, op: User) -> None:
     person("set@example.org")
     person("none@example.org", password=None)
@@ -401,6 +403,41 @@ def test_the_command_line_and_leaving_are_kept_too(op: User) -> None:
     assert root.role == Role.OPERATOR
     people.leave(root)
     assert kept() == [("added", "", "operator", ""), ("removed", "operator", "", root_email(root))]
+
+
+def test_the_first_operator_signs_in_however_their_address_was_typed(client: Client) -> None:
+    with mock.patch.dict("os.environ", {"DJANGO_SUPERUSER_PASSWORD": PASSWORD}):
+        call_command("createsuperuser", email="Root.R@Example.org", interactive=False, verbosity=0)
+    body = {"email": "Root.R@Example.org", "password": PASSWORD}
+    assert client.post(f"{AUTH}/login", body, content_type="application/json").status_code == 200
+
+
+def test_a_sign_up_removed_while_its_code_is_awaited_stays_removed(his: Client) -> None:
+    visitor = Client()
+    asked = {"email": "late@example.org", "password": PASSWORD, "thirteen_or_older": True}
+    visitor.post(f"{AUTH}/signup", asked, content_type="application/json")
+    [code] = re.findall(r"^(\d{6})$", str(mail.outbox[-1].body), re.MULTILINE)
+    waiting = User.objects.get(email="late@example.org")
+    assert his.post(at(waiting, "remove")).status_code == 204
+    late = visitor.post(f"{AUTH}/email/verify", {"key": code}, content_type="application/json")
+    assert late.status_code == 400 and late.json()["errors"][0]["param"] == "key"
+    assert not EmailAddress.objects.filter(email="late@example.org").exists()
+    assert add(his, "late@example.org").status_code == 201
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS={})
+def test_a_github_sign_in_is_no_way_in_where_github_is_off(op: User) -> None:
+    other = person("gh@example.org", Role.OPERATOR, password=None)
+    SocialAccount.objects.create(user=other, provider="github", uid="7")
+    with pytest.raises(people.LastOperator):
+        people.leave(op)
+
+
+def test_a_character_postgres_cannot_keep_is_refused(his: Client) -> None:
+    assert add(his, name="A\x00da").status_code == 422
+    assert his.get("/api/people", {"q": "a\x00"}).status_code == 422
+    renamed = his.patch("/api/account", {"name": "A\x00"}, content_type="application/json")
+    assert renamed.status_code == 422
 
 
 def root_email(root: User) -> str:

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -85,6 +85,22 @@ describe("a password link", () => {
     expect(await screen.findByText(short.message)).toBeInTheDocument();
     expect(screen.getByLabelText("New password")).toBeInTheDocument();
   });
+});
+
+it("keeps the form when checking the link again fails", async () => {
+  let asked = 0;
+  answering({
+    "GET /api/me": SIGNED_OUT,
+    [`GET ${RESET}`]: () => (++asked === 1 ? ADAS : { status: 502 }),
+  });
+  const { client } = renderAt("/set-password#1-abc-def", routes);
+  await userEvent.type(await screen.findByLabelText("New password"), "half a pass");
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ["password-link"] });
+    await new Promise((shown) => setTimeout(shown, 20)); // the page hears of it a moment later
+  });
+  expect(asked).toBeGreaterThan(1);
+  expect(screen.getByLabelText("New password")).toHaveValue("half a pass");
 });
 
 describe("a forgotten password", () => {

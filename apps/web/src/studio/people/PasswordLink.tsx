@@ -1,6 +1,7 @@
 // The password link an operator passes on (S14): shown once, never fetched again.
 import { useState } from "react";
 import type { PasswordLinkOut } from "../../api/schema";
+import { LIMITS } from "../../api/vocabulary";
 import { PRIMARY, SECONDARY } from "../../layout/buttons";
 
 const sentOn = ({ mailed, person }: PasswordLinkOut): string => {
@@ -50,7 +51,7 @@ export function PasswordLink({ made, onDone }: { made: PasswordLinkOut; onDone: 
         </button>
       </form>
       <p role="status" className="text-[12.5px] text-ink-3">
-        Shown only now. It works once, for three days. {sentOn(made)}
+        Shown only now. It works once, for {LIMITS.linkDays} days. {sentOn(made)}
       </p>
     </section>
   );

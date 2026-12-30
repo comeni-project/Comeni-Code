@@ -109,7 +109,8 @@ function Setting({ secret }: { secret: string }) {
   }
   if (secret === "" || held.data === null || refused.key !== undefined) return <NoLonger />;
   if (held.isPending) return <p className="text-[15px] text-ink-2">Checking the link…</p>;
-  if (held.isError) return <ErrorNotice error={held.error} />;
+  // Only when it was never read: a later check that fails must not take the form away.
+  if (held.data === undefined) return <ErrorNotice error={held.error} />;
   return (
     <AuthCard
       title="Set your password"
@@ -152,7 +153,7 @@ function NoLonger() {
   return (
     <AuthCard
       title="This link no longer works"
-      lead={`A link works once, for three days, and a newer one replaces it. ${
+      lead={`A link works once, for ${LIMITS.linkDays} days, and a newer one replaces it. ${
         mail ? "Ask for a new one." : "Ask whoever runs this site for a new one."
       }`}
     >

@@ -94,6 +94,7 @@ describe("PeoplePage", () => {
   it("adds a person after showing the address and role back, then shows the link", async () => {
     const fake = at("/studio/people", { "POST /api/people": { status: 201, body: LINK } });
     await userEvent.click(await screen.findByRole("button", { name: "Add a person" }));
+    expect(screen.getByLabelText("Email")).toHaveFocus();
     await userEvent.type(screen.getByLabelText("Email"), "bo@example.org");
     const roles = within(screen.getByRole("group", { name: "Role for the new person" }));
     expect(roles.getByRole("radio", { name: "Learner" })).toBeChecked();
@@ -103,6 +104,7 @@ describe("PeoplePage", () => {
       "Add bo@example.org as reviewer?",
     );
     expect(sent(fake, "POST /api/people")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Add" })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(await screen.findByLabelText("The link")).toHaveValue(LINK.link);
     expect(screen.getByText(/This site sends no mail/)).toBeInTheDocument();
@@ -166,6 +168,23 @@ describe("PeoplePage", () => {
     expect(screen.queryByLabelText("The link")).toBeNull(); // it stopped working with the change
   });
 
+  it("saves a role once, however many the arrow keys pass", async () => {
+    const key = "POST /api/people/u-2/role";
+    const fake = at("/studio/people", { [key]: { status: 204 } });
+    const bo = within(await rowOf("bo@example.org"));
+    bo.getByRole("radio", { name: "Author" }).focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(bo.getByRole("radio", { name: "Operator" })).toBeChecked();
+    expect(screen.getByText("Make Bo operator?")).toBeInTheDocument();
+    expect(sent(fake, key)).toHaveLength(0);
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(screen.queryByText(/^Make Bo/)).toBeNull(); // back where it was
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(screen.getByRole("button", { name: "Change role" }));
+    await waitFor(() => expect(sent(fake, key)).toHaveLength(1));
+    expect(sent(fake, key)[0]?.[1]?.body).toBe('{"role":"reviewer"}');
+  });
+
   it("keeps the stored role when a change is refused", async () => {
     const detail = "The site needs an operator who can sign in.";
     at("/studio/people", {
@@ -173,6 +192,8 @@ describe("PeoplePage", () => {
     });
     const you = within(await rowOf("ada@example.org"));
     await userEvent.click(you.getByRole("radio", { name: "Learner" }));
+    expect(screen.getByText(/You will no longer run this site/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Change role" }));
     expect(await screen.findByText(detail)).toBeInTheDocument();
     expect(you.getByRole("radio", { name: "Operator" })).toBeChecked();
   });

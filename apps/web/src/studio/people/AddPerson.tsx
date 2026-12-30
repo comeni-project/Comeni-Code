@@ -1,7 +1,7 @@
 // Add a person (S14): the account is made at once. The address and role are shown back first, since
 // a mistyped address would be mailed a way in.
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addPerson } from "../../api/people";
 import { useAuthoring, usePeopleChange } from "../../api/queries";
 import type { PasswordLinkOut } from "../../api/schema";
@@ -16,6 +16,12 @@ export function AddPerson({ onAdded }: { onAdded: (made: PasswordLinkOut) => voi
   const [role, setRole] = useState<Held>("");
   const [checking, setChecking] = useState(false);
   const authoring = useAuthoring();
+  // Each step takes the focus the one before it held: the first field, or the button that adds.
+  const form = useRef<HTMLFormElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: moved by the step, not by what it reads
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>("input, button")?.focus();
+  }, [checking]);
   const changed = usePeopleChange();
   const add = useMutation({
     mutationFn: () => addPerson({ email, name, role }),
@@ -25,6 +31,7 @@ export function AddPerson({ onAdded }: { onAdded: (made: PasswordLinkOut) => voi
   });
   return (
     <form
+      ref={form}
       className="flex flex-col gap-2.5 rounded-panel border border-border bg-surface px-5 py-[18px]"
       onSubmit={(event) => {
         event.preventDefault();
