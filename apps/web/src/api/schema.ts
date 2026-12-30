@@ -853,6 +853,7 @@ export interface AssistantTurnIn {
   text: string;
 }
 export interface BatchIn {
+  account: string;
   entries: unknown[];
 }
 export interface BuildOut {

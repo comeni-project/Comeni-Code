@@ -86,7 +86,9 @@ describe("useEvidence", () => {
     const elsewhere = entryOf("k-mers", { kind: "known", source: "checks" });
     answering({
       "GET /api/me": { body: { ...(signedInAs("").body as object), evidence_seq: 7 } },
-      "GET /api/account/evidence?after=0": { body: { entries: [elsewhere], next: null } },
+      "GET /api/account/evidence?account=u-1&after=0": {
+        body: { entries: [elsewhere], next: null },
+      },
     });
     mounted();
     await waitFor(() => expect(known()).toBe("k-mers"));

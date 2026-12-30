@@ -208,6 +208,7 @@ def change_role(request: HttpRequest, public_id: UUID, body: RoleIn) -> TeamMemb
         found = _member_locked(public_id)
         if body.role != Role.OPERATOR:
             team.may_stop_operating(found)
+            invites.withdraw_from(found)
         found.role = body.role
         found.save(update_fields=["role"])
     return TeamMemberOut.of(found)
@@ -223,6 +224,7 @@ def deactivate(request: HttpRequest, public_id: UUID) -> TeamMemberOut:
     with transaction.atomic():
         found = _member_locked(public_id)
         team.may_stop_operating(found)
+        invites.withdraw_from(found)
         found.is_active = False
         found.save(update_fields=["is_active"])
     return TeamMemberOut.of(found)

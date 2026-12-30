@@ -8,6 +8,7 @@ import pytest
 from django.test import Client
 from test_account_api import member, signed_in
 
+from code_api.accounts.models import User
 from code_api.learning.models import Evidence
 
 pytestmark = pytest.mark.django_db
@@ -31,8 +32,19 @@ def answer(node: str = "tpm", **overrides: Any) -> dict[str, Any]:
     return entry | overrides
 
 
-def post(client: Client, entries: list[dict[str, Any]]) -> Any:
-    return client.post(URL, {"entries": entries}, content_type="application/json")
+def account(email: str = "ada@example.org") -> str:
+    return str(User.objects.get(email=email).public_id)
+
+
+def post(client: Client, entries: list[dict[str, Any]], email: str = "ada@example.org") -> Any:
+    """Send a batch as the browser does: naming the account whose entries they are."""
+    body = {"account": account(email), "entries": entries}
+    return client.post(URL, body, content_type="application/json")
+
+
+def newer(client: Client, after: int = 0, email: str = "ada@example.org") -> Any:
+    asked: dict[str, str | int] = {"account": account(email), "after": after}
+    return client.get(URL, asked)
 
 
 @pytest.fixture
@@ -122,10 +134,10 @@ def test_get_after_pages_by_1000_with_next(ada: Client) -> None:
     for _ in range(10):
         post(ada, [answer() for _ in range(100)])
     post(ada, [answer()])
-    first = ada.get(f"{URL}?after=0").json()
+    first = newer(ada).json()
     assert len(first["entries"]) == 1000
     assert first["next"] == Evidence.objects.order_by("seq")[999].seq
-    rest = ada.get(f"{URL}?after={first['next']}").json()
+    rest = newer(ada, first["next"]).json()
     assert len(rest["entries"]) == 1
     assert rest["next"] is None
 
@@ -133,7 +145,7 @@ def test_get_after_pages_by_1000_with_next(ada: Client) -> None:
 def test_get_hands_back_each_entry_as_written(ada: Client) -> None:
     entry = answer(misconception="TPM is not a count of reads", hints=2)
     post(ada, [entry])
-    [back] = ada.get(f"{URL}?after=0").json()["entries"]
+    [back] = newer(ada).json()["entries"]
     assert {key: back[key] for key in entry if key != "at"} == {
         key: entry[key] for key in entry if key != "at"
     }
@@ -147,14 +159,26 @@ def test_one_account_never_reads_anothers_evidence(client: Client) -> None:
     client.logout()
     member("grace@example.org")
     signed_in(client, "grace@example.org")
-    assert client.get(f"{URL}?after=0").json() == {"entries": [], "next": None}
-    post(client, [answer()])
+    assert newer(client, email="grace@example.org").json() == {"entries": [], "next": None}
+    post(client, [answer()], "grace@example.org")
     assert Evidence.objects.count() == 2
 
 
+def test_a_tab_still_showing_another_account_neither_sends_nor_fetches(client: Client) -> None:
+    """Ada's tab is still open when Grace signs in from a second one: the cookie is Grace's now."""
+    member()
+    member("grace@example.org")
+    signed_in(client, "grace@example.org")
+    post(client, [answer()], "grace@example.org")
+    for refused in (post(client, [answer()]), newer(client)):
+        assert (refused.status_code, refused.json()["code"]) == (409, "CA0117")
+    assert Evidence.objects.count() == 1
+
+
 def test_signed_out_is_401(client: Client) -> None:
+    member()
     assert post(client, [answer()]).status_code == 401
-    assert client.get(f"{URL}?after=0").status_code == 401
+    assert newer(client).status_code == 401
 
 
 def test_post_needs_csrf() -> None:
@@ -238,7 +262,7 @@ def unsure(**overrides: Any) -> dict[str, Any]:
 def test_unsure_is_kept_handed_back_and_exported_as_written(ada: Client) -> None:
     entry = unsure()
     assert post(ada, [entry]).status_code == 200
-    [back] = ada.get(f"{URL}?after=0").json()["entries"]
+    [back] = newer(ada).json()["entries"]
     [exported] = ada.get("/api/account/export").json()["evidence"]
     for held in (back, exported):
         assert {key: held[key] for key in entry if key != "at"} == {
@@ -280,7 +304,7 @@ def test_a_self_tests_result_is_kept_at_version_3(ada: Client) -> None:
         post(ada, [shown_by_a_test(result=r) for r in ("solid", "shaky", "not-yet")]).status_code
         == 200
     )
-    kept = ada.get(f"{URL}?after=0").json()["entries"]
+    kept = newer(ada).json()["entries"]
     assert [entry["result"] for entry in kept] == ["solid", "shaky", "not-yet"]
 
 
@@ -311,7 +335,7 @@ def opened_route(**overrides: Any) -> dict[str, Any]:
 
 def test_a_route_is_kept_as_written(ada: Client) -> None:
     assert post(ada, [opened_route(), opened_route(open=False)]).status_code == 200
-    kept = ada.get(f"{URL}?after=0").json()["entries"]
+    kept = newer(ada).json()["entries"]
     assert [(entry["goals"], entry["open"]) for entry in kept] == [
         (["salmon", "tpm"], True),
         (["salmon", "tpm"], False),

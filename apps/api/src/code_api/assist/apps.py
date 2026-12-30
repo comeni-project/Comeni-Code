@@ -13,3 +13,4 @@ class AssistConfig(AppConfig):
         ("/studio/drafts", "code_api.assist.api.router"),
         ("/studio/assistant", "code_api.assist.api.assistant"),
     )
+    personal = ("code_api.assist._personal.Chats",)

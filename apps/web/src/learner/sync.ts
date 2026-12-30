@@ -17,10 +17,12 @@ export class RefusedEntry extends Error {
   }
 }
 
-/** The two calls sync makes; `api/evidence.ts` makes them over HTTP. */
+/** The two calls sync makes; `evidence.ts` makes them over HTTP. Each names the account it is for:
+ * another tab may have signed someone else in, and the cookie alone would file one person's answers
+ * under another. The server refuses that (CA0117), and the entries stay unsent. */
 export interface EvidenceApi {
-  send(entries: Entry[], keepalive?: boolean): Promise<{ seq: number | null }>;
-  fetch(after: number): Promise<{ entries: Entry[]; next: number | null }>;
+  send(account: string, entries: Entry[], keepalive?: boolean): Promise<{ seq: number | null }>;
+  fetch(account: string, after: number): Promise<{ entries: Entry[]; next: number | null }>;
 }
 
 /** The entry as written: the store's owner and sent marks stay in the store. */
@@ -43,7 +45,7 @@ export async function flush(
     let batch = unsent.slice(from, from + BATCH);
     while (batch.length > 0) {
       try {
-        await api.send(batch.map(written), keepalive);
+        await api.send(owner, batch.map(written), keepalive);
         break;
       } catch (error) {
         if (!(error instanceof RefusedEntry)) return false;
@@ -76,7 +78,7 @@ export async function reconcile(
       try {
         let after: number | null = seen;
         while (after !== null) {
-          const page = await api.fetch(after);
+          const page = await api.fetch(owner, after);
           await store.add(page.entries.map((entry) => ({ ...entry, owner, sent: true })));
           after = page.next;
         }
