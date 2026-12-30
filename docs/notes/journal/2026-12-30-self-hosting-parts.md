@@ -1,9 +1,9 @@
-# Self-hosting: the parts, proposed
+# Self-hosting: the parts
 
 **What a lab gets.** A few pasted lines on its own Linux server give it Comeni Code at its own address, with our published
 nodes, its own accounts and its own data. It backs itself up, upgrades safely, and sends us no data about its people.
 
-**Where things stand.** Nothing is built, and the parts list awaits the operator's approval. Four rounds of review shaped it. The fourth
+**Where things stand.** The operator approved the parts on 2026-12-30; **they are the issue tree #624**. Nothing is built. Four rounds of review shaped it. The fourth
 asked for a simpler design wherever one covers every problem, and one reviewer designed from the problems alone, before seeing the plan.
 **No reviewer has seen this version**; the new joins are marked *untried*. Gap numbers refer to [the research](../research/2026-12-30-self-hosting.md).
 
@@ -134,9 +134,9 @@ The rest hold, on these conditions:
 
 ## Defects today, whatever is decided
 
-Gaps 5, 7, 15, 19, 22, 37, 47, 48, 54, 55, 62, 65–68, 75 and 77 are wrong in the present code. `CLAUDE.md` asks for an issue each; none is open yet.
-**65, 67 and 68 touch people's privacy and come first.**
+Gaps 5, 7, 15, 19, 22, 37, 47, 48, 54, 55, 62, 65–68, 75 and 77 were wrong in the code when this was written.
+Those that reached people's data were fixed first (#622), and eleven more are #611 to #621 (#623); the rest belong to their parts.
 
 ## What is next
 
-The operator's yes to the parts, then part 1's spec. Parts are built one at a time, each spec reviewed before its plan.
+Part 1 (#625): its spec is approved, its plan comes next. Parts are built one at a time, each spec reviewed before its plan.

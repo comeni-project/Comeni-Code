@@ -13,6 +13,8 @@ form is in [the archive](journal/archive/).
 - **The refactor to one source per fact (#577–#590) and the second audit (#598; eight parts, #597) are merged**,
   each part freshly reviewed. **Next**: the walkthrough → M4.9d's landing (#324). **M9 is dropped**: the operator
   picks what to test and build after that. DNA is the first content candidate. (12-20 to 12-29)
+- **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
+  for one online lab. Part 1, hosting repairs (#625), is being built. (12-30)
 
 ## How work is done now
 

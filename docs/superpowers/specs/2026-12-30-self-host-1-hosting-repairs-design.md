@@ -1,7 +1,7 @@
 # Self-hosting, part 1: hosting repairs
 
-Part 1 of nine; the parts list is in the journal entry of 2026-12-30, and gap numbers are
-[the research](../../notes/research/2026-12-30-self-hosting.md)'s. **Draft, awaiting the operator.**
+Part 1 of nine (#625, under #624); the parts list is in the journal entry of 2026-12-30, and gap numbers are
+[the research](../../notes/research/2026-12-30-self-hosting.md)'s. **Approved by the operator, 2026-12-30.**
 
 ## Why
 
