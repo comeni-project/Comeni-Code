@@ -154,7 +154,7 @@ def test_an_id_not_in_the_index_is_404(client: Client, node_id: str) -> None:
     response = get(client, node_id)
     assert response.status_code == 404
     assert response.json() == {
-        "detail": f"No topic with id '{node_id}'. It may have been removed or renamed.",
+        "detail": f"No topic with id '{node_id}'.",
         "code": "CA0002",
     }
 

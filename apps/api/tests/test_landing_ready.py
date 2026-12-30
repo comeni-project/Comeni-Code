@@ -152,7 +152,7 @@ def test_a_landing_from_ready_to_landed(ada: User, grace: User, otto: User) -> N
     assert (started["state"], started["landed"]) == ("pending", False)
     assert listed(otto) == {}
 
-    fake = FakeGitHub(since={"base-1": {"transcriptomics/tpm/body.md"}})
+    fake = FakeGitHub(changed={"transcriptomics/tpm/body.md"})
     made = landing.run(Landing.objects.get(public_id=started["public_id"]), fake)
     read = client.get(f"/api/studio/landings/{made.public_id}").json()
     assert read["state"] == "open"
@@ -255,7 +255,7 @@ def test_a_landing_whose_drafts_were_all_dropped_is_refused_and_gives_them_back(
     client = Client()
     client.force_login(otto)
     started = land(client, tpm.public_id)
-    fake = FakeGitHub(since={"base-1": {"transcriptomics/tpm/body.md"}})
+    fake = FakeGitHub(changed={"transcriptomics/tpm/body.md"})
     landing.run(Landing.objects.get(public_id=started["public_id"]), fake)
     read = client.get(f"/api/studio/landings/{started['public_id']}").json()
     assert (read["state"], read["landed"]) == ("refused", False)

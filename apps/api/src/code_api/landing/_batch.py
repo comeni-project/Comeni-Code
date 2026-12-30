@@ -24,7 +24,7 @@ from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, Revision
 from code_api.errors import DomainError
 from code_api.landing import _github
-from code_api.landing._follow import follow_main
+from code_api.landing._follow import GitHubSource, follow, follow_main
 from code_api.landing._github import GitHub, GitHubError, Pull
 from code_api.landing.models import Landing, LandingDraft
 from code_schema import Problem
@@ -104,7 +104,7 @@ def _missing(seen: list[drafts.Look]) -> list[Problem]:
         draft, node = look.draft, look.node
         if node is None:
             continue  # its own problems refuse it in the in-place check
-        lines = drafts.link_lines(node, draft.folder)
+        lines = drafts.link_lines(node, look.folder)
         for kind, target in drafts.unlanded_links(node, indexed, standing):
             if target in carried:
                 continue
@@ -121,7 +121,7 @@ def _missing(seen: list[drafts.Look]) -> list[Problem]:
                 message = f"{said}, which is not approved yet."
             found.append(
                 Problem(
-                    file=f"{draft.folder}/{NODE_FILE}",
+                    file=f"{look.folder}/{NODE_FILE}",
                     field=kind,
                     line=lines.get((kind, target)),
                     code="CA0312",
@@ -176,7 +176,6 @@ def _queue(made: Landing) -> None:
 
 DROPPED_CHANGED = "CA0306"
 DROPPED_EXISTS = "CA0307"
-DROPPED_NO_COMMIT = "CA0308"
 GITHUB_FAILED = "CA0311"
 
 
@@ -192,9 +191,28 @@ def person(user: User | None) -> str:
     return user.name.strip() or "a team member"
 
 
-def _starting_commit(draft: Draft) -> str:
-    build = content.applied_from(digest=draft.base_digest)
-    return "" if build is None else build.commit
+class Unreadable(Exception):
+    """The index cannot be brought to main's head, so no draft can be compared with it."""
+
+
+def _at_head(client: GitHub) -> tuple[str, content.LiveIndex]:
+    """main's head, and the index of exactly that commit: a landing compares its drafts with it,
+    and writes to the folders it names (self-hosting part 3, I6)."""
+    for _ in range(3):  # main may move while it is read
+        head = client.head()
+        index = content.current()
+        if (index.source, index.commit) != (GitHubSource.kind, head):
+            follow(GitHubSource(client), wait=True)
+            index = content.current()
+        if (index.source, index.commit) == (GitHubSource.kind, head):
+            return head, index
+        if content.refused(head):
+            break
+    else:
+        raise Unreadable("main kept moving while it was read. Land again.")
+    last = content.latest()
+    why = f": {last.problems[0]}" if last is not None and last.problems else ""
+    raise Unreadable(f"main cannot be read at {head[:7]}{why}. Land again once it is mended.")
 
 
 def _drop(entry: LandingDraft, code: str, reason: str) -> None:
@@ -202,26 +220,23 @@ def _drop(entry: LandingDraft, code: str, reason: str) -> None:
     entry.save(update_fields=["live", "dropped_code", "dropped_reason"])
 
 
-def _stale(entry: LandingDraft, head: str, client: GitHub) -> tuple[str, str] | None:
-    """Why this draft must not land on `head`, or None (M4L.3)."""
-    draft = entry.draft
+def _stale(draft: Draft, index: content.LiveIndex) -> tuple[str, str] | None:
+    """Why this draft must not land on main as `index` read it, or None (M4L.3)."""
     if not draft.base_digest:  # a new node
-        if client.folder(draft.folder, head) is not None:
-            return DROPPED_EXISTS, f"{draft.folder} already exists on main."
+        if index.taken(draft.node_id):
+            return DROPPED_EXISTS, f"{draft.node_id} is a node's name on main already."
         return None
-    start = _starting_commit(draft)
-    if not start:
-        return DROPPED_NO_COMMIT, "the index this draft started from records no commit."
-    # The folder's tree at both commits: equal means nothing under it changed. Not compare, which
-    # lists at most 300 files (#203).
-    if client.folder(draft.folder, start) != client.folder(draft.folder, head):
-        return DROPPED_CHANGED, f"{draft.node_id} changed on main since this draft was opened."
-    return None
+    now = index.digests.get(draft.node_id)
+    if now == draft.base_digest:
+        return None
+    became = "changed on" if now is not None else "was removed from"
+    return DROPPED_CHANGED, f"{draft.node_id} {became} main since this draft was opened."
 
 
-def _files(entry: LandingDraft) -> dict[str, str | bytes | None]:
+def _files(entry: LandingDraft, index: content.LiveIndex) -> dict[str, str | bytes | None]:
     """The folder as it lands, by path; None for a file to remove. Revision 1 holds the node as the
-    draft began, which is what main still has: a folder that changed since is dropped."""
+    draft began, which is what main still has: a node that changed since is dropped. The folder is
+    where `index`, main as this landing read it, has the node."""
     draft = entry.draft
     look = drafts.Look(draft).having(1, entry.revision)
     began, now = look.at(1), look.at(entry.revision)
@@ -231,7 +246,8 @@ def _files(entry: LandingDraft) -> dict[str, str | bytes | None]:
     for name in began.images.keys() | now.images.keys():
         if began.images.get(name) != now.images.get(name):
             files[f"{IMAGE_FOLDER}/{name}"] = images.get(name)
-    return {f"{draft.folder}/{path}": data for path, data in files.items()}
+    folder = drafts.folder_of(draft, index)
+    return {f"{folder}/{path}": data for path, data in files.items()}
 
 
 def changes(first: Revision | None, last: Revision) -> list[tuple[str, str]]:
@@ -263,6 +279,7 @@ class Ready:
     """An approved draft no landing holds, as Land lists it (M4LS.1)."""
 
     draft: Draft
+    folder: str
     revision: int
     region: str
     approval: DraftEvent
@@ -288,7 +305,15 @@ def ready() -> list[Ready]:
         links = [] if node is None else drafts.unlanded_links(node, indexed, look.overlay.live)
         needs = list(dict.fromkeys(target for _, target in links))
         found.append(
-            Ready(draft, last.number, region, approvals[draft.pk], changes(first, last), needs)
+            Ready(
+                draft,
+                look.folder,
+                last.number,
+                region,
+                approvals[draft.pk],
+                changes(first, last),
+                needs,
+            )
         )
     return found
 
@@ -483,12 +508,15 @@ def _recover(made: Landing, client: GitHub, reason: str) -> Landing:
 
 
 def _land(made: Landing, client: GitHub) -> Landing:
-    head = client.head()
+    try:
+        head, index = _at_head(client)
+    except Unreadable as wrong:  # nothing was made, so there is nothing to recover
+        return _end(made, Landing.State.REFUSED, str(wrong))
     made.main_head = head
     made.save(update_fields=["main_head"])
     entries = list(made.batch_entries.select_related("draft").order_by("draft__node_id"))
     for entry in entries:
-        why = _stale(entry, head, client)
+        why = _stale(entry.draft, index)
         if why is not None:
             _drop(entry, *why)
     kept = [entry for entry in entries if entry.live]
@@ -496,7 +524,7 @@ def _land(made: Landing, client: GitHub) -> Landing:
         return _end(made, Landing.State.REFUSED, "Nothing landed: every draft was dropped.")
     files: dict[str, str | bytes | None] = {}
     for entry in kept:
-        files.update(_files(entry))
+        files.update(_files(entry, index))
     ids = ", ".join(entry.draft.node_id for entry in kept)
     noun = "node" if len(kept) == 1 else "nodes"
     message = f"content: land {len(kept)} {noun} ({ids})"

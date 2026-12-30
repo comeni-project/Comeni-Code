@@ -14,10 +14,11 @@ from django.db import connection, transaction
 
 from code_api.codec import to_text
 from code_api.content._builds import FORMAT, latest, reader
-from code_api.content.models import IndexBuild, Node, NodeImage, Provider, Region
+from code_api.content.models import IndexBuild, Node, NodeImage, NodeName, Provider, Region
 from code_schema import Content, read_content
 from code_schema.files import IMAGE_FOLDER
 from code_schema.images import sniff
+from code_schema.names import REGISTRY as NAME_REGISTRY
 from code_schema.providers import REGISTRY as PROVIDER_REGISTRY
 from code_schema.regions import REGISTRY
 
@@ -26,23 +27,24 @@ INDEX_LOCK = 5_172_031
 
 
 def content_digest(root: Path, content: Content) -> str:
-    """SHA-256 over the registries and every file inside every node folder, in sorted path order.
+    """SHA-256 over the registries, and every node's id, folder and digest.
 
     Files outside the nodes (a README, .github/) do not change the index, so they do not change
-    the digest. Each file contributes its relative path, its size and its bytes, so no two
-    different folders hash alike by moving bytes between files.
+    the digest. Each part says its size, so no two different contents hash alike by moving bytes.
     """
-    files = [root / name for name in (REGISTRY, PROVIDER_REGISTRY) if (root / name).is_file()]
-    for folder in content.folders.values():
-        for path in (root / folder).rglob("*"):
-            relative = path.relative_to(root)
-            if path.is_file() and not any(part.startswith(".") for part in relative.parts):
-                files.append(path)
+    parts = [
+        (name.encode(), (root / name).read_bytes())
+        for name in (REGISTRY, PROVIDER_REGISTRY, NAME_REGISTRY)
+        if (root / name).is_file()
+    ]
+    for node_id, folder in sorted(content.folders.items()):
+        parts += [
+            (node_id.encode(), folder.encode()),
+            (node_id.encode(), content.digests.get(node_id, "").encode()),
+        ]
     digest = hashlib.sha256()
-    for path in sorted(files, key=lambda path: path.relative_to(root).as_posix()):
-        data = path.read_bytes()
-        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
-        digest.update(len(data).to_bytes(8, "big") + data)
+    for name, data in parts:
+        digest.update(name + b"\0" + len(data).to_bytes(8, "big") + data)
     return digest.hexdigest()
 
 
@@ -69,9 +71,18 @@ def _provider_rows(content: Content) -> list[Provider]:
 
 def _node_rows(content: Content) -> list[Node]:
     return [
-        Node(id=node.id, folder=content.folders[node.id], document=to_text(node))
+        Node(
+            id=node.id,
+            folder=content.folders[node.id],
+            digest=content.digests[node.id],
+            document=to_text(node),
+        )
         for node in content.nodes.values()
     ]
+
+
+def _name_rows(content: Content) -> list[NodeName]:
+    return [NodeName(name=name, node_id=of) for name, of in content.names.owners.items()]
 
 
 def _image_rows(root: Path, content: Content) -> list[NodeImage]:
@@ -117,11 +128,13 @@ def _write(root: Path, content: Content, made: IndexBuild) -> IndexBuild:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [INDEX_LOCK])
         NodeImage.objects.all().delete()
         Node.objects.all().delete()
+        NodeName.objects.all().delete()
         Region.objects.all().delete()
         Provider.objects.all().delete()
         Region.objects.bulk_create(_region_rows(content))
         Provider.objects.bulk_create(_provider_rows(content))
         Node.objects.bulk_create(_node_rows(content))
+        NodeName.objects.bulk_create(_name_rows(content))
         NodeImage.objects.bulk_create(_image_rows(root, content))
         made.save()
         return made

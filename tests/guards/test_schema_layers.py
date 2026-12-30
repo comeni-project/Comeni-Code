@@ -16,7 +16,7 @@ LAYERS: tuple[tuple[str, ...], ...] = (
     ("math", "node_fields", "problems", "reference"),
     # A body's blocks, a node's files, YAML read with its lines.
     ("blocks", "files", "yaml_lines"),
-    ("body", "figures", "problem_file", "providers", "records", "regions"),
+    ("body", "figures", "names", "problem_file", "providers", "records", "regions"),
     # What a question holds, and the records beside it.
     ("answers", "images", "links", "resources"),
     ("questions", "variants"),
@@ -26,6 +26,7 @@ LAYERS: tuple[tuple[str, ...], ...] = (
     ("node",),
     ("advice", "edits", "graph", "writer"),
     ("content",),
+    ("history",),
     ("cli",),
 )
 

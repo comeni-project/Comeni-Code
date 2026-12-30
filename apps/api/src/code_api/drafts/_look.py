@@ -5,16 +5,16 @@ from collections.abc import Iterable, Sequence
 from functools import cached_property
 
 from code_api.accounts.services import Role, User
+from code_api.content import services as live
 from code_api.drafts._checks import (
     Item,
     Overlay,
-    _index_nodes,
     _lines,
     by_question_of,
     checked,
     checklist_of,
 )
-from code_api.drafts._reading import node_of
+from code_api.drafts._reading import folder_of, node_of
 from code_api.drafts._refusals import NotAllowed
 from code_api.drafts.models import Draft, Revision
 from code_schema import Node, Problem
@@ -43,6 +43,11 @@ class Look:
         latest = self.draft.revisions.order_by("-number").select_related("saved_by").first()
         assert latest is not None  # a draft opens with its first revision
         return latest
+
+    @property
+    def folder(self) -> str:
+        """Where its node is now, or for a new one was opened."""
+        return folder_of(self.draft, self.overlay.build)
 
     @cached_property
     def number(self) -> int:
@@ -156,14 +161,16 @@ def in_place(standing: Sequence[Look]) -> list[Problem]:
     `validate` runs them, with each draft's latest revision in place of its indexed node, against
     every other node in the index, plus each draft's own problems. A draft that no longer reads
     adds its problems and stays out of the graph. Landing's check: the index and the batch."""
-    nodes, folders = _index_nodes()
+    index = live.current()
+    nodes, folders = dict(index.nodes), dict(index.folders)
     problems: list[Problem] = []
     for look in standing:
         node, own = look.read
         draft = look.draft
         problems.extend(own)
         if node is not None:
-            nodes[draft.node_id], folders[draft.node_id] = node, draft.folder
+            nodes[draft.node_id], folders[draft.node_id] = node, look.folder
     return sorted(
-        [*problems, *graph_problems(nodes, folders, _lines(nodes, folders))], key=Problem.sort_key
+        [*problems, *graph_problems(nodes, folders, _lines(nodes, folders), index.names)],
+        key=Problem.sort_key,
     )

@@ -83,6 +83,11 @@ class Target:
     id: str
     title: str
     claim: str
+    name: str = ""  # what its folder is called now, when that is no longer its id
+
+    @property
+    def called(self) -> str:
+        return self.name or self.id
 
 
 @dataclass(frozen=True)
@@ -124,7 +129,7 @@ def find(targets: Iterable[Target], words: str, limit: int = 10) -> Found:
 
     for target in targets:
         fields = (
-            (ID, _words(target.id)),
+            (ID, _words(target.called)),
             (TITLE, _words(target.title)),
             (CLAIM, _words(target.claim)),
         )
@@ -138,7 +143,7 @@ def find(targets: Iterable[Target], words: str, limit: int = 10) -> Found:
                 matched_anywhere.add(word)
         if not matched:
             continue
-        if target.id == joined:
+        if target.called == joined:
             score += ID_BONUS
         if " ".join(_words(target.title)) == phrase:
             score += TITLE_BONUS

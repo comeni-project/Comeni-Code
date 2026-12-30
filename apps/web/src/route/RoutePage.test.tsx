@@ -114,7 +114,7 @@ describe("the route", () => {
   });
 
   it("prints the API's own sentence when a goal is gone", async () => {
-    const gone = { detail: "No topic with id 'zzz'. It may have been removed or renamed." };
+    const gone = { detail: "No topic with id 'zzz'." };
     answering(gone, gone, 404);
     open("/route?goal=zzz");
     expect(await screen.findByText(/No topic with id 'zzz'/)).toBeInTheDocument();

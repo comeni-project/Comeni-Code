@@ -114,7 +114,7 @@ def test_a_batch_that_fails_in_place_lists_its_problems(otto: User) -> None:
 
 def test_a_landing_reads_back_with_its_dropped_drafts(otto: User) -> None:
     made = landing.start([approved("salmon", otto)], by=otto)
-    landing.run(made, FakeGitHub(since={"base-1": {"transcriptomics/salmon/node.yaml"}}))
+    landing.run(made, FakeGitHub(changed={"transcriptomics/salmon/node.yaml"}))
     body = signed_in(otto).get(f"{BASE}/{made.public_id}").json()
     assert body["state"] == "refused"
     entry = body["entries"][0]

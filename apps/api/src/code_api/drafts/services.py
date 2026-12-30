@@ -20,6 +20,7 @@ from code_api.drafts._look import Look, contributors, in_place, looks, need_cont
 from code_api.drafts._moves import AFTER, MOVES, Approval, Move, MoveRule, moving, moving_all
 from code_api.drafts._parts import DraftPart, parts
 from code_api.drafts._reading import (
+    folder_of,
     get,
     images_of,
     latest,
@@ -99,6 +100,7 @@ __all__ = [
     "indexed_ids",
     "last_events",
     "latest",
+    "folder_of",
     "link_lines",
     "live_nodes",
     "lock",

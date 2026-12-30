@@ -7,7 +7,7 @@
 **Architecture:** both work out one fingerprint of an account's answer ids. `reconcile` compares it, exchanges what is new, and reads the whole log only when
 that was not enough. The server keeps entries as text and understands only their `id`; `log.ts` alone knows the kinds.
 
-**Spec:** [answers are kept](../specs/2026-12-30-self-host-2-answers-are-kept-design.md) (A1–A6). Issue #626. **Execution:** native.
+**Spec:** [answers are kept](../../specs/archive/2026-12-30-self-host-2-answers-are-kept-design.md) (A1–A6). Issue #626. **Execution:** native.
 
 ## Global constraints
 

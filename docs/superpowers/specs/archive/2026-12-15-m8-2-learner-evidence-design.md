@@ -1,6 +1,6 @@
 # M8.2 — Learner evidence
 
-> **Replaced in part** by [answers are kept](../2026-12-30-self-host-2-answers-are-kept-design.md) (2026-12-30): the server
+> **Replaced in part** by [answers are kept](2026-12-30-self-host-2-answers-are-kept-design.md) (2026-12-30): the server
 > checking each kind (D4), and deleting sent answers or comparing by `evidence_seq` (D5).
 
 Part of M8 (#523, this part #525). The parts list and the decision that evidence is written in the

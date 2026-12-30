@@ -15,6 +15,7 @@ from pathlib import Path
 from code_schema.advice import advice
 from code_schema.content import Content, read_content
 from code_schema.diagnostics import BANDS, DIAGNOSTICS, closest
+from code_schema.history import history_problems
 from code_schema.problems import Problem
 from code_schema.reference import render
 
@@ -107,6 +108,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     validate = commands.add_parser("validate", help="check every node in a content folder")
     validate.add_argument("root", type=Path, help="the content root, which holds regions.yaml")
     validate.add_argument("--format", choices=("text", "github"), default="text")
+    validate.add_argument(
+        "--since",
+        type=Path,
+        metavar="OLD",
+        help="the content before the change: no id may disappear, nor a name leave names.yaml",
+    )
     explaining = commands.add_parser("explain", help="what a diagnostic code means")
     explaining.add_argument("code", help="a code such as CS0201")
     listing = commands.add_parser("diagnostics", help="write the reference page of every code")
@@ -120,10 +127,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     root: Path = arguments.root
-    if not root.is_dir():
-        print(f"code-schema: CS0701 no such folder: {root}", file=sys.stderr)
-        return 2
+    since: Path | None = arguments.since
+    for folder in (root, since):
+        if folder is not None and not folder.is_dir():
+            print(f"code-schema: CS0701 no such folder: {folder}", file=sys.stderr)
+            return 2
     content = advised(read_content(root))
+    if since is not None:
+        found = history_problems(read_content(since), content)
+        content = replace(content, problems=(*content.problems, *found))
     for problem in content.problems:
         print(github_line(problem) if arguments.format == "github" else str(problem))
     print(summary(content))

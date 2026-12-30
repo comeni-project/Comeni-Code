@@ -381,7 +381,7 @@ def test_private_source_evidence_is_not_in_landing_files_or_pr_text(
         fake.calls,
     )
     _, files, _ = fake.commits["commit-1"]
-    public = files[f"{draft.folder}/provenance.json"]
+    public = files[f"{draft.opened_in}/provenance.json"]
     assert isinstance(public, str) and proposal.prompt_id in public
     exported = public + str(fake.pulls)
     for secret in ("PRIVATE SOURCE EXCERPT", "private.example.org", ada.email):

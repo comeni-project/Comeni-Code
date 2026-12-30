@@ -24,6 +24,13 @@ def need(draft: Draft, *states: str) -> None:
         raise WrongState(draft.state, states)
 
 
+def folder_of(draft: Draft, build: live.LiveIndex | None = None) -> str:
+    """Where the draft's node is now: a rename may have moved it since the draft was opened. Of a
+    node the index does not have, where the draft was opened."""
+    index = build or live.current()
+    return index.folders.get(draft.node_id, draft.opened_in)
+
+
 def read(
     node_id: str, folder: str, files: NodeFiles, build: live.LiveIndex | None = None
 ) -> tuple[Node | None, list[Problem]]:
@@ -82,7 +89,8 @@ def node_of(
     """
     shown = revision or latest(draft)
     files = NodeFiles(shown.texts, images_of(shown))
-    return read(draft.node_id, draft.folder, files, build)
+    index = build or live.current()
+    return read(draft.node_id, folder_of(draft, index), files, index)
 
 
 def readable(draft: Draft, revision: Revision | None = None) -> Node:

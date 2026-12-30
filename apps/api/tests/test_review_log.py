@@ -30,7 +30,7 @@ def test_a_node_under_review_takes_no_second_draft() -> None:
     with pytest.raises(drafts.AlreadyOpen):
         drafts.open_existing("tpm", by=ada)
     with pytest.raises(IntegrityError):
-        Draft.objects.create(node_id="tpm", folder="transcriptomics/tpm", state="approved")
+        Draft.objects.create(node_id="tpm", opened_in="transcriptomics/tpm", state="approved")
 
 
 def test_every_kind_leaves_a_state() -> None:

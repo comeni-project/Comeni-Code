@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NodeOut } from "../api/schema";
 import { learnerStore } from "../learner/shared";
@@ -32,12 +32,16 @@ function answering(nodes: NodeOut[] = [DE_BRUIJN, READ_MAPPING]) {
     if (url.startsWith("/api/routes?")) return json(SALMON);
     if (url.startsWith("/api/routes/text")) return new Promise<Response>(() => {});
     const node = nodes.find((one) => url === `/api/nodes/${one.id}`);
-    return node
-      ? json(node)
-      : json({ detail: "No topic with id 'nope'. It may have been removed or renamed." }, 404);
+    return node ? json(node) : json({ detail: "No topic with id 'nope'." }, 404);
   });
   vi.stubGlobal("fetch", stub);
   return stub;
+}
+
+/** Where the page is now, said on it. */
+function Address() {
+  const { pathname, search } = useLocation();
+  return <output>{pathname + search}</output>;
 }
 
 function open(path: string) {
@@ -59,6 +63,27 @@ afterEach(() => {
 });
 
 describe("the Node page", () => {
+  it("puts the node's id in the address when it was opened by another of its names", async () => {
+    const stub = vi.fn(async (url: string) => {
+      if (url === "/api/nodes/dbg" || url === "/api/nodes/de-bruijn-graphs") return json(DE_BRUIJN);
+      if (url.startsWith("/api/routes?")) return json(SALMON);
+      return new Promise<Response>(() => {});
+    });
+    vi.stubGlobal("fetch", stub);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/node/dbg?goal=salmon"]}>
+          <Address />
+          <Routes>
+            <Route path="/node/:id" element={<NodePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { level: 1, name: "de Bruijn graphs" });
+    expect(screen.getByText("/node/de-bruijn-graphs?goal=salmon")).toBeInTheDocument();
+  });
+
   it("names the node, its region, its level and its time", async () => {
     answering();
     open("/node/de-bruijn-graphs");

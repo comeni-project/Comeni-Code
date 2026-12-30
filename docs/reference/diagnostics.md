@@ -1098,6 +1098,38 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** providers.yaml is needed once a resource cites a provider, and not before (M3P1.2).
 
+#### CS0613 — names.yaml is not in the form it is read in
+
+*Refuses.*
+
+**Fix.** Write `renamed:` as each id with the list of its later names, and `removed:` as a list of ids.
+
+**Why.** The file says which node a renamed folder is, so none of it is read until all of it can be (self-hosting part 3, I2).
+
+#### CS0614 — one name is listed for two nodes
+
+*Refuses.*
+
+**Fix.** Pick another name for one of them.
+
+**Why.** An address or a stored id would then mean either node (self-hosting part 3, I3).
+
+#### CS0615 — a renamed node's folder is missing
+
+*Refuses.*
+
+**Fix.** Rename the folder to the last name listed, or correct the list.
+
+**Why.** The last name listed is what the folder is called now (self-hosting part 3, I2).
+
+#### CS0616 — a name was taken off names.yaml
+
+*Refuses.*
+
+**Fix.** Put the names back, in their order, and add new ones after them.
+
+**Why.** An old name still opens its node, and no other node may take it, so the list only grows (self-hosting part 3, I4).
+
 ### CS0700–CS0799 · discovery
 
 #### CS0701 — the content root is not a folder
@@ -1136,7 +1168,7 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Rename one folder; a node's id is its folder's name.
+**Fix.** Rename one folder; a node's id is its folder's first name.
 
 **Why.** Ids are unique across the content, wherever the folders sit (M1P3.2).
 
@@ -1147,6 +1179,38 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Rename the file to exam.yaml.
 
 **Why.** exam.yml or exams.yaml would otherwise be skipped silently, and a node would lose its pool without a word (M4E.3).
+
+#### CS0707 — a file in a node's folder that nothing reads
+
+*Refuses.*
+
+**Fix.** Take the file out, or give it the name it should have.
+
+**Why.** A file nothing reads would never reach a learner, and nobody would be told (self-hosting part 3, I3).
+
+#### CS0708 — a folder has a name that belongs to another node
+
+*Refuses.*
+
+**Fix.** Pick a name no node has had. names.yaml lists the ones that were.
+
+**Why.** What learners and tracks stored about the first node would pass to the second (self-hosting part 3, I3).
+
+#### CS0709 — a node that was there is gone
+
+*Refuses.*
+
+**Fix.** Say in names.yaml what became of it: renamed, or removed.
+
+**Why.** Learners' answers, tracks and links name a node by its id, so it never disappears without a word (self-hosting part 3, I4).
+
+#### CS0710 — names.yaml could not be read before the change
+
+*Warns; never blocks.*
+
+**Fix.** Compare names.yaml by hand with its last version that could be read: no id and no name may be missing from it.
+
+**Why.** Two changes that each pass can merge into a list that does not. Refusing the change that mends it would leave it broken for good, so it is let through and said (self-hosting part 3, I4).
 
 ### CS0800–CS0899 · exam
 
@@ -2484,21 +2548,23 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Warns; never blocks.*
 
-**Fix.** Send the draft back and redo the edit on the node as it is on main.
+**Fix.** Send the draft back and redo the edit on the node as it is on main; discard it if the node was removed.
 
 **Why.** Landing the draft as it stands would undo the change on main; it is left out of the batch and the rest land (M4L.3).
 
-#### CA0307 — a new node's folder already exists on main
+#### CA0307 — a new node's name is taken on main
 
 *Warns; never blocks.*
 
 **Fix.** Pick another id, or discard the draft.
 
-**Why.** A new node may not overwrite a folder already on main; it is left out of the batch (M4L.3).
+**Why.** A new node may not take the name a node on main has or had; it is left out of the batch (M4L.3).
 
 #### CA0308 — the draft's starting index records no commit
 
 *Warns; never blocks.*
+
+**Retired** 2026-12-30 — a draft keeps its node's digest, so no commit is looked for (self-hosting part 3, I6)
 
 **Fix.** Rebuild the index from a content commit (M4.7 records it), then land again.
 

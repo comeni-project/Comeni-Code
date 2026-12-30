@@ -26,7 +26,7 @@ def text_digest(text: str) -> str:
 
 def validate(draft: Draft, base: Revision, node: Node) -> Node:
     files = NodeFiles(node_texts(node), drafts.images_of(base))
-    again, findings = drafts.read(draft.node_id, draft.folder, files)
+    again, findings = drafts.read(draft.node_id, drafts.folder_of(draft), files)
     if again is None or again != node:
         raise InvalidEdit(
             "The proposed content does not validate or round-trip.", problems=findings

@@ -34,9 +34,10 @@ def graph_of(content: Content) -> Graph:
 
 
 def targets_of(content: Content) -> list[Target]:
-    """What search sees: a node's id, title and claim. Bodies are not searched (M3P2.1)."""
+    """What search sees: a node's name, title and claim. Bodies are not searched (M3P2.1)."""
     return [
-        Target(id=node.id, title=node.title, claim=node.claim) for node in content.nodes.values()
+        Target(node.id, node.title, node.claim, content.names.current(node.id))
+        for node in content.nodes.values()
     ]
 
 

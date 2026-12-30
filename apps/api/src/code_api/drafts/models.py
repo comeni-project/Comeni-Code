@@ -38,9 +38,11 @@ class Draft(models.Model):
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     node_id = models.TextField()
-    folder = models.TextField()
+    # Where its folder was then. `folder_of` says where it is: the index may have moved it since.
+    opened_in = models.TextField()
     state = models.CharField(max_length=16, choices=State.choices, default=State.OPEN)
-    # The index build it started from, its base version; empty for a new node (M4W.2).
+    # The digest its node's files had when it was opened, its base version; empty for a new node
+    # (self-hosting part 3, I6).
     base_digest = models.TextField(blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"

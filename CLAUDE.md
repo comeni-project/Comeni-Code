@@ -51,7 +51,7 @@ uv run ruff check .                 # lint
 uv run ruff format --check .        # formatting (also Python blocks inside Markdown)
 uv run mypy                         # strict types over packages/, apps/api/ and tests/
 uv run pytest                       # all tests
-uv run code-schema validate ../comeni-code-content   # the node format, as content CI checks it
+uv run code-schema validate ../comeni-code-content   # the node format; content CI adds --since <the content before>, for ids
 uv run code-weaver route salmon --root tests/fixtures/salmon   # weave a route; exit 0/1/2
 uv run code-weaver find "why my reads don't map" --root tests/fixtures/salmon   # the candidates a goal is picked from
 uv run code-schema explain CS0201   # what a diagnostic code means, how to fix it, and why
@@ -286,7 +286,7 @@ docs/notes/journal/       session records, append-only; archive/ holds compacted
 docs/notes/research/      studies decisions were built on (the Khan Academy report)
 docs/superpowers/specs/   design documents; archive/ holds finished part specs
 docs/superpowers/plans/   one plan per part; archive/ holds finished ones
-packages/code-schema/     pure: the node format (fields, links, resources, questions — answers of four kinds, choice, number, sequence, order, read, written and scored by answers.py —, blocks.py, a class per kind, read by body.py, the exam pool in exam.py, each question a title, a claim and a stem of blocks; files.py, a node's folder as one value, read, kept by a draft and landed; records.py reads nested entries, each problem naming its question; question_rules.py, a question's checks; refs.py, an item's ref; edits.py, an edit as a command, and provenance.py, its receipts, typed), its validation messages and warnings, the canonical writer
+packages/code-schema/     pure: the node format (fields, links, resources, questions — answers of four kinds, choice, number, sequence, order, read, written and scored by answers.py —, blocks.py, a class per kind, read by body.py, the exam pool in exam.py, each question a title, a claim and a stem of blocks; files.py, a node's folder as one value, with its digest; names.py and history.py, a node's names since its first, which is its id; records.py reads nested entries, each problem naming its question; question_rules.py, a question's checks; refs.py, an item's ref; edits.py, an edit as a command, and provenance.py, its receipts, typed), its validation messages and warnings, the canonical writer
 packages/code-figures/    pure: figure schemas as data, their validator; a kit is a `FigureKit` class (kit.py), registered as defined
 packages/code-problems/   pure: problem kits, each a `Kit` class (generate, solve, check, mistakes), splitmix64, the 20-seed self-test (M6.7); questions/, the kits an exam question is drawn by (M8.6)
 packages/code-graph/      pure: rings, the one cycle finder; the standard library only

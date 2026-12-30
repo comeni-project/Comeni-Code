@@ -5,7 +5,7 @@ live index in memory (`live.py`), so none costs a query but the build's id.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from code_api.content import live, problems
 from code_api.content.live import LiveIndex
@@ -42,9 +42,23 @@ class NotBuilt(DomainError):
 class NoSuchTopic(DomainError):
     code, status = "CA0002", 404
 
-    def __init__(self, ids: Sequence[str]) -> None:
-        named = ", ".join(f"'{node_id}'" for node_id in ids)
-        super().__init__(f"No topic with id {named}. It may have been removed or renamed.")
+    def __init__(
+        self,
+        ids: Sequence[str],
+        removed: Collection[str] = (),
+        later: Mapping[str, str] | None = None,
+    ) -> None:
+        def named(among: list[str]) -> str:
+            return ", ".join(f"'{node_id}'" for node_id in among)
+
+        ids_of = later or {}
+        gone = [name for name in ids if name in removed]
+        never = [name for name in ids if name not in removed and name not in ids_of]
+        said = [f"No topic with id {named(never)}."] if never else []
+        if gone:
+            said.append(f"{named(gone)} {'was' if len(gone) == 1 else 'were'} removed.")
+        said += [f"'{name}' is a later name of '{ids_of[name]}'." for name in ids if name in ids_of]
+        super().__init__(" ".join(said))
 
 
 class BlankSearch(DomainError):
@@ -62,7 +76,13 @@ def missing(ids: Sequence[str]) -> NoSuchTopic:
     """What a miss raises: the 503 before any build, else the 404 naming what was asked for
     (M1P5.3)."""
     require_built()
-    return NoSuchTopic(ids)
+    index = live.current()
+    asked = {name: index.names[name] for name in ids if name in index.names}
+    return NoSuchTopic(
+        ids,
+        removed=[name for name, node_id in asked.items() if node_id not in index.nodes],
+        later={name: node_id for name, node_id in asked.items() if node_id in index.nodes},
+    )
 
 
 def _card(node: Node, link: Link) -> SideCardOut:
@@ -72,16 +92,17 @@ def _card(node: Node, link: Link) -> SideCardOut:
 
 
 def node(node_id: str) -> NodeOut | None:
-    """One node with its neighbours, as its page reads it; None on a miss. Its image files are
+    """One node with its neighbours, as its page reads it, by any name it has had (self-hosting
+    part 3, I7): the answer's id is the one to use. None on a miss. Its image files are
     served apart, by `image`."""
     index = live.current()
-    found = index.nodes.get(node_id)
+    found = index.nodes.get(index.id_of(node_id))
     if found is None:
         return None
     nodes = index.nodes
     # Sorted here, as a person reads them: by title, case aside.
     needed_by = sorted(
-        index.needed_by[node_id], key=lambda pair: (pair[0].title.casefold(), pair[0].id)
+        index.needed_by[found.id], key=lambda pair: (pair[0].title.casefold(), pair[0].id)
     )
     # The figures the page draws: its body's and its try questions'. One only an exam question
     # places, and its computed answer, stays with the exam pool (#411, M4E.5).
@@ -244,7 +265,10 @@ def search(words: str, limit: int) -> SearchOut:
     """The candidates for `words`, ranked by `code_weaver.find`."""
     index = live.current()
     found = find(
-        (Target(id=n.id, title=n.title, claim=n.claim) for n in index.nodes.values()),
+        (
+            Target(n.id, n.title, n.claim, index.folders[n.id].rsplit("/", 1)[-1])
+            for n in index.nodes.values()
+        ),
         words,
         limit=limit,
     )

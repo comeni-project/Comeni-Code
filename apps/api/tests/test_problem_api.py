@@ -10,6 +10,7 @@ from django.test import Client
 from places import SALMON
 
 from code_api.accounts.models import User
+from code_api.content import live
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft
 from code_api.landing import _batch
@@ -131,7 +132,7 @@ def test_review_keys_the_problem_once(ada: User) -> None:
 def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User) -> None:
     draft_id = opened(ada)
     draft = Draft.objects.get(public_id=draft_id)
-    folder = draft.folder
+    folder = draft.opened_in
     changed = PROBLEM.replace("Construct", "Build")
     client.post(
         f"/api/studio/drafts/{draft_id}/edits",
@@ -139,7 +140,7 @@ def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User
         content_type="application/json",
     )
     entry = SimpleNamespace(draft=draft, revision=2)
-    files = _batch._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
+    files = _batch._files(entry, live.current())  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] == changed
     client.post(
         f"/api/studio/drafts/{draft_id}/edits",
@@ -147,7 +148,7 @@ def test_a_landing_carries_the_problem_and_its_removal(client: Client, ada: User
         content_type="application/json",
     )
     entry = SimpleNamespace(draft=draft, revision=3)
-    files = _batch._files(entry)  # type: ignore[arg-type]  # noqa: SLF001
+    files = _batch._files(entry, live.current())  # type: ignore[arg-type]  # noqa: SLF001
     assert files[f"{folder}/problem.yaml"] is None
 
 

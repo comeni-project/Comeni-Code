@@ -1,5 +1,8 @@
 # M4.4 — Drafts, the content API, and checks
 
+> **Replaced in part** by [node identity](../2026-12-30-self-host-3-node-identity-design.md) (2026-12-30): a draft's base version is its
+> node's digest, not the build's (M4W.2), and its folder is where the index has the node now.
+
 **Status: agreed 2026-10-05.** The fourth part of M4 (#74), issue #122. Designed with the operator
 in conversation on 2026-10-05, section by section. It answers the two questions the M4 parts list
 left to this spec: whether a draft locks its node (M4W.1) and how a draft relates to the index

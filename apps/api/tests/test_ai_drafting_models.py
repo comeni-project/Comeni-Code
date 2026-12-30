@@ -18,7 +18,7 @@ pytestmark = pytest.mark.django_db
 
 
 def revision(node: str) -> Revision:
-    draft = Draft.objects.create(node_id=node, folder=node)
+    draft = Draft.objects.create(node_id=node, opened_in=node)
     return Revision.objects.create(draft=draft, number=1, texts={}, change="test")
 
 
