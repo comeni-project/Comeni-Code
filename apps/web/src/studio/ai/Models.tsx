@@ -10,7 +10,7 @@ import {
   testConnection,
 } from "../../api/ai";
 import { sentenceOf } from "../../api/client";
-import { queryKeys, useAISettings } from "../../api/queries";
+import { queryKeys, useAISettings, useAuthoring } from "../../api/queries";
 import type { AISettingsOut, ConnectionOut, SiteOut } from "../../api/schema";
 import { ErrorNotice } from "../../layout/ErrorNotice";
 import { Field, Select, TextInput } from "../../ui/Field";
@@ -47,6 +47,7 @@ function useWrite() {
 
 export function Models() {
   const settings = useAISettings();
+  const authoring = useAuthoring();
   const { run, trouble } = useWrite();
   if (settings.isPending) return <p className="text-[14px] text-ink-2">Loading the AI settings…</p>;
   if (settings.isError) return <ErrorNotice error={settings.error} />;
@@ -66,7 +67,8 @@ export function Models() {
       {state.connections.length === 0 && (
         <p className="m-0 text-[13px] text-ink-2">
           With no connection, nothing calls a model. Every page still works: routes are computed,
-          learners get search instead of suggestions, and authors write by hand.
+          learners get search instead of suggestions
+          {authoring ? ", and authors write by hand." : "."}
         </p>
       )}
     </>

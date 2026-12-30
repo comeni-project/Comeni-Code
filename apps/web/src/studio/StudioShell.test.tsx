@@ -89,6 +89,7 @@ describe("StudioShell", () => {
     expect(
       await screen.findByRole("heading", { name: "Lessons are written on another site" }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Studio" })).toBeNull();
   });
 
   it("names the role a page needs", async () => {

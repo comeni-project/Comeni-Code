@@ -48,6 +48,7 @@ function Item({ page, collapsed }: { page: StudioPage; collapsed: boolean }) {
 /** `collapsed` for a page of focused work, as the boards draw it: icons only, 64 px. */
 export function Rail({ role, collapsed = false }: { role: string; collapsed?: boolean }) {
   const pages = pagesFor(role, useAuthoring());
+  if (pages.length === 0) return null; // an author on a site of published lessons
   const top = pages.filter((page) => page.place === "top");
   const foot = pages.filter((page) => page.place === "foot");
   return (
