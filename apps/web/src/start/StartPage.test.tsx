@@ -233,7 +233,7 @@ describe("the route preview", () => {
     vi.stubGlobal("fetch", async (url: string) =>
       url.startsWith("/api/goals/suggest")
         ? json(found([salmon]))
-        : json({ detail: "No topic with id 'salmon'. It may have been removed or renamed." }, 404),
+        : json({ detail: "No topic with id 'salmon'." }, 404),
     );
     open(chosen);
     expect(await screen.findByText(/No topic with id 'salmon'/)).toBeInTheDocument();

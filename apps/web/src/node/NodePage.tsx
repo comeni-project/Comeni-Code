@@ -7,7 +7,7 @@ import { GoalWords } from "./ConnectingWords";
 // needs learner records (T7), problems (M6) or reviewers (M4), and is not drawn.
 
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams } from "react-router";
 import { useNode, useRoute } from "../api/queries";
 import type { NodeOut } from "../api/schema";
 import { headingsOf } from "../body/body";
@@ -238,6 +238,7 @@ function Page({
 
 export function NodePage() {
   const { id = "" } = useParams();
+  const { search, hash } = useLocation();
   // `known` is the URL's, which links carry; `held` adds what the learner's evidence says.
   const { goals, known } = useRouteParams();
   const held = useKnown(known);
@@ -261,6 +262,11 @@ export function NodePage() {
   useEffect(() => {
     if (id !== "") window.scrollTo?.(0, 0);
   }, [id]);
+
+  // Opened by another of its names: the address takes the id, which never changes.
+  if (node.data && node.data.id !== id) {
+    return <Navigate to={{ pathname: `/node/${node.data.id}`, search, hash }} replace />;
+  }
 
   return (
     <div className="min-h-screen">
