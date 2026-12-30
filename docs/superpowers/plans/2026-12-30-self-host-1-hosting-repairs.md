@@ -36,34 +36,34 @@ tests `apps/api/tests/test_env.py`, `test_access.py`, `tests/repo/test_proxies.p
 
 **Produces:** `Env.web_host -> str`, `Env.https -> bool`, `Env.allowed_hosts -> list[str]` (properties); `EXAMPLE_KEY: str` in `env.py`.
 
-- [ ] Failing tests: `https://lab.example:8443` gives hosts `["lab.example", "localhost", "127.0.0.1"]` and `https` true; `http://127.0.0.1:8090` gives false;
+- [x] Failing tests: `https://lab.example:8443` gives hosts `["lab.example", "localhost", "127.0.0.1"]` and `https` true; `http://127.0.0.1:8090` gives false;
   `https://Lab.Example/` equals `https://lab.example`; refused: `lab.example`, `ftp://lab.example`, `https://lab.example/code`, `https://a@lab.example`, `https://lab.example?x`,
   a port that is not a number; the example key and `CODE_DEBUG=true` each refused at `https://lab.example` and taken at the three local hosts;
   `EXAMPLE_KEY` is the one in `.env.example`; the two old variables are ignored; `ACCOUNT_DEFAULT_HTTP_PROTOCOL` follows the origin and
   `SECURE_PROXY_SSL_HEADER` is not set; `X-Forwarded-Proto` is in no nginx file.
-- [ ] Implement; remove the old variables from every file; run; commit `feat(api): one setting holds the address (#625)`.
+- [x] Implement; remove the old variables from every file; run; commit `feat(api): one setting holds the address (#625)`.
 
 ### Task 2: Limits count a person (H5)
 
 **Files:** `apps/api/src/code_api/rates.py`; `apps/api/tests/test_anonymous_bounds.py`.
 
-- [ ] Failing test: two members at one address each get 120 calls to a problem route and are refused on the 121st, and a signed-out caller there still gets through.
-- [ ] `allowed` counts by `public_id` when `request.user` is signed in, else by address, each hashed as today; the site-wide bound is unchanged. Commit.
+- [x] Failing test: two members at one address each get 120 calls to a problem route and are refused on the 121st, and a signed-out caller there still gets through.
+- [x] `allowed` counts by `public_id` when `request.user` is signed in, else by address, each hashed as today; the site-wide bound is unchanged. Commit.
 
 ### Task 3: Mail says how it is protected (H8)
 
 **Files:** `env.py`, `config/auth.py`, `.env.example`; `test_allauth.py`, `test_env.py`.
 
-- [ ] Failing test over the three values: `starttls` → `use_tls` true; `tls` → `use_ssl` true; `none` → neither; any other value refused.
-- [ ] `Env.smtp_security: Literal["starttls", "tls", "none"] = "starttls"`; `mailers` passes both options. Commit.
+- [x] Failing test over the three values: `starttls` → `use_tls` true; `tls` → `use_ssl` true; `none` → neither; any other value refused.
+- [x] `Env.smtp_security: Literal["starttls", "tls", "none"] = "starttls"`; `mailers` passes both options. Commit.
 
 ### Task 4: The containers (H6, H9–H11)
 
 **Files:** `apps/api/src/code_api/health/probe.py`, `compose.yaml`, `.env.example`; `apps/api/tests/test_probe.py`, new `tests/repo/test_compose.py`.
 
-- [ ] Failing tests: with `http_proxy` naming a dead address the probe still answers 200; every service in `compose.yaml` has the `json-file` driver with
+- [x] Failing tests: with `http_proxy` naming a dead address the probe still answers 200; every service in `compose.yaml` has the `json-file` driver with
   `max-size: 10m`, `max-file: "5"`; Redis has `--requirepass`, and both Redis URLs carry its password; the worker has `--concurrency 2`; web's check is `nc -z 127.0.0.1 80`.
-- [ ] Probe with `http.client`, keeping `status(url, timeout)` and `main(url)`. Redis's own check reads `REDISCLI_AUTH`. Commit.
+- [x] Probe with `http.client`, keeping `status(url, timeout)` and `main(url)`. Redis's own check reads `REDISCLI_AUTH`. Commit.
 
 ### Task 5: nginx ends HTTPS (H7)
 
@@ -74,16 +74,16 @@ tests `apps/api/tests/test_env.py`, `test_access.py`, `tests/repo/test_proxies.p
 **Interface:** `servers.sh` reads `CODE_WEB_ORIGIN` (default `http://localhost`), `CODE_TLS`, `CODE_ACME_DIRECTORY` (default Let's Encrypt's) and `CODE_ACME_CA` (default the system's),
 and writes `${CODE_NGINX_OUT:-/etc/nginx/conf.d}/default.conf`. Certificates: `/etc/nginx/tls/fullchain.pem` and `privkey.pem`. ACME state: `/var/lib/acme`.
 
-- [ ] Failing tests, running the script with `sh`: unset → one server on 80 that includes `app.conf`; `auto` → 80 redirects to the origin, 443 names the host and `acme_certificate`;
+- [x] Failing tests, running the script with `sh`: unset → one server on 80 that includes `app.conf`; `auto` → 80 redirects to the origin, 443 names the host and `acme_certificate`;
   `files` → 443 names the two files; `auto` at an `http` origin, an unknown value and a missing file each exit non-zero with one sentence; an `https` origin with it unset says one line and starts.
-- [ ] Implement; `nginx -t` in the built image for all three. Commit.
+- [x] Implement; `nginx -t` in the built image for all three. Commit.
 
 ### Task 6: The stack at a real address, in CI
 
 **Files:** create `ops/address/compose.yaml` (the overlay: `code.test`, Pebble, two clients, an outer nginx, a dead outbound proxy on every service), `ops/address/outer.conf`,
 `ops/address/pebble.json`, `ops/address/check.sh`; `ops/stack-check.sh`; `.github/workflows/ci.yml` (inside the `stack` job, so no required check is renamed).
 
-- [ ] `check.sh`, under its own Compose project name so it never touches the development stack, checks in turn:
+- [x] `check.sh`, under its own Compose project name so it never touches the development stack, checks in turn:
   1. `auto`: a certificate for `code.test`; port 80 redirects; the CSRF cookie is `Secure`; GitHub's redirect address starts `https://code.test`; one client's 121st problem call is 429 while the other's first is not,
      and a forged `X-Forwarded-For` does not help the first.
   2. Restarted with Pebble stopped: the same serial number.
@@ -91,8 +91,8 @@ and writes `${CODE_NGINX_OUT:-/etc/nginx/conf.d}/default.conf`. Certificates: `/
   4. `files`: the supplied certificate is served.
   5. Behind the outer nginx, in a container and on the host's network, with a proxy count of 2: the cookie, redirect and limit checks again.
   6. No container's log holds a known topic.
-- [ ] Watch it fail with each fix undone in turn (scheme, count, probe). Commit.
-- [ ] By hand, once: how an IPv6 visitor's address arrives. Record it for part 7.
+- [x] Watch it fail with each fix undone in turn (scheme, count, probe). Commit.
+- [x] By hand, once: how an IPv6 visitor's address arrives. Record it for part 7.
 
 ### Task 7: Close
 

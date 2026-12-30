@@ -46,6 +46,7 @@ uv run python apps/api/manage.py rebuild_index --root tests/fixtures/salmon   # 
 uv run celery -A code_api worker -l info                            # background worker
 uv run celery -A code_api beat -l info                              # scheduler (separate process)
 ops/stack-check.sh                  # check a running Compose stack through web (CI runs it)
+ops/address/check.sh                # the stack at a real address, in its own project: HTTPS, renewal, proxies (CI runs it)
 uv run ruff check .                 # lint
 uv run ruff format --check .        # formatting (also Python blocks inside Markdown)
 uv run mypy                         # strict types over packages/, apps/api/ and tests/
@@ -79,9 +80,9 @@ raised where it is found; no route builds an error answer. `tests/guards/test_re
 **Adding a pure package** means declaring its allowlist in `tests/guards/purity.py`, two partial
 checks (static imports and a runtime audit hook) whose honest claim is their union.
 
-**Settings come only from `CODE_*` variables**, read by `code_api/config/env.py`, and nothing
-else reads the environment. mypy and pytest load the settings too, so they need `.env` (or the
-variables). Tests marked `django_db` need Postgres running, and tests that use Redis need Compose's `redis`; the rest don't.
+**Settings come only from `CODE_*` variables**, read by `code_api/config/env.py`; nothing else reads the
+environment. **The address is one setting**, `CODE_WEB_ORIGIN`: hosts, cookies, links and nginx follow it. mypy and
+pytest load the settings, so they need `.env`. `django_db` tests need Postgres, and tests that use Redis Compose's `redis`.
 
 **Read first, in this order:**
 
@@ -277,7 +278,7 @@ Target shape (R2): `packages/` (pure), `apps/api/` (Django), `apps/web/` (React)
 apps/api/                 the Django project, code_api: apps that use one another only through `services` and `schemas` (`tests/guards/apps.py` holds NEEDS, the graph, and WRITERS, each state's one writer; each AppConfig names its routes, beat and hooks) — accounts/ (roles, judging, Personal), ai/ (the gateway; claim; prompt; connections.py, a class per connection kind; _settings.py, the AI page), jobs/ (every model run a Job; send queues it), content/ (the index, one document per node, read once per build; api/ its routes), learning/ (evidence), drafts/ (a draft: MOVES and moving, the one writer of its state; Look, one request's view; the save; DraftPart), landing/ (land in main, follow main, GitHub), assist/ (proposals — _kinds.py, a class per kind —, scores, the assistant), review/ (verdicts, the queue), requests/ (open_request, triage, implementing, skeletons; _moves.py, the one writer of its state), tracks/ (connecting text, its _moves.py; named tracks), health/; errors.py, rates.py, codec.py, api.py and celery.py name no app; openapi.json, tests (writes.py: the run-time write guard); its Dockerfile is the API, worker and beat image
 apps/web/                 the React app (Vite, React Router, TypeScript 7, Biome, vitest); its folders import downward only, in the layers `apps/web/src/folders.test.ts` lists: ui/ (the one Tabs, Segmented and Field; `apps/web/src/ui.test.ts` guards them and the one walk), common/ (url, levels, words), body/ (a body's blocks, prose, formulas, grading), graph/ (RouteGraph, the needs walk, held to the weaver by tests/fixtures/needs-cases.json), learner/ (the evidence log, what it makes known, its store, sync and fetcher; sitting.ts, a self-test's place), start/ (L1, Home), route/ (L4 and L3: tabs, up next, the map with its pure layout; states.ts), knowledge/ (L9), explore/ (L12: rules.ts, its Catalogue), node/ (L5, drawn block by block; try questions with their TRYING table; TestQuestion and answering.tsx's TESTING; an answer kind's rules are one record in body/grading.ts), figures/ (each kit's drawing, RENDERERS), requests/ (a learner's request), placement/ (L2: next.ts), selftest/ (L13: assemble.ts, results.ts, the page), exam/ (one exam question asked and graded), account/, yaml/, studio/ (shared/ — refs, saved views —; editing/ — edits.ts, useDraftEdit, MarkdownField, what the pages share for editing —; composer/ asks the server by a dry run; problem/ (S5); team/; drafts/; review/ (S6); land/ (S10); ai/, assistant/, drafting/ (M5); requests/, implementing/, skeletons/, tracks/ (M7); workbench/ — one draft's tabs, the preview and Checks, the Exam pool's builder —; the shell from pages.ts), health/, identity/, layout/ (the top bar, its account menu, NoGoal), api/ (the fetchers, auth.ts, accounts.ts, queries.ts: every query key and hook); its Dockerfile builds the nginx image
 compose.yaml              the whole stack: postgres, redis, migrate, api, worker, beat, web
-ops/, .dockerignore       nginx config for the web image, stack-check.sh; what stays out of images
+ops/, .dockerignore       nginx for the web image (nginx.conf, app.conf: what is served, servers.sh: written at start), stack-check.sh, address/ (the stack at https://code.test); what stays out of images
 docs/index.md             documentation map
 docs/design/, docs/internals/, docs/reference/  how screens are made; how work is run: walking.md (issues, labels, decisions); diagnostics.md, generated
 docs/notes/now.md         what is true now; read first

@@ -63,7 +63,7 @@ a redirect nor a missing certificate can fail it.
 
 With `auto` or `files`, port 80 only redirects and answers the authority. An `https` origin with `CODE_TLS` unset is right behind a proxy, so it starts and logs one line saying so.
 **Tried on 2026-12-30** in throwaway containers, with our own web image and Let's Encrypt's test server, Pebble: a certificate in 4 seconds, and after a restart with the
-authority switched off, the same one was served from its volume. The module is loaded by one line, so it needs our own `nginx.conf`. Not tried: renewal, and the real authority.
+authority switched off, the same one was served from its volume. The module is loaded by one line, so it needs our own `nginx.conf`. CI now sees it renew as well (`ops/address/check.sh`). Not tried: the real authority.
 
 **H8. Mail says how it is protected.** `CODE_SMTP_SECURITY` is `starttls` (the default, as today), `tls` or `none`.
 
@@ -94,10 +94,9 @@ five files a container.
 
 ## Risks
 
-- nginx's ACME module is young, and its renewal is untried. CI shortens the test certificate's life to see one renewed; if that fails, Caddy *replaces* nginx, and this spec comes
-  back to the operator.
+- nginx's ACME module is young. CI sees it renew a certificate that lives a minute; the real authority is tried by hand before part 7.
 - H1 changes `.env`. The operator's own file needs two lines removed, and `CLAUDE.md`'s settings paragraph is checked in the same change.
-- IPv6 visitors may all appear as Docker's own address. The plan tests it, and publishes on IPv4 only if so.
+- **IPv6 visitors all appear as Docker's own address** (tried 2026-12-30), and would share one limit. Part 7 publishes on IPv4 only.
 
 ## For the operator
 
