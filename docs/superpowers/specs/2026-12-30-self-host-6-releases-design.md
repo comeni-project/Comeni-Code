@@ -21,82 +21,106 @@ content packages do. Only the latest is supported and every upgrade is one way, 
 promise a difference we do not keep.
 
 **L2. The number is said once.** The workflow gives it to both builds. The API holds it as `CODE_RELEASE`, set in its
-image, and `/api/me` says it with the site's other facts; the web app holds it in its scripts. A build that was given
-none is 0, *development*. The unused `0.0.0` and `0.1.0` in the manifests stay as they are and are never shown.
+image, and puts it in a header on every answer; the web app holds it in its scripts. A build that was given none is 0,
+*development*. The unused `0.0.0` and `0.1.0` in the manifests are never shown.
 
 **L3. A button, not a tag** (`.github/workflows/release.yml`, `workflow_dispatch`, `main` only). A pushed tag starts
-nothing (gap 44). It refuses unless `python`, `web` and `stack` passed on that very commit. Three jobs, each on a clean
-machine:
+nothing (gap 44). It refuses unless the CI workflow's own run on `main` passed for that very commit, and otherwise says to
+release the newest one. Three jobs, each on a clean machine:
 
-1. *Build*, with no right to publish: both images, then `ops/stack-check.sh` against those images, then the images as
-   files.
-2. *Push*, with the right to publish images and nothing else: those same files, never a second build.
-3. *Release*, which first pulls both images by fingerprint **without signing in** (gap 70), and only then makes the
-   release. The first run stops here, saying which images must be made public; it is then run again from that job.
+1. *Build*, with no right to publish: both images, then `ops/stack-check.sh` against those images. It hands on the images
+   as files, and each one's id.
+2. *Push*, with the right to publish images and nothing else: those files, never a second build. It hands on the
+   fingerprint the registry gives each.
+3. *Release*, which first pulls both by fingerprint **without signing in** (gap 70) and refuses one whose id is not what
+   *Build* checked. Only then does it make the release, with **its tag on the run's own commit, never on `main`**, which
+   may have moved.
+
+The first run stops at the third job, saying which images must be made public, and only that job is run again. If `main`'s
+workflow files changed in between, GitHub refuses the tag; the job then says to press the button again.
 
 **L4. Where and what.** `ghcr.io/comeni-project/comeni-code-api` and `comeni-code-web`, for 64-bit Intel and AMD. The release
-carries `release.yaml`: its number, its commit and each image's fingerprint. Part 7's Compose file is made from it. The
-notes are GitHub's own list of merged pull requests, under a few lines a person may type when pressing the button.
-**Every release is marked pre-release until part 9 proves upgrades.**
+carries `release.yaml`: its number, its commit, and the fingerprint of each image a site runs, Postgres and Redis
+included. Part 7 makes its Compose file from it, and adds the copy of the content package. The notes are the few lines typed
+when pressing the button, then GitHub's list of what was merged since the release before; release 1 has only the lines.
+
+**Every release is marked pre-release until part 9 proves upgrades.** GitHub's own *latest* skips those, so nothing of ours
+asks for it: the newest release is the highest `release-N` that is published. The mark can be taken off later.
 
 **L5. Releases cannot be changed**: GitHub's *immutable releases* is turned on for this repository, as it is for
 `comeni-code-packages`. It locks the tag and the files. An image's tag can still be moved, so nothing of ours reads a tag:
 installs name the fingerprint.
 
-**L6. A released migration never changes** (gap 25). CI compares every migration in the newest release with the branch's:
-one that was edited, renamed or removed fails, naming the file and saying to add a new one. New files are free. It reads
-the newest `release-` tag, so the release itself is the record, and there is no list to keep. Before the first release it
-passes and says so.
+**L6. A released migration never changes** (gap 25). CI asks this repository for its published releases, fetches the newest
+one's commit, and compares its migrations with the branch's. One that was edited, renamed or removed fails, naming the
+file and saying to add a new one; new files are free. It compares the code, not the layout, so a new version of our
+formatter cannot demand what this forbids. If it cannot ask, it fails; only the answer *none yet* passes. The release
+itself is the record, and there is no list to keep. A site may skip releases, so old migrations stay.
 
-**L7. An open page moves to the new release by itself** (gap 48). `/api/me` is already asked again while a page is used.
-When its number differs from the page's own, the next link followed is an ordinary page load. Nothing reloads under
-someone who is reading or typing. If a script is missing before that is known, the page loads again, once for each number,
-so two images that disagree cannot make it loop. A fresh visit already gets the new page (#617).
+**L7. An open page moves to the new release by itself** (gap 48). Every answer of the API tells the page the number, so it
+knows at the first search, save or lesson after an upgrade. From then on, once a link has been followed, the new page is
+loaded afresh from the server. It is never done:
 
-**L8. Each image carries its notices** (gap 12), in `/usr/share/licenses/comeni-code/`: our licence, and a `NOTICES` file
-made during the build.
+- while something is being saved: it waits for the save;
+- where the browser refuses us storage, since the answers are then held only in the page;
+- twice for one number in a tab, so two images that disagree cannot make it loop.
 
-- *Web*: the licence text of every package and font that ends up in the bundle, also served at `/licenses.txt` and linked
-  from the account menu, since a browser receives those files too.
-- *API*: every Python package keeps its licence files where it is installed. Ours, and the one package without a file
-  (`tokenizers`), are added.
-- *Both*: the system packages, with version and licence, and where the exact source of each is published.
+So nothing reloads under someone who is reading, typing or taking a self-test. A chart whose script is gone keeps the text it
+shows today when it cannot be drawn. Studio's own script is asked for before anything of it is on the page, so there a
+failure loads the page again, once, and then says plainly that Studio could not be opened. A fresh visit already gets the new
+page (#617).
 
-A package with no licence text, or one not on a short list of accepted licences, fails the build. Today that list needs
-MIT, BSD, ISC, Apache, PSF, OFL, MPL and the LGPL (`psycopg`, used unmodified as a library), and nothing stricter outside the
-system packages.
+**This changes the approved plan**, which had the page *offer* a reload. An offer has to be understood, and can be
+ignored while the old page goes on calling a changed API.
 
-**L9. `SECURITY.md` says what is supported** (gap 43): the latest release, and where fixes are announced. Telling an
-operator inside the app that a release is out is part 7's one notice.
+**L8. Each image carries its notices** (gap 12), in `/usr/share/licenses/comeni-code/`: our licence, and a `NOTICES` file made
+during the build.
+
+- *Web*: every package in the bundle with its licence text, as Vite's own licence report gives them. It is also served
+  at `/licenses.txt` and linked from the account menu, since a browser receives those packages too.
+- *API*: a Python package keeps its licence files where it is installed; the notices name each and where they are.
+- *Both*: the system packages, with version, licence, and where the source of each is published.
+
+**One reviewed file holds what no tool finds**: the accepted licences, the packages whose licence is stated unclearly, and
+the notices added by hand. Those are the two fonts and Tailwind, which reach the bundle through the styles;
+`remark-math` and `tokenizers`, which ship no licence text; the fifteen libraries inside `psycopg-binary`, with the GPL text the
+LGPL asks for; the API's docs page (Swagger UI, ReDoc); and the texts Alpine leaves out of its packages. A package that is
+neither clear nor in that file fails the build.
+
+**L9. `SECURITY.md` says what is supported** (gap 43): the newest release, with a link to the list of them. Telling an operator
+inside the app that a release is out is part 7's one notice.
 
 ## How it is proved
 
 - **Rehearsed in a throwaway public repository** first, as part 4 was: the whole workflow, twice; a red commit, a branch
-  and a pushed tag refused; a first private image stopping at *Release*; both images pulled by a machine not signed in.
-- **Migrations**: the check is watched failing on an edited, a renamed and a removed migration, and passing on a new one.
+  and a pushed tag refused; a private image stopping at *Release*, `main` moving on, and the release still on the commit
+  that was built; an image that is not the one checked refused; both pulled by a machine not signed in.
+- **Migrations**: the check is watched failing on an edited, a renamed and a removed migration, in a real CI checkout, and
+  when it cannot ask; passing on a new file and on a change of layout alone; `release-10` counts as newer than `release-9`.
 - **An open page**, in a real browser, with two builds behind one address: a tab from the old one opens Studio and a
-  chart after the switch; a fresh visit gets the new one; text typed before the switch is still there; two images that
-  disagree do not loop.
-- **Notices**: a planted package with no licence, and one with a refused licence, each fail the build; `/licenses.txt`
-  names every package found in the bundle.
-- The images still pass `ops/stack-check.sh` and `ops/address/check.sh`.
+  chart after the switch; text typed in a block is saved when a link is followed at once; a half-typed answer survives
+  the network failing; with storage refused nothing is reloaded; two images that disagree do not loop.
+- **Notices**: a planted package with no licence, and one with a refused licence, each fail the build; the fonts and
+  Tailwind are in `/licenses.txt`.
+- The published images pass `ops/stack-check.sh`. `ops/address/check.sh` builds its own, on that commit, in CI.
 
 ## Rejected
 
 - **`1.4.2`-style versions.** They promise that some upgrades are safer than others. Ours are all the same.
-- **Releasing on a pushed tag**, as Labs does. Anyone who can push could release, and a rule on tags would be one more
-  setting to keep.
+- **Releasing on a pushed tag**, as Labs does. A tag can be pushed by mistake, and for a commit whose checks never ran.
 - **Building again when publishing.** What is published would not be what was checked.
 - **A file of migration fingerprints.** It must be updated by hand after each release, and a pull request that edits a
   migration could edit it too.
 - **Keeping old scripts in the new image**, so old tabs go on working. They would also go on calling a changed API.
-- **A banner asking people to reload.** They would have to understand it; the next link does it for them.
+- **Asking `/api/me` for the number.** An author can save for an hour without it being asked.
+- **Plain `psycopg` with Debian's own library**, which would carry its notices for us. It is slower, for every request.
 - **Signing images now.** Our own signature is decided for before the first outside lab (#634), content and app together.
 - **ARM machines**: later, as the plan says.
 
 ## Risks
 
-- **Whoever controls our GitHub account can publish a release.** The guard is two-factor sign-in until #634.
+- **Whoever can write to this repository can publish.** The guard is two-factor sign-in until #634.
+- **A deleted release cannot be made again under its number.** So none is ever deleted; `docs/internals/` says so.
 - **A failed run may leave images without a release.** They do no harm: nothing names them, and the next run takes the
   same number and new fingerprints.
 - **The licence list is our reading of the licences, not a lawyer's.**
