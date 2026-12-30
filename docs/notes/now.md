@@ -4,7 +4,7 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-30** (self-hosting part 4); its parts list stays in the journal, being the plan.
+**Compacted through: 2026-12-30** (self-hosting part 5); its parts list stays in the journal, being the plan.
 
 ## Where the work is
 

@@ -2,7 +2,7 @@
 
 **Approved by the operator, 2026-12-30.** Part 5 of #624 (#629). Checked against the code by a fresh reviewer, and
 revised. Closes gaps 9, 26, 29, 32, 37, 40, 54, 55 and 71 of [the
-research](../../notes/research/2026-12-30-self-hosting.md); 68 was closed by #622.
+research](../../../notes/research/2026-12-30-self-hosting.md); 68 was closed by #622.
 
 ## Why
 
@@ -63,7 +63,7 @@ Neither can give a role to an account that exists; the People page does that. `c
 ### Running the accounts
 
 **A7. *Team* becomes *People*** (`/studio/people`), for operators only, and lists every account: name, address, role and
-state. Never evidence, nor when someone last signed in (the operator's decision). It opens on those with a role;
+state. Never evidence, nor when someone last signed in (the operator's decision). Choosing a role asks before it saves *(added by the final review)*. It opens on those with a role;
 *Learners* is the other tab. A removed account is not listed, and no action finds it. *Author* is offered only where
 lessons are written, as now. Search by name or address, 50 at a time, in the database.
 
