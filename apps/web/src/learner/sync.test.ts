@@ -80,14 +80,13 @@ describe("reconcile", () => {
     expect(await sentOf(store)).toEqual(ids(held)); // the server was seen to hold them
   });
 
-  it("adopts the signed-out entries at sign-in and sends them", async () => {
+  it("leaves signed-out entries alone: only a sign-in adopts them", async () => {
     const store = memoryStore();
-    const answered = [entry(), entry()];
-    await store.add(answered.map(as(null)));
+    await store.add([entry(), entry()].map(as(null)));
     const { api, holds, evidence } = server();
     expect(await reconcile(store, "ada", evidence(), api)).toBe(true);
-    expect(holds()).toEqual(ids(answered));
-    expect(await store.owned(null)).toEqual([]);
+    expect(holds()).toEqual([]);
+    expect(await store.owned(null)).toHaveLength(2);
   });
 
   it("sends only unsent entries, oldest first, in batches of 100, as they were written", async () => {
@@ -191,6 +190,24 @@ describe("a server that was restored", () => {
 });
 
 describe("when the two cannot agree", () => {
+  it("having agreed since, reads the whole log again for the same fingerprint", async () => {
+    const store = memoryStore();
+    const [mine, theirs, later] = [entry(), entry(), entry()];
+    await store.add([as("ada", true)(mine)]);
+    const there = server([theirs]);
+    const deaf: EvidenceApi = { ...there.api, send: async () => ({ evidence: there.evidence() }) };
+    expect(await reconcile(store, "ada", there.evidence(), deaf)).toBe(false); // in vain
+    const then = there.evidence();
+    await store.forget("ada");
+    expect(await reconcile(store, "ada", then, there.api)).toBe(true); // agreed, at the same one
+    await store.add([as("ada")(later)]);
+    await reconcile(store, "ada", then, there.api);
+    there.restore([theirs]);
+    expect(there.evidence()).toBe(then);
+    expect(await reconcile(store, "ada", then, there.api)).toBe(true);
+    expect(there.holds()).toEqual(ids([theirs, later]));
+  });
+
   it("a lost answer to a send doubles nothing, and the next time agrees", async () => {
     const store = memoryStore();
     await store.add([entry(), entry()].map(as("ada")));

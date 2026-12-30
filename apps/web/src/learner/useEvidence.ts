@@ -119,7 +119,11 @@ export function EvidenceSync() {
     let current = true;
     void (async () => {
       try {
-        await reconcile(await learnerStore(), owner, server, evidenceApi);
+        const store = await learnerStore();
+        // Here alone, where /api/me has just said who is signed in: a tab that is out of date must
+        // not take what somebody answered since.
+        if (owner !== null) await store.adopt(owner);
+        await reconcile(store, owner, server, evidenceApi);
       } catch {
         // The store refused: go on with what can be read, and the next reconcile tries again.
       }

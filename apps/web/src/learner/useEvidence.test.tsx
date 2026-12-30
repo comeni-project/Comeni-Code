@@ -178,6 +178,18 @@ describe("signOutAfterSending", () => {
     expect(known()).toBe("");
   });
 
+  it("in a tab still showing an account that left, takes nobody's signed-out answers", async () => {
+    const store = await learnerStore();
+    await store.add([{ ...answered(false), owner: null }]);
+    answering({
+      "GET /api/account/evidence?account=u-1&after=0": { status: 401, body: {} },
+      ...GONE,
+    });
+    await signOutAfterSending("u-1");
+    expect(await store.owned(null)).toHaveLength(1);
+    expect(await store.owned("u-1")).toEqual([]);
+  });
+
   it("does not wait for ever on a server that never answers", async () => {
     const store = await learnerStore();
     await store.add([answered(true)]);
@@ -206,6 +218,23 @@ describe("signOutAfterSending", () => {
     });
     await signOutAfterSending("u-1");
     expect((await store.owned("u-1")).map((entry) => entry.id)).toEqual([late.id]);
+  });
+});
+
+describe("signing in", () => {
+  it("adopts what was answered signed out", async () => {
+    const store = await learnerStore();
+    const entry = entryOf("tpm", { kind: "known", source: "checks" });
+    await store.add([{ ...entry, owner: null, sent: false }]);
+    const fake = answering({
+      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence: NONE } },
+      ...NO_ANSWERS,
+      "POST /api/account/evidence": { body: { evidence: fingerprint([entry.id]) } },
+    });
+    mounted();
+    await waitFor(async () => expect((await store.owned("u-1"))[0]?.sent).toBe(true));
+    expect(await store.owned(null)).toEqual([]);
+    expect(fake.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true);
   });
 });
 

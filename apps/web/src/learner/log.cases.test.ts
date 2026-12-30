@@ -32,6 +32,9 @@ describe("readable (self-hosting part 2, A5)", () => {
     ["a known kind at a later version", { v: 9 }],
     ["no time", { at: "yesterday" }],
     ["a time in no zone", { at: "2026-12-15T10:00:00" }],
+    ["a time that is not ISO", { at: "1 Jan 2030 Z" }],
+    ["a year alone", { at: "2026Z" }],
+    ["a year past the calendar's", { at: "+275760-09-13T00:00:00.000Z" }],
     ["no node", { node: null }],
     ["an answer that is neither right nor wrong", { right: "yes" }],
   ])("leaves out %s", (_name, wrong) => {

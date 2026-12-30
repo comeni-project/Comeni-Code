@@ -96,8 +96,19 @@ export async function reconcile(
   server: string | null,
   api: EvidenceApi,
 ): Promise<boolean> {
+  const agree = await inStep(store, owner, server, api);
+  // Once they agree, the same fingerprint seen later is a server that went back.
+  if (agree && owner !== null) inVain.delete(owner);
+  return agree;
+}
+
+async function inStep(
+  store: Store,
+  owner: string | null,
+  server: string | null,
+  api: EvidenceApi,
+): Promise<boolean> {
   if (owner === null) return false;
-  await store.adopt(owner);
   const mine = await store.owned(owner);
   if (server === printOf(mine)) {
     if (mine.some((entry) => !entry.sent)) await store.markSent(mine.map((entry) => entry.id));

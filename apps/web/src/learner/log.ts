@@ -101,6 +101,10 @@ const KINDS: Record<Entry["kind"], [v: number, holds: (entry: Fields) => boolean
   route: [4, (e) => Array.isArray(e.goals) && e.goals.every(text) && typeof e.open === "boolean"],
 };
 
+// As `toISOString` writes one: the log is ordered by comparing times as text. An older server left
+// the milliseconds out when there were none.
+const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
+
 /** Whether this app can read an entry (self-hosting part 2, A5). The server keeps what it is given, so
  * a log may hold a newer app's kinds: they are left out here, and never deleted. */
 export function readable(entry: unknown): entry is Entry {
@@ -108,6 +112,6 @@ export function readable(entry: unknown): entry is Entry {
   const e = entry as Fields;
   if (typeof e.kind !== "string" || !Object.hasOwn(KINDS, e.kind)) return false;
   const [v, holds] = KINDS[e.kind as Entry["kind"]];
-  const at = typeof e.at === "string" && e.at.endsWith("Z") && !Number.isNaN(Date.parse(e.at));
+  const at = typeof e.at === "string" && TIME.test(e.at) && !Number.isNaN(Date.parse(e.at));
   return e.v === v && text(e.id) && text(e.node) && at && holds(e);
 }
