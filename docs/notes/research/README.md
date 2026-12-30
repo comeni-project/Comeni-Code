@@ -6,6 +6,7 @@ journal, these are dated and not maintained. The decisions they led to are in th
 
 | Date | Study | Led to |
 |---|---|---|
+| 2026-12-30 | [Self-hosting Code](2026-12-30-self-hosting.md): how Immich, Discourse, Moodle, Kolibri and Labs install, back up, sign in and work offline, and 77 gaps traced in our code | the self-hosting parts list, awaiting approval |
 | 2026-12-26 | [Code audit 2](2026-12-26-code-audit-2.md): what the refactor delivered, against the first audit's measures, and the parts that follow | #597 and its eight parts, built |
 | 2026-12-22 | [How content platforms check, preview, run jobs and split their admin](2026-12-22-cms-patterns.md). Wagtail's live preview read in its source, Payload's form state and jobs, Django 6.0's tasks; what each means for the refactor's parts. | [part 8, kits](../../superpowers/specs/archive/2026-12-22-refactor-kits-design.md); parts 9–11 |
 | 2026-12-19 | [Code audit](2026-12-19-code-audit.md). Every package, app and web folder read: what is wasted, what is tangled, what adding one thing costs, with a target structure and an index. | [one representation](../../superpowers/specs/2026-12-20-one-representation-design.md) |
