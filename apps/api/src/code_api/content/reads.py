@@ -5,7 +5,7 @@ live index in memory (`live.py`), so none costs a query but the build's id.
 """
 
 import logging
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from code_api.content import live, problems
 from code_api.content.live import LiveIndex
@@ -42,15 +42,22 @@ class NotBuilt(DomainError):
 class NoSuchTopic(DomainError):
     code, status = "CA0002", 404
 
-    def __init__(self, ids: Sequence[str], removed: Collection[str] = ()) -> None:
+    def __init__(
+        self,
+        ids: Sequence[str],
+        removed: Collection[str] = (),
+        later: Mapping[str, str] | None = None,
+    ) -> None:
         def named(among: list[str]) -> str:
             return ", ".join(f"'{node_id}'" for node_id in among)
 
-        gone = [node_id for node_id in ids if node_id in removed]
-        never = [node_id for node_id in ids if node_id not in removed]
+        ids_of = later or {}
+        gone = [name for name in ids if name in removed]
+        never = [name for name in ids if name not in removed and name not in ids_of]
         said = [f"No topic with id {named(never)}."] if never else []
         if gone:
             said.append(f"{named(gone)} {'was' if len(gone) == 1 else 'were'} removed.")
+        said += [f"'{name}' is a later name of '{ids_of[name]}'." for name in ids if name in ids_of]
         super().__init__(" ".join(said))
 
 
@@ -69,7 +76,13 @@ def missing(ids: Sequence[str]) -> NoSuchTopic:
     """What a miss raises: the 503 before any build, else the 404 naming what was asked for
     (M1P5.3)."""
     require_built()
-    return NoSuchTopic(ids, removed=live.current().names)
+    index = live.current()
+    asked = {name: index.names[name] for name in ids if name in index.names}
+    return NoSuchTopic(
+        ids,
+        removed=[name for name, node_id in asked.items() if node_id not in index.nodes],
+        later={name: node_id for name, node_id in asked.items() if node_id in index.nodes},
+    )
 
 
 def _card(node: Node, link: Link) -> SideCardOut:

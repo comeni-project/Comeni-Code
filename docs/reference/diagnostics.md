@@ -1204,6 +1204,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Learners' answers, tracks and links name a node by its id, so it never disappears without a word (self-hosting part 3, I4).
 
+#### CS0710 — names.yaml could not be read before the change
+
+*Warns; never blocks.*
+
+**Fix.** Compare names.yaml by hand with its last version that could be read: no id and no name may be missing from it.
+
+**Why.** Two changes that each pass can merge into a list that does not. Refusing the change that mends it would leave it broken for good, so it is let through and said (self-hosting part 3, I4).
+
 ### CS0800–CS0899 · exam
 
 #### CS0801 — exam.yaml holds a key other than exam

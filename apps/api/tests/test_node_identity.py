@@ -3,12 +3,13 @@
 import re
 import shutil
 from importlib import import_module
+from itertools import count
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import pytest
-from changed import Changed
+from changed import NOTHING, Changed
 from django.apps import apps
 from django.test import Client
 from fake_github import FakeGitHub
@@ -20,8 +21,10 @@ from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content import live
 from code_api.content.index import rebuild_index
+from code_api.content.models import IndexBuild, Node
+from code_api.content.reads import NotBuilt
 from code_api.drafts import services as drafts
-from code_api.drafts.services import AlreadyANode, Draft, DraftEvent
+from code_api.drafts.services import AlreadyANode, Draft, DraftEvent, NotIndexed
 from code_api.jobs.models import Job
 from code_api.landing import services as landing
 from code_api.landing.services import Landing
@@ -29,7 +32,8 @@ from code_api.requests import services as requests
 from code_api.requests.models import ContentRequest, RequestSubmission
 from code_api.tracks import _connecting as connecting
 from code_api.tracks import services as tracks
-from code_schema.edits import SetFields
+from code_schema import Link
+from code_schema.edits import SetFields, SetLinks
 from code_schema.node import NodeFields
 
 pytestmark = pytest.mark.django_db
@@ -123,6 +127,43 @@ def test_a_removed_node_is_said_to_be_removed(client: Client, renamed: Path) -> 
     assert (never.status_code, never.json()["detail"]) == (404, "No topic with id 'never'.")
 
 
+@pytest.mark.parametrize("path", ["routes?goal=NAME", "nodes/NAME/exam", "nodes/NAME/images/x.png"])
+def test_what_answers_only_to_the_id_says_which_it_is(
+    client: Client, renamed: Path, path: str
+) -> None:
+    rebuild_index(renamed)
+    answer = client.get(f"/api/{path.replace('NAME', 'transcripts-per-million')}")
+    said = "'transcripts-per-million' is a later name of 'tpm'."
+    assert (answer.status_code, answer.json()["detail"]) == (404, said)
+
+
+def test_a_draft_opened_by_a_later_name_is_the_nodes(renamed: Path, otto: User) -> None:
+    rebuild_index(renamed)
+    assert drafts.open_existing("transcripts-per-million", by=otto).node_id == "tpm"
+    with pytest.raises(NotIndexed, match="old-topic was removed"):
+        drafts.open_existing("old-topic", by=otto)
+
+
+def test_no_draft_opens_from_an_index_of_an_earlier_format(otto: User) -> None:
+    """Its rows have no digests, so the draft would be taken for a new node's."""
+    rebuild_index(SALMON)
+    IndexBuild.objects.update(format="earlier")
+    Node.objects.update(digest="")
+    live.forget()
+    with pytest.raises(NotBuilt):
+        drafts.open_existing("tpm", by=otto)
+    assert not Draft.objects.exists()
+
+
+def test_studio_says_which_id_a_link_to_a_later_name_means(renamed: Path, otto: User) -> None:
+    rebuild_index(renamed)
+    draft = drafts.open_existing("k-mers", by=otto)
+    link = Link(node="transcripts-per-million", reason="Counts come next.")
+    drafts.save(draft, based_on=1, edit=SetLinks(link_kind="goes-deeper", links=(link,)), by=otto)
+    said = [p.message for p in drafts.Look(draft).problems if p.code == "CS0501"]
+    assert said == ["transcripts-per-million is a later name of tpm — a link names the id, `tpm`"]
+
+
 @pytest.mark.parametrize("name", ["tpm", "transcripts-per-million", "old-topic"])
 def test_no_draft_opens_as_a_new_node_with_a_taken_name(
     renamed: Path, otto: User, name: str
@@ -195,12 +236,7 @@ def test_a_node_renamed_and_changed_is_still_left_out(waiting: Landing, renamed:
 def test_a_node_removed_since_is_left_out_and_said_so(
     waiting: Landing, tmp_path: Path, client: Client, otto: User
 ) -> None:
-    root = shutil.copytree(SALMON, tmp_path / "content")
-    shutil.rmtree(root / "transcriptomics" / "tpm")
-    (root / "names.yaml").write_text("removed: [tpm]\n", encoding="utf-8")
-    for path in root.rglob("node.yaml"):  # whatever linked to it no longer does
-        text = path.read_text(encoding="utf-8")
-        path.write_text(re.sub(r"  - node: tpm\n(    .*\n)+", "", text), encoding="utf-8")
+    root = without_tpm(shutil.copytree(SALMON, tmp_path / "content"))
     made = landing.run(waiting, FakeGitHub(trees={"main-0": root}))
     assert dropped(made) == ("CA0306", "tpm was removed from main since this draft was opened.")
     # Its draft is still read, at the folder it was opened in.
@@ -208,6 +244,71 @@ def test_a_node_removed_since_is_left_out_and_said_so(
     draft = Draft.objects.get()
     seen = client.get(f"/api/studio/drafts/{draft.public_id}").json()
     assert seen["folder"] == "transcriptomics/tpm"
+
+
+def without_tpm(root: Path) -> Path:
+    shutil.rmtree(root / "transcriptomics" / "tpm")
+    (root / "names.yaml").write_text("removed: [tpm]\n", encoding="utf-8")
+    for path in root.rglob("node.yaml"):  # whatever linked to it no longer does
+        text = path.read_text(encoding="utf-8")
+        path.write_text(re.sub(r"  - node: tpm\n(    .*\n)+", "", text), encoding="utf-8")
+    return root
+
+
+def test_a_draft_of_a_removed_node_is_no_node_to_link_to(tmp_path: Path, otto: User) -> None:
+    """It can never land, so a link to it is a missing node's, not a draft's still to come."""
+    rebuild_index(SALMON)
+    drafts.open_existing("tpm", by=otto)
+    draft = drafts.open_existing("salmon", by=otto)  # it needs tpm
+    rebuild_index(without_tpm(shutil.copytree(SALMON, tmp_path / "content")))
+    codes = {p.code for p in drafts.Look(draft).problems if p.message.startswith("tpm")}
+    assert codes == {"CS0501"} and "tpm" not in drafts.live_nodes()
+
+
+def test_files_of_every_kind_land_where_each_node_is_now(
+    waiting: Landing, renamed: Path, otto: User
+) -> None:
+    """Two drafts, both nodes moved since: an image replaced, one left alone."""
+    waiting.batch_entries.all().delete()
+    Landing.objects.all().delete()
+    graphs = approved("de-bruijn-graphs", otto)
+    name = "kmers-in-a-row.png"
+    redrawn = (SALMON / "algorithms/de-bruijn-graphs/images" / name).read_bytes() + b"\x00"
+    Draft.objects.filter(pk=graphs.pk).update(state=Draft.State.OPEN)
+    drafts.save(fresh(graphs)[0], based_on=2, edit=NOTHING, by=otto, images={name: redrawn})
+    Draft.objects.filter(pk=graphs.pk).update(state=Draft.State.APPROVED)
+    record(graphs, DraftEvent.Kind.APPROVED, by=otto, revision=3, reason="r", self_approved=True)
+    (renamed / "algorithms" / "de-bruijn-graphs").rename(renamed / "statistics" / "word-graphs")
+    (renamed / "names.yaml").write_text(
+        NAMES.replace("renamed:\n", "renamed:\n  de-bruijn-graphs: [word-graphs]\n")
+    )
+    tpm = Draft.objects.get(node_id="tpm")
+    fake = FakeGitHub(trees={"main-0": renamed})
+    made = landing.run(landing.start(fresh(graphs, tpm), by=otto), fake)
+    assert made.state == "open", made.reason
+    files = fake.commits["commit-1"][1]
+    assert files[f"statistics/word-graphs/images/{name}"] == redrawn
+    assert {"/".join(path.split("/")[:2]) for path in files} == {
+        "statistics/word-graphs",
+        "statistics/transcripts-per-million",
+    }
+
+
+def test_a_main_that_cannot_be_fetched_refuses_the_landing(waiting: Landing) -> None:
+    fake = FakeGitHub(fail_with="GitHub answered 502: Bad Gateway.", fail_on="tarball")
+    made = landing.run(waiting, fake)
+    assert (made.state, made.reason) == ("refused", "GitHub answered 502: Bad Gateway.")
+    assert not made.batch_entries.filter(live=True).exists()
+
+
+def test_a_main_that_never_stands_still_says_so(
+    waiting: Landing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, looks = FakeGitHub(), count()
+    monkeypatch.setattr(fake, "head", lambda: f"main-{next(looks)}")
+    made = landing.run(waiting, fake)
+    said = "main kept moving while it was read. Land again."
+    assert (made.state, made.reason) == ("refused", said)
 
 
 def test_a_main_that_cannot_be_read_refuses_the_landing_and_keeps_its_drafts(

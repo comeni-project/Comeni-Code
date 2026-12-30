@@ -1668,6 +1668,19 @@ codes:
       Learners' answers, tracks and links name a node by its id, so it never disappears without a
       word (self-hosting part 3, I4).
 
+  CS0710:
+    emitted_by: schema
+    concern: discovery
+    says: names.yaml could not be read before the change
+    refuses: false
+    fix: |
+      Compare names.yaml by hand with its last version that could be read: no id and no name may
+      be missing from it.
+    explanation: |
+      Two changes that each pass can merge into a list that does not. Refusing the change that
+      mends it would leave it broken for good, so it is let through and said (self-hosting part
+      3, I4).
+
   # ── CS0800–CS0899 · exam pools ──────────────────────────────────────────────────────────────
 
   CS0801:

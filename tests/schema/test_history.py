@@ -107,3 +107,26 @@ def test_the_command_compares_with_since(
     assert "::error file=names.yaml,title=CS0709::" in out
     assert "1 problem outside the nodes (2 nodes)" in out
     assert main(["validate", str(after), "--since", str(before / "nowhere")]) == 2
+
+
+BROKEN = [
+    "renamed:\n  reads: reads-two\n",
+    "renamed:\n  reads: [salmon]\n  k-mers: [salmon]\n",
+    "<<<<",
+]
+
+
+@pytest.mark.parametrize("text", BROKEN, ids=["shape", "two owners", "conflict"])
+def test_a_list_broken_on_main_can_be_mended(before: Path, after: Path, text: str) -> None:
+    """main takes only what this check passes, so refusing every mend would lock it for good."""
+    names(before, text)
+    assert said(before, after) == [
+        "names.yaml: CS0710 the file could not be read before this change, so nothing was compared"
+    ]
+    assert history_problems(read_content(before), read_content(after))[0].refuses is False
+
+
+@pytest.mark.parametrize("text", BROKEN, ids=["shape", "two owners", "conflict"])
+def test_a_list_broken_by_the_change_is_said_once(before: Path, after: Path, text: str) -> None:
+    names(after, text)
+    assert history_problems(read_content(before), read_content(after)) == []

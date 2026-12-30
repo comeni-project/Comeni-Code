@@ -27,6 +27,11 @@ Part 3 of #624 (#627), spec I1–I7. Built natively from its plan, test-first.
 - `makemigrations` asks whether a field was renamed and waits for ever without a terminal: write the rename by hand and
   pass `--noinput`.
 
+- **The fresh review** found six defects, all fixed. Two changes that each pass can merge into a names.yaml that does
+  not read, and the check then refused every mend: it now says nothing was compared (CS0710, a warning). A draft opened
+  between the upgrade and the first rebuild was kept as a new node's: refused until the index is built. A removed node's
+  draft no longer counts as a node to link to.
+
 ## Left
 
 The content repository's workflow has to name a merged commit of this one, so its pull request opens after this merges.

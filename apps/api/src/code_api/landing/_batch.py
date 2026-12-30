@@ -192,7 +192,7 @@ def person(user: User | None) -> str:
 
 
 class Unreadable(Exception):
-    """main's head cannot be indexed, so no draft can be compared with it."""
+    """The index cannot be brought to main's head, so no draft can be compared with it."""
 
 
 def _at_head(client: GitHub) -> tuple[str, content.LiveIndex]:
@@ -208,6 +208,8 @@ def _at_head(client: GitHub) -> tuple[str, content.LiveIndex]:
             return head, index
         if content.refused(head):
             break
+    else:
+        raise Unreadable("main kept moving while it was read. Land again.")
     last = content.latest()
     why = f": {last.problems[0]}" if last is not None and last.problems else ""
     raise Unreadable(f"main cannot be read at {head[:7]}{why}. Land again once it is mended.")

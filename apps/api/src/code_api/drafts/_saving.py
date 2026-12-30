@@ -111,7 +111,10 @@ def _open_draft(node_id: str) -> Draft | None:
 
 
 def open_existing(node_id: str, *, by: User) -> Draft:
-    """A draft of an indexed node, from the index, at the latest applied build (M4W.2)."""
+    """A draft of an indexed node, from the index, at the latest applied build (M4W.2). An index
+    of an earlier format is not read: it lacks what the draft keeps of its node."""
+    live.require_built()
+    node_id = live.current().id_of(node_id)
     if (held := _open_draft(node_id)) is not None:
         raise AlreadyOpen(held, contributors(held))
     with transaction.atomic():
@@ -122,7 +125,7 @@ def open_existing(node_id: str, *, by: User) -> Draft:
         index = live.current()
         node = index.nodes.get(node_id)
         if node is None:
-            raise NotIndexed(node_id)
+            raise NotIndexed(node_id, removed=node_id in index.names)
         images = live.image_files(node_id)
     folder = index.folders[node_id]
     return _start(

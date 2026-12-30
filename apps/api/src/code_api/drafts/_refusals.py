@@ -57,8 +57,12 @@ class Stale(DomainError):
 class NotIndexed(DomainError):
     code, status = "CA0204", 404
 
-    def __init__(self, node_id: str) -> None:
-        super().__init__(f"The index has no node {node_id}; open it as a new node instead.")
+    def __init__(self, node_id: str, *, removed: bool = False) -> None:
+        super().__init__(
+            f"{node_id} was removed, and its name is not used again."
+            if removed
+            else f"The index has no node {node_id}; open it as a new node instead."
+        )
 
 
 class CannotEdit(DomainError):

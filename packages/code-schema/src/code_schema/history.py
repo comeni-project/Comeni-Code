@@ -19,6 +19,12 @@ def _known(content: Content) -> set[str]:
 
 
 def history_problems(before: Content, after: Content) -> list[Problem]:
+    if not after.names_read:
+        return []  # its own problem says so, and every id would look gone
+    if not before.names_read:
+        # Refusing the change that mends it would leave it broken for good.
+        said = "the file could not be read before this change, so nothing was compared"
+        return [Problem(file=REGISTRY, code="CS0710", message=said)]
     problems = []
     gone = sorted(_known(before) - _known(after))
     new = sorted(_known(after) - _known(before))

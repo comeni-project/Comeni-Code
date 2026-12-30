@@ -5,10 +5,10 @@ from collections.abc import Iterable, Sequence
 from functools import cached_property
 
 from code_api.accounts.services import Role, User
+from code_api.content import services as live
 from code_api.drafts._checks import (
     Item,
     Overlay,
-    _index_nodes,
     _lines,
     by_question_of,
     checked,
@@ -161,7 +161,8 @@ def in_place(standing: Sequence[Look]) -> list[Problem]:
     `validate` runs them, with each draft's latest revision in place of its indexed node, against
     every other node in the index, plus each draft's own problems. A draft that no longer reads
     adds its problems and stays out of the graph. Landing's check: the index and the batch."""
-    nodes, folders = _index_nodes()
+    index = live.current()
+    nodes, folders = dict(index.nodes), dict(index.folders)
     problems: list[Problem] = []
     for look in standing:
         node, own = look.read
@@ -170,5 +171,6 @@ def in_place(standing: Sequence[Look]) -> list[Problem]:
         if node is not None:
             nodes[draft.node_id], folders[draft.node_id] = node, look.folder
     return sorted(
-        [*problems, *graph_problems(nodes, folders, _lines(nodes, folders))], key=Problem.sort_key
+        [*problems, *graph_problems(nodes, folders, _lines(nodes, folders), index.names)],
+        key=Problem.sort_key,
     )

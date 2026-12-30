@@ -6,6 +6,8 @@ from typing import Any
 
 from django.db import migrations
 
+LIVE = ("open", "submitted", "approved")
+
 
 def node_digest(texts: dict[str, str], images: dict[str, bytes]) -> str:
     """`NodeFiles.digest` as it was when this was written."""
@@ -18,9 +20,11 @@ def node_digest(texts: dict[str, str], images: dict[str, bytes]) -> str:
 
 
 def from_the_first_revision(apps: Any, schema_editor: Any) -> None:
-    """A draft's first revision holds its node as it was opened."""
+    """A live draft's first revision holds its node as it was opened. No other lands again."""
     asset = apps.get_model("drafts", "Asset").objects
-    for draft in apps.get_model("drafts", "Draft").objects.exclude(base_digest=""):
+    for draft in (
+        apps.get_model("drafts", "Draft").objects.filter(state__in=LIVE).exclude(base_digest="")
+    ):
         first = draft.revisions.get(number=1)
         names = first.images or {}
         images = {name: bytes(asset.get(sha256=sha).data) for name, sha in names.items()}

@@ -35,6 +35,7 @@ class Content:
     providers: dict[str, Provider]
     names: Names
     digests: dict[str, str]
+    names_read: bool = True  # else `names` is empty for want of a names.yaml that reads
 
     @property
     def errors(self) -> tuple[Problem, ...]:
@@ -166,7 +167,7 @@ def read_content(root: Path) -> Content:
             link_lines[node.id] = locate_links(text, file=f"{relative}/{NODE_FILE}")
 
     if not name_problems:  # else a renamed node looks new, and every link to it broken
-        problems += graph_problems(nodes, folders, link_lines, names)
+        problems += graph_problems(nodes, folders, link_lines, names.owners)
     if providers is None:
         citing = sorted(node.id for node in nodes.values() if node.resources)
         if citing:
@@ -188,4 +189,5 @@ def read_content(root: Path) -> Content:
         providers={} if providers is None else providers,
         names=names,
         digests=digests,
+        names_read=not name_problems,
     )
