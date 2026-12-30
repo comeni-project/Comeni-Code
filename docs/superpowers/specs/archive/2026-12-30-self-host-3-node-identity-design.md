@@ -1,6 +1,6 @@
 # Self-hosting, part 3: node identity
 
-Part 3 of nine (#627, under #624). It closes gaps 46 and 63 in [the research](../../notes/research/2026-12-30-self-hosting.md). **Approved by the operator, 2026-12-30.**
+Part 3 of nine (#627, under #624). It closes gaps 46 and 63 in [the research](../../../notes/research/2026-12-30-self-hosting.md). **Approved by the operator, 2026-12-30.**
 
 ## Why
 
