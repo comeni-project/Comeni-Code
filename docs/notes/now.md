@@ -4,7 +4,7 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-29** (the second audit, its seven parts: PRs #599–#605 and part 7's).
+**Compacted through: 2026-12-30** (self-hosting part 2); its parts list stays in the journal, being the plan.
 
 ## Where the work is
 
@@ -12,7 +12,8 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. **Now**: part 1 (#625). The first landing (#324) follows part 4; DNA comes first. (12-30)
+  for one online lab. Parts 1 (#625) and 2 (#626) are done; **next** part 3, node identity (#627). The first landing
+  (#324) follows part 4. (12-30)
 
 ## How work is done now
 
@@ -30,8 +31,7 @@ form is in [the archive](journal/archive/).
 - **The body is blocks** between top-level fences: text, `:::{try} <id>`, callouts, `sequence`,
   `math` (TeX), `example <title>` (Markdown, never run), `image <file>` and `figure <stem>`;
   and one `problem`; a body that would not write back is CS0415. (09-29 to 11-07)
-- **Images** (CS09xx): byte-sniffed PNG/JPEG/WebP ≤ 2 MB; `node.yaml` records alt, author, licence
-  (CC0, PD, CC BY, CC BY-SA), optional source. File, record and block save together (#360). (10-21)
+- **Images** (CS09xx): PNG/JPEG/WebP ≤ 2 MB, with alt, author and an open licence; saved as one (#360). (10-21)
 - **Figures** (CS10xx): `figures/<stem>.yaml` (component, alt, data, optional source/interact); pure
   `code-figures`: table, chart (allowlisted Vega-Lite), flow, sequence-track, five de Bruijn kits computed
   from reads (`derived`, #408). Ambiguous YAML is CS1023; `interact: {task: trace|pick}` asks. (to 11-06)
@@ -48,18 +48,18 @@ form is in [the archive](journal/archive/).
 - **A question composes an answer** (choice, number, sequence, order, figure) in a `TryQuestion` (ask, hints,
   optional `figure:`) or an `ExamQuestion` (title, claim, a stem of blocks). **An answer kind is its class**, and
   nothing else asks its kind (a guard); a figure answer is a try's or a stem's one figure (CS0338, CS0824). (to 12-28)
-- **code-schema's modules import downward** through one list of layers (`tests/guards/test_schema_layers.py`; #596). A
-  figure keeps its `derived` values, worked out once as read (`code_figures.checked`). (12-28)
+- **code-schema's modules import downward** through one list of layers (`tests/guards/test_schema_layers.py`; #596).
+  **A record writes itself** beside its reader; a node's own fields are `NodeFields`; an item's key is an `ItemRef`;
+  a new question's id is random, never reused. (12-28 to 12-30)
 - **An exam pool** (`code_schema.exam`, CS08xx): at most 40, ids apart from try questions; under 4
   is a *warning*. **Exam answers are not a secret in v1** (M4E.6). (10-05)
-- Warnings never refuse; every problem has a code in `diagnostics.yml`, never renumbered; edits are pure. (09-29 to 10-09)
-- `tests/fixtures/salmon/`: 26 real nodes, a 17-stop route to *Salmon*; ten hold pools. (to 12-18)
+- Warnings never refuse; codes in `diagnostics.yml` are never renumbered. Salmon's route has 17 stops. (09-29 to 12-18)
 - **Variants** (CS0826–31): `variants: {kit, params}` for an answer; a question kit draws and solves it. (12-19)
 
 ## The index and the API (`apps/api`)
 
-- **The index is rebuilt all or nothing**, one `IndexBuild` row per attempt (its commit, its source's
-  kind); outside it a node is named by id, never a foreign key. (2026-09-19, 2026-10-06)
+- **The index is rebuilt all or nothing**, one `IndexBuild` per attempt (its commit, source, and `reader`, a digest of
+  the code that read it: a refusal binds only that code); outside it a node is named by id, no foreign key. (to 12-30)
 - `GET /api/nodes/{id}` (neighbours, resources, questions, the body as `blocks`), `/api/routes` (with
   `missing_goals`, `total`), `/api/search`, `/api/topics`, `/api/explore`, `/api/health`; 404 for a miss,
   503 before any build; error bodies carry a `code`. (09-19 to 11-16)
@@ -77,19 +77,20 @@ form is in [the archive](journal/archive/).
   (a learner) or author < reviewer < operator; the integer key never leaves the database. **Sign-up is open,
   13+** (a mailed code or GitHub); **an invite grants a role** (single-use, seven days; `invite_operator` makes
   the first); unverified accounts go after seven days. (10-05 to 12-03)
-- **`studio(min_role)`** gates Studio: 401 `CA0101` (before CSRF), 403 `CA0102`; learning needs no account; the
-  last active operator stays one. (2026-10-05)
-- **`/api/account`**: rename, export, delete; deleting anonymises the row, after a real recent
-  sign-in by any method (CA0113). The client address is the last proxy's word. (12-03)
+- **`studio(min_role)`** gates Studio: 401 `CA0101` (before CSRF), 403 `CA0102`; the last operator stays one. (10-05)
+- **`/api/account`**: rename, export, delete (it anonymises the row, after a recent sign-in, CA0113, and takes the
+  person's chats and invites with it). An operator's invites end when they stop being one. (12-03, 12-30)
 
 ## Learner evidence (`code_api.learning`, `apps/web/src/learner/`)
 
-- **An append-only log, written in the browser first** (IndexedDB, else memory) and synced to the account:
-  batches of 100, idempotent by entry id, adopted at sign-in; `/api/me`'s `evidence_seq` says when to fetch.
-  Kinds: answer, shown, known, forgotten; unsure (v2), tested (v3), route (v4). (to 12-19)
-- **Only the browser derives `known`** (`known.ts`); the server stores and validates. Known means
-  every check answered right, or *I've got this* on a node with none (CS0340 advises the author);
-  it ends with *I've forgotten this* or a failed self-test. Links carry only the URL's `known`. (12-15)
+- **An append-only log, written in the browser first** (IndexedDB, for good at version 1; else memory), adopted at
+  sign-in. **Both sides work out one fingerprint of its ids** (`/api/me`'s `evidence`): unequal, `reconcile` exchanges
+  what is new, then if need be reads the whole log. Answers leave a browser only at *Sign out*, once equal. Every
+  call names its account (CA0117). No entry is dated before the log it joins; any date is taken. (12-30)
+- **Only the browser reads an entry** (`known.ts`; `readable` leaves out what it cannot); the server keeps any with a
+  UUID, ≤ 16 KB. Kinds: answer, shown, known, forgotten; unsure (v2), tested (v3), route (v4). Known means every check
+  right (a problem's is `problem:<kit>`), or *I've got this* on a node with none (CS0340); it ends with *I've
+  forgotten this* or a failed self-test. Links carry only the URL's `known`. (12-15 to 12-30)
 - A page reads only the entries of whoever is signed in; a failed `/api/me` reads the signed-out log and
   syncs nothing, and a later failure signs nobody out. Studio never imports `learning`. (12-15, 12-19)
 - **Placement**: best of three a topic, from the level named, marking nothing known. **Self-tests**: solid,
@@ -115,9 +116,8 @@ form is in [the archive](journal/archive/).
   submitted, approved) per node. Its state moves only by `MOVES` (`moving`, `Move.done`); `Look` is one
   request's view of it, reading the latest revision alone. **A save is one edit, one `Revision`**, or none: stale is 409
   CA0203; the files must re-read as exactly the edit (CA0208, CA0210). (2026-10-05, 10-06)
-- **Verify** runs the graph rules with every live draft that reads in place over the index; a link
-  to a draft of a new node is CA0224, a warning. A draft is shown the problems in its folder and
-  those gone without it (two graph runs, compared without wording, #340). **The checklist** wants it
+- **Verify** runs the graph rules with every live draft over the index; a link to a new node's draft is CA0224, a
+  warning. A draft is shown its folder's problems and those gone without it (#340). **The checklist** wants it
   clean, a level, a resource and four exam questions, with each question's checks. (10-05 to 10-16)
 - **Review** (`code_api/review/_steps.py`): submitting needs the checklist and the latest revision and freezes the draft
   (409 CA0211). A reviewer gives a **verdict per key** (`code_api/review/_keys.py`: the node, each block, try, resource and
@@ -147,6 +147,7 @@ form is in [the archive](journal/archive/).
 - **Drafting (M5.2)**: Redraft, Suggest a resource and figure Ask make proposals; nothing changes a draft
   before the author's Keep. **Scores (M5.3)**: a fresh judge on a versioned rubric, one bounded redraft,
   bound to revision and digest, Studio only; a scored key needs agree/disagree before approval. (11-16)
+- **LiteLLM's prices come with it**: fetched at start, they hung an offline API (#640). (12-30)
 - **Goal suggestions (M5.4)**: ≤ 3 ids from search and *related* peers, else plain search, anonymous; past 20 an
   hour an address the model is skipped, not the page (#595). **The assistant (M5.5)**: private, one open draft a
   session; it only proposes. (to 12-28)
@@ -162,8 +163,7 @@ form is in [the archive](journal/archive/).
 - **Connecting text**: one bundle per goals, with no learner state (#506, #507), labelled unreviewed,
   hidden on a graph change; a failure is retried after 15 minutes. **Tracks (S9)**: a reviewer
   passes each text but their own; stale tracks leave the catalogue. GETs never write. (to 12-03)
-- **Skeletons (S18)**: an outline (source, version, licence) → ≤ 20 stubs, ≤ 4 needs each, judged 1–5 with one
-  redraft, ≤ 4 calls → mapped by a person → Requests. (11-16)
+- **Skeletons (S18)**: an outline → ≤ 20 stubs, ≤ 4 needs each, judged, mapped by a person → Requests. (11-16)
 
 ## The weaver and search (`code-weaver`, pure)
 
@@ -177,8 +177,7 @@ form is in [the archive](journal/archive/).
 - React Router: `/` leads to the route last opened, else `/start` (L1); `/route` is Home (L3, L4): tabs, up next, Map
   | List; `/node/:id` (L5), `/placement`, `/test`, `/knowledge` (L9, a list by subject), `/explore` (L12, tracks over
   topics; rows and facets at ~12 tracks), accounts, `/studio/*`. Page state lives in the URL. (09-21, 10-07)
-- **Accounts**: sign-up, `/account`, Join's three states; `safeNext` keeps returns on the site. **Studio
-  has one gate**: `STUDIO_PAGES` lists each page and its role. (10-07 to 12-03)
+- `safeNext` keeps returns on the site. **Studio has one gate**: `STUDIO_PAGES`, each page and its role. (to 12-03)
 - **The workbench (S3)**: `studio/editing/` (`edits.ts` commands by `useDraftEdit`); editors save when left, a
   click during a save waits (#255), Checks are asked only while shown. (10-09 to 12-23)
 - **One of each control**: `apps/web/src/ui/`'s `Tabs`, `Segmented` and `Field` (a field's hint and errors wired to its
@@ -195,14 +194,16 @@ form is in [the archive](journal/archive/).
 - **One of each**: `sendJson` writes (`sendForm` uploads), `useMe`, `api/queries.ts` (every key and hook),
   `common/url.ts`, `ErrorNotice`; `test-kit.fixture.tsx` fakes fetch. Changes are `useMutation`s over its
   fetchers; parts are keyed rather than reset by effects. (09-21 to 12-29)
-- **Access**: errors are `role="alert"`; every page has a title (`usePageTitle`); navigation focuses the new `h1`; a
-  key acts only inside its `ShortcutScope` (WCAG 2.1.4). (12-29)
+- **Access**: errors are `role="alert"`; `usePageTitle`; navigation focuses the `h1`; keys need a `ShortcutScope`. (12-29)
 
 ## The stack, CI and guardrails
 
 - The Compose stack runs on 127.0.0.1:8090 (`ops/stack-check.sh`); a CSP on the app's pages, not `/api/`, with no
   `form-action` (GitHub sign-in). CI runs `python`, `web` and `stack`; test names stop at 300 characters. In
   `comeni-code-content`, `review` passes Studio's app and `MAINTAINERS`, others a maintainer (#102). (09-21 to 11-13)
+- **`CODE_WEB_ORIGIN` is the address**; hosts, cookies and nginx follow it, and off this computer the example key is
+  refused. nginx ends HTTPS by `CODE_TLS` (`auto`, `files`, unset behind a proxy); `ops/address/check.sh` tries all
+  three. It alone logs visits: no query, no token. Limits count a signed-in person as themselves. (12-30)
 - **Every guard has a planted case**; rules written in both languages share a fixture in `tests/fixtures/` (needs,
   math, grading, rng, resolution, image names, evidence entries). (12-29)
 
@@ -211,8 +212,7 @@ form is in [the archive](journal/archive/).
 - **Khan Academy is linked, never embedded** (#76); skeletons come from open outlines. (09-17, 09-29)
 - **Five content levels** describe nodes, never learners; accounts 13+ until a consent spec; First
   steps is in the MVP. **Self-tests** from exam pools are v1's mastery system, per node. (09-17)
-- **An invariant written before the building may change when it is stale** and the product is better
-  without it (operator); invariant 8 was, and 9 stands. (12-03)
+- **A stale invariant may change when the product is better without it** (operator); 8 was, 9 stands. (12-03)
 
 ## Open
 
@@ -222,14 +222,14 @@ form is in [the archive](journal/archive/).
   which account holds it is not known. *What you know* was planned as connected maps (L9). Walk S7's *asked before*
   line, route bridges, the Account page, signed-in Join, GitHub sign-up and CS0340 in Checks. (12-03, 12-15)
 - **Unplaced**: citations (W5.1's `cite`, S3's Sources), the Graph screen (S2), pruning `IndexBuild` rows,
-  R8's questions; an answer's `stepBack` is always null (#606, protocol). (to 12-29)
+  R8's questions. An answer's `stepBack` stays null until step backs are built (#606). (to 12-29)
 - **Deferred**: #131, #134, #176, #188, #189, #203, #204, #216, #217, #234, #235, PR #139's minors; **#260 … #407, #421,
   #433, #442, #539 at the end of the MVP's first loop**. The refactor and the second audit deferred nothing. (to 12-29)
 
 ## Known traps
 
-- **Trust a check's exit code**, not a pipe's; use CI's env; run tests/repo and the guards before a commit. Link
-  checks read tracked files only. Concurrent pytest runs collide; importlib mode omits test folders. (to 12-29)
+- **Trust a check's exit code**, not a pipe's; use CI's env; run tests/repo and the guards before a commit. Links
+  are checked in tracked files only. Concurrent pytest runs need a database each. (to 12-30)
 - **Compose rebuilds nothing by itself**: `rebuild_index` after a fixture change (and migrations 0007, 0009),
   `--build` after code, reload the browser; restart Postgres/Redis after reboot. A rebuild breaks `vite preview`.
 - **An app declares every workspace package it imports**. **Stop a server by its PID**, never `pkill -f`; ports

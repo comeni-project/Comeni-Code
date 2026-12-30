@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { leave } from "../layout/leave";
-import { answering, renderAt, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
+import { answering, NO_ANSWERS, renderAt, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
 import { StudioHome } from "./StudioHome";
 import { StudioShell } from "./StudioShell";
 
@@ -90,6 +90,7 @@ describe("StudioShell", () => {
   it("signs out to Start, not to Sign in", async () => {
     let signedIn = true;
     answering({
+      ...NO_ANSWERS,
       "GET /api/me": () => (signedIn ? signedInAs("operator") : SIGNED_OUT),
       "DELETE /_allauth/browser/v1/auth/session": () => {
         signedIn = false;

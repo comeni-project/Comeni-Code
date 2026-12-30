@@ -70,3 +70,48 @@ export function entryOf(
     ? { ...stamp, v: 1, misconception: null, ...event, stepBack: null }
     : { ...stamp, v: 1, ...event };
 }
+
+const text = (value: unknown): boolean => typeof value === "string" && value !== "";
+const optional = (value: unknown): boolean => value === null || typeof value === "string";
+const SOURCES: readonly unknown[] = [
+  "checks",
+  "own-word",
+  "placement",
+  "self-test",
+] satisfies Source[];
+const RESULTS: readonly unknown[] = ["solid", "shaky", "not-yet"] satisfies Result[];
+
+type Fields = Record<string, unknown>;
+// Each kind this app reads: the `v` it is written at, and what its fields must be.
+const KINDS: Record<Entry["kind"], [v: number, holds: (entry: Fields) => boolean]> = {
+  answer: [
+    1,
+    (e) =>
+      text(e.check) &&
+      typeof e.right === "boolean" &&
+      typeof e.hints === "number" &&
+      optional(e.misconception) &&
+      optional(e.stepBack),
+  ],
+  shown: [1, (e) => text(e.check)],
+  known: [1, (e) => SOURCES.includes(e.source)],
+  forgotten: [1, () => true],
+  unsure: [2, (e) => text(e.check)],
+  tested: [3, (e) => RESULTS.includes(e.result)],
+  route: [4, (e) => Array.isArray(e.goals) && e.goals.every(text) && typeof e.open === "boolean"],
+};
+
+// As `toISOString` writes one: the log is ordered by comparing times as text. An older server left
+// the milliseconds out when there were none.
+const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
+
+/** Whether this app can read an entry (self-hosting part 2, A5). The server keeps what it is given, so
+ * a log may hold a newer app's kinds: they are left out here, and never deleted. */
+export function readable(entry: unknown): entry is Entry {
+  if (typeof entry !== "object" || entry === null) return false;
+  const e = entry as Fields;
+  if (typeof e.kind !== "string" || !Object.hasOwn(KINDS, e.kind)) return false;
+  const [v, holds] = KINDS[e.kind as Entry["kind"]];
+  const at = typeof e.at === "string" && TIME.test(e.at) && !Number.isNaN(Date.parse(e.at));
+  return e.v === v && text(e.id) && text(e.node) && at && holds(e);
+}

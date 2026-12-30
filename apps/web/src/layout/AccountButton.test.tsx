@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, renderAt, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
+import { answering, NO_ANSWERS, renderAt, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
 import { AccountButton } from "./AccountButton";
 import { leave } from "./leave";
 
@@ -70,6 +70,7 @@ describe("AccountButton", () => {
   it("signs out, and leaves for Start", async () => {
     let signedIn = true;
     answering({
+      ...NO_ANSWERS,
       "GET /api/me": () => (signedIn ? signedInAs("author") : SIGNED_OUT),
       "DELETE /_allauth/browser/v1/auth/session": () => {
         signedIn = false;

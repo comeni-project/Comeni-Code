@@ -3,13 +3,15 @@ part 7): the web's tests read the same files."""
 
 import json
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from code_problems.rng import Rng
 from places import FIXTURES
 
+from code_api.accounts.models import User
 from code_api.assist._replay import Replay, resolve
-from code_api.learning.evidence import _ENTRY
+from code_api.learning import evidence
 from code_schema.images import NAME
 
 
@@ -39,7 +41,19 @@ def test_an_image_name_the_web_gives_is_one_the_server_takes(case: dict[str, Any
     assert NAME.match(case["name"]), case["name"]
 
 
-@pytest.mark.parametrize("case", _cases("evidence-entries.json"), ids=lambda c: c["name"])
-def test_an_entry_the_web_writes_is_one_the_server_takes(case: dict[str, Any]) -> None:
-    taken = _ENTRY.validate_python(case["entry"])
-    assert taken.kind == case["event"]["kind"]
+@pytest.mark.django_db
+@pytest.mark.parametrize("case", _cases("evidence-fingerprints.json"), ids=lambda c: c["name"])
+def test_postgres_and_the_browser_read_one_fingerprint(case: dict[str, Any]) -> None:
+    ada = User.objects.create_user("ada@example.org")
+    raw = [{"id": identity} for identity in case["ids"]]
+    evidence.store(ada, evidence.read(raw))
+    assert evidence.fingerprint(ada) == case["fingerprint"]
+
+
+@pytest.mark.django_db
+def test_an_entry_the_web_writes_is_handed_back_as_written() -> None:
+    ada = User.objects.create_user("ada@example.org")
+    for case in _cases("evidence-entries.json"):
+        evidence.store(ada, evidence.read([case["entry"] | {"id": str(uuid4())}]))
+    back = [entry | {"id": None} for entry in evidence.after(ada, 0)[0]]
+    assert back == [case["entry"] | {"id": None} for case in _cases("evidence-entries.json")]

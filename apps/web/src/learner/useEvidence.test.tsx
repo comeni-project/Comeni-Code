@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { QUERIES } from "../api/queries";
-import { answering, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
+import { answering, NO_ANSWERS, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
+import { fingerprint } from "./fingerprint";
 import { entryOf } from "./log";
 import { learnerStore } from "./shared";
 import { keepSitting, readSitting, type Sitting } from "./sitting";
 import { EvidenceSync, signOutAfterSending, useEvidence } from "./useEvidence";
+
+const NONE = fingerprint([]);
 
 function Known() {
   const { known, append, ready } = useEvidence();
@@ -80,8 +83,8 @@ describe("useEvidence", () => {
 
   it("sends a signed-in learner's answers about two seconds after the last", async () => {
     const fake = answering({
-      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence_seq: null } },
-      "POST /api/account/evidence": { body: { seq: 1 } },
+      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence: NONE } },
+      "POST /api/account/evidence": { body: { evidence: NONE } },
     });
     mounted();
     await userEvent.click(await screen.findByRole("button", { name: "mark" }));
@@ -95,9 +98,11 @@ describe("useEvidence", () => {
   it("fetches the account's log when the server is ahead, and shows it", async () => {
     const elsewhere = entryOf("k-mers", { kind: "known", source: "checks" });
     answering({
-      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence_seq: 7 } },
+      "GET /api/me": {
+        body: { ...(signedInAs("").body as object), evidence: fingerprint([elsewhere.id]) },
+      },
       "GET /api/account/evidence?account=u-1&after=0": {
-        body: { entries: [elsewhere], next: null },
+        body: { entries: [elsewhere], seen: 7, more: false, evidence: fingerprint([elsewhere.id]) },
       },
     });
     mounted();
@@ -128,34 +133,138 @@ describe("when /api/me fails (final review)", () => {
 });
 
 describe("signOutAfterSending", () => {
-  it("sends the unsent entries before signing out", async () => {
+  const GONE = { "DELETE /_allauth/browser/v1/auth/session": { status: 401, body: {} } };
+  const answered = (sent: boolean) => ({
+    ...entryOf("tpm", { kind: "known", source: "checks" }),
+    owner: "u-1",
+    sent,
+  });
+
+  it("sends the unsent entries, sees them held, signs out, then lets them go", async () => {
     const store = await learnerStore();
-    await store.add([{ ...entryOf("tpm", { kind: "forgotten" }), owner: "u-1", sent: false }]);
+    const entry = answered(false);
+    await store.add([entry]);
     const fake = answering({
-      "POST /api/account/evidence": { body: { seq: 1 } },
-      "DELETE /_allauth/browser/v1/auth/session": { status: 401, body: {} },
+      ...NO_ANSWERS,
+      "POST /api/account/evidence": { body: { evidence: fingerprint([entry.id]) } },
+      ...GONE,
     });
     await signOutAfterSending("u-1");
-    const order = fake.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${url}`);
-    expect(order).toEqual([
+    expect(fake.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${url}`)).toEqual([
+      "GET /api/account/evidence?account=u-1&after=0",
       "POST /api/account/evidence",
       "DELETE /_allauth/browser/v1/auth/session",
     ]);
+    expect(await store.owned("u-1")).toEqual([]);
   });
 
-  it("signs out even when the send fails, and keeps the entries, still the account's", async () => {
+  it.each([
+    ["the send fails", { ...NO_ANSWERS, "POST /api/account/evidence": { status: 503, body: {} } }],
+    [
+      "the server does not hold them after it",
+      { ...NO_ANSWERS, "POST /api/account/evidence": { body: { evidence: NONE } } },
+    ],
+  ])("signs out and keeps them, on no page, when %s", async (_name, answers) => {
     const store = await learnerStore();
-    await store.add([{ ...entryOf("tpm", { kind: "forgotten" }), owner: "u-1", sent: false }]);
-    answering({
-      "POST /api/account/evidence": { status: 503, body: {} },
-      "DELETE /_allauth/browser/v1/auth/session": { status: 401, body: {} },
-    });
+    // One of them marked sent: before, that was enough to delete it.
+    await store.add([answered(false), answered(true)]);
+    const fake = answering({ ...answers, ...GONE });
     await signOutAfterSending("u-1");
-    expect(await store.owned("u-1")).toHaveLength(1);
-    // Signed out, the page reads the signed-out log: none of them.
+    expect(fake.mock.calls.at(-1)?.[1]?.method).toBe("DELETE");
+    expect(await store.owned("u-1")).toHaveLength(2);
     answering({ "GET /api/me": SIGNED_OUT });
     mounted();
-    await waitFor(() => expect(known()).toBe(""));
+    await waitFor(() => expect(screen.getByTestId("ready").textContent).toBe("true"));
+    expect(known()).toBe("");
+  });
+
+  it("in a tab still showing an account that left, takes nobody's signed-out answers", async () => {
+    const store = await learnerStore();
+    await store.add([{ ...answered(false), owner: null }]);
+    answering({
+      "GET /api/account/evidence?account=u-1&after=0": { status: 401, body: {} },
+      ...GONE,
+    });
+    await signOutAfterSending("u-1");
+    expect(await store.owned(null)).toHaveLength(1);
+    expect(await store.owned("u-1")).toEqual([]);
+  });
+
+  it("does not wait for ever on a server that never answers", async () => {
+    const store = await learnerStore();
+    await store.add([answered(true)]);
+    answering(GONE);
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const leaving = signOutAfterSending("u-1");
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    await leaving;
+    expect(await store.owned("u-1")).toHaveLength(1);
+  });
+
+  it("keeps an answer given while it was leaving", async () => {
+    const store = await learnerStore();
+    const [held, late] = [answered(true), answered(false)];
+    await store.add([held]);
+    answering({
+      "GET /api/account/evidence?account=u-1&after=0": {
+        body: { entries: [held], seen: 1, more: false, evidence: fingerprint([held.id]) },
+      },
+      "DELETE /_allauth/browser/v1/auth/session": () => {
+        void store.add([late]);
+        return { status: 401, body: {} };
+      },
+    });
+    await signOutAfterSending("u-1");
+    expect((await store.owned("u-1")).map((entry) => entry.id)).toEqual([late.id]);
+  });
+});
+
+describe("signing in", () => {
+  it("adopts what was answered signed out", async () => {
+    const store = await learnerStore();
+    const entry = entryOf("tpm", { kind: "known", source: "checks" });
+    await store.add([{ ...entry, owner: null, sent: false }]);
+    const fake = answering({
+      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence: NONE } },
+      ...NO_ANSWERS,
+      "POST /api/account/evidence": { body: { evidence: fingerprint([entry.id]) } },
+    });
+    mounted();
+    await waitFor(async () => expect((await store.owned("u-1"))[0]?.sent).toBe(true));
+    expect(await store.owned(null)).toEqual([]);
+    expect(fake.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true);
+  });
+});
+
+describe("a session that merely ended (self-hosting part 2, A3)", () => {
+  it("hides the account's entries, sent or not, and deletes none", async () => {
+    const store = await learnerStore();
+    await store.add([
+      { ...entryOf("tpm", { kind: "known", source: "checks" }), owner: "u-1", sent: true },
+    ]);
+    answering({ "GET /api/me": SIGNED_OUT });
+    mounted();
+    await waitFor(() => expect(screen.getByTestId("ready").textContent).toBe("true"));
+    expect(known()).toBe("");
+    expect(await store.owned("u-1")).toHaveLength(1);
+  });
+});
+
+describe("an entry of a kind this app does not know (A5)", () => {
+  it("is on no page, and stays in the store", async () => {
+    const store = await learnerStore();
+    const strange = { ...entryOf("tpm", { kind: "forgotten" }), kind: "dreamt", v: 9 } as never;
+    const mine = entryOf("k-mers", { kind: "known", source: "checks" });
+    await store.add([
+      { ...(strange as object), owner: null, sent: false } as never,
+      { ...mine, owner: null, sent: false },
+    ]);
+    answering({ "GET /api/me": SIGNED_OUT });
+    mounted();
+    await waitFor(() => expect(known()).toBe("k-mers"));
+    expect(await store.owned(null)).toHaveLength(2);
   });
 });
 
@@ -174,8 +283,8 @@ describe("a self-test's place (M8.7 S3)", () => {
   it("goes with whoever signs in, and leaves when they sign out", async () => {
     keepSitting(null, ["salmon"], begun as Sitting);
     answering({
-      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence_seq: null } },
-      "POST /api/account/evidence": { body: { seq: 1 } },
+      "GET /api/me": { body: { ...(signedInAs("").body as object), evidence: NONE } },
+      ...NO_ANSWERS,
       "DELETE /_allauth/browser/v1/auth/session": { status: 401, body: {} },
     });
     mounted();
@@ -193,7 +302,7 @@ describe("when a later /api/me fails", () => {
       "GET /api/me": () =>
         broken
           ? { status: 500, body: {} }
-          : { body: { ...(signedInAs("").body as object), evidence_seq: null } },
+          : { body: { ...(signedInAs("").body as object), evidence: NONE } },
     });
     const store = await learnerStore();
     await store.add([

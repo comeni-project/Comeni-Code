@@ -9,7 +9,7 @@ from code_api.learning.evidence import (
     TooManyBatches,
     after,
     as_entry,
-    highest,
+    fingerprint,
     read,
     store,
 )
@@ -20,7 +20,7 @@ __all__ = [
     "TooManyBatches",
     "after",
     "as_entry",
-    "highest",
+    "fingerprint",
     "read",
     "store",
 ]

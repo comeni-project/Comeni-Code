@@ -6,13 +6,14 @@ import { signOut } from "../api/auth";
 import { queryKeys, useMe } from "../api/queries";
 import { evidenceApi } from "./evidence";
 import { forgotten as forgottenOf, known as knownOf } from "./known";
-import { type Entry, type Event, entryOf, nextTime } from "./log";
+import { type Entry, type Event, entryOf, nextTime, readable } from "./log";
 import { learnerStore } from "./shared";
 import { adoptSittings, dropSittings } from "./sitting";
 import { flush, reconcile } from "./sync";
 
 const CHANNEL = "code-learner";
 const SEND_AFTER_MS = 2000;
+const LEAVE_AFTER_MS = 5000; // how long signing out waits for the server to be seen to hold it all
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -61,7 +62,7 @@ export function useEvidence(): {
     // A log that cannot be read is an empty one: the page still works, with nothing known.
     queryFn: async () => {
       try {
-        return await (await learnerStore()).owned(owner ?? null);
+        return (await (await learnerStore()).owned(owner ?? null)).filter(readable);
       } catch {
         return [];
       }
@@ -103,13 +104,13 @@ export function useSynced(): boolean {
   return data === true || me.isLoadingError;
 }
 
-/** Mounted once beside the routes: reconciles when who is signed in, or the server's newest
- * entry, changes; sends as the page is hidden; hears other tabs. */
+/** Mounted once beside the routes: reconciles when who is signed in, or what the server holds,
+ * changes; sends as the page is hidden; hears other tabs. */
 export function EvidenceSync() {
   const me = useMe();
   const client = useQueryClient();
   const owner = ownerOf(me);
-  const serverSeq = me.data?.evidence_seq ?? null;
+  const server = me.data?.evidence ?? null;
   useSynced(); // watched for as long as the app is open, so the mark is never collected
 
   useEffect(() => {
@@ -118,7 +119,11 @@ export function EvidenceSync() {
     let current = true;
     void (async () => {
       try {
-        await reconcile(await learnerStore(), owner, serverSeq, evidenceApi);
+        const store = await learnerStore();
+        // Here alone, where /api/me has just said who is signed in: a tab that is out of date must
+        // not take what somebody answered since.
+        if (owner !== null) await store.adopt(owner);
+        await reconcile(store, owner, server, evidenceApi);
       } catch {
         // The store refused: go on with what can be read, and the next reconcile tries again.
       }
@@ -129,7 +134,7 @@ export function EvidenceSync() {
     return () => {
       current = false;
     };
-  }, [client, owner, serverSeq]);
+  }, [client, owner, server]);
 
   useEffect(() => {
     if (!owner) return;
@@ -152,13 +157,21 @@ export function EvidenceSync() {
   return null;
 }
 
-/** Send what is unsent, then sign out (M8.2 D5). A send that fails keeps the entries, still the
- * account's and hidden from whoever comes next, for its next sign-in here. */
+/** Bring the two in step, then sign out (M8.2 D5). The entries leave this browser only when the
+ * server was seen to hold every one; else they stay, still the account's and hidden from whoever
+ * comes next, for its next sign-in here (self-hosting part 2, A3). One written meanwhile is unsent,
+ * and stays too. */
 export async function signOutAfterSending(owner: string | null): Promise<void> {
   clearTimeout(timer);
-  if (owner !== null) await flush(await learnerStore(), owner, evidenceApi);
+  const store = await learnerStore();
+  const kept = await Promise.race([
+    reconcile(store, owner, null, evidenceApi).catch(() => false),
+    new Promise<false>((late) => setTimeout(late, LEAVE_AFTER_MS, false)),
+  ]);
   await signOut();
-  if (owner !== null) dropSittings(owner);
+  if (owner === null) return;
+  if (kept) await store.forget(owner, "sent");
+  dropSittings(owner);
 }
 
 /** Deleting the account deletes its entries from this browser too. */

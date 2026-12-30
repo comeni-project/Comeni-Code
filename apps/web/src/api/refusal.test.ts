@@ -9,7 +9,6 @@ test("a refusal is read whole, its empty lists left out by the API", () => {
     code: "CA0203",
     problems: [],
     items: [],
-    entry: null,
     stale: true,
   });
 });
