@@ -12,7 +12,7 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. **Now**: part 1 (#625). The first landing (#324) follows part 4; DNA comes first. (12-30)
+  for one online lab. Part 1 (#625) is done; **now** part 2 (#626). The first landing (#324) follows part 4. (12-30)
 
 ## How work is done now
 
