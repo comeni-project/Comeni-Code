@@ -25,7 +25,7 @@ x-api-settings: &api-settings
     CODE_STATIC_ROOT: /app/staticfiles
     CODE_DEBUG: "false"
     # This stack's own address (M4.3, #163): its host, links and cookies follow it.
-    CODE_WEB_ORIGIN: http://127.0.0.1:8090
+    CODE_WEB_ORIGIN: &origin http://127.0.0.1:8090
     # The ChatGPT plan's token, one folder the API and the worker share (M5.1 spec, M5G.4).
     CODE_AI_CHATGPT_DIR: /var/lib/code/chatgpt
   volumes:
@@ -119,6 +119,9 @@ services:
 
   web:
     logging: *logging
+    environment:
+      # nginx writes its servers from the same address; HTTPS is `CODE_TLS` (ops/nginx/servers.sh).
+      CODE_WEB_ORIGIN: *origin
     build:
       context: .
       dockerfile: apps/web/Dockerfile

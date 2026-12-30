@@ -12,5 +12,8 @@ COPY apps/web/ ./
 RUN npm run build
 
 FROM nginx:1.31-alpine@sha256:62ff2089abf5a9ed33bd232895bef5e22f7bb4b200675cec49a5ebc48e3d4ac8
-COPY ops/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY ops/nginx/nginx.conf ops/nginx/app.conf /etc/nginx/
+COPY --chmod=755 ops/nginx/servers.sh /docker-entrypoint.d/40-code-servers.sh
+# The certificates nginx gets for itself, and its account's key: a volume, owned by its user.
+RUN mkdir -m 700 /var/lib/acme && chown nginx /var/lib/acme
 COPY --from=build /web/dist /usr/share/nginx/html

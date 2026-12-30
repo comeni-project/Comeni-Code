@@ -1,0 +1,86 @@
+# The stack at a real address, for `check.sh` (self-hosting part 1): laid over compose.yaml, under
+# its own project name. The site is https://code.test; Pebble stands in for Let's Encrypt.
+# Nothing here reads .env, and an outbound proxy that refuses everything is set throughout.
+name: code-address
+
+x-dead-proxy: &dead-proxy
+  HTTP_PROXY: http://127.0.0.1:9
+  HTTPS_PROXY: http://127.0.0.1:9
+  http_proxy: http://127.0.0.1:9
+  https_proxy: http://127.0.0.1:9
+
+x-api: &api
+  image: code-address-api
+  env_file: !override []
+  environment:
+    <<: *dead-proxy
+    CODE_SECRET_KEY: only-for-the-address-check-and-never-anywhere-else-0000000000
+    CODE_WEB_ORIGIN: https://code.test
+    CODE_TRUSTED_PROXY_COUNT: ${ADDRESS_PROXIES:-1}
+    # Never used: only the address GitHub is told to send people back to is read.
+    CODE_GITHUB_CLIENT_ID: address-check
+    CODE_GITHUB_CLIENT_SECRET: address-check
+
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  migrate: *api
+  api: *api
+  worker: *api
+  beat: *api
+
+  web:
+    image: code-address-web
+    environment:
+      <<: *dead-proxy
+      CODE_WEB_ORIGIN: https://code.test
+      CODE_TLS: ${ADDRESS_TLS:-}
+      CODE_ACME_DIRECTORY: https://pebble:14000/dir
+      CODE_ACME_CA: /etc/nginx/given/pebble.pem
+    ports: !override
+      # For the proxy on this host, as a lab's own would reach it.
+      - "127.0.0.1:18090:80"
+    volumes:
+      - acme:/var/lib/acme
+      - ${ADDRESS_GIVEN:?}:/etc/nginx/given:ro,z
+      - ${ADDRESS_GIVEN:?}:/etc/nginx/tls:ro,z
+    networks:
+      default:
+        aliases: [code.test]
+
+  # The certificates it gives live a minute, so a renewal is seen.
+  pebble:
+    image: ghcr.io/letsencrypt/pebble@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+    command: ["-config", "/pebble.json"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+    volumes:
+      - ./ops/address/pebble.json:/pebble.json:ro,z
+
+  # Two visitors with an address each.
+  ada: &visitor
+    image: code-address-web
+    entrypoint: ["sleep", "infinity"]
+    networks: [default]
+  ben: *visitor
+
+  # A lab's own proxy: in a container beside the site, and on the host itself.
+  outer: &outer
+    image: nginx:1.31-alpine@sha256:62ff2089abf5a9ed33bd232895bef5e22f7bb4b200675cec49a5ebc48e3d4ac8
+    environment:
+      OUTER_LISTEN: "443"
+      OUTER_TO: web:80
+    volumes:
+      - ./ops/address/outer.conf:/etc/nginx/templates/default.conf.template:ro,z
+      - ${ADDRESS_GIVEN:?}:/etc/nginx/given:ro,z
+  outer-host:
+    <<: *outer
+    network_mode: host
+    environment:
+      OUTER_LISTEN: 127.0.0.1:18443
+      OUTER_TO: 127.0.0.1:18090
+
+volumes:
+  acme:
