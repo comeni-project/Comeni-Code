@@ -4,6 +4,8 @@ The gated routes here are mounted only by this module's own URL configuration, s
 route ships in the API.
 """
 
+from typing import Any
+
 import pytest
 from django.test import Client, override_settings
 from django.urls import path
@@ -165,10 +167,20 @@ def test_a_write_through_the_stacks_origin_passes_csrf() -> None:
     assert response.status_code == 201
 
 
-def test_https_is_read_from_the_proxy() -> None:
-    from django.conf import settings
+def test_the_scheme_is_the_origins_never_a_headers(settings: Any) -> None:
+    """H1: a wrong proxy header used to send people back from GitHub to `http`."""
+    from allauth.utils import build_absolute_uri
+    from django.test import RequestFactory
 
-    assert settings.SECURE_PROXY_SSL_HEADER == ("HTTP_X_FORWARDED_PROTO", "https")
+    from code_api.config.settings import ENV
+
+    assert settings.SECURE_PROXY_SSL_HEADER is None
+    assert settings.ALLOWED_HOSTS[: len(ENV.allowed_hosts)] == ENV.allowed_hosts
+    assert ("https" if ENV.https else "http") == settings.ACCOUNT_DEFAULT_HTTP_PROTOCOL
+    assert ENV.https is settings.SESSION_COOKIE_SECURE is settings.CSRF_COOKIE_SECURE
+    settings.ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"
+    request = RequestFactory().get("/", HTTP_HOST="localhost", HTTP_X_FORWARDED_PROTO="http")
+    assert build_absolute_uri(request, "/back") == "https://localhost/back"
 
 
 @pytest.mark.parametrize(

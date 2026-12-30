@@ -78,7 +78,18 @@ def test_mail_goes_by_smtp_when_a_host_is_set() -> None:
         "username": "code",
         "password": "pw",
         "use_tls": True,
+        "use_ssl": False,
     }
+
+
+@pytest.mark.parametrize(
+    ("security", "tls", "ssl"),
+    [("starttls", True, False), ("tls", False, True), ("none", False, False)],
+)
+def test_mail_is_protected_as_the_relay_asks(security: str, tls: bool, ssl: bool) -> None:
+    """H8: port 465 speaks TLS from the start, and a plain internal relay speaks none."""
+    options = mailers(env(smtp_host="smtp.example", smtp_security=security))["default"]["OPTIONS"]
+    assert (options["use_tls"], options["use_ssl"]) == (tls, ssl)
 
 
 def test_the_session_cookie_is_httponly_lax_and_two_weeks() -> None:

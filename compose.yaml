@@ -5,19 +5,26 @@ name: comeni-code
 # Images are pinned by digest with their tag kept for reading; Dependabot bumps both
 # (.github/dependabot.yml). A tag alone can change under us between two builds.
 
+# A log is kept to 50 MB a container; Docker's own default has no limit (self-hosting part 1, H9).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 # The API image's settings, shared by migrate, api, worker and beat. .env supplies the secret key;
 # the rest point at the services inside Compose's network.
 x-api-settings: &api-settings
+  logging: *logging
   image: comeni-code-api
   env_file: .env
   environment:
     CODE_DATABASE_URL: postgresql://code:code@postgres:5432/code
-    CODE_REDIS_URL: redis://redis:6379/0
+    CODE_REDIS_URL: redis://:code@redis:6379/0
     # The image's own folder: .env names one on the host.
     CODE_STATIC_ROOT: /app/staticfiles
     CODE_DEBUG: "false"
-    CODE_ALLOWED_HOSTS: localhost,127.0.0.1
-    # Invite links and sign-in redirects point at this stack's own web app (M4.3, #163).
+    # This stack's own address (M4.3, #163): its host, links and cookies follow it.
     CODE_WEB_ORIGIN: http://127.0.0.1:8090
     # The ChatGPT plan's token, one folder the API and the worker share (M5.1 spec, M5G.4).
     CODE_AI_CHATGPT_DIR: /var/lib/code/chatgpt
@@ -34,6 +41,7 @@ x-after-migrate: &after-migrate
 
 services:
   postgres:
+    logging: *logging
     image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
       POSTGRES_USER: code
@@ -52,12 +60,17 @@ services:
       retries: 30
 
   redis:
+    logging: *logging
     image: redis:8@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
     ports:
       # 6380 on the host: 6379 is often taken by another project's Redis.
       - "127.0.0.1:6380:6379"
     # A broker holds nothing that must survive a restart.
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    # The password is this stack's own, as Postgres's is: Django unpickles what the cache holds, so
+    # whoever can write there can run code in the API (H10).
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "code"]
+    environment:
+      REDISCLI_AUTH: code
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
@@ -88,7 +101,7 @@ services:
 
   worker:
     <<: *api-settings
-    command: ["celery", "-A", "code_api", "worker", "-l", "info"]
+    command: ["celery", "-A", "code_api", "worker", "-l", "info", "--concurrency", "2"]
     depends_on: *after-migrate
     healthcheck:
       # The worker itself answers; the heartbeat would also fail when beat is down.
@@ -105,6 +118,7 @@ services:
     depends_on: *after-migrate
 
   web:
+    logging: *logging
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -115,7 +129,8 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      # The port is open: neither a redirect to HTTPS nor an outbound proxy can fail it (H6).
+      test: ["CMD", "nc", "-z", "127.0.0.1", "80"]
       interval: 5s
       timeout: 3s
       retries: 10
