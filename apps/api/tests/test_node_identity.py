@@ -5,6 +5,7 @@ import shutil
 from importlib import import_module
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from changed import Changed
@@ -13,14 +14,21 @@ from django.test import Client
 from fake_github import FakeGitHub
 from logged import fresh, record
 from places import SALMON
+from runs import ran
 
 from code_api.accounts.models import User
+from code_api.accounts.roles import Role
 from code_api.content import live
 from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
 from code_api.drafts.services import AlreadyANode, Draft, DraftEvent
+from code_api.jobs.models import Job
 from code_api.landing import services as landing
 from code_api.landing.services import Landing
+from code_api.requests import services as requests
+from code_api.requests.models import ContentRequest, RequestSubmission
+from code_api.tracks import _connecting as connecting
+from code_api.tracks import services as tracks
 from code_schema.edits import SetFields
 from code_schema.node import NodeFields
 
@@ -60,6 +68,41 @@ def test_its_page_its_neighbours_and_every_route_are_as_they_were(
     assert after.pop("folder") == "statistics/transcripts-per-million"
     assert after == {key: value for key, value in page.items() if key != "folder"}
     assert client.get(ROUTE).json() == route
+
+
+def test_what_was_stored_about_it_still_names_it(
+    client: Client, renamed: Path, settings: Any, grace: User
+) -> None:
+    """What a learner knows (their log names nodes by id), a track that teaches it, and a request
+    that became it."""
+    lin = User.objects.create_user("lin@example.org", role=Role.REVIEWER)
+    settings.CODE_AI_MODEL = settings.CODE_AI_API_KEY = None
+    rebuild_index(SALMON)
+    bundle = connecting.request(["tpm"])
+    ran(bundle.job_id, Job.State.REFUSED)
+    bundle.refresh_from_db()
+    for text in bundle.connecting_texts.all():
+        words = "Connect the permitted claims to this learning goal."
+        now = tracks.review_text(
+            bundle, text.key, "edit", expected=text.version, by=lin, text=words
+        )
+        tracks.review_text(bundle, text.key, "approve", expected=now.version, by=grace)
+    bundle.refresh_from_db()
+    tracks.publish(bundle, "Counting transcripts", by=grace)
+    wish, _ = requests.open_request("Transcripts per million", "What does it mean?")
+    ContentRequest.objects.filter(pk=wish.pk).update(state="merged", merged_node_id="tpm")
+    receipt = RequestSubmission.objects.create(
+        request=wish, title=wish.title, idempotency_key=uuid4()
+    )
+
+    asked = [f"{ROUTE}&known=tpm", "/api/explore", "/api/routes?goal=tpm"]
+    asked.append(f"/api/requests/{receipt.public_id}")
+    before = [client.get(url) for url in asked]
+    assert [answer.status_code for answer in before] == [200] * len(asked)
+    assert "Counting transcripts" in before[1].content.decode()
+    assert rebuild_index(renamed).problems == []
+    for url, answer in zip(asked, before, strict=True):
+        assert client.get(url).json() == answer.json(), url
 
 
 def test_its_page_answers_to_its_new_name_with_its_id(client: Client, renamed: Path) -> None:

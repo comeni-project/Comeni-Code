@@ -4,7 +4,7 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-30** (self-hosting part 2); its parts list stays in the journal, being the plan.
+**Compacted through: 2026-12-30** (self-hosting part 3); its parts list stays in the journal, being the plan.
 
 ## Where the work is
 
@@ -12,8 +12,8 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. Parts 1 (#625) and 2 (#626) are done; **now** part 3, node identity (#627). The first landing
-  (#324) follows part 4. (12-30)
+  for one online lab. Parts 1–3 (#625–#627) are done; **now** part 4, content packages (#628), which the first
+  landing (#324) follows. (12-30)
 
 ## How work is done now
 
@@ -26,8 +26,9 @@ form is in [the archive](journal/archive/).
 
 ## The content format (`code-schema`)
 
-- A node is a folder: `node.yaml` (fields, links, resources, try questions), a MyST `body.md`
-  and an optional `exam.yaml`; the writer round-trips all three byte for byte. (09-18 to 10-05)
+- A node is a folder: `node.yaml`, a MyST `body.md`, an optional `exam.yaml`; the writer round-trips all three byte for
+  byte. **Its id is the folder's first name, for good**; names.yaml lists later names and removed ids, and
+  `validate --since` holds it to that. Its digest is its version; a file no node reads is CS0707. (09-18 to 12-30)
 - **The body is blocks** between top-level fences: text, `:::{try} <id>`, callouts, `sequence`,
   `math` (TeX), `example <title>` (Markdown, never run), `image <file>` and `figure <stem>`;
   and one `problem`; a body that would not write back is CS0415. (09-29 to 11-07)
@@ -60,7 +61,7 @@ form is in [the archive](journal/archive/).
 
 - **The index is rebuilt all or nothing**, one `IndexBuild` per attempt (its commit, source, and `reader`, a digest of
   the code that read it: a refusal binds only that code); outside it a node is named by id, no foreign key. (to 12-30)
-- `GET /api/nodes/{id}` (neighbours, resources, questions, the body as `blocks`), `/api/routes` (with
+- `GET /api/nodes/{id}` (by any name it has had; neighbours, resources, questions, the body as `blocks`), `/api/routes` (with
   `missing_goals`, `total`), `/api/search`, `/api/topics`, `/api/explore`, `/api/health`; 404 for a miss,
   503 before any build; error bodies carry a `code`. (09-19 to 11-16)
 - **An indexed node is one JSON document of its `Node`**, kept as text (jsonb drops exponents);
@@ -114,7 +115,7 @@ form is in [the archive](journal/archive/).
 
 - **A draft is a working copy of one node**, opened from the index or new; one live draft (open,
   submitted, approved) per node. Its state moves only by `MOVES` (`moving`, `Move.done`); `Look` is one
-  request's view of it, reading the latest revision alone. **A save is one edit, one `Revision`**, or none: stale is 409
+  request's view of it. It keeps its node's digest; its folder is the index's (`folder_of`). **A save is one edit, one `Revision`**, or none: stale is 409
   CA0203; the files must re-read as exactly the edit (CA0208, CA0210). (2026-10-05, 10-06)
 - **Verify** runs the graph rules with every live draft over the index; a link to a new node's draft is CA0224, a
   warning. A draft is shown its folder's problems and those gone without it (#340). **The checklist** wants it
@@ -129,13 +130,13 @@ form is in [the archive](journal/archive/).
 
 - **An operator lands approved drafts as one commit and one PR** by the App's Git Data API (`comeni-code-studio`,
   login *studio-app* in the content repository): no checkout, auto-merge on, off unless `CODE_GITHUB_APP_*`, no
-  email in provenance. **A draft is in one live landing** (stale ones dropped, CA0306–8; a failed one holds its
-  drafts until closed); a batch carries every draft its links need (CA0312); Ready rows name their `needs`. (to 10-21)
+  email in provenance. It first brings the index to `main`'s head: a rename is followed, a changed or removed node's
+  draft dropped (CA0306–7). **A draft is in one live landing** (a failed one holds its drafts until closed); a batch carries every draft its links need (CA0312); Ready rows name their `needs`. (to 10-21)
 
 ## Following `main` (`code_api/landing/_follow.py`)
 
 - **One reconciler, `follow(source)`** (`GitHubSource`, `FolderSource`; beat, the poller, `rebuild_index`): a new
-  head is built from its tarball and marks merged landings' drafts **`landed`**; one try-lock. **`main` wins**: a
+  head is built from its tarball and marks merged landings' drafts **`landed`**; one lock (a landing waits for it). **`main` wins**: a
   stray build is put back, a refused head falls back to the last good; exit 2 (CA0007) on an unreadable source. (10-06)
 
 ## AI (`code_api.ai`, M5.1)
@@ -143,11 +144,10 @@ form is in [the archive](journal/archive/).
 - **One in-process LiteLLM door** (1.105.1; only `ai` imports it): declared sites, per-site models, caps
   and settings, encrypted keys, the Models/Usage page; `.env` locks the default; keyless hosted calls
   refuse; learner records discard identity, no prompt logs; tests make no model call. ChatGPT tokens are Code's
-  (shared folder, Redis locks); live sign-in unverified (#461). (11-15)
+  (shared folder, Redis locks); live sign-in unverified (#461). Prices ship with it (#640). (to 12-30)
 - **Drafting (M5.2)**: Redraft, Suggest a resource and figure Ask make proposals; nothing changes a draft
   before the author's Keep. **Scores (M5.3)**: a fresh judge on a versioned rubric, one bounded redraft,
   bound to revision and digest, Studio only; a scored key needs agree/disagree before approval. (11-16)
-- **LiteLLM's prices come with it**: fetched at start, they hung an offline API (#640). (12-30)
 - **Goal suggestions (M5.4)**: ≤ 3 ids from search and *related* peers, else plain search, anonymous; past 20 an
   hour an address the model is skipped, not the page (#595). **The assistant (M5.5)**: private, one open draft a
   session; it only proposes. (to 12-28)
@@ -234,7 +234,7 @@ form is in [the archive](journal/archive/).
   `--build` after code, reload the browser; restart Postgres/Redis after reboot. A rebuild breaks `vite preview`.
 - **An app declares every workspace package it imports**. **Stop a server by its PID**, never `pkill -f`; ports
   with `ss -ltnp`; 8000 is another project's. Pin `accounts` in migration tests. (09-17 to 12-29)
-- **`comeni-code-content` holds no nodes yet**; its `code-schema` is pinned at `38d09dc`. A walk that must not
+- **`comeni-code-content` holds no nodes yet**; its `code-schema` is pinned. A walk that must not
   reach GitHub: an `.env` leaving the app out, Compose's worker and beat stopped (#337). (09-18 to 10-16)
 - **Browser walks**: CDP on port 0 with `DevToolsActivePort`; `force_login` (container `SERVER_NAME="localhost"`);
   Enter is `text: "\r"`; multi-node drafts (CA0202); screenshot headless (Dark Reader); a signed-in session never

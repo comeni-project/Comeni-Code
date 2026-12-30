@@ -1,7 +1,7 @@
 # Self-hosting, part 2: answers are kept
 
 Part 2 of nine (#626, under #624). It closes gaps 20, 21, 61 and what is left of 22 in
-[the research](../../notes/research/2026-12-30-self-hosting.md). **Approved by the operator, 2026-12-30.**
+[the research](../../../notes/research/2026-12-30-self-hosting.md). **Approved by the operator, 2026-12-30.**
 
 ## Why
 
