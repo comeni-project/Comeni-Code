@@ -28,10 +28,11 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /** One stub for both endpoints: whichever URL is asked for gets its own answer. */
-function answering(search: unknown, route?: unknown, status = 200) {
-  const stub = vi.fn(async (url: string) =>
-    url.startsWith("/api/goals/suggest") ? json(search, status) : json(route ?? {}, status),
-  );
+function answering(search: unknown, route?: unknown, status = 200, authoring = true) {
+  const stub = vi.fn(async (url: string) => {
+    if (url === "/api/me") return json({ user: null, authoring });
+    return url.startsWith("/api/goals/suggest") ? json(search, status) : json(route ?? {}, status);
+  });
   vi.stubGlobal("fetch", stub);
   return stub;
 }
@@ -126,6 +127,17 @@ describe("the Start page", () => {
     answering(found([], ["nanopore"]));
     open("/?q=nanopore");
     expect(await screen.findByText(/Nothing here is about “nanopore” yet/)).toBeInTheDocument();
+  });
+
+  it("offers to request the topic only where lessons are written", async () => {
+    answering(found([], ["nanopore"]));
+    const { unmount } = open("/?q=nanopore");
+    expect(await screen.findByRole("link", { name: "Request this topic" })).toBeInTheDocument();
+    unmount();
+    answering(found([], ["nanopore"]), undefined, 200, false);
+    open("/?q=nanopore");
+    expect(await screen.findByText(/Nothing here is about “nanopore” yet/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Request this topic" })).toBeNull();
   });
 
   it("prints the API's own sentence when there is no index", async () => {

@@ -4,7 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { leave } from "../layout/leave";
-import { answering, NO_ANSWERS, renderAt, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
+import {
+  answering,
+  NO_ANSWERS,
+  onLearnersSite,
+  renderAt,
+  SIGNED_OUT,
+  signedInAs,
+} from "../test-kit.fixture";
 import { StudioHome } from "./StudioHome";
 import { StudioShell } from "./StudioShell";
 
@@ -21,6 +28,7 @@ const studio = (path: string) =>
     <Route path="/studio" element={<StudioShell />}>
       <Route index element={<StudioHome />} />
       <Route path="team" element={<h1>Team page</h1>} />
+      <Route path="tracks" element={<h1>Tracks page</h1>} />
       <Route path="drafts/:id" element={<h1>Workbench</h1>} />
       <Route path="drafts/:id/figures/:stem" element={<h1>Composer</h1>} />
     </Route>,
@@ -57,6 +65,29 @@ describe("StudioShell", () => {
     studio("/studio");
     expect(
       await screen.findByRole("heading", { name: "Studio is for the team" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says lessons are written elsewhere on a page a learners' site does not have", async () => {
+    answering({ "GET /api/me": onLearnersSite(signedInAs("operator")) });
+    studio("/studio/drafts/d-1");
+    expect(
+      await screen.findByRole("heading", { name: "Lessons are written on another site" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Workbench")).toBeNull();
+    const rail = screen.getByRole("navigation", { name: "Studio" });
+    expect(rail).toHaveTextContent(/^TracksAITeam$/);
+  });
+
+  it("opens a learners' site's Studio on Tracks, and tells an author there is nothing", async () => {
+    answering({ "GET /api/me": onLearnersSite(signedInAs("reviewer")) });
+    const { unmount } = studio("/studio");
+    expect(await screen.findByRole("heading", { name: "Tracks page" })).toBeInTheDocument();
+    unmount();
+    answering({ "GET /api/me": onLearnersSite(signedInAs("author")) });
+    studio("/studio");
+    expect(
+      await screen.findByRole("heading", { name: "Lessons are written on another site" }),
     ).toBeInTheDocument();
   });
 

@@ -192,6 +192,9 @@ export const useHealth = (pollMs: number | false) =>
 export const useMe = () =>
   useQuery({ queryKey: queryKeys.me, queryFn: ({ signal }) => fetchMe(signal), retry: false });
 
+/** Whether lessons are written on this site; false until the API says so (self-hosting part 4). */
+export const useAuthoring = () => useMe().data?.authoring === true;
+
 export const useProviders = () =>
   useQuery({
     queryKey: queryKeys.providers,

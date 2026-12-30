@@ -136,8 +136,8 @@ const bodyOf = (fake: ReturnType<typeof answering>, method: string, url: string)
     .map(([, init]) => JSON.parse(String(init?.body ?? "{}")));
 
 it("is in the rail for operators only", () => {
-  expect(pagesFor("operator").some((p) => p.path === "/studio/ai")).toBe(true);
-  expect(pagesFor("reviewer").some((p) => p.path === "/studio/ai")).toBe(false);
+  expect(pagesFor("operator", true).some((p) => p.path === "/studio/ai")).toBe(true);
+  expect(pagesFor("reviewer", true).some((p) => p.path === "/studio/ai")).toBe(false);
 });
 
 describe("Models", () => {

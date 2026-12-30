@@ -2,13 +2,16 @@
 // Account (M8.1), What you know (M8.8), Open Studio for the team, Sign out.
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router";
+import { useAuthoring } from "../api/queries";
 import type { MemberOut } from "../api/schema";
 import { signOutAfterSending } from "../learner/useEvidence";
+import { homeFor } from "../studio/pages";
 import { leave } from "./leave";
 
 const ITEM = "flex rounded-[8px] px-3.5 py-2.5 text-left text-[14px] hover:bg-bg";
 
 export function AccountMenu({ user, onClose }: { user: MemberOut; onClose: () => void }) {
+  const hasStudio = homeFor(user.role, useAuthoring()) !== undefined;
   const out = useMutation({
     mutationFn: () => signOutAfterSending(user.public_id),
     // A full load of Start: nothing the signed-in session asked stays in memory, and a Studio
@@ -30,7 +33,7 @@ export function AccountMenu({ user, onClose }: { user: MemberOut; onClose: () =>
       <Link role="menuitem" to="/account" onClick={onClose} className={ITEM}>
         Account
       </Link>
-      {user.role !== "" && (
+      {hasStudio && (
         <Link role="menuitem" to="/studio" onClick={onClose} className={ITEM}>
           Open Studio
         </Link>

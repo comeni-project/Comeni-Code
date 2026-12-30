@@ -11,6 +11,7 @@ import { usePageTitle } from "../layout/title";
 import { pageAt } from "./pages";
 import { Rail } from "./Rail";
 import { StudioBar } from "./StudioBar";
+import { WrittenElsewhere } from "./WrittenElsewhere";
 
 function Refused({ needs }: { needs: string | null }) {
   return (
@@ -49,6 +50,9 @@ export function StudioShell() {
     } else if (page !== undefined && !canActAs(user.role, page.minRole)) {
       role = user.role;
       inside = <Refused needs={page.minRole} />;
+    } else if (page?.writing && !me.data.authoring) {
+      role = user.role;
+      inside = <WrittenElsewhere />;
     } else {
       role = user.role;
       inside = <Outlet />;

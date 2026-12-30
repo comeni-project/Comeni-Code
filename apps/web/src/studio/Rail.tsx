@@ -1,6 +1,6 @@
 // The rail (M4S.4): the pages a role can open, from STUDIO_PAGES; on a phone it is a row.
 import { NavLink } from "react-router";
-import { useReviewQueue } from "../api/queries";
+import { useAuthoring, useReviewQueue } from "../api/queries";
 import { pagesFor, type StudioPage } from "./pages";
 
 /** The keys still without your verdict, from the one queue GET the review page shares. */
@@ -47,7 +47,7 @@ function Item({ page, collapsed }: { page: StudioPage; collapsed: boolean }) {
 
 /** `collapsed` for a page of focused work, as the boards draw it: icons only, 64 px. */
 export function Rail({ role, collapsed = false }: { role: string; collapsed?: boolean }) {
-  const pages = pagesFor(role);
+  const pages = pagesFor(role, useAuthoring());
   const top = pages.filter((page) => page.place === "top");
   const foot = pages.filter((page) => page.place === "foot");
   return (

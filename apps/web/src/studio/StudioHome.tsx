@@ -1,11 +1,10 @@
-// /studio opens Drafts for every Studio role, independently of rail ordering (issue 490).
+// /studio opens the page a role starts from (pages.ts).
 import { Navigate } from "react-router";
-import { useMe } from "../api/queries";
-import { pagesFor } from "./pages";
+import { useAuthoring, useMe } from "../api/queries";
+import { homeFor } from "./pages";
+import { WrittenElsewhere } from "./WrittenElsewhere";
 
 export function StudioHome() {
-  const first = pagesFor(useMe().data?.user?.role ?? "").find(
-    (page) => page.path === "/studio/drafts",
-  );
-  return first === undefined ? null : <Navigate to={first.path} replace />;
+  const first = homeFor(useMe().data?.user?.role ?? "", useAuthoring());
+  return first === undefined ? <WrittenElsewhere /> : <Navigate to={first.path} replace />;
 }

@@ -104,12 +104,19 @@ export const renderAt = (path: string, routes: ReactNode) => {
   );
 };
 
-export const SIGNED_OUT: Answer = { body: { user: null } satisfies MeOut };
+export const SIGNED_OUT: Answer = { body: { user: null, authoring: true } satisfies MeOut };
 
 export const signedInAs = (role: string, name = "Ada"): Answer => ({
   body: {
     user: { public_id: "u-1", email: "ada@example.org", name, role },
+    authoring: true,
   } satisfies MeOut,
+});
+
+/** The same answer from a site that shows published lessons and offers no writing. */
+export const onLearnersSite = (me: Answer): Answer => ({
+  ...me,
+  body: { ...(me.body as MeOut), authoring: false },
 });
 
 /** An account that holds no answers, asked for them: signing out asks first. */

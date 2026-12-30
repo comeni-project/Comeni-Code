@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useGoalSuggestions, useRoute } from "../api/queries";
+import { useAuthoring, useGoalSuggestions, useRoute } from "../api/queries";
 import type { ResultOut } from "../api/schema";
 import { LIMITS } from "../api/vocabulary";
 import { ErrorNotice } from "../layout/ErrorNotice";
@@ -77,6 +77,7 @@ function Target({
 export function StartPage() {
   usePageTitle("Start");
   const [params, setParams] = useSearchParams();
+  const authoring = useAuthoring();
   const words = params.get("q") ?? "";
   const goals = params.getAll("goal");
   const [typed, setTyped] = useState(words);
@@ -196,12 +197,14 @@ export function StartPage() {
                 <p className="text-[15px] text-ink-2">
                   Nothing here is about “{search.data.unmatched.join("”, “") || words}” yet. Try
                   another word, or a tool's name.{" "}
-                  <Link
-                    className="text-sel hover:underline"
-                    to={`/request?goal=${encodeURIComponent(words)}`}
-                  >
-                    Request this topic
-                  </Link>
+                  {authoring && (
+                    <Link
+                      className="text-sel hover:underline"
+                      to={`/request?goal=${encodeURIComponent(words)}`}
+                    >
+                      Request this topic
+                    </Link>
+                  )}
                 </p>
               ) : (
                 <>
