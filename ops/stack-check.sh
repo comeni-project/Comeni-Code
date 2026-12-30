@@ -4,6 +4,9 @@
 set -euo pipefail
 
 BASE="${CODE_STACK_URL:-http://127.0.0.1:8090}"
+# How to reach it, when its name is not this machine's to look up (ops/address/check.sh).
+read -ra REACH <<<"${CODE_STACK_CURL:-}"
+curl() { command curl "${REACH[@]}" "$@"; }
 HEALTH_WAIT_S="${CODE_STACK_HEALTH_WAIT_S:-60}"
 
 fail() {
@@ -64,8 +67,8 @@ for path in join/logged-token api/invites/logged-token api/invites/logged-token/
   curl -s -o /dev/null "$BASE/$path" || true
 done
 logs=$(docker compose logs --no-color)
-printf '%s' "$logs" | grep -q 'GET /api/routes ' || fail "the access log has no line for /api/routes"
-if printf '%s' "$logs" | grep -E 'logged-(topic|gone|referer|token)' >&2; then
+grep -q 'GET /api/routes ' <<<"$logs" || fail "the access log has no line for /api/routes"
+if grep -E 'logged-(topic|gone|referer|token)' <<<"$logs" >&2; then
   fail "a log holds what a learner knows, or a token"
 fi
 echo "ok   no log holds a known topic or a token"

@@ -7,14 +7,24 @@ developer's shell cannot leak another project's `DATABASE_URL` into Code.
 import os
 import re
 from pathlib import Path
-from typing import Annotated, Any, Self
+from typing import Any, Literal, Self
 from urllib.parse import unquote, urlsplit
 
 from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from code_api.config.providers import PROVIDERS
+
+# `.env.example`'s key, which anyone can read: refused wherever anyone else can reach the site.
+EXAMPLE_KEY = "insecure-local-development-key-never-use-this-anywhere-else-000000"
+THIS_COMPUTER = ("localhost", "127.0.0.1", "[::1]")
+# `ops/nginx/servers.sh` reads the same address by the same pattern; tests/fixtures/origins.json
+# holds what both must take and refuse.
+_ORIGIN = re.compile(
+    r"(https?)://([a-z0-9_-]+(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])(?::([1-9][0-9]{0,4}))?/?"
+)
+_DEFAULT_PORT = {"http": "80", "https": "443"}
 
 
 class Env(BaseSettings):
@@ -34,26 +44,26 @@ class Env(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
     debug: bool = False
-    allowed_hosts: Annotated[list[str], NoDecode] = []
     # Where collectstatic writes; relative paths are from the working directory (the repo root).
     static_root: Path = Path(".run/static")
     # The content folder `manage.py rebuild_index` reads (M1 part 6 spec, M1P6.2). Optional: only
     # the command needs a content checkout, so the API, worker and beat start without one.
     content_root: Path | None = None
-    # Accounts (M4.3 spec, M4A.3). Where invite links and allauth's redirects point: the web app.
+    # The site's one address, as a browser shows it (self-hosting part 1, H1): a scheme, a host and
+    # an optional port. The hosts Django answers, the scheme of a link and Secure cookies follow it.
     web_origin: str = "http://127.0.0.1:5173"
-    # Secure cookies need HTTPS, so they are on for a hosted stack and off for local development.
-    secure_cookies: bool = False
     # GitHub sign-in is off unless both halves of an OAuth client are set.
     github_client_id: str | None = None
     github_client_secret: SecretStr | None = None
-    # Mail goes to the console unless an SMTP host is set.
-    # The proxies in front of the API, so allauth's rate limits key on the client (M8.1 D1).
+    # The proxies in front of the API, so every rate limit finds the client (M8.1 D1, #611).
     trusted_proxy_count: int = 1
+    # Mail goes to the console unless an SMTP host is set.
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: SecretStr | None = None
+    # How the relay is spoken to: port 587 is `starttls`, 465 `tls`, a plain internal one `none`.
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
     email_from: str = "Comeni Code <noreply@localhost>"
     # Landing (M4.6 spec, M4L.4): the GitHub App Studio lands as. Off unless all three are set.
     github_app_id: str | None = None
@@ -99,8 +109,41 @@ class Env(BaseSettings):
 
     @field_validator("web_origin")
     @classmethod
-    def _no_trailing_slash(cls, value: str) -> str:
-        return value.rstrip("/")
+    def _an_origin(cls, value: str) -> str:
+        """As a browser writes an `Origin`: lower case, and no port its scheme already means."""
+        found = _ORIGIN.fullmatch(value.lower())
+        if found is None or int(found[3] or 0) > 65535:
+            raise ValueError("must be like https://code.example.org, with a port if it needs one")
+        scheme, host, port = found.groups()
+        shown = "" if port in (None, _DEFAULT_PORT[scheme]) else f":{port}"
+        return f"{scheme}://{host}{shown}"
+
+    @property
+    def https(self) -> bool:
+        return self.web_origin.startswith("https://")
+
+    @property
+    def web_host(self) -> str:
+        """The origin's host, an IPv6 one in its brackets, as Django compares it."""
+        return re.sub(r":\d+$", "", self.web_origin.split("://", 1)[1])
+
+    @property
+    def allowed_hosts(self) -> list[str]:
+        """The site's, and this computer's: the container's own health check asks by it."""
+        return list(dict.fromkeys([self.web_host, "localhost", "127.0.0.1"]))
+
+    @model_validator(mode="after")
+    def _development_stays_here(self) -> Self:
+        if self.web_host in THIS_COMPUTER:
+            return self
+        if self.secret_key.get_secret_value() == EXAMPLE_KEY:
+            raise ValueError(
+                "CODE_SECRET_KEY is the example's, which anyone can read; make a new one: "
+                "python -c 'import secrets; print(secrets.token_urlsafe(50))'"
+            )
+        if self.debug:
+            raise ValueError("CODE_DEBUG=true shows settings to visitors; set it to false")
+        return self
 
     @model_validator(mode="after")
     def _providers_in_pairs(self) -> Self:
@@ -134,13 +177,6 @@ class Env(BaseSettings):
             )
         return self
 
-    @field_validator("allowed_hosts", mode="before")
-    @classmethod
-    def _split_hosts(cls, value: object) -> object:
-        if isinstance(value, str):
-            return [host.strip() for host in value.split(",") if host.strip()]
-        return value
-
 
 def database_from_url(url: str) -> dict[str, Any]:
     """Django's `DATABASES["default"]` for a `postgresql://user:pass@host:port/name` URL."""
@@ -161,7 +197,9 @@ def database_from_url(url: str) -> dict[str, Any]:
 
 
 def export_for_libraries(env: Env) -> None:
-    """The one place Code writes a library's variable (M5G.4): LiteLLM reads its ChatGPT token
-    folder from `CHATGPT_TOKEN_DIR`, so `CODE_AI_CHATGPT_DIR` is handed to it at start."""
+    """The one place Code writes a library's variables (M5G.4), both LiteLLM's: its ChatGPT token
+    folder is `CODE_AI_CHATGPT_DIR`, and its price list is the one it ships with. It would download
+    another each time it is imported, and a start that could not reach GitHub died of it (#640)."""
+    os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
     if env.ai_chatgpt_dir is not None:
         os.environ["CHATGPT_TOKEN_DIR"] = str(env.ai_chatgpt_dir)

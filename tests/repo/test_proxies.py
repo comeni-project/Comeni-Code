@@ -10,7 +10,8 @@ import re
 from places import REPO
 
 VITE = (REPO / "apps" / "web" / "vite.config.ts").read_text(encoding="utf-8")
-NGINX = (REPO / "ops" / "nginx" / "default.conf").read_text(encoding="utf-8")
+NGINX = (REPO / "ops" / "nginx" / "app.conf").read_text(encoding="utf-8")
+LOGS = (REPO / "ops" / "nginx" / "nginx.conf").read_text(encoding="utf-8")
 FORWARDED = ("/api", "/_allauth")
 
 
@@ -37,7 +38,8 @@ def test_nginx_passes_the_host_with_its_port() -> None:
 
 def test_compose_points_invite_links_at_its_own_web_app() -> None:
     compose = (REPO / "compose.yaml").read_text(encoding="utf-8")
-    assert "CODE_WEB_ORIGIN: http://127.0.0.1:8090" in compose
+    assert "CODE_WEB_ORIGIN: &origin http://127.0.0.1:8090" in compose
+    assert "CODE_WEB_ORIGIN: *origin" in compose  # nginx reads the same one
 
 
 def test_nginx_takes_an_image_upload() -> None:
@@ -53,13 +55,13 @@ def test_only_nginx_logs_requests_and_never_what_follows_the_question_mark() -> 
     writes a request down."""
     api = (REPO / "apps" / "api" / "Dockerfile").read_text(encoding="utf-8")
     assert "--access-logfile" not in api
-    [log_format] = re.findall(r"log_format code ([^;]+);", NGINX)
+    [log_format] = re.findall(r"log_format code ([^;]+);", LOGS)
     assert "$logged_path" in log_format
     for leaks in ("$request ", '$request"', "$request_uri", "$args", "$http_referer"):
         assert leaks not in log_format
-    assert re.search(r"access_log \S+ code;", NGINX)
+    assert re.search(r"access_log \S+ code;", LOGS)
     # An error names the whole request line, so only what stops nginx is written.
-    assert re.search(r"error_log \S+ crit;", NGINX)
+    assert re.search(r"error_log \S+ crit;", LOGS)
 
 
 def test_nginx_never_answers_an_old_app_with_a_new_page() -> None:

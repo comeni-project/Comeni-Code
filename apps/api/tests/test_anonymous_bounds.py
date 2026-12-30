@@ -98,3 +98,19 @@ def test_our_limits_find_the_client_as_allauths_do(settings: Any, proxies: int, 
     settings.ALLAUTH_TRUSTED_PROXY_COUNT = proxies
     request = RequestFactory().get("/", HTTP_X_FORWARDED_FOR="203.0.113.9, 198.51.100.7")
     assert rates.client_address(request) == get_adapter().get_client_ip(request) == seen
+
+
+def test_signed_in_people_are_counted_one_by_one(client: Client) -> None:
+    """H5: twenty people in one lab share its address, never its limit."""
+    from code_api.accounts.models import User
+
+    def ask(by: Client) -> int:
+        url = "/api/nodes/nope/problem/dataset"
+        return int(by.get(url, {"seed": "1", "version": "v"}).status_code)
+
+    ada, ben = Client(), Client()
+    ada.force_login(User.objects.create_user("ada@example.org", "x"))
+    ben.force_login(User.objects.create_user("ben@example.org", "x"))
+    assert 429 not in {ask(ada) for _ in range(120)}
+    assert ask(ada) == 429
+    assert ask(ben) != 429 and ask(client) != 429

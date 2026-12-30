@@ -21,7 +21,7 @@ BOUNDS = {
 
 
 class TooMany(DomainError):
-    """More anonymous requests than an hour allows."""
+    """More requests than an hour allows."""
 
     code, status = "CA0601", 429
     says = "Too many requests; try again later."
@@ -42,14 +42,17 @@ def client_address(request: HttpRequest) -> str:
 
 
 def allowed(request: HttpRequest, scope: str) -> bool:
-    """Count one more anonymous call under `scope`: whether it is within its bounds. The address
-    is kept only as a salted hash."""
+    """Count one more call under `scope`: whether it is within its bounds. Someone signed in is
+    counted as themselves, so a lab behind one address does not share one limit (self-hosting
+    part 1, H5); anyone else by address. Either is kept only as a salted hash."""
     person, site = BOUNDS[scope]
-    address = salted_hmac(scope, client_address(request), algorithm="sha256").hexdigest()
-    return not (over(f"{scope}:{address}", person, 3600) or over(f"{scope}:all", site, 3600))
+    user = request.user
+    who = f"user:{user.pk}" if user.is_authenticated else client_address(request)
+    caller = salted_hmac(scope, who, algorithm="sha256").hexdigest()
+    return not (over(f"{scope}:{caller}", person, 3600) or over(f"{scope}:all", site, 3600))
 
 
 def limit(request: HttpRequest, scope: str) -> None:
-    """One more anonymous call under `scope`, refused past its bounds."""
+    """One more call under `scope`, refused past its bounds."""
     if not allowed(request, scope):
         raise TooMany()

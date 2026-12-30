@@ -1,11 +1,16 @@
 """The environment is validated once, and only `CODE_*` variables count (spec P2.3)."""
 
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+from places import FIXTURES
 from pydantic import ValidationError
 
-from code_api.config.env import Env, database_from_url, export_for_libraries
+from code_api.config.env import EXAMPLE_KEY, Env, database_from_url, export_for_libraries
 from code_api.config.landing import GitHubApp, github_app
 
 KEY = "k" * 50
@@ -21,11 +26,9 @@ def _clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         "DATABASE_URL",
         "REDIS_URL",
         "DEBUG",
-        "ALLOWED_HOSTS",
         "STATIC_ROOT",
         "CONTENT_ROOT",
         "WEB_ORIGIN",
-        "SECURE_COOKIES",
         "GITHUB_CLIENT_ID",
         "GITHUB_CLIENT_SECRET",
         "SMTP_HOST",
@@ -60,18 +63,15 @@ def test_reads_prefixed_variables(monkeypatch: pytest.MonkeyPatch) -> None:
         database_url=URL,
         redis_url=REDIS,
         debug="true",
-        allowed_hosts=" code.example , localhost ,",
     )
     assert env.secret_key.get_secret_value() == KEY
     assert env.database_url.get_secret_value() == URL
     assert env.debug is True
-    assert env.allowed_hosts == ["code.example", "localhost"]
 
 
 def test_defaults_are_the_safe_ones(monkeypatch: pytest.MonkeyPatch) -> None:
     env = make_env(monkeypatch, secret_key=KEY, database_url=URL, redis_url=REDIS)
     assert env.debug is False
-    assert env.allowed_hosts == []
     assert env.content_root is None
 
 
@@ -164,7 +164,7 @@ def test_database_from_url_needs_a_database_name() -> None:
 def test_account_settings_default_to_local_development(monkeypatch: pytest.MonkeyPatch) -> None:
     env = make_env(monkeypatch, secret_key=KEY, database_url=URL, redis_url=REDIS)
     assert env.web_origin == "http://127.0.0.1:5173"
-    assert env.secure_cookies is False
+    assert env.https is False
     assert env.github_client_id is None and env.github_client_secret is None
     assert env.smtp_host is None
 
@@ -259,8 +259,6 @@ def test_the_chatgpt_folder_is_handed_to_litellm(monkeypatch: pytest.MonkeyPatch
     """M5G.4: LiteLLM reads CHATGPT_TOKEN_DIR; Code sets it from CODE_AI_CHATGPT_DIR, once."""
     base = {"secret_key": KEY, "database_url": URL, "redis_url": REDIS}
     monkeypatch.delenv("CHATGPT_TOKEN_DIR", raising=False)
-    import os
-
     export_for_libraries(make_env(monkeypatch, **base))
     assert "CHATGPT_TOKEN_DIR" not in os.environ
     export_for_libraries(make_env(monkeypatch, **base, ai_chatgpt_dir="/tmp/chatgpt"))
@@ -290,3 +288,101 @@ def test_a_blank_setting_is_unset(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_blank_required_setting_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValidationError, match="secret_key"):
         make_env(monkeypatch, **(BASE | {"secret_key": ""}))
+
+
+# ── One address (self-hosting part 1, H1 and H2) ────────────────────────────────────────────────
+
+
+def at(monkeypatch: pytest.MonkeyPatch, origin: str, **values: str) -> Env:
+    return make_env(monkeypatch, **(BASE | {"web_origin": origin} | values))
+
+
+@pytest.mark.parametrize(
+    ("origin", "kept", "host", "https"),
+    [
+        ("https://lab.example", "https://lab.example", "lab.example", True),
+        ("https://lab.example:8443", "https://lab.example:8443", "lab.example", True),
+        ("https://Lab.Example/", "https://lab.example", "lab.example", True),
+        ("https://lab.example:443", "https://lab.example", "lab.example", True),
+        ("http://127.0.0.1:8090", "http://127.0.0.1:8090", "127.0.0.1", False),
+        ("http://[::1]:8090", "http://[::1]:8090", "[::1]", False),
+    ],
+)
+def test_the_address_is_worked_out_from_the_origin(
+    monkeypatch: pytest.MonkeyPatch, origin: str, kept: str, host: str, https: bool
+) -> None:
+    env = at(monkeypatch, origin)
+    assert (env.web_origin, env.https) == (kept, https)
+    # This computer's names too: the health check inside the container asks by them.
+    assert env.allowed_hosts == list(dict.fromkeys([host, "localhost", "127.0.0.1"]))
+
+
+ORIGINS = json.loads((FIXTURES / "origins.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("origin", ORIGINS["taken"])
+def test_an_origin_nginx_takes_is_taken_here(monkeypatch: pytest.MonkeyPatch, origin: str) -> None:
+    assert at(monkeypatch, origin).web_origin.startswith(("http://", "https://"))
+
+
+@pytest.mark.parametrize("origin", ORIGINS["refused"])
+def test_an_origin_is_a_scheme_a_host_and_a_port(
+    monkeypatch: pytest.MonkeyPatch, origin: str
+) -> None:
+    with pytest.raises(ValidationError, match="must be like https://code.example.org"):
+        at(monkeypatch, origin)
+
+
+@pytest.mark.parametrize("unsafe", [{"secret_key": EXAMPLE_KEY}, {"debug": "true"}])
+def test_development_values_are_refused_off_this_computer(
+    monkeypatch: pytest.MonkeyPatch, unsafe: dict[str, str]
+) -> None:
+    for here in ("http://localhost:5173", "http://127.0.0.1:8090", "http://[::1]"):
+        at(monkeypatch, here, **unsafe)
+    with pytest.raises(ValidationError) as caught:
+        at(monkeypatch, "https://lab.example", **unsafe)
+    assert f"CODE_{next(iter(unsafe)).upper()}" in str(caught.value)
+    assert EXAMPLE_KEY not in str(caught.value)
+
+
+def test_the_example_key_is_the_examples() -> None:
+    example = (Path(__file__).parents[3] / ".env.example").read_text(encoding="utf-8")
+    assert f"CODE_SECRET_KEY={EXAMPLE_KEY}\n" in example
+
+
+@pytest.mark.parametrize("value", ["starttls", "tls", "none"])
+def test_mail_says_how_it_is_protected(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    assert make_env(monkeypatch, **BASE).smtp_security == "starttls"
+    assert make_env(monkeypatch, **BASE, smtp_security=value).smtp_security == value
+    with pytest.raises(ValidationError, match="smtp_security"):
+        make_env(monkeypatch, **BASE, smtp_security="ssl")
+
+
+def test_starting_asks_nobody_for_a_price_list() -> None:
+    """#640: LiteLLM downloads one as it is imported, and an API that could not reach it died."""
+    ran = subprocess.run(
+        [sys.executable, "-c", DEAF],
+        env={"PATH": os.environ["PATH"]} | {f"CODE_{k.upper()}": v for k, v in BASE.items()},
+        cwd=Path(__file__).parents[3],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ran.returncode == 0, ran.stderr[-2000:]
+    assert ran.stdout.strip() == "[]"
+
+
+# Loads the settings as every process does, then LiteLLM, noting each address looked up.
+DEAF = """
+import socket
+asked = []
+def refuse(host, *rest, **more):
+    asked.append(host)
+    raise OSError("no network")
+socket.getaddrinfo = refuse
+import sys
+sys.path.insert(0, "apps/api/src")
+import code_api.config.settings
+import litellm
+print(asked)
+"""

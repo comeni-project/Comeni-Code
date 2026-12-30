@@ -23,7 +23,8 @@ tokens (most of H9). They stay below because this part's tests cover them on a r
 - Every container is healthy with an outbound proxy set the way Docker documents.
 - After a learner opens a route with known topics, no topic's id is in any container's log.
 
-**Non-goals:** the install script and generated secrets (7), one-time links (5), caching rules and old tabs (6), database backups (8).
+**Non-goals:** a Compose file a lab can use, with HTTPS's ports and volume (7: this repository's own `compose.yaml` stays on this computer, and only
+`ops/address/` turns `CODE_TLS` on); the install script and generated secrets (7), one-time links (5), caching rules and old tabs (6), database backups (8).
 **Anti-goal:** a second way to say what the address is.
 
 ## Decisions
@@ -37,8 +38,8 @@ tokens (most of H9). They stay below because this part's tests cover them on a r
 | `X-Forwarded-Proto` and `SECURE_PROXY_SSL_HEADER` | gone; allauth's `ACCOUNT_DEFAULT_HTTP_PROTOCOL` is the origin's scheme |
 
 An origin is a scheme, a host and an optional port. Anything more, such as a path, is refused. The two old variables are removed from every file and
-ignored if still set. *Cost:* Django no longer thinks a request is HTTPS, so its extra `Referer` check is skipped; the CSRF token and the trusted origin
-still guard every write.
+ignored if still set. *Cost:* Django no longer thinks a request is HTTPS, so its extra `Referer` check is skipped, and it takes a write whose `Origin` is
+the site's own name on plain `http`. The CSRF token still guards every write, and another site's `Origin` is still refused.
 
 **H2. The example key is refused** unless the origin's host is this computer. So is `CODE_DEBUG=true`, which shows settings in error pages.
 
@@ -63,7 +64,7 @@ a redirect nor a missing certificate can fail it.
 
 With `auto` or `files`, port 80 only redirects and answers the authority. An `https` origin with `CODE_TLS` unset is right behind a proxy, so it starts and logs one line saying so.
 **Tried on 2026-12-30** in throwaway containers, with our own web image and Let's Encrypt's test server, Pebble: a certificate in 4 seconds, and after a restart with the
-authority switched off, the same one was served from its volume. The module is loaded by one line, so it needs our own `nginx.conf`. Not tried: renewal, and the real authority.
+authority switched off, the same one was served from its volume. The module is loaded by one line, so it needs our own `nginx.conf`. CI now sees it renew as well (`ops/address/check.sh`). Not tried: the real authority.
 
 **H8. Mail says how it is protected.** `CODE_SMTP_SECURITY` is `starttls` (the default, as today), `tls` or `none`.
 
@@ -80,7 +81,8 @@ five files a container.
   and two proxies, and limits for two accounts behind one address.
 - **CI, on the running stack:** `ops/stack-check.sh` runs as today, then again under a made-up hostname with a test certificate authority, once more after a restart, and once behind a
   second nginx. An outbound proxy that refuses everything is set throughout.
-- **A log test:** open a route with a known topic, then search every container's log for its id.
+- **A log test:** `stack-check.sh` opens a route with a known topic, then searches every container's log for its id, alone and behind a proxy.
+- **A mail test:** one message really sent to a relay of each kind.
 - **By hand, before part 7:** one certificate from the real authority, on a real public address. CI cannot do this.
 
 ## Rejected
@@ -94,10 +96,9 @@ five files a container.
 
 ## Risks
 
-- nginx's ACME module is young, and its renewal is untried. CI shortens the test certificate's life to see one renewed; if that fails, Caddy *replaces* nginx, and this spec comes
-  back to the operator.
+- nginx's ACME module is young. CI sees it renew a certificate that lives a minute; the real authority is tried by hand before part 7.
 - H1 changes `.env`. The operator's own file needs two lines removed, and `CLAUDE.md`'s settings paragraph is checked in the same change.
-- IPv6 visitors may all appear as Docker's own address. The plan tests it, and publishes on IPv4 only if so.
+- **IPv6 visitors all appear as Docker's own address** (tried 2026-12-30), and would share one limit. Part 7 publishes on IPv4 only.
 
 ## For the operator
 

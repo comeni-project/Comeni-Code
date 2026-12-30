@@ -53,7 +53,6 @@ jobs:
       CODE_SECRET_KEY: ci-only-insecure-key-for-github-actions-0000000000000000
       CODE_DATABASE_URL: postgresql://code:code@localhost:5432/code
       CODE_DEBUG: "false"
-      CODE_ALLOWED_HOSTS: localhost
       CODE_REDIS_URL: redis://localhost:6379/0
 
     steps:
@@ -150,3 +149,8 @@ jobs:
       - name: Stop
         if: always()
         run: docker compose down -v
+
+      # Again at https://code.test, with certificates and behind a proxy (self-hosting part 1). Its own
+      # project, which it removes; inside this job, so the ruleset's check names stay.
+      - name: Check at a real address
+        run: ops/address/check.sh

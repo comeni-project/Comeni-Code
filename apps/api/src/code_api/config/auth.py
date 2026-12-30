@@ -38,7 +38,7 @@ def caches(env: Env) -> dict[str, Any]:
 
 def mailers(env: Env) -> dict[str, Any]:
     """Django's MAILERS (6.1, replacing EMAIL_BACKEND): the console in development and tests,
-    SMTP with TLS when a host is set."""
+    SMTP when a host is set, protected as `CODE_SMTP_SECURITY` says (H8)."""
     if env.smtp_host is None:
         return {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
     password = "" if env.smtp_password is None else env.smtp_password.get_secret_value()
@@ -50,7 +50,8 @@ def mailers(env: Env) -> dict[str, Any]:
                 "port": env.smtp_port,
                 "username": env.smtp_user,
                 "password": password,
-                "use_tls": True,
+                "use_tls": env.smtp_security == "starttls",
+                "use_ssl": env.smtp_security == "tls",
             },
         }
     }

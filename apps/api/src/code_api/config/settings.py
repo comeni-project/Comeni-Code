@@ -129,12 +129,12 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 14 * 24 * 60 * 60
 CSRF_COOKIE_SAMESITE = "Lax"
-SESSION_COOKIE_SECURE = ENV.secure_cookies
-CSRF_COOKIE_SECURE = ENV.secure_cookies
+SESSION_COOKIE_SECURE = ENV.https
+CSRF_COOKIE_SECURE = ENV.https
 CSRF_TRUSTED_ORIGINS = [ENV.web_origin]
-# Behind nginx (and a hosted stack's TLS), the scheme comes from the proxy, so allauth builds
-# GitHub's redirect URI with https; nginx sets the header itself, so a client cannot forge it.
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# The scheme is the origin's, never a proxy's header, which a wrong proxy sends wrongly in silence:
+# allauth builds GitHub's redirect address with it (self-hosting part 1, H1).
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https" if ENV.https else "http"
 
 # The cache is Redis, so allauth's rate limits are shared by every worker (#161).
 CACHES = caches(ENV)

@@ -8,7 +8,7 @@ from places import REPO
 
 from code_schema.providers import PLAYERS
 
-CONF = (REPO / "ops" / "nginx" / "default.conf").read_text(encoding="utf-8")
+CONF = (REPO / "ops" / "nginx" / "app.conf").read_text(encoding="utf-8")
 EMBED = (REPO / "apps" / "web" / "src" / "node" / "embed.ts").read_text(encoding="utf-8")
 
 

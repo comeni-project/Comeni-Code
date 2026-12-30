@@ -49,3 +49,16 @@ def test_nothing_listening_is_unhealthy() -> None:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     assert probe.main(f"http://127.0.0.1:{port}/api/health") == 1
+
+
+def test_an_outbound_proxy_is_never_asked(
+    answering: tuple[HTTPServer, list[int]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """H6: with a proxy set as Docker documents, the probe asked it, and the site never opened."""
+    for name in ("http_proxy", "HTTP_PROXY", "all_proxy"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")
+    assert probe.main(_url(answering[0])) == 0
+
+
+def test_the_urls_host_need_not_be_the_sites() -> None:
+    assert probe.URL.startswith("http://127.0.0.1:")
