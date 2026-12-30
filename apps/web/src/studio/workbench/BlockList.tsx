@@ -97,7 +97,7 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
                   opens === "composer"
                     ? compose(composerPath(draftId, null, { at }))
                     : beside === undefined
-                      ? open(at, (now, place) => fresh(now, place, kind))
+                      ? open(at, (_now, place) => fresh(place, kind))
                       : open(beside, existing)
                 }
                 className="rounded-[6px] border border-border-2 bg-surface px-2 py-0.5 font-mono text-[11.5px] text-sel"
@@ -113,10 +113,10 @@ export function BlockList({ draftId, nodeId, node, editable, opened, open, close
   // Two texts side by side are one block (#258): + text beside a text block opens that block,
   // the one above first.
   const besideText = (at: number) => [at - 1, at].find((i) => node.blocks[i]?.kind === "text");
-  const fresh = (now: DraftNodeOut, at: number, kind: BlockKind): Opened => {
+  const fresh = (at: number, kind: BlockKind): Opened => {
     const block = blankOf(kind);
     if (block !== null) return { at, fresh: block };
-    const question = newQuestion(nodeId, now.questions);
+    const question = newQuestion(nodeId);
     return { at, fresh: { kind: "try", question: question.id }, question };
   };
   const freshAt = (at: number) =>

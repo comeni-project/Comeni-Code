@@ -64,7 +64,7 @@ export function ExamPoolTab({
           {editable && (
             <button
               type="button"
-              onClick={() => choose((saved) => ({ fresh: newExamQuestion(nodeId, saved) }))}
+              onClick={() => choose(() => ({ fresh: newExamQuestion(nodeId) }))}
               className="text-[12px] text-sel"
             >
               + New

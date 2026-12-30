@@ -1,7 +1,7 @@
 """The account keeps its evidence log (M8.2 D4): stored, never derived, only its own."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -118,11 +118,19 @@ def test_each_invalid_field_is_refused(ada: Client, wrong: dict[str, Any]) -> No
     assert post(ada, [answer(**wrong)]).json()["code"] == "CA0115"
 
 
-def test_an_entry_more_than_a_day_ahead_is_refused(ada: Client) -> None:
-    ahead = (datetime.now(UTC) + timedelta(days=1, minutes=5)).isoformat()
-    answered = post(ada, [answer(at=ahead)])
-    assert answered.status_code == 422
-    assert answered.json()["code"] == "CA0115"
+@pytest.mark.parametrize("at", ["2031-01-01T00:00:00.000Z", "1999-01-01T00:00:00.000Z"])
+def test_a_wrong_clock_loses_no_answer(ada: Client, at: str) -> None:
+    """#615: the server derives nothing from the date, so it refuses none."""
+    assert post(ada, [answer(at=at)]).status_code == 200
+    assert newer(ada).json()["entries"][0]["at"] == at
+
+
+@pytest.mark.parametrize(
+    "at", ["yesterday", "", 1767090000, "0001-01-01T00:00:00+23:00", "9999-12-31T23:59:59-23:00"]
+)
+def test_what_is_not_a_time_is_refused_not_a_500(ada: Client, at: object) -> None:
+    refused = post(ada, [answer(at=at)])
+    assert (refused.status_code, refused.json()["code"]) == (422, "CA0115")
 
 
 def test_a_node_missing_from_the_index_is_kept(ada: Client) -> None:
@@ -146,10 +154,15 @@ def test_get_hands_back_each_entry_as_written(ada: Client) -> None:
     entry = answer(misconception="TPM is not a count of reads", hints=2)
     post(ada, [entry])
     [back] = newer(ada).json()["entries"]
-    assert {key: back[key] for key in entry if key != "at"} == {
-        key: entry[key] for key in entry if key != "at"
-    }
-    assert datetime.fromisoformat(back["at"]) == datetime.fromisoformat(entry["at"])
+    assert {key: back[key] for key in entry} == entry
+
+
+def test_times_come_back_in_the_order_they_went(ada: Client) -> None:
+    """#620: the browser compares times as text, and `10:00:00Z` sorts after `10:00:00.500Z`."""
+    times = [f"2026-12-15T10:00:00.{ms}Z" for ms in ("000", "001", "500")]
+    post(ada, [answer(at=at) for at in times])
+    back = [entry["at"] for entry in newer(ada).json()["entries"]]
+    assert back == times and sorted(back) == times
 
 
 def test_one_account_never_reads_anothers_evidence(client: Client) -> None:

@@ -2,6 +2,7 @@
 
 import time
 
+from allauth.account.adapter import get_adapter
 from django.core.cache import cache
 from django.http import HttpRequest
 from django.utils.crypto import salted_hmac
@@ -34,11 +35,10 @@ def over(key: str, limit: int, seconds: int) -> bool:
 
 
 def client_address(request: HttpRequest) -> str:
-    """The caller's address. nginx appends the address it saw to X-Forwarded-For, so only the
-    last entry is trusted; the API is reached only through nginx (compose.yaml publishes no API
-    port). Without the header (runserver), the socket's address."""
-    forwarded = str(request.META.get("HTTP_X_FORWARDED_FOR", ""))
-    return forwarded.rsplit(",", 1)[-1].strip() or str(request.META.get("REMOTE_ADDR", ""))
+    """The caller's address, as allauth's own limits find it (#611): `CODE_TRUSTED_PROXY_COUNT`
+    says how many proxies added theirs to X-Forwarded-For. Without the header (runserver), the
+    socket's address."""
+    return str(get_adapter().get_client_ip(request))
 
 
 def allowed(request: HttpRequest, scope: str) -> bool:

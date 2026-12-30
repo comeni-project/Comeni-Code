@@ -1,5 +1,4 @@
-// A try question as the workbench starts one (M4K.3): named by the first free number. The question
-// is sent as the API sends it; there is nothing to turn back.
+// A try question as the workbench starts one (M4K.3). The question is sent as the API sends it; there is nothing to turn back.
 import type { Option, TryQuestion } from "../../api/schema";
 
 export const blankOptions = (): Option[] => [
@@ -7,16 +6,17 @@ export const blankOptions = (): Option[] => [
   { text: "", right: false, misconception: "" },
 ];
 
-/** The first free id of the form `<node>-q<n>`. */
-export function freeId(nodeId: string, questions: readonly { id: string }[]): string {
-  const taken = new Set(questions.map((q) => q.id));
-  let n = 1;
-  while (taken.has(`${nodeId}-q${n}`)) n += 1;
-  return `${nodeId}-q${n}`;
+const LETTERS = "abcdefghijklmnopqrstuvwxyz234567"; // 32, so a byte's low five bits choose evenly
+
+/** An id no question had before (issue 616): counted up, a deleted question's id went to the next
+ * one, and a learner's right answer to the first with it. */
+export function freshId(nodeId: string): string {
+  const drawn = crypto.getRandomValues(new Uint8Array(8));
+  return `${nodeId}-q-${Array.from(drawn, (byte) => LETTERS[byte & 31]).join("")}`;
 }
 
-export const newQuestion = (nodeId: string, questions: readonly { id: string }[]): TryQuestion => ({
-  id: freeId(nodeId, questions),
+export const newQuestion = (nodeId: string): TryQuestion => ({
+  id: freshId(nodeId),
   ask: "",
   answer: { kind: "choice", options: blankOptions() },
   hints: [],

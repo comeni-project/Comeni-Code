@@ -21,7 +21,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from code_api.content import services as content
-from code_api.content.services import IndexBuild, rebuild_index
+from code_api.content.services import IndexBuild, rebuild_index, refresh_index
 from code_api.drafts import services as drafts
 from code_api.landing import _github
 from code_api.landing._github import GitHub, GitHubError
@@ -46,7 +46,7 @@ class Source(Protocol):
 @dataclass(frozen=True)
 class FolderSource:
     """A local folder (a development stack, the tests). Its head is unknown unless given, so every
-    round builds; nothing lands from it."""
+    round reads it, and builds when it changed (#614); nothing lands from it."""
 
     path: Path
     commit: str = ""
@@ -111,42 +111,39 @@ def _last_good() -> str | None:
     return None if build is None else build.commit
 
 
-def _refused_before(head: str) -> bool:
-    last = content.built_from(head)
-    return last is not None and last.outcome == IndexBuild.Outcome.REFUSED
-
-
-def follow(source: Source) -> Followed:
+def follow(source: Source, *, again: bool = False) -> Followed:
+    """One round. `again` builds even what the last attempt was: a person asked."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_try_advisory_lock(%s)", [FOLLOW_LOCK])
         if not cursor.fetchone()[0]:
             return Followed(build=None, landed=0, skipped=True)
     try:
-        return _round(source)
+        return _round(source, again)
     finally:
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_unlock(%s)", [FOLLOW_LOCK])
 
 
-def _round(source: Source) -> Followed:
+def _round(source: Source, again: bool) -> Followed:
     want = source.head()
     if want is not None and source.kind == GitHubSource.kind:
         cache.set(MAIN_KEY, {"head": want, "checked_at": timezone.now().isoformat()}, None)
     live = _live()
     built: IndexBuild | None = None
     stale = want is None or live is None or live.commit != want or live.source != source.kind
-    if stale and source.kind == GitHubSource.kind and want is not None and _refused_before(want):
+    if stale and source.kind == GitHubSource.kind and want is not None and content.refused(want):
         # main's head was refused: keep main's last good build live, never another folder's — and
         # not one refused since (a stricter validator), which would be fetched every round.
         want = _last_good()
         stale = (
             want is not None
-            and not _refused_before(want)
+            and not content.refused(want)
             and (live is None or live.commit != want or live.source != source.kind)
         )
     if stale:
         with source.checkout(want) as folder:
-            built = rebuild_index(folder, commit=want or "", source=source.kind)
+            build = rebuild_index if again else refresh_index
+            built = build(folder, commit=want or "", source=source.kind)
     live = _live()
     landed = 0
     if live is not None and live.commit and live.source == source.kind:
