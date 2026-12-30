@@ -5,7 +5,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from code_api.accounts._personal import Personal, personal
-from code_api.accounts.access import RoleTooLow, active
+from code_api.accounts.access import RoleTooLow, active, hold
 from code_api.accounts.account import anonymise, export, prune_unverified
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role, can_act_as
@@ -23,6 +23,7 @@ __all__ = [
     "active_member",
     "active_members",
     "can_act_as",
+    "hold",
     "judging",
     "personal",
 ]

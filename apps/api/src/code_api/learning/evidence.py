@@ -10,7 +10,7 @@ from uuid import UUID
 from django.db import transaction
 from django.db.models import Aggregate, TextField
 
-from code_api.accounts.services import User
+from code_api.accounts.services import User, hold
 from code_api.errors import DomainError
 from code_api.learning.models import Evidence
 
@@ -72,9 +72,10 @@ def read(raw: list[Any]) -> list[Given]:
 
 
 def store(user: User, entries: list[Given]) -> None:
-    """Keep the entries not held yet."""
+    """Keep the entries not held yet, unless the account was deleted meanwhile."""
     rows = [Evidence(user=user, client_id=entry.id, payload=entry.text) for entry in entries]
     with transaction.atomic():
+        hold(user)
         Evidence.objects.bulk_create(rows, ignore_conflicts=True)
 
 

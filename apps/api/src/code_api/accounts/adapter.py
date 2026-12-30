@@ -10,13 +10,16 @@ import dataclasses
 import secrets
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlencode
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.models import EmailAddress
+from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.headless.adapter import DefaultHeadlessAdapter
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialLogin
-from django.http import HttpRequest
+from allauth.socialaccount.providers.base import AuthProcess
+from django.http import HttpRequest, HttpResponseRedirect, JsonResponse
 
 from code_api.accounts.models import User
 
@@ -31,6 +34,21 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
 
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         return True
+
+    def set_password(self, user: User, password: str) -> None:
+        """Write the password and nothing else, and only over the one the caller read, on an
+        account still active. allauth saves the whole row it read earlier, which undid a
+        deactivation made meanwhile, and let one link be used twice at once (#648)."""
+        read = user.password
+        user.set_password(password)
+        same = User.objects.filter(pk=user.pk, is_active=True, password=read)
+        if not same.update(password=user.password):
+            stale = self.validation_error("invalid_password_reset")
+            body = {
+                "status": 400,
+                "errors": [{"message": stale.message, "code": stale.code, "param": "key"}],
+            }
+            raise ImmediateHttpResponse(JsonResponse(body, status=400))
 
 
 def _verified_address(sociallogin: SocialLogin) -> str | None:
@@ -63,7 +81,12 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
 
     def pre_social_login(self, request: HttpRequest, sociallogin: SocialLogin) -> None:
         """Before a new GitHub account is made, an account that only claimed GitHub's verified
-        address, and never proved it, gives way (D1)."""
+        address, and never proved it, gives way (D1). Linking to the account signed in is refused
+        until it is designed: a link outlives every new password (#650)."""
+        if sociallogin.state.get("process") == AuthProcess.CONNECT:
+            back = sociallogin.get_redirect_url(request) or "/"
+            query = urlencode({"error": "denied", "error_process": "connect"})
+            raise ImmediateHttpResponse(HttpResponseRedirect(f"{back}?{query}"))
         address = _verified_address(sociallogin)
         if sociallogin.is_existing or address is None or request.session.get(AGE_KEY) is None:
             return

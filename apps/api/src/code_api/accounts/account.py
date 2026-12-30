@@ -67,7 +67,9 @@ def export(user: User) -> dict[str, Any]:
 def anonymise(user: User) -> None:
     """Delete what identifies the person and keep the row, so Studio's history (drafts,
     reviews, skeleton owners) still points at it as a former member (D4). Their other sessions
-    end: the password hash changes and the account is inactive."""
+    end: the password hash changes and the account is inactive. The row is locked first, so what
+    is on its way for the account waits, and then finds it gone (#652)."""
+    User.objects.select_for_update(no_key=True).get(pk=user.pk)
     invites.withdraw_from(user)
     invites.forget(user)
     EmailAddress.objects.filter(user=user).delete()

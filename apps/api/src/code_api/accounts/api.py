@@ -192,7 +192,7 @@ class RoleIn(Schema):
 def _member_locked(public_id: UUID) -> User:
     """The member to change, read once the team is locked."""
     team.lock()
-    found = User.objects.filter(public_id=public_id).first()
+    found = User.objects.filter(public_id=public_id, deleted_at__isnull=True).first()
     if found is None:
         raise team.NoSuchMember()
     return found
@@ -231,5 +231,6 @@ def deactivate(request: HttpRequest, public_id: UUID) -> TeamMemberOut:
         team.may_stop_operating(found)
         invites.withdraw_from(found)
         found.is_active = False
-        found.save(update_fields=["is_active"])
+        found.sessions_ended += 1
+        found.save(update_fields=["is_active", "sessions_ended"])
     return TeamMemberOut.of(found)

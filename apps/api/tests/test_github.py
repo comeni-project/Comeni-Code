@@ -84,12 +84,12 @@ def github() -> Iterator[None]:
         yield
 
 
-def sign_in_with_github(client: Client) -> str:
+def sign_in_with_github(client: Client, process: str = "login") -> str:
     """The browser's round trip: redirect to GitHub, then GitHub's callback. Returns where the
     browser is finally sent."""
     redirect = client.post(
         "/_allauth/browser/v1/auth/provider/redirect",
-        {"provider": "github", "callback_url": CALLBACK, "process": "login"},
+        {"provider": "github", "callback_url": CALLBACK, "process": process},
     )
     assert redirect.status_code == 302, redirect.content
     state = parse_qs(urlsplit(redirect["Location"]).query)["state"][0]

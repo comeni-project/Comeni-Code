@@ -7,6 +7,7 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from code_api.accounts.roles import Role, can_act_as
 
@@ -48,6 +49,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     age_confirmed_at = models.DateTimeField(null=True, blank=True)
     # When the account was anonymised (M8.1 D4); the row stays for Studio's history.
     deleted_at = models.DateTimeField(null=True, blank=True)
+    # Raised to end every session for good: Django alone only hides them while the account is
+    # inactive, so reactivating it would sign its old browsers in again (#651).
+    sessions_ended = models.PositiveIntegerField(default=0)
 
     objects: ClassVar[UserManager] = UserManager()
 
@@ -59,6 +63,14 @@ class User(AbstractBaseUser, PermissionsMixin):
         constraints: ClassVar = [
             models.UniqueConstraint(Lower("email"), name="accounts_user_email_ci_unique")
         ]
+
+    def _get_session_auth_hash(self, secret: str | None = None) -> str:
+        held: str = super()._get_session_auth_hash(secret)  # type: ignore[misc]
+        if not self.sessions_ended:
+            return held
+        value = f"{held}:{self.sessions_ended}"
+        signed = salted_hmac("code_api.sessions", value, secret=secret, algorithm="sha256")
+        return signed.hexdigest()
 
     def can_act_as(self, wanted: Role) -> bool:
         return can_act_as(self.role, wanted)
