@@ -272,3 +272,21 @@ def test_the_settings_key_is_a_fernet_key(monkeypatch: pytest.MonkeyPatch) -> No
     base = {"secret_key": KEY, "database_url": URL, "redis_url": REDIS}
     with pytest.raises(ValidationError, match="Fernet"):
         make_env(monkeypatch, **base, settings_key="not-a-key")
+
+
+def test_a_blank_setting_is_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#612: every optional setting left blank is off, and a blank number keeps its default."""
+    names = [
+        *("content_root", "github_client_id", "github_client_secret", "smtp_host", "smtp_port"),
+        *("smtp_password", "github_app_id", "github_app_installation_id"),
+        *("github_app_private_key", "trusted_proxy_count", "web_origin"),
+    ]
+    env = make_env(monkeypatch, **BASE, **dict.fromkeys(names, ""))
+    fresh = Env.model_fields
+    for name in names:
+        assert getattr(env, name) == fresh[name].default, name
+
+
+def test_a_blank_required_setting_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ValidationError, match="secret_key"):
+        make_env(monkeypatch, **(BASE | {"secret_key": ""}))
