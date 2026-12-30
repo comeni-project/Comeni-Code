@@ -7,7 +7,8 @@ cd "$(dirname "$0")/../.."
 
 ADDRESS_GIVEN=$(mktemp -d)
 export ADDRESS_GIVEN ADDRESS_TLS="" ADDRESS_PROXIES=1
-stack() { docker compose --env-file /dev/null -f compose.yaml -f ops/address/compose.yaml "$@"; }
+# `-p`, since a shell's COMPOSE_PROJECT_NAME would win over the file's name, and this ends in `down -v`.
+stack() { docker compose -p code-address --env-file /dev/null -f compose.yaml -f ops/address/compose.yaml "$@"; }
 CORE=(postgres redis migrate api worker beat web)
 
 finish() {
@@ -36,6 +37,17 @@ serial() {
     https://code.test/ | sed -n 's/^Serial Number://p' | head -n 1
 }
 
+# Everything ops/stack-check.sh asks of a stack, its search of every container's log included, asked
+# of https://code.test at a port of this machine.
+whole_site() {
+  local said
+  said=$(COMPOSE_PROJECT_NAME=code-address COMPOSE_FILE=compose.yaml:ops/address/compose.yaml \
+    COMPOSE_ENV_FILES=/dev/null CODE_STACK_URL=https://code.test \
+    CODE_STACK_CURL="-k --connect-to code.test:443:127.0.0.1:$2" ops/stack-check.sh 2>&1) \
+    || fail "$1: $said"
+  ok "$1: all of stack-check.sh"
+}
+
 # The scheme, the cookies and the visitor's address, as the API sees them: `visitor_a` and
 # `visitor_b` set `ask` to two people with different addresses.
 right_address() {
@@ -51,14 +63,17 @@ right_address() {
     https://code.test/_allauth/browser/v1/auth/provider/redirect | tr -d '\r')
   printf '%s' "$back" | grep -qi '^location: https://github.com/.*redirect_uri=https%3A%2F%2Fcode.test%2F' \
     || fail "$where: GitHub would not send people back to https://code.test: $back"
-  codes=$("${ask[@]}" -o /dev/null -w '%{http_code}\n' "$PROBLEM&n=[1-120]" | sort | uniq -c)
-  case "$codes" in *" 429"* | *" 000"*) fail "$where: refused within the limit: $codes" ;; esac
+  # The limit is counted by the clock's hour, so none of this may cross one.
+  while [ $((3600 - $(date +%s) % 3600)) -lt 30 ]; do sleep 1; done
+  # 503 is the API's own answer here: this stack holds no content.
+  codes=$("${ask[@]}" -o /dev/null -w '%{http_code}\n' "$PROBLEM&n=[1-120]" | sort | uniq -c | xargs)
+  [ "$codes" = "120 503" ] || fail "$where: within the limit, the answers were: $codes"
   # A made-up address in the header changes nothing: only what our proxies saw counts.
   codes=$("${ask[@]}" -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.9' "$PROBLEM&n=121")
   [ "$codes" = 429 ] || fail "$where: the 121st call answered $codes, not 429"
   visitor_b
   codes=$("${ask[@]}" -o /dev/null -w '%{http_code}' "$PROBLEM&n=1")
-  [ "$codes" != 429 ] || fail "$where: a second visitor shares the first one's limit"
+  [ "$codes" = 503 ] || fail "$where: a second visitor's first call answered $codes, not 503"
   ok "$where: https links, Secure cookies, and a limit for each visitor"
 }
 PROBLEM='https://code.test/api/nodes/nope/problem/dataset?seed=1&version=v'
@@ -86,6 +101,7 @@ ok "port 80 sends people to https"
 visitor_a() { inside ada web:443; }
 visitor_b() { inside ben web:443; }
 right_address "nginx alone"
+whole_site "nginx alone" 18444
 
 second=$first
 for _ in $(seq 90); do second=$(serial || true); [ -n "$second" ] && [ "$second" != "$first" ] && break; sleep 1; done
@@ -112,10 +128,4 @@ right_address "behind a proxy in another container"
 visitor_a() { outside 127.0.0.1; }
 visitor_b() { outside 127.0.0.2; }
 right_address "behind a proxy on this host"
-
-# ── 4. What the logs hold ──────────────────────────────────────────────────────────────────────
-"${ask[@]}" -o /dev/null 'https://code.test/api/routes?goal=salmon&known=logged-topic'
-logs=$(stack logs --no-color api web worker beat)
-printf '%s' "$logs" | grep -q 'GET /api/routes ' || fail "the access log has no line for /api/routes"
-if printf '%s' "$logs" | grep logged-topic >&2; then fail "a log holds a known topic"; fi
-ok "no log holds a known topic"
+whole_site "behind a proxy on this host" 18443

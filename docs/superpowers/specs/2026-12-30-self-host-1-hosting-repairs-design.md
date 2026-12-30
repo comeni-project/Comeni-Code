@@ -23,7 +23,8 @@ tokens (most of H9). They stay below because this part's tests cover them on a r
 - Every container is healthy with an outbound proxy set the way Docker documents.
 - After a learner opens a route with known topics, no topic's id is in any container's log.
 
-**Non-goals:** the install script and generated secrets (7), one-time links (5), caching rules and old tabs (6), database backups (8).
+**Non-goals:** a Compose file a lab can use, with HTTPS's ports and volume (7: this repository's own `compose.yaml` stays on this computer, and only
+`ops/address/` turns `CODE_TLS` on); the install script and generated secrets (7), one-time links (5), caching rules and old tabs (6), database backups (8).
 **Anti-goal:** a second way to say what the address is.
 
 ## Decisions
@@ -37,8 +38,8 @@ tokens (most of H9). They stay below because this part's tests cover them on a r
 | `X-Forwarded-Proto` and `SECURE_PROXY_SSL_HEADER` | gone; allauth's `ACCOUNT_DEFAULT_HTTP_PROTOCOL` is the origin's scheme |
 
 An origin is a scheme, a host and an optional port. Anything more, such as a path, is refused. The two old variables are removed from every file and
-ignored if still set. *Cost:* Django no longer thinks a request is HTTPS, so its extra `Referer` check is skipped; the CSRF token and the trusted origin
-still guard every write.
+ignored if still set. *Cost:* Django no longer thinks a request is HTTPS, so its extra `Referer` check is skipped, and it takes a write whose `Origin` is
+the site's own name on plain `http`. The CSRF token still guards every write, and another site's `Origin` is still refused.
 
 **H2. The example key is refused** unless the origin's host is this computer. So is `CODE_DEBUG=true`, which shows settings in error pages.
 
@@ -80,7 +81,8 @@ five files a container.
   and two proxies, and limits for two accounts behind one address.
 - **CI, on the running stack:** `ops/stack-check.sh` runs as today, then again under a made-up hostname with a test certificate authority, once more after a restart, and once behind a
   second nginx. An outbound proxy that refuses everything is set throughout.
-- **A log test:** open a route with a known topic, then search every container's log for its id.
+- **A log test:** `stack-check.sh` opens a route with a known topic, then searches every container's log for its id, alone and behind a proxy.
+- **A mail test:** one message really sent to a relay of each kind.
 - **By hand, before part 7:** one certificate from the real authority, on a real public address. CI cannot do this.
 
 ## Rejected

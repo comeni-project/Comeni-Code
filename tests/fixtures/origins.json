@@ -1,0 +1,15 @@
+{
+  "about": "What CODE_WEB_ORIGIN may be. Read by the API's settings (test_env.py) and by nginx's start-up script (test_servers.py), which must agree.",
+  "taken": [
+    "https://lab.example", "https://lab.example/", "https://LAB.Example", "https://lab.example:8443",
+    "https://lab.example:443", "https://lab-1.example", "https://10.0.0.7", "https://[2001:db8::7]:8443",
+    "http://127.0.0.1:8090", "http://localhost"
+  ],
+  "refused": [
+    "lab.example", "ftp://lab.example", "https://", "https:///", "https://lab.example//", "https://lab.example/code",
+    "https://a:b@lab.example", "https://lab.example?x", "https://lab.example#x", "https://lab.example; }",
+    "https://lab example", "https://*", "https://.example", "https://lab.example.", "https://a..b",
+    "https://[zz]", "https://lab.example:", "https://lab.example:web", "https://lab.example:0", "https://lab.example:0443",
+    "https://lab.example:65536", "https://lab.example:99999", "https://a:1:8443", "https://läb.example"
+  ]
+}

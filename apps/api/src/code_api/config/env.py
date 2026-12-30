@@ -19,8 +19,12 @@ from code_api.config.providers import PROVIDERS
 # `.env.example`'s key, which anyone can read: refused wherever anyone else can reach the site.
 EXAMPLE_KEY = "insecure-local-development-key-never-use-this-anywhere-else-000000"
 THIS_COMPUTER = ("localhost", "127.0.0.1", "[::1]")
-_HOST = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\]")
-_DEFAULT_PORT = {"http": 80, "https": 443}
+# `ops/nginx/servers.sh` reads the same address by the same pattern; tests/fixtures/origins.json
+# holds what both must take and refuse.
+_ORIGIN = re.compile(
+    r"(https?)://([a-z0-9_-]+(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])(?::([1-9][0-9]{0,4}))?/?"
+)
+_DEFAULT_PORT = {"http": "80", "https": "443"}
 
 
 class Env(BaseSettings):
@@ -107,21 +111,12 @@ class Env(BaseSettings):
     @classmethod
     def _an_origin(cls, value: str) -> str:
         """As a browser writes an `Origin`: lower case, and no port its scheme already means."""
-        parts = urlsplit(value.lower())
-        try:
-            port = parts.port
-        except ValueError:
-            port = -1
-        host = parts.netloc.removesuffix(f":{port}")
-        if (
-            parts.scheme not in _DEFAULT_PORT
-            or port == -1
-            or _HOST.fullmatch(host) is None
-            or value.lower().rstrip("/") != f"{parts.scheme}://{parts.netloc}"
-        ):
+        found = _ORIGIN.fullmatch(value.lower())
+        if found is None or int(found[3] or 0) > 65535:
             raise ValueError("must be like https://code.example.org, with a port if it needs one")
-        shown = "" if port in (None, _DEFAULT_PORT[parts.scheme]) else f":{port}"
-        return f"{parts.scheme}://{host}{shown}"
+        scheme, host, port = found.groups()
+        shown = "" if port in (None, _DEFAULT_PORT[scheme]) else f":{port}"
+        return f"{scheme}://{host}{shown}"
 
     @property
     def https(self) -> bool:

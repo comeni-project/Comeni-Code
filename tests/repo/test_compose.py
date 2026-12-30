@@ -43,6 +43,4 @@ def test_the_address_is_said_once() -> None:
     files += [str(path.relative_to(REPO)) for path in (REPO / "ops").rglob("*") if path.is_file()]
     for name in files:
         text = (REPO / name).read_text(encoding="utf-8")
-        assert not re.search(r"CODE_ALLOWED_HOSTS|CODE_SECURE_COOKIES|X-Forwarded-Proto", text), (
-            name
-        )
+        assert not re.search(OLD, text), name

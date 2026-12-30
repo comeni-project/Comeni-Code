@@ -1,11 +1,13 @@
 """The environment is validated once, and only `CODE_*` variables count (spec P2.3)."""
 
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from places import FIXTURES
 from pydantic import ValidationError
 
 from code_api.config.env import EXAMPLE_KEY, Env, database_from_url, export_for_libraries
@@ -315,15 +317,15 @@ def test_the_address_is_worked_out_from_the_origin(
     assert env.allowed_hosts == list(dict.fromkeys([host, "localhost", "127.0.0.1"]))
 
 
-@pytest.mark.parametrize(
-    "origin",
-    [
-        *("lab.example", "ftp://lab.example", "https://", "https://lab.example/code"),
-        *("https://a:b@lab.example", "https://lab.example?x", "https://lab.example#x"),
-        *("https://lab.example:web", "https://lab.example:99999", "https://lab example"),
-        *("https://*", "https://.example"),
-    ],
-)
+ORIGINS = json.loads((FIXTURES / "origins.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("origin", ORIGINS["taken"])
+def test_an_origin_nginx_takes_is_taken_here(monkeypatch: pytest.MonkeyPatch, origin: str) -> None:
+    assert at(monkeypatch, origin).web_origin.startswith(("http://", "https://"))
+
+
+@pytest.mark.parametrize("origin", ORIGINS["refused"])
 def test_an_origin_is_a_scheme_a_host_and_a_port(
     monkeypatch: pytest.MonkeyPatch, origin: str
 ) -> None:

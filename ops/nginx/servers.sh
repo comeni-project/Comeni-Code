@@ -4,7 +4,8 @@
 #   CODE_WEB_ORIGIN      the site's one address, as the API reads it
 #   CODE_TLS             unset: plain HTTP, for this computer or behind a proxy that ends HTTPS;
 #                        auto: a certificate from Let's Encrypt, renewed by nginx itself;
-#                        files: fullchain.pem and privkey.pem, mounted at /etc/nginx/tls
+#                        files: fullchain.pem and privkey.pem, mounted at /etc/nginx/tls. Restart
+#                        the container when they are renewed: nginx reads them as it starts
 #   CODE_ACME_DIRECTORY  another certificate authority, and
 #   CODE_ACME_CA         the file that vouches for its own address
 set -eu
@@ -16,16 +17,18 @@ stop() {
 
 tls="${CODE_TLS:-}"
 origin=$(printf '%s' "${CODE_WEB_ORIGIN:-http://localhost}" | tr '[:upper:]' '[:lower:]')
+# The API's own pattern (code_api/config/env.py); tests/fixtures/origins.json is read against both.
+pattern='https?://([a-z0-9_-]+(\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])(:[1-9][0-9]{0,4})?/?'
+if ! printf '%s\n' "$origin" | grep -Eqx "$pattern"; then
+  stop "CODE_WEB_ORIGIN must be like https://code.example.org, not '$origin'"
+fi
 origin="${origin%/}"
 name="${origin#*://}"
-case "$origin" in
-  http://?* | https://?*) ;;
-  *) name="/" ;; # refused next
-esac
-case "$name" in
-  *[!]a-z0-9_.:[-]*) stop "CODE_WEB_ORIGIN must be like https://code.example.org, not '$origin'" ;;
-esac
 host=$(printf '%s' "$name" | sed 's/:[0-9]*$//')
+port="${name#"$host"}"
+if [ "${port#:}" -gt 65535 ] 2>/dev/null; then
+  stop "CODE_WEB_ORIGIN must be like https://code.example.org, not '$origin'"
+fi
 
 case "$tls" in
   "" | auto | files) ;;
@@ -59,11 +62,14 @@ if [ "$tls" = files ]; then
   certificate="ssl_certificate $dir/fullchain.pem;
   ssl_certificate_key $dir/privkey.pem;"
 else
+  # Checked here, since nginx would crash without a word.
+  ca="${CODE_ACME_CA:-/etc/ssl/certs/ca-certificates.crt}"
+  [ -r "$ca" ] || stop "CODE_ACME_CA names $ca, which is not there or cannot be read"
   # Choosing `auto` accepts the authority's terms of service.
   issuer="acme_shared_zone zone=ngx_acme_shared:1M;
 acme_issuer site {
   uri ${CODE_ACME_DIRECTORY:-https://acme-v02.api.letsencrypt.org/directory};
-  ssl_trusted_certificate ${CODE_ACME_CA:-/etc/ssl/certs/ca-certificates.crt};
+  ssl_trusted_certificate $ca;
   state_path /var/lib/acme;
   accept_terms_of_service;
 }

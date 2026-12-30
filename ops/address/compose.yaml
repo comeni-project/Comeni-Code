@@ -42,6 +42,8 @@ services:
     ports: !override
       # For the proxy on this host, as a lab's own would reach it.
       - "127.0.0.1:18090:80"
+      # And HTTPS, for stack-check.sh.
+      - "127.0.0.1:18444:443"
     volumes:
       - acme:/var/lib/acme
       - ${ADDRESS_GIVEN:?}:/etc/nginx/given:ro,z
