@@ -3407,7 +3407,8 @@ codes:
     says: the node changed on main since the draft was opened
     refuses: false
     fix: |
-      Send the draft back and redo the edit on the node as it is on main.
+      Send the draft back and redo the edit on the node as it is on main; discard it if the node
+      was removed.
     explanation: |
       Landing the draft as it stands would undo the change on main; it is left out of the batch
       and the rest land (M4L.3).
@@ -3415,12 +3416,12 @@ codes:
   CA0307:
     emitted_by: api
     concern: landing
-    says: a new node's folder already exists on main
+    says: a new node's name is taken on main
     refuses: false
     fix: |
       Pick another id, or discard the draft.
     explanation: |
-      A new node may not overwrite a folder already on main; it is left out of the batch (M4L.3).
+      A new node may not take the name a node on main has or had; it is left out of the batch (M4L.3).
 
   CA0308:
     emitted_by: api
@@ -3432,6 +3433,7 @@ codes:
     explanation: |
       Without the commit a draft started from, a change on main since then cannot be found, so
       the draft is left out rather than guessed (M4L.3).
+    retired: "2026-12-30 — a draft keeps its node's digest, so no commit is looked for (self-hosting part 3, I6)"
 
   CA0309:
     emitted_by: api

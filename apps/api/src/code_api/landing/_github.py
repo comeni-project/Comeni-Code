@@ -73,7 +73,6 @@ class PullState:
 
 class GitHub(Protocol):
     def head(self) -> str: ...
-    def folder(self, path: str, ref: str) -> str | None: ...
     def commit(self, *, parent: str, files: dict[str, str | bytes | None], message: str) -> str: ...
     def branch(self, name: str, sha: str) -> None: ...
     def delete_branch(self, name: str) -> None: ...
@@ -176,22 +175,6 @@ class Client:
     @_expected
     def head(self) -> str:
         return str(self._call("GET", "/git/ref/heads/main")["object"]["sha"])
-
-    @_expected
-    def folder(self, path: str, ref: str) -> str | None:
-        """A folder's tree SHA at a commit, read from its parent's listing; None if it is not
-        there. Equal SHAs mean nothing under the folder changed (#203: compare stops at 300)."""
-        parent, _, name = path.rpartition("/")
-        try:
-            listing = self._call("GET", f"/contents/{parent}?ref={ref}")
-        except GitHubError as error:
-            if error.answered == 404:
-                return None
-            raise
-        for entry in listing:
-            if entry["name"] == name and entry["type"] == "dir":
-                return str(entry["sha"])
-        return None
 
     @_expected
     def commit(self, *, parent: str, files: dict[str, str | bytes | None], message: str) -> str:

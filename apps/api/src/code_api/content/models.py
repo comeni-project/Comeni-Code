@@ -1,9 +1,9 @@
 """The index: approved content, derived from the files and never edited (spec M1P5.4).
 
 A node is one document, its `Node` as JSON (one-representation spec, N3); nothing queries it by a
-field, so it has no columns but its id and folder. Its images' bytes are kept beside it. Only
-`code_api.content.index` writes these models, and nothing outside the index holds a foreign key
-into it, so a rebuild replaces it wholesale.
+field, so it has no columns but its id, folder and digest. Its images' bytes are kept beside it.
+Only `code_api.content.index` writes these models, and nothing outside the index holds a foreign
+key into it, so a rebuild replaces it wholesale.
 """
 
 from django.db import models
@@ -32,8 +32,18 @@ class Node(models.Model):
     id = models.TextField(primary_key=True)
     # The node's folder, relative to the content root.
     folder = models.TextField()
+    # Its files' SHA-256 (`NodeFiles.digest`): the node's version, wherever its folder is.
+    digest = models.TextField(default="")
     # The `Node` as JSON text: jsonb would reorder a figure's keys and drop a number's exponent.
     document = models.TextField()
+
+
+class NodeName(models.Model):
+    """names.yaml: every name of a node that was renamed or removed, its first included, and its
+    id. A node never renamed has none; an id with names and no node was removed."""
+
+    name = models.TextField(primary_key=True)
+    node_id = models.TextField()
 
 
 class NodeImage(models.Model):

@@ -20,6 +20,7 @@ from code_api.drafts._look import contributors, need_contributor
 from code_api.drafts._moves import moving, opened
 from code_api.drafts._origins import snapshot as origin_snapshot
 from code_api.drafts._reading import (
+    folder_of,
     images_of,
     latest,
     need,
@@ -84,7 +85,7 @@ def _start(
     try:
         with transaction.atomic():
             draft = Draft.objects.create(
-                node_id=node.id, folder=folder, base_digest=base_digest, created_by=by
+                node_id=node.id, opened_in=folder, base_digest=base_digest, created_by=by
             )
             Revision.objects.create(
                 draft=draft,
@@ -115,7 +116,7 @@ def open_existing(node_id: str, *, by: User) -> Draft:
         raise AlreadyOpen(held, contributors(held))
     with transaction.atomic():
         # The rebuild's lock, shared: no rebuild commits while the node, its folder and the build
-        # are read, so the base version is the build the node came from (#173).
+        # are read, so the base version is the digest of the files it came from (#173).
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [INDEX_LOCK])
         index = live.current()
@@ -124,13 +125,17 @@ def open_existing(node_id: str, *, by: User) -> Draft:
             raise NotIndexed(node_id)
         images = live.image_files(node_id)
     folder = index.folders[node_id]
-    return _start(node, folder, index.digest, by, "opened from the index", images, Unreadable)
+    return _start(
+        node, folder, index.digests[node_id], by, "opened from the index", images, Unreadable
+    )
 
 
 def open_new(node_id: str, fields: NodeFields, *, by: User) -> Draft:
     """A draft of a node the index does not have; its folder is its region's (M4W.2)."""
-    if live.node(node_id) is not None:
-        raise AlreadyANode(node_id)
+    index = live.current()
+    if index.taken(node_id):
+        of = index.id_of(node_id)
+        raise AlreadyANode(node_id, of, removed=of not in index.nodes)
     if (held := _open_draft(node_id)) is not None:
         raise AlreadyOpen(held, contributors(held))
     # The format refuses an empty body, so a new node's starts as its claim: valid from revision
@@ -174,7 +179,7 @@ def _made(
     brought = {**images_of(current), **(images or {})}
     held = {name: data for name, data in brought.items() if name in recorded}
     files = NodeFiles(node_texts(edited), held)
-    again, problems = read(draft.node_id, draft.folder, files)
+    again, problems = read(draft.node_id, folder_of(draft), files)
     if any(problem.refuses for problem in problems):
         raise Refused(problems)
     if again != edited:
@@ -252,7 +257,7 @@ def check(
     except (CannotEdit, Garbled) as refusal:
         # An edit that cannot apply, or whose files would read back otherwise (a new figure's
         # empty caption), is the check's answer too: the composer still draws what reads.
-        said = Problem(file=draft.folder, code=refusal.code, message=refusal.body().detail)
+        said = Problem(file=folder_of(draft), code=refusal.code, message=refusal.body().detail)
         return Checked(False, [said], [], readable(draft, current), None)
     except Refused as refused:
         found = list(refused.problems)

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import cached_property
 
 from code_api.content import services as live
-from code_api.drafts._reading import images_by, latest_of, read
+from code_api.drafts._reading import folder_of, images_by, latest_of, read
 from code_api.drafts.models import LIVE_STATES, Draft
 from code_api.errors import ItemOut
 from code_schema import Node, NodeFiles, Problem
@@ -60,13 +60,15 @@ def live_nodes(build: live.LiveIndex | None = None) -> dict[str, tuple[Draft, No
     that no longer reads is no link target: a link to it is a missing node, never also CA0224
     (#341)."""
     found: dict[str, tuple[Draft, Node]] = {}
+    index = build or live.current()
     standing = list(Draft.objects.filter(state__in=LIVE_STATES))
     latest = latest_of(standing)
     images = images_by(latest.values())
     for draft in standing:
         revision = latest[draft.pk]
         files = NodeFiles(revision.texts, images[revision.pk])
-        node, _ = read(draft.node_id, draft.folder, files, build)  # its own problems (M6LD.2)
+        # Its own problems are said on its own page (M6LD.2).
+        node, _ = read(draft.node_id, folder_of(draft, index), files, index)
         if node is not None:
             found[draft.node_id] = (draft, node)
     return found
@@ -105,7 +107,8 @@ def checked(
     live = overlay.live
     for node_id, (other, placed) in live.items():
         if other.pk != draft.pk:
-            nodes[node_id], folders[node_id] = placed, other.folder
+            nodes[node_id] = placed
+            folders[node_id] = folder_of(other, overlay.build)
     without_nodes, without_folders = dict(nodes), dict(folders)
     if draft.node_id in indexed:
         without_nodes[draft.node_id] = indexed[draft.node_id]
@@ -113,7 +116,8 @@ def checked(
     else:
         without_nodes.pop(draft.node_id, None)
         without_folders.pop(draft.node_id, None)
-    nodes[draft.node_id], folders[draft.node_id] = node, draft.folder
+    folder = folder_of(draft, overlay.build)
+    nodes[draft.node_id], folders[draft.node_id] = node, folder
     lines = _lines(nodes, folders)  # the runs differ in this node alone
     without_lines = {
         **lines,
@@ -122,7 +126,7 @@ def checked(
     # Compared without their message: a missing node's "closest is" may name this draft's node, and
     # rewording another draft's problem does not make it this draft's (#340).
     without = {_where(p) for p in graph_problems(without_nodes, without_folders, without_lines)}
-    own = f"{draft.folder}/"
+    own = f"{folder}/"
     shown = [
         p
         for p in graph_problems(nodes, folders, lines)
@@ -130,7 +134,7 @@ def checked(
     ]
     shown += [
         Problem(
-            file=f"{draft.folder}/{NODE_FILE}",
+            file=f"{folder}/{NODE_FILE}",
             field=kind,
             line=lines[draft.node_id].get((kind, target)),
             code="CA0224",

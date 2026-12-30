@@ -14,7 +14,7 @@ from code_api.drafts._checks import (
     checked,
     checklist_of,
 )
-from code_api.drafts._reading import node_of
+from code_api.drafts._reading import folder_of, node_of
 from code_api.drafts._refusals import NotAllowed
 from code_api.drafts.models import Draft, Revision
 from code_schema import Node, Problem
@@ -43,6 +43,11 @@ class Look:
         latest = self.draft.revisions.order_by("-number").select_related("saved_by").first()
         assert latest is not None  # a draft opens with its first revision
         return latest
+
+    @property
+    def folder(self) -> str:
+        """Where its node is now, or for a new one was opened."""
+        return folder_of(self.draft, self.overlay.build)
 
     @cached_property
     def number(self) -> int:
@@ -163,7 +168,7 @@ def in_place(standing: Sequence[Look]) -> list[Problem]:
         draft = look.draft
         problems.extend(own)
         if node is not None:
-            nodes[draft.node_id], folders[draft.node_id] = node, draft.folder
+            nodes[draft.node_id], folders[draft.node_id] = node, look.folder
     return sorted(
         [*problems, *graph_problems(nodes, folders, _lines(nodes, folders))], key=Problem.sort_key
     )

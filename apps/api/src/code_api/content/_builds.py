@@ -17,8 +17,9 @@ from code_schema import Node
 
 APPLIED = IndexBuild.Outcome.APPLIED
 REFUSED = IndexBuild.Outcome.REFUSED
-# The shape of the documents a build writes: a build of another shape is not read (#597).
-FORMAT = shape(Node)
+# The shape of the documents a build writes: a build of another shape is not read (#597). Raise the
+# number when a build writes something more beside them (2: digests and names).
+FORMAT = f"{shape(Node)}.2"
 
 
 @cache
@@ -50,14 +51,10 @@ def latest() -> IndexBuild | None:
     return IndexBuild.objects.order_by("-id").first()
 
 
-def applied_from(*, digest: str | None = None, source: str | None = None) -> IndexBuild | None:
-    """The latest applied build with a commit, of that digest or from that source. Its commit is
+def applied_from(source: str) -> IndexBuild | None:
+    """The latest applied build with a commit from that source. Its commit is
     what is asked for, so a build of an older format counts too (#618)."""
-    found = IndexBuild.objects.filter(outcome=APPLIED).exclude(commit="")
-    if digest is not None:
-        found = found.filter(digest=digest)
-    if source is not None:
-        found = found.filter(source=source)
+    found = IndexBuild.objects.filter(outcome=APPLIED, source=source).exclude(commit="")
     return found.order_by("-id").first()
 
 

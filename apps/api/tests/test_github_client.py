@@ -125,22 +125,6 @@ def test_a_commit_is_one_tree_on_the_parents(stub: tuple[Stub, GitHubApp]) -> No
     assert commit == {"message": "m", "tree": "t2", "parents": ["p1"]}
 
 
-def test_a_folders_tree_is_read_from_its_parent(stub: tuple[Stub, GitHubApp]) -> None:
-    # #203: compare lists at most 300 files, so staleness compares a folder's tree instead.
-    state, app = stub
-    state.routes[("GET", f"{REPO}/contents/transcriptomics?ref=c1")] = (
-        200,
-        [
-            {"name": "salmon", "type": "dir", "sha": "tree-s"},
-            {"name": "tpm", "type": "dir", "sha": "tree-t"},
-        ],
-    )
-    client = Client(app)
-    assert client.folder("transcriptomics/tpm", "c1") == "tree-t"
-    assert client.folder("transcriptomics/rpkm", "c1") is None
-    assert client.folder("statistics/likelihood", "c1") is None  # the region itself is missing
-
-
 def test_a_malformed_answer_is_an_error_not_a_crash(stub: tuple[Stub, GitHubApp]) -> None:
     # #203: a 2xx without the fields asked for, or an error body that is a list.
     state, app = stub

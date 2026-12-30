@@ -1,8 +1,8 @@
 """Comeni Code's node schema (architecture spec R2; M1 parts 1 to 3).
 
 A node on disk is a folder: node.yaml, one body.md and the files they name. The folder's first
-name is the id. node.yaml holds the core fields and the node's links, each with a reason. Nothing here
-raises: every function returns its value and a list of problems. `read_content` reads a whole
+name is the id. node.yaml holds the core fields and the node's links, each with a reason. Nothing
+here raises: every function returns its value and a list of problems. `read_content` reads a whole
 content folder; `code-schema validate` is the command around it.
 """
 

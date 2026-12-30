@@ -107,16 +107,20 @@ def _live() -> IndexBuild | None:
 def _last_good() -> str | None:
     """The commit of main's latest applied build: from the GitHub source only, never a folder
     build that was given a commit (the final review)."""
-    build = content.applied_from(source=GitHubSource.kind)
+    build = content.applied_from(GitHubSource.kind)
     return None if build is None else build.commit
 
 
-def follow(source: Source, *, again: bool = False) -> Followed:
-    """One round. `again` builds even what the last attempt was: a person asked."""
+def follow(source: Source, *, again: bool = False, wait: bool = False) -> Followed:
+    """One round. `again` builds even what the last attempt was: a person asked. While another
+    round runs it is skipped, or with `wait` takes its turn after."""
     with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_try_advisory_lock(%s)", [FOLLOW_LOCK])
-        if not cursor.fetchone()[0]:
-            return Followed(build=None, landed=0, skipped=True)
+        if wait:
+            cursor.execute("SELECT pg_advisory_lock(%s)", [FOLLOW_LOCK])
+        else:
+            cursor.execute("SELECT pg_try_advisory_lock(%s)", [FOLLOW_LOCK])
+            if not cursor.fetchone()[0]:
+                return Followed(build=None, landed=0, skipped=True)
     try:
         return _round(source, again)
     finally:

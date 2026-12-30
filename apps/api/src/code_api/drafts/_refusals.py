@@ -75,8 +75,14 @@ class NotAllowed(DomainError):
 class AlreadyANode(DomainError):
     code = "CA0207"
 
-    def __init__(self, node_id: str) -> None:
-        super().__init__(f"{node_id} is already a node; open a draft of it instead.")
+    def __init__(self, name: str, node_id: str, *, removed: bool = False) -> None:
+        if removed:
+            said = f"{name} is a name of a node that was removed; pick another."
+        elif name != node_id:
+            said = f"{name} is a name of the node {node_id}; pick another."
+        else:
+            said = f"{name} is already a node; open a draft of it instead."
+        super().__init__(said)
 
 
 class Refused(DomainError):

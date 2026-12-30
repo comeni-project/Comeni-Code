@@ -2540,21 +2540,23 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Warns; never blocks.*
 
-**Fix.** Send the draft back and redo the edit on the node as it is on main.
+**Fix.** Send the draft back and redo the edit on the node as it is on main; discard it if the node was removed.
 
 **Why.** Landing the draft as it stands would undo the change on main; it is left out of the batch and the rest land (M4L.3).
 
-#### CA0307 — a new node's folder already exists on main
+#### CA0307 — a new node's name is taken on main
 
 *Warns; never blocks.*
 
 **Fix.** Pick another id, or discard the draft.
 
-**Why.** A new node may not overwrite a folder already on main; it is left out of the batch (M4L.3).
+**Why.** A new node may not take the name a node on main has or had; it is left out of the batch (M4L.3).
 
 #### CA0308 — the draft's starting index records no commit
 
 *Warns; never blocks.*
+
+**Retired** 2026-12-30 — a draft keeps its node's digest, so no commit is looked for (self-hosting part 3, I6)
 
 **Fix.** Rebuild the index from a content commit (M4.7 records it), then land again.
 

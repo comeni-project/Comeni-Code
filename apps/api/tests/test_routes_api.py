@@ -132,7 +132,7 @@ def test_an_unknown_goal_is_404(client: Client, index: None) -> None:
     code, body = route(client, "goal=no-such-topic")
     assert code == 404
     assert body == {
-        "detail": "No topic with id 'no-such-topic'. It may have been removed or renamed.",
+        "detail": "No topic with id 'no-such-topic'.",
         "code": "CA0002",
     }
 

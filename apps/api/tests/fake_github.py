@@ -1,10 +1,13 @@
 """A fake of the GitHub API behind Studio's client (M4.6 spec, M4L.7): commits, branches and pull
 requests in memory. Tests set `files` on `main`, then read what a landing made."""
 
+import re
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from places import SALMON
 
 from code_api.landing.services import GitHubError, Pull, PullState
 
@@ -13,8 +16,7 @@ from code_api.landing.services import GitHubError, Pull, PullState
 class FakeGitHub:
     files: dict[str, str] = field(default_factory=dict)  # main's files, by path
     main: str = "main-0"
-    # The paths changed on main since a commit: {commit: paths}; a commit not here changed nothing.
-    since: dict[str, set[str]] = field(default_factory=dict)
+    changed: set[str] = field(default_factory=set)  # node.yaml and body.md edited on main
     fail_with: str | None = None
     fail_on: str | None = None  # the one method that fails, when set with fail_with
     explode_on: str | None = None  # a method that raises something other than GitHubError
@@ -30,7 +32,7 @@ class FakeGitHub:
     conflicts: set[int] = field(default_factory=set)
     closed: set[int] = field(default_factory=set)
     calls: list[str] = field(default_factory=list)
-    trees: dict[str, Path] = field(default_factory=dict)  # a commit's content folder
+    trees: dict[str, Path] = field(default_factory=dict)  # a commit's content; else Salmon
     ancestry: set[tuple[str, str]] = field(default_factory=set)  # (ancestor, commit) besides ==
 
     def _step(self, name: str) -> None:
@@ -45,15 +47,6 @@ class FakeGitHub:
     def head(self) -> str:
         self._step("head")
         return self.main
-
-    def folder(self, path: str, ref: str) -> str | None:
-        """main's folder is a hash of its files; at an older commit it differs when `since` says a
-        file under it changed after that commit."""
-        self._step("folder")
-        if ref != self.main and any(p.startswith(f"{path}/") for p in self.since.get(ref, ())):
-            return f"older-{path}"
-        under = sorted((p, t) for p, t in self.files.items() if p.startswith(f"{path}/"))
-        return f"tree-{hash(tuple(under))}" if under else None
 
     def commit(self, *, parent: str, files: dict[str, str | bytes | None], message: str) -> str:
         self._step("commit")
@@ -112,7 +105,11 @@ class FakeGitHub:
     def tarball(self, commit: str, into: Path) -> Path:
         self._step("tarball")
         root = into / f"repo-{commit}"
-        shutil.copytree(self.trees[commit], root)
+        shutil.copytree(self.trees.get(commit, SALMON), root)
+        for path in self.changed:
+            text = (root / path).read_text(encoding="utf-8")
+            edited = re.sub(r"(?m)^minutes: ", "minutes: 1", text)
+            (root / path).write_text(edited if edited != text else f"{text}\nMore.\n")
         return root
 
     def contains(self, ancestor: str, commit: str) -> bool:

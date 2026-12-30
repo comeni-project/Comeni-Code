@@ -13,7 +13,6 @@ from places import SALMON
 from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.content import live
-from code_api.content.models import IndexBuild
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, Revision
 from code_schema import read_content
@@ -42,7 +41,7 @@ def test_a_draft_of_an_indexed_node_starts_as_its_files(client: Client) -> None:
     assert response.status_code == 201, response.content
     body = response.json()
     assert (body["node_id"], body["folder"], body["revision"]) == ("tpm", "transcriptomics/tpm", 1)
-    assert body["base_digest"] == IndexBuild.objects.latest("created_at").digest
+    assert body["base_digest"] == live.current().digests["tpm"]
     files = client.get(f"/api/studio/drafts/{body['public_id']}/revisions/1").json()
     assert files["texts"]["node.yaml"] == (TPM / "node.yaml").read_text(encoding="utf-8")
     assert files["texts"]["body.md"] == (TPM / "body.md").read_text(encoding="utf-8")
@@ -274,9 +273,9 @@ def test_the_database_holds_one_open_draft_per_node() -> None:
     from django.db import IntegrityError, transaction
 
     ada = member()
-    Draft.objects.create(node_id="tpm", folder="transcriptomics/tpm", created_by=ada)
+    Draft.objects.create(node_id="tpm", opened_in="transcriptomics/tpm", created_by=ada)
     with pytest.raises(IntegrityError), transaction.atomic():
-        Draft.objects.create(node_id="tpm", folder="transcriptomics/tpm", created_by=ada)
+        Draft.objects.create(node_id="tpm", opened_in="transcriptomics/tpm", created_by=ada)
 
 
 def test_a_draft_of_every_fixture_node_opens(client: Client) -> None:

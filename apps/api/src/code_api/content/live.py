@@ -27,11 +27,23 @@ class LiveIndex:
     against. `build` is None before any build was applied."""
 
     build: int | None
-    digest: str = ""  # the build's, which a draft records as its base (M4W.0)
+    commit: str = ""  # what it was built from, and from which kind of source
+    source: str = ""
     nodes: Mapping[str, Node] = field(default_factory=dict)
     folders: Mapping[str, str] = field(default_factory=dict)
+    digests: Mapping[str, str] = field(default_factory=dict)  # a draft records its node's
+    # Every name of a node renamed or removed, with its id; a removed one's is not in `nodes`.
+    names: Mapping[str, str] = field(default_factory=dict)
     regions: Mapping[str, Region] = field(default_factory=dict)  # regions.yaml's order
     providers: Mapping[str, Provider] = field(default_factory=dict)
+
+    def id_of(self, name: str) -> str:
+        """The id of the node that has, or had, this name; the name itself when nobody did."""
+        return self.names.get(name, name)
+
+    def taken(self, name: str) -> bool:
+        """Whether a node has this name or had it."""
+        return name in self.nodes or name in self.names
 
     @cached_property
     def graph(self) -> Graph:
@@ -84,15 +96,15 @@ def _read() -> LiveIndex:
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [INDEX_LOCK])
         rows = list(models.Node.objects.order_by("id"))
-        build, digest = (readable().order_by("-pk").values_list("pk", "digest").first()) or (
-            None,
-            "",
-        )
+        applied = readable().order_by("-pk").first()
         return LiveIndex(
-            build=build,
-            digest=digest,
+            build=None if applied is None else applied.pk,
+            commit="" if applied is None else applied.commit,
+            source="" if applied is None else applied.source,
             nodes={row.id: from_text(Node, row.document) for row in rows},
             folders={row.id: row.folder for row in rows},
+            digests={row.id: row.digest for row in rows},
+            names=dict(models.NodeName.objects.values_list("name", "node_id")),
             regions={
                 row.id: Region(id=row.id, name=row.name)
                 for row in models.Region.objects.order_by("position")

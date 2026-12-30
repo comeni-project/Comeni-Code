@@ -113,7 +113,7 @@ class DraftSummaryOut(Schema):
         return DraftSummaryOut(
             public_id=draft.public_id,
             node_id=draft.node_id,
-            folder=draft.folder,
+            folder=look.folder,
             state=DraftState(draft.state),
             base_digest=draft.base_digest,
             revision=number,

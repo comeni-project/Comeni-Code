@@ -1,7 +1,9 @@
 """The worker's steps (M4.6 spec, M4L.3–M4L.4), against a fake GitHub. Needs Compose's Postgres."""
 
+import shutil
 from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,7 +16,6 @@ from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.content.index import rebuild_index
-from code_api.content.models import IndexBuild
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, history
 from code_api.landing import services as landing
@@ -128,7 +129,7 @@ def test_a_self_approval_is_said_with_its_reason(otto: User, queued: None) -> No
 
 
 def test_a_draft_whose_node_changed_on_main_is_dropped_and_the_rest_land(batch: Ready) -> None:
-    fake = FakeGitHub(since={"base-1": {"transcriptomics/tpm/body.md"}})
+    fake = FakeGitHub(changed={"transcriptomics/tpm/body.md"})
     landed = landing.run(batch("tpm", "salmon"), fake)
     assert landed.state == "open"
     dropped = landed.batch_entries.get(draft__node_id="tpm")
@@ -140,16 +141,9 @@ def test_a_draft_whose_node_changed_on_main_is_dropped_and_the_rest_land(batch: 
     }
 
 
-def test_a_draft_without_a_starting_commit_is_dropped(batch: Ready) -> None:
-    made = batch("tpm")
-    IndexBuild.objects.update(commit="")  # as a local rebuild records it, before M4.7
-    landed = landing.run(made, FakeGitHub())
-    assert landed.state == "refused"
-    assert landed.batch_entries.get().dropped_code == "CA0308"
-    assert "every draft was dropped" in landed.reason
-
-
-def test_a_new_nodes_folder_that_exists_on_main_is_dropped(otto: User, queued: None) -> None:
+def test_a_new_node_that_exists_on_main_is_dropped(
+    otto: User, queued: None, tmp_path: Path
+) -> None:
     from code_schema import Level
 
     draft = drafts.open_new(
@@ -166,7 +160,9 @@ def test_a_new_nodes_folder_that_exists_on_main_is_dropped(otto: User, queued: N
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=otto, revision=1, reason="r", self_approved=True)
     made = landing.start(fresh(draft), by=otto)
-    fake = FakeGitHub(files={"transcriptomics/rpkm/node.yaml": "id: rpkm\n"})
+    main = shutil.copytree(SALMON, tmp_path / "main")
+    shutil.copytree(main / "statistics" / "likelihood", main / "statistics" / "rpkm")
+    fake = FakeGitHub(trees={"main-0": main})
     landed = landing.run(made, fake)
     assert landed.batch_entries.get().dropped_code == "CA0307"
     assert landed.state == "refused"
@@ -347,16 +343,3 @@ def test_a_replaced_image_lands_as_its_bytes(
     landing.run(landing.start(fresh(draft), by=otto), fake)
     _, files, _ = fake.commits["commit-1"]
     assert files[IMAGE] == redrawn
-
-
-def test_a_draft_from_an_older_format_still_finds_its_commit() -> None:
-    """#618: only the build's commit is read, so the shape of its documents does not matter."""
-    from code_api.content.services import applied, applied_from
-
-    IndexBuild.objects.all().delete()
-    IndexBuild.objects.create(
-        outcome="applied", digest="d1", commit="c1", format="an older shape", node_count=1
-    )
-    build = applied_from(digest="d1")
-    assert build is not None and build.commit == "c1"
-    assert applied() is None  # and it is still not read

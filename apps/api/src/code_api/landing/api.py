@@ -84,7 +84,7 @@ def ready_drafts(request: HttpRequest) -> list[ReadyDraftOut]:
         ReadyDraftOut(
             public_id=one.draft.public_id,
             node_id=one.draft.node_id,
-            folder=one.draft.folder,
+            folder=one.folder,
             revision=one.revision,
             region=one.region,
             approved_by=None if one.approval.by is None else MemberOut.of(one.approval.by),
