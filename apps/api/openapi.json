@@ -3532,6 +3532,10 @@
       },
       "MeOut": {
         "properties": {
+          "authoring": {
+            "title": "Authoring",
+            "type": "boolean"
+          },
           "evidence": {
             "anyOf": [
               {
@@ -3555,7 +3559,8 @@
           }
         },
         "required": [
-          "user"
+          "user",
+          "authoring"
         ],
         "title": "MeOut",
         "type": "object"

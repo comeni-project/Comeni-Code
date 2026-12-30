@@ -96,7 +96,7 @@ def test_a_deactivated_members_session_stops_working(client: Client) -> None:
 def test_me_is_null_for_nobody(client: Client) -> None:
     response = client.get("/api/me")
     assert response.status_code == 200
-    assert response.json() == {"user": None, "evidence": None}
+    assert response.json() == {"user": None, "evidence": None, "authoring": True}
 
 
 def test_me_hands_out_the_csrf_cookie(client: Client) -> None:
@@ -116,6 +116,7 @@ def test_me_names_the_signed_in_member(client: Client) -> None:
             "role": "author",
         },
         "evidence": "0" * 32,
+        "authoring": True,
     }
 
 

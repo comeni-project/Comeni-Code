@@ -5,12 +5,14 @@ from typing import ClassVar
 
 from django.apps import AppConfig
 
+from code_api.mounts import Mount
+
 
 class TracksConfig(AppConfig):
     name = "code_api.tracks"
     label = "tracks"
-    routes: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("/routes/text", "code_api.tracks.api.router"),
-        ("/explore", "code_api.tracks.api.public"),
-        ("/studio/tracks", "code_api.tracks.api.staff"),
+    routes: ClassVar[tuple[Mount, ...]] = (
+        Mount("/routes/text", "code_api.tracks.api.router", writing=False),
+        Mount("/explore", "code_api.tracks.api.public", writing=False),
+        Mount("/studio/tracks", "code_api.tracks.api.staff", writing=False),
     )

@@ -6,12 +6,15 @@ from typing import ClassVar
 from django.apps import AppConfig
 
 from code_api.health.heartbeat import HEARTBEAT_INTERVAL_SECONDS
+from code_api.mounts import Mount
 
 
 class HealthConfig(AppConfig):
     name = "code_api.health"
     label = "health"
-    routes: ClassVar[tuple[tuple[str, str], ...]] = (("/health", "code_api.health.api.router"),)
+    routes: ClassVar[tuple[Mount, ...]] = (
+        Mount("/health", "code_api.health.api.router", writing=False),
+    )
     beat: ClassVar[dict[str, dict[str, object]]] = {
         # The worker's heartbeat, which /api/health reads (part 4).
         "health-heartbeat": {

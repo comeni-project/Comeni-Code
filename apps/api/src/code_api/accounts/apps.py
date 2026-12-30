@@ -5,13 +5,15 @@ from typing import ClassVar
 
 from django.apps import AppConfig
 
+from code_api.mounts import Mount
+
 
 class AccountsConfig(AppConfig):
     name = "code_api.accounts"
     label = "accounts"
-    routes: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("", "code_api.accounts.api.router"),
-        ("/account", "code_api.accounts.account_api.router"),
+    routes: ClassVar[tuple[Mount, ...]] = (
+        Mount("", "code_api.accounts.api.router", writing=False),
+        Mount("/account", "code_api.accounts.account_api.router", writing=False),
     )
     beat: ClassVar[dict[str, dict[str, object]]] = {
         # Accounts unverified for seven days are deleted, once a day (M8.1 D1).

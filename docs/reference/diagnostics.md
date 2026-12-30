@@ -2266,6 +2266,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Tabs share one session cookie, so a tab left open still shows the person who was signed in before. Every send and fetch names its account, and one that differs from the session's is refused, or one person's answers would be stored under another's name.
 
+#### CA0118 — a site that shows published lessons was asked to write one
+
+*Refuses.*
+
+**Fix.** Write it on the site where lessons are written. To write on this one, give it the GitHub App or a content folder instead of CODE_CONTENT_PACKAGES.
+
+**Why.** What such a site shows comes whole, as a published version, so a lesson written there could never be landed. Its Studio keeps tracks, models and people (self-hosting part 4, P9).
+
 ### CA0200–CA0299 · drafts
 
 #### CA0201 — no draft, or no open draft, has this id

@@ -5,10 +5,12 @@ from typing import ClassVar
 
 from django.apps import AppConfig
 
+from code_api.mounts import Mount
+
 
 class DraftsConfig(AppConfig):
     name = "code_api.drafts"
     label = "drafts"
-    routes: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("/studio/drafts", "code_api.drafts.api.router"),
+    routes: ClassVar[tuple[Mount, ...]] = (
+        Mount("/studio/drafts", "code_api.drafts.api.router", writing=True),
     )
