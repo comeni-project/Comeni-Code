@@ -49,7 +49,7 @@ def _subclasses(base: type) -> Iterator[type]:
 
 def _choices() -> dict[str, frozenset[str]]:
     """Every closed list the API holds as a class (its models' `TextChoices`, and `StrEnum`s such
-    as an invite's state), by the class's name (states and writers spec, S5): a new one is guarded
+    as an account's state), by the class's name (states and writers spec, S5): a new one is guarded
     without being written out here."""
     _loaded()
     found: dict[str, frozenset[str]] = {}

@@ -12,7 +12,7 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. Parts 1–4 (#625–#628) are done; **next** the first landing (#324) and published version, then part 5 (#629). (12-30)
+  for one online lab. Parts 1–5 (#625–#629) are done; **next** the first landing (#324) and published version, then part 6. (12-30)
 
 ## How work is done now
 
@@ -74,12 +74,12 @@ form is in [the archive](journal/archive/).
 ## Accounts (`code_api.accounts`)
 
 - **django-allauth, headless**; `/api/me` hands out the CSRF cookie (#234). A user: email, a `public_id`, no role
-  (a learner) or author < reviewer < operator; the integer key never leaves the database. **Sign-up is open,
-  13+** (a mailed code or GitHub); **an invite grants a role** (single-use, seven days; `invite_operator` makes
-  the first); unverified accounts go after seven days. (10-05 to 12-03)
+  (a learner) or author < reviewer < operator; the integer key never leaves the database. **An operator adds
+  people and hands each a password link** (once, three days, a newer one ends it; `createsuperuser` makes the first);
+  `CODE_SIGN_UP` opens sign-up, 13+. `accounts.people` is the one writer, and logs each change. (10-05 to 12-30)
 - **`studio(min_role)`** gates Studio: 401 `CA0101` (before CSRF), 403 `CA0102`; the last operator stays one. (10-05)
 - **`/api/account`**: rename, export, delete (it anonymises the row, after a recent sign-in, CA0113, and takes the
-  person's chats and invites with it). An operator's invites end when they stop being one. (12-03, 12-30)
+  person's chats with it). An operator's links end when they stop being one. (12-03, 12-30)
 
 ## Learner evidence (`code_api.learning`, `apps/web/src/learner/`)
 
@@ -137,7 +137,7 @@ form is in [the archive](journal/archive/).
 - **One reconciler, `follow(source)`** (beat, the poller, `rebuild_index`, a worker's start): the source offers what it has, best first,
   and the first that builds is shown; one lock. `GitHubSource` (the writing site) follows `main`, falls back to the last good, and marks
   drafts **`landed`**; `FolderSource`; `PackageSource` (`CODE_CONTENT_PACKAGES`: an address asked daily, or `files` by hand) keeps ≤ 2
-  published packages in Postgres. **On that site `authoring` is false**: writing is CA0118, Studio is Tracks, AI, Team. (10-06, 12-30)
+  published packages in Postgres. **On that site `authoring` is false**: writing is CA0118, Studio is Tracks, AI, People. (10-06, 12-30)
 
 ## AI (`code_api.ai`, M5.1)
 
