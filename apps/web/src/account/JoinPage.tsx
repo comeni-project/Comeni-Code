@@ -115,7 +115,7 @@ function Invited({ token }: { token: string }) {
       }
       lead={
         <>
-          This invite is for <b className="font-semibold text-ink">{email}</b>, to write for Comeni
+          This invite is for <b className="font-semibold text-ink">{email}</b>, to join Comeni
           Code’s Studio as {/^[aeiou]/.test(label) ? "an" : "a"} {label}. It works once.
         </>
       }

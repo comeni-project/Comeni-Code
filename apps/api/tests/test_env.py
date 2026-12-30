@@ -28,6 +28,7 @@ def _clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         "DEBUG",
         "STATIC_ROOT",
         "CONTENT_ROOT",
+        "CONTENT_PACKAGES",
         "WEB_ORIGIN",
         "GITHUB_CLIENT_ID",
         "GITHUB_CLIENT_SECRET",
@@ -227,6 +228,38 @@ def test_the_app_is_read_whole(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_half_an_app_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValidationError, match="together, or none"):
         make_env(monkeypatch, **BASE, github_app_id="123")
+
+
+@pytest.mark.parametrize("value", ["files", "https://example.org/x.tar.gz", "http://nas/x.tar.gz"])
+def test_packages_come_from_an_address_or_by_hand(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    assert make_env(monkeypatch, **BASE, content_packages=value).content_packages == value
+
+
+@pytest.mark.parametrize("value", ["file", "example.org/x", "file:///etc/passwd", "https://"])
+def test_another_word_for_packages_is_refused(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    with pytest.raises(ValidationError, match="or `files`"):
+        make_env(monkeypatch, **BASE, content_packages=value)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"content_root": "content"},
+        {
+            "github_app_id": "1",
+            "github_app_installation_id": "2",
+            "github_app_private_key": "k",
+        },
+    ],
+    ids=["folder", "app"],
+)
+def test_a_site_has_one_source_of_content(
+    monkeypatch: pytest.MonkeyPatch, other: dict[str, str]
+) -> None:
+    with pytest.raises(ValidationError, match="one source of content"):
+        make_env(monkeypatch, **BASE, content_packages="files", **other)
 
 
 def test_a_repository_is_owner_slash_name(monkeypatch: pytest.MonkeyPatch) -> None:

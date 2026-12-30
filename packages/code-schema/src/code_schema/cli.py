@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tempfile
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -16,6 +17,7 @@ from code_schema.advice import advice
 from code_schema.content import Content, read_content
 from code_schema.diagnostics import BANDS, DIAGNOSTICS, closest
 from code_schema.history import history_problems
+from code_schema.packages import Package, read_package, write_package
 from code_schema.problems import Problem
 from code_schema.reference import render
 
@@ -101,6 +103,39 @@ def explain(code: str) -> int:
     return 0
 
 
+def _version(text: str) -> int:
+    version = int(text)
+    if version < 1:
+        raise argparse.ArgumentTypeError("a version is a whole number from 1")
+    return version
+
+
+def package(root: Path, made: Package, output: Path) -> int:
+    """Write the content as a package; 1 when it has a problem or holds no node."""
+    content = read_content(root)
+    for problem in content.errors:
+        print(problem)
+    if content.errors or not content.nodes:
+        print(f"code-schema: not packaged: {_errors_summary(content)}", file=sys.stderr)
+        if not content.nodes:
+            print("code-schema: a package with no nodes would empty every site", file=sys.stderr)
+        return 1
+    try:
+        data = write_package(root, made)
+    except ValueError as wrong:
+        print(f"code-schema: not packaged: {wrong}")
+        return 1
+    with tempfile.TemporaryDirectory() as into:
+        _, problems = read_package(data, Path(into))
+    for problem in problems:
+        print(problem)
+    if problems:
+        return 1
+    output.write_bytes(data)
+    print(f"content {made.version}: {_plural(len(content.nodes), 'node')}, {len(data)} bytes")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """0 no problems, 1 problems, 2 the command was used wrongly."""
     parser = argparse.ArgumentParser(prog="code-schema", description="Comeni Code's node schema.")
@@ -114,6 +149,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar="OLD",
         help="the content before the change: no id may disappear, nor a name leave names.yaml",
     )
+    packing = commands.add_parser("package", help="write a content folder as one published file")
+    packing.add_argument("root", type=Path, help="the content root, which holds regions.yaml")
+    packing.add_argument("--version", type=_version, required=True, help="a whole number from 1")
+    packing.add_argument("--commit", required=True, help="the content's commit, in full")
+    packing.add_argument("--output", type=Path, required=True, metavar="FILE")
     explaining = commands.add_parser("explain", help="what a diagnostic code means")
     explaining.add_argument("code", help="a code such as CS0201")
     listing = commands.add_parser("diagnostics", help="write the reference page of every code")
@@ -125,6 +165,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.command == "diagnostics":
         arguments.write.write_text(render(DIAGNOSTICS, BANDS), encoding="utf-8")
         return 0
+
+    if arguments.command == "package":
+        made = Package(version=arguments.version, commit=arguments.commit)
+        return package(arguments.root, made, arguments.output)
 
     root: Path = arguments.root
     since: Path | None = arguments.since

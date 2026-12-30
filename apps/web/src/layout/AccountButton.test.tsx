@@ -2,7 +2,14 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, NO_ANSWERS, renderAt, SIGNED_OUT, signedInAs } from "../test-kit.fixture";
+import {
+  answering,
+  NO_ANSWERS,
+  onLearnersSite,
+  renderAt,
+  SIGNED_OUT,
+  signedInAs,
+} from "../test-kit.fixture";
 import { AccountButton } from "./AccountButton";
 import { leave } from "./leave";
 
@@ -65,6 +72,18 @@ describe("AccountButton", () => {
     at();
     await userEvent.click(await screen.findByRole("button", { name: "Account" }));
     expect(screen.queryByRole("menuitem", { name: "Open Studio" })).toBeNull();
+  });
+
+  it("offers Studio on a learners' site only to those with a page there", async () => {
+    answering({ "GET /api/me": onLearnersSite(signedInAs("author")) });
+    const { unmount } = at();
+    await userEvent.click(await screen.findByRole("button", { name: "Account" }));
+    expect(screen.queryByRole("menuitem", { name: "Open Studio" })).toBeNull();
+    unmount();
+    answering({ "GET /api/me": onLearnersSite(signedInAs("reviewer")) });
+    at();
+    await userEvent.click(await screen.findByRole("button", { name: "Account" }));
+    expect(screen.getByRole("menuitem", { name: "Open Studio" })).toBeInTheDocument();
   });
 
   it("signs out, and leaves for Start", async () => {

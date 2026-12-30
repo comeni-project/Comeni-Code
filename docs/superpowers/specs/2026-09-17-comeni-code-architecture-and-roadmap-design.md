@@ -87,6 +87,8 @@ renderer and the metro maps (W2). Whether it later splits is open (R8).
 - **Landing** opens a pull request per batch on `comeni-code-content`, with provenance (W9); its CI
   validates and it merges automatically when green (R1).
 - **A worker follows the content repository**: on each merge it pulls and rebuilds the index.
+  *Since 2026-12-30 only the writing site does; others take
+  [published packages](archive/2026-12-30-self-host-4-content-packages-design.md).*
 - **The index** is derived data: rebuildable from the files at any time, never edited.
 - **The weaver reads the index**, never a draft, so learners only walk approved links.
 

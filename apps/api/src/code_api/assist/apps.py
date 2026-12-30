@@ -5,12 +5,14 @@ from typing import ClassVar
 
 from django.apps import AppConfig
 
+from code_api.mounts import Mount
+
 
 class AssistConfig(AppConfig):
     name = "code_api.assist"
     label = "assist"
-    routes: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("/studio/drafts", "code_api.assist.api.router"),
-        ("/studio/assistant", "code_api.assist.api.assistant"),
+    routes: ClassVar[tuple[Mount, ...]] = (
+        Mount("/studio/drafts", "code_api.assist.api.router", writing=True),
+        Mount("/studio/assistant", "code_api.assist.api.assistant", writing=True),
     )
     personal = ("code_api.assist._personal.Chats",)

@@ -26,7 +26,7 @@ LAYERS: tuple[tuple[str, ...], ...] = (
     ("node",),
     ("advice", "edits", "graph", "writer"),
     ("content",),
-    ("history",),
+    ("history", "packages"),
     ("cli",),
 )
 

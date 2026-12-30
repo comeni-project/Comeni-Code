@@ -10,7 +10,9 @@ import { describe, expect, it } from "vitest";
 
 const LAYERS: readonly (readonly string[])[] = [
   ["api", "styles", "ui"], // the server's words, the tokens, the shared controls
-  ["common", "learner", "graph", "body"], // url, levels, words; the evidence; the needs graph; a body's blocks
+  // url, levels, words; the evidence; the needs graph; a body's blocks; and which pages Studio has
+  // for whom, which the account menu asks too.
+  ["common", "learner", "graph", "body", "studio/pages"],
   ["figures", "layout"],
   ["account", "node", "yaml", "health", "identity", "requests"],
   ["exam"],
@@ -18,7 +20,7 @@ const LAYERS: readonly (readonly string[])[] = [
   ["route", "knowledge"],
   ["start", "explore"],
   // Studio: its pages' shared parts, then its pages, then the shell that names them.
-  ["studio/pages"],
+  ["studio/WrittenElsewhere"],
   ["studio/Rail", "studio/StudioHome"],
   ["studio/StudioBar", "studio/shared", "studio/ai", "studio/land"],
   ["studio/StudioShell", "studio/editing", "studio/drafts", "studio/implementing"],

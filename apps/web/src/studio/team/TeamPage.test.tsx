@@ -2,7 +2,13 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type Answer, answering, renderAt, signedInAs } from "../../test-kit.fixture";
+import {
+  type Answer,
+  answering,
+  onLearnersSite,
+  renderAt,
+  signedInAs,
+} from "../../test-kit.fixture";
 import { TeamPage } from "./TeamPage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -43,6 +49,26 @@ describe("TeamPage", () => {
     expect(await screen.findByText("bo@example.org")).toBeInTheDocument();
     expect(await screen.findByText("cy@example.org")).toBeInTheDocument();
     expect(screen.getByText("Expires 2026-10-14")).toBeInTheDocument();
+  });
+
+  it("offers no Author where lessons are not written, but shows who is one", async () => {
+    const fake = team({
+      "GET /api/me": onLearnersSite(ME),
+      "POST /api/team/invites": { status: 201, body: CY },
+    });
+    const bo = await rowOf("bo@example.org");
+    expect(within(bo).getByRole("radio", { name: "Author" })).toBeChecked();
+    const you = await rowOf("ada@example.org");
+    expect(within(you).queryByRole("radio", { name: "Author" })).toBeNull();
+    const roles = screen.getByRole("group", { name: "Role for the invite" });
+    expect(within(roles).queryByRole("radio", { name: "Author" })).toBeNull();
+    expect(within(roles).getByRole("radio", { name: "Reviewer" })).toBeChecked();
+    expect(screen.queryByText(/writes?\b|\blands?\b/)).toBeNull();
+    await userEvent.type(screen.getByLabelText("Email"), "dee@example.org");
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(JSON.parse(String(sent(fake, "POST /api/team/invites")?.[1]?.body))).toMatchObject({
+      role: "reviewer",
+    });
   });
 
   it("marks your own row and gives it no actions", async () => {

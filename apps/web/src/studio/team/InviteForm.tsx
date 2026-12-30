@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { sendInvite } from "../../api/accounts";
-import { useTeamChange } from "../../api/queries";
+import { useAuthoring, useTeamChange } from "../../api/queries";
 import type { Role } from "../../api/schema";
 import { PRIMARY } from "../../layout/buttons";
 import { ErrorNotice } from "../../layout/ErrorNotice";
@@ -12,7 +12,9 @@ import { RoleSwitch } from "./RoleSwitch";
 
 export function InviteForm() {
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("author");
+  const authoring = useAuthoring();
+  const [chosen, setRole] = useState<Role | null>(null);
+  const role = chosen ?? (authoring ? "author" : "reviewer");
   const changed = useTeamChange();
   const send = useMutation({
     mutationFn: () => sendInvite(email, role),
@@ -42,8 +44,10 @@ export function InviteForm() {
       </div>
       {send.error !== null && <ErrorNotice error={send.error} />}
       <p className="text-[12.5px] text-ink-3">
-        They get a link that works once, for 7 days. Authors write; reviewers also approve;
-        operators also land and manage the team.
+        They get a link that works once, for 7 days.{" "}
+        {authoring
+          ? "Authors write; reviewers also approve; operators also land and manage the team."
+          : "Reviewers approve tracks; operators also manage AI and the team."}
       </p>
     </form>
   );

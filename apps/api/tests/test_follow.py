@@ -109,7 +109,7 @@ def test_a_new_format_with_a_refused_head_reads_the_last_good_commit(broken: Pat
     fake.main = "c2"
     follow.follow(GitHubSource(fake))  # refused
     IndexBuild.objects.update(format="an older shape", reader="older code")
-    assert follow.follow(GitHubSource(fake)).build.outcome == "refused"  # type: ignore[union-attr]
+    # c2 is tried again and refused, and the same round goes on to c1 (self-hosting part 4, P6).
     back = follow.follow(GitHubSource(fake)).build
     assert back is not None and (back.commit, back.outcome) == ("c1", "applied")
 

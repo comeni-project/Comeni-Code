@@ -23,6 +23,7 @@ from code_api.accounts.adapter import AGE_KEY
 from code_api.accounts.models import Invite, User
 from code_api.accounts.roles import Role
 from code_api.accounts.schemas import MemberOut
+from code_api.authoring import authoring
 from code_api.errors import DomainError, Message
 from code_api.learning import services as evidence
 
@@ -51,6 +52,8 @@ class MeOut(Schema):
     user: MemberOut | None
     # What the account's log holds (self-hosting part 2, A1); a browser with the same asks nothing.
     evidence: str | None = None
+    # Whether lessons are written here; false on a site of published content (part 4, P9).
+    authoring: bool
 
 
 class InviteIn(Schema):
@@ -100,8 +103,10 @@ def me(request: HttpRequest) -> MeOut:
     get_token(request)
     user = request.user
     if not isinstance(user, User):
-        return MeOut(user=None)
-    return MeOut(user=MemberOut.of(user), evidence=evidence.fingerprint(user))
+        return MeOut(user=None, authoring=authoring())
+    return MeOut(
+        user=MemberOut.of(user), evidence=evidence.fingerprint(user), authoring=authoring()
+    )
 
 
 @router.get("/invites/{token}", response={200: InviteOut, 404: Message, 410: Message})
@@ -124,7 +129,7 @@ def accept(request: HttpRequest, token: str) -> MeOut:
     found = invites.usable(token)
     with transaction.atomic():
         team.lock()
-        return MeOut(user=MemberOut.of(invites.accept(found, request.user)))
+        return MeOut(user=MemberOut.of(invites.accept(found, request.user)), authoring=authoring())
 
 
 @router.post("/account/age", response={204: None, 403: Message})

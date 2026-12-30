@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ApiUnreachable } from "../api/client";
-import { useRoute } from "../api/queries";
+import { useAuthoring, useRoute } from "../api/queries";
 import type { RouteOut } from "../api/schema";
 import { shownTime } from "../common/format";
 import { useRouteParams, withRoute } from "../common/url";
@@ -55,6 +55,7 @@ function useRemembered(goals: string[], drawn: boolean) {
 
 /** Topics the URL asks for that nobody has written yet. */
 function Missing({ missing, goals }: { missing: string[]; goals: string[] }) {
+  const authoring = useAuthoring();
   if (missing.length === 0) return null;
   return (
     <section
@@ -63,14 +64,19 @@ function Missing({ missing, goals }: { missing: string[]; goals: string[] }) {
     >
       <h2 className="font-medium">Not written yet</h2>
       <p className="text-sm text-ink-2">
-        You can continue with the available stops and request the missing topics.
+        You can continue with the available stops
+        {authoring ? " and request the missing topics." : "."}
       </p>
       <ul>
         {missing.map((goal) => (
           <li key={goal}>
-            <Link className="text-sm text-sel" to={requestHref(goal, goals)}>
-              Request {goal}
-            </Link>
+            {authoring ? (
+              <Link className="text-sm text-sel" to={requestHref(goal, goals)}>
+                Request {goal}
+              </Link>
+            ) : (
+              <span className="text-sm">{goal}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -243,6 +249,7 @@ export function RoutePage() {
   const { goals: written, known: urlKnown } = useRouteParams();
   // The route is the goals asked for, whether or not all of them are written yet.
   const goals = useGoals(written);
+  const authoring = useAuthoring();
   const { ready } = useEvidence();
   // Nothing is asked before the log is read, so a route is never drawn with nothing known on it.
   const asked = ready ? goals : NONE;
@@ -266,7 +273,8 @@ export function RoutePage() {
         ) : error !== null ? (
           <div className="flex flex-col gap-3">
             <ErrorNotice error={error} />
-            {error instanceof ApiUnreachable &&
+            {authoring &&
+              error instanceof ApiUnreachable &&
               error.status === 404 &&
               goals.map((goal) => (
                 <Link className="text-sel" key={goal} to={requestHref(goal, goals)}>

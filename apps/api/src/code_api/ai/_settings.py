@@ -19,7 +19,8 @@ from code_api.ai.schemas import (
     SiteIn,
     SiteOut,
 )
-from code_api.ai.sites import SITES, site
+from code_api.ai.sites import SITES, Site, site
+from code_api.authoring import WrittenElsewhere, authoring
 from code_api.errors import DomainError
 
 
@@ -125,6 +126,11 @@ def _site_out(key: str, rows: dict[str, SiteSetting], env_locked: bool) -> SiteO
     )
 
 
+def used(declared: Site) -> bool:
+    """Whether this site can ever call it: no writing where lessons are not written."""
+    return authoring() or not declared.writing
+
+
 def state() -> AISettingsOut:
     """The page: every connection and every site, the sites' settings read once."""
     env = _env_out(env_route())
@@ -132,7 +138,7 @@ def state() -> AISettingsOut:
     connections = [_connection_out(c) for c in Connection.objects.order_by("pk")]
     return AISettingsOut(
         connections=([env] if env is not None else []) + connections,
-        sites=[_site_out(s.key, rows, env is not None) for s in SITES],
+        sites=[_site_out(s.key, rows, env is not None) for s in SITES if used(s)],
         chatgpt_ready=settings.CODE_AI_CHATGPT_DIR is not None,
         settings_key_ready=settings.CODE_SETTINGS_KEY is not None,
     )
@@ -207,6 +213,8 @@ def test(pk: int, *, by: User) -> AISettingsOut:
 def set_site(key: str, body: SiteIn) -> AISettingsOut:
     if key not in {known.key for known in SITES}:
         raise NoSuchSite(key)
+    if not used(site(key)):
+        raise WrittenElsewhere()
     if key == "default" and env_route() is not None:
         raise SetInEnv()
     if key == "block-evaluation" and not 1 <= body.minimum_score <= 5:

@@ -5,8 +5,12 @@ from typing import ClassVar
 
 from django.apps import AppConfig
 
+from code_api.mounts import Mount
+
 
 class AiConfig(AppConfig):
     name = "code_api.ai"
     label = "ai"
-    routes: ClassVar[tuple[tuple[str, str], ...]] = (("/studio/ai", "code_api.ai.api.router"),)
+    routes: ClassVar[tuple[Mount, ...]] = (
+        Mount("/studio/ai", "code_api.ai.api.router", writing=False),
+    )

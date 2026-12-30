@@ -5,6 +5,8 @@ from typing import ClassVar
 
 from django.apps import AppConfig
 
+from code_api.mounts import Mount
+
 # Seconds between looks at open and failed landings' pull requests (M4L.4).
 WATCH_LANDINGS_SECONDS = 120
 # Seconds between looks at the content repository's main (M4F.4).
@@ -14,9 +16,9 @@ FOLLOW_SECONDS = 300
 class LandingConfig(AppConfig):
     name = "code_api.landing"
     label = "landing"
-    routes: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("/studio/landings", "code_api.landing.api.router"),
-        ("/studio/index", "code_api.landing.api.index_router"),
+    routes: ClassVar[tuple[Mount, ...]] = (
+        Mount("/studio/landings", "code_api.landing.api.router", writing=True),
+        Mount("/studio/index", "code_api.landing.api.index_router", writing=True),
     )
     beat: ClassVar[dict[str, dict[str, object]]] = {
         # Open and failed landings' pull requests, looked at (M4L.4).
@@ -30,4 +32,6 @@ class LandingConfig(AppConfig):
             "schedule": FOLLOW_SECONDS,
         },
     }
+    # A round when the worker starts, so an upgrade shows its content without waiting for beat.
+    at_start: ClassVar[tuple[str, ...]] = ("code_api.landing._follow.follow_main",)
     draft_parts = ("code_api.landing.services.LiveLanding",)

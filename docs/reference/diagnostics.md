@@ -1212,6 +1212,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Two changes that each pass can merge into a list that does not. Refusing the change that mends it would leave it broken for good, so it is let through and said (self-hosting part 3, I4).
 
+#### CS0711 — the file is not a content package
+
+*Refuses.*
+
+**Fix.** Download it again. A package is made by `code-schema package`, and by nothing else.
+
+**Why.** A site keeps a package only when all of it arrived, so what is damaged, too large or not a package never replaces what the site has (self-hosting part 4, P7).
+
 ### CS0800–CS0899 · exam
 
 #### CS0801 — exam.yaml holds a key other than exam
@@ -2257,6 +2265,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Reload the page: someone else signed in from another tab. The entries stay in the browser, unsent, until their own account signs in there again.
 
 **Why.** Tabs share one session cookie, so a tab left open still shows the person who was signed in before. Every send and fetch names its account, and one that differs from the session's is refused, or one person's answers would be stored under another's name.
+
+#### CA0118 — a site that shows published lessons was asked to write one
+
+*Refuses.*
+
+**Fix.** Write it on the site where lessons are written. To write on this one, give it the GitHub App or a content folder instead of CODE_CONTENT_PACKAGES.
+
+**Why.** What such a site shows comes whole, as a published version, so a lesson written there could never be landed. Its Studio keeps tracks, models and people (self-hosting part 4, P9).
 
 ### CA0200–CA0299 · drafts
 

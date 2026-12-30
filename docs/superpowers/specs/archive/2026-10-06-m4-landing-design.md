@@ -1,6 +1,6 @@
 # M4.6 — Landing through the GitHub App
 
-> **Replaced in part** by [node identity](../2026-12-30-self-host-3-node-identity-design.md) (2026-12-30): a landing brings the index to
+> **Replaced in part** by [node identity](2026-12-30-self-host-3-node-identity-design.md) (2026-12-30): a landing brings the index to
 > `main`'s head and compares digests, instead of folders at two commits (M4L.3); CA0308 is retired.
 
 **Status: agreed 2026-10-06.** The sixth part of M4 (#74), issue #124. Designed with the operator

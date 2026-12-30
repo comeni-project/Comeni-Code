@@ -5,13 +5,15 @@ from typing import ClassVar
 
 from django.apps import AppConfig
 
+from code_api.mounts import Mount
+
 
 class RequestsConfig(AppConfig):
     name = "code_api.requests"
     label = "requests"
-    routes: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("/requests", "code_api.requests.api.public"),
-        ("/studio/requests", "code_api.requests.api.staff"),
-        ("/studio/implementing", "code_api.requests.api.work"),
-        ("/studio/skeletons", "code_api.requests.api.skeletons"),
+    routes: ClassVar[tuple[Mount, ...]] = (
+        Mount("/requests", "code_api.requests.api.public", writing=True),
+        Mount("/studio/requests", "code_api.requests.api.staff", writing=True),
+        Mount("/studio/implementing", "code_api.requests.api.work", writing=True),
+        Mount("/studio/skeletons", "code_api.requests.api.skeletons", writing=True),
     )

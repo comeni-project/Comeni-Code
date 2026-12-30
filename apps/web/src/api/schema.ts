@@ -1430,6 +1430,7 @@ export interface LinkTargetOut {
   title: string;
 }
 export interface MeOut {
+  authoring: boolean;
   evidence?: string | null;
   user: MemberOut | null;
 }

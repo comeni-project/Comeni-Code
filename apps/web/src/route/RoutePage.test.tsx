@@ -30,11 +30,16 @@ const without = (...gone: string[]): RouteOut => {
 };
 
 /** Every question answered with the whole route, and one that names what is known with `left`. */
-const answering = (left: unknown = WHOLE, whole: unknown = WHOLE, status = 200) => {
+const answering = (
+  left: unknown = WHOLE,
+  whole: unknown = WHOLE,
+  status = 200,
+  authoring = true,
+) => {
   const stub = vi.fn(async (url: string) =>
     url.startsWith("/api/routes?")
       ? json(/[?&](known|forgotten)=/.test(url) ? left : whole, status)
-      : json({ user: null }),
+      : json({ user: null, authoring }),
   );
   vi.stubGlobal("fetch", stub);
   return stub;
@@ -435,6 +440,22 @@ describe("a route that is partly gone (review)", () => {
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove this route" }));
     await waitFor(async () => expect(routesOf(await routes())).toEqual([]));
+  });
+
+  it("offers no request where lessons are not written", async () => {
+    answering(PARTLY, PARTLY, 200, false);
+    open("/route?goal=gone&goal=salmon");
+    const missing = await screen.findByRole("region", { name: "Not written yet" });
+    expect(missing).toHaveTextContent("gone");
+    expect(missing).not.toHaveTextContent(/request/i);
+    expect(screen.queryByRole("link", { name: /Request/ })).toBeNull();
+  });
+
+  it("offers none either when no goal is written", async () => {
+    answering({ detail: "No.", code: "CA0301" }, { detail: "No.", code: "CA0301" }, 404, false);
+    open("/route?goal=gone");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Request/ })).toBeNull();
   });
 
   it("can be removed once all of it is gone", async () => {

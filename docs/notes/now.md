@@ -4,7 +4,7 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-30** (self-hosting part 3); its parts list stays in the journal, being the plan.
+**Compacted through: 2026-12-30** (self-hosting part 4); its parts list stays in the journal, being the plan.
 
 ## Where the work is
 
@@ -12,8 +12,7 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. Parts 1–3 (#625–#627) are done; **now** part 4, content packages (#628), which the first
-  landing (#324) follows. (12-30)
+  for one online lab. Parts 1–4 (#625–#628) are done; **next** the first landing (#324) and published version, then part 5 (#629). (12-30)
 
 ## How work is done now
 
@@ -133,11 +132,12 @@ form is in [the archive](journal/archive/).
   email in provenance. It first brings the index to `main`'s head: a rename is followed, a changed or removed node's
   draft dropped (CA0306–7). **A draft is in one live landing** (a failed one holds its drafts until closed); a batch carries every draft its links need (CA0312); Ready rows name their `needs`. (to 10-21)
 
-## Following `main` (`code_api/landing/_follow.py`)
+## Following content (`code_api/landing/_follow.py`)
 
-- **One reconciler, `follow(source)`** (`GitHubSource`, `FolderSource`; beat, the poller, `rebuild_index`): a new
-  head is built from its tarball and marks merged landings' drafts **`landed`**; one lock (a landing waits for it). **`main` wins**: a
-  stray build is put back, a refused head falls back to the last good; exit 2 (CA0007) on an unreadable source. (10-06)
+- **One reconciler, `follow(source)`** (beat, the poller, `rebuild_index`, a worker's start): the source offers what it has, best first,
+  and the first that builds is shown; one lock. `GitHubSource` (the writing site) follows `main`, falls back to the last good, and marks
+  drafts **`landed`**; `FolderSource`; `PackageSource` (`CODE_CONTENT_PACKAGES`: an address asked daily, or `files` by hand) keeps ≤ 2
+  published packages in Postgres. **On that site `authoring` is false**: writing is CA0118, Studio is Tracks, AI, Team. (10-06, 12-30)
 
 ## AI (`code_api.ai`, M5.1)
 
@@ -234,7 +234,7 @@ form is in [the archive](journal/archive/).
   `--build` after code, reload the browser; restart Postgres/Redis after reboot. A rebuild breaks `vite preview`.
 - **An app declares every workspace package it imports**. **Stop a server by its PID**, never `pkill -f`; ports
   with `ss -ltnp`; 8000 is another project's. Pin `accounts` in migration tests. (09-17 to 12-29)
-- **`comeni-code-content` holds no nodes yet**; its `code-schema` is pinned. A walk that must not
+- **`comeni-code-content` holds no nodes yet**; its `code-schema` is pinned, and `comeni-code-packages`' apart. A walk that must not
   reach GitHub: an `.env` leaving the app out, Compose's worker and beat stopped (#337). (09-18 to 10-16)
 - **Browser walks**: CDP on port 0 with `DevToolsActivePort`; `force_login` (container `SERVER_NAME="localhost"`);
   Enter is `text: "\r"`; multi-node drafts (CA0202); screenshot headless (Dark Reader); a signed-in session never
