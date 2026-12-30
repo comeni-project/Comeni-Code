@@ -9,9 +9,9 @@ import { type EvidenceApi, RefusedEntry } from "./sync";
 const URL = "/api/account/evidence";
 
 export const evidenceApi: EvidenceApi = {
-  send: async (entries, keepalive = false) => {
+  send: async (account, entries, keepalive = false) => {
     try {
-      return await sendJson<StoredOut>("POST", URL, { entries }, [], keepalive);
+      return await sendJson<StoredOut>("POST", URL, { account, entries }, [], keepalive);
     } catch (error) {
       // CA0115 naming one entry: sync stops resending it (final review).
       const refusal = refusalOf(error as Error);
@@ -21,8 +21,8 @@ export const evidenceApi: EvidenceApi = {
       throw error;
     }
   },
-  fetch: async (after) => {
-    const page = await getJson<PageOut>(`${URL}?after=${after}`);
+  fetch: async (account, after) => {
+    const page = await getJson<PageOut>(`${URL}?account=${account}&after=${after}`);
     // The server hands back each entry as the browser wrote it.
     return { entries: page.entries as unknown as Entry[], next: page.next };
   },

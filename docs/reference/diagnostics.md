@@ -2186,6 +2186,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** The browser sends a batch two seconds after the last answer, when the page is hidden and at sign-in (M8.2 D5), far fewer than 60 a minute; more is a loop or a script.
 
+#### CA0117 — a browser sent or asked for the evidence of an account that is not the one signed in
+
+*Refuses.*
+
+**Fix.** Reload the page: someone else signed in from another tab. The entries stay in the browser, unsent, until their own account signs in there again.
+
+**Why.** Tabs share one session cookie, so a tab left open still shows the person who was signed in before. Every send and fetch names its account, and one that differs from the session's is refused, or one person's answers would be stored under another's name.
+
 ### CA0200–CA0299 · drafts
 
 #### CA0201 — no draft, or no open draft, has this id

@@ -104,6 +104,13 @@ class TooManyBatches(DomainError):
     says = "Too many batches; try again in a minute."
 
 
+class AnotherAccount(DomainError):
+    """The browser names an account that is not the one signed in: another tab changed who is."""
+
+    code, status = "CA0117", 409
+    says = "Someone else is signed in now; nothing was kept or read."
+
+
 def read(raw: list[Any]) -> list[EntryIn]:
     """The batch's entries, each checked by its version and kind; the first bad one refuses all."""
     if len(raw) > BATCH:

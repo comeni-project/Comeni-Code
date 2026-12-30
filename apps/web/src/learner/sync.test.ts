@@ -20,7 +20,7 @@ function server(held: Entry[] = [], { failing = false } = {}) {
   const api: EvidenceApi & { failing: boolean; lost: boolean } = {
     failing,
     lost: false, // the next send is stored, but its answer never arrives
-    async send(entries) {
+    async send(_account, entries) {
       if (api.failing) throw new Error("offline");
       batches.push([...entries]);
       for (const e of entries) if (!log.some((x) => x.id === e.id)) log.push(e);
@@ -30,7 +30,7 @@ function server(held: Entry[] = [], { failing = false } = {}) {
       }
       return { seq: log.length };
     },
-    async fetch(after) {
+    async fetch(_account, after) {
       const page = log.slice(after, after + 2); // pages of 2, so paging shows
       const next = after + 2 < log.length ? after + 2 : null;
       return { entries: page, next };
@@ -112,9 +112,9 @@ describe("reconcile", () => {
     let asked = 0;
     const counting = {
       ...api,
-      fetch: (after: number) => {
+      fetch: (account: string, after: number) => {
         asked += 1;
-        return api.fetch(after);
+        return api.fetch(account, after);
       },
     };
     await reconcile(store, "ada", 3, counting);
@@ -176,10 +176,10 @@ describe("an entry the server refuses (final review)", () => {
     const { api, log } = server();
     const refusing: EvidenceApi = {
       ...api,
-      async send(entries) {
+      async send(_account, entries) {
         const at = entries.findIndex((e) => e.id === bad.id);
         if (at >= 0) throw new RefusedEntry(at);
-        return api.send(entries);
+        return api.send(_account, entries);
       },
     };
     expect(await flush(store, "ada", refusing)).toBe(true);
@@ -199,5 +199,35 @@ describe("flush", () => {
     expect(await flush(store, "ada", api)).toBe(false);
     api.failing = false;
     expect(await flush(store, "ada", api)).toBe(true);
+  });
+});
+
+describe("whose entries they are", () => {
+  it("is said with every send and every fetch", async () => {
+    const store = memoryStore();
+    await store.add([as("ada")(entry())]);
+    const { api } = server([entry(), entry()]);
+    const said: string[] = [];
+    const naming: EvidenceApi = {
+      send: (account, entries) => {
+        said.push(account);
+        return api.send(account, entries);
+      },
+      fetch: (account, after) => {
+        said.push(account);
+        return api.fetch(account, after);
+      },
+    };
+    await reconcile(store, "ada", 2, naming);
+    expect(said.length).toBeGreaterThan(1);
+    expect(new Set(said)).toEqual(new Set(["ada"]));
+  });
+
+  it("keeps them unsent when someone else is signed in by now", async () => {
+    const store = memoryStore();
+    await store.add([as("ada")(entry())]);
+    const { api } = server([], { failing: true }); // CA0117 reads as any failed send
+    expect(await flush(store, "ada", api)).toBe(false);
+    expect((await store.owned("ada")).map((e) => e.sent)).toEqual([false]);
   });
 });
