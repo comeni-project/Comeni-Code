@@ -83,3 +83,18 @@ def test_a_capped_authors_call_is_still_recorded(settings: Any, ada: Any) -> Non
     refused = gateway.call("page-drafting", [], by=ada, prompt_id="draft-block@1")
     assert isinstance(refused, Refused) and refused.code == "CA0404"
     assert AICall.objects.get().outcome == "capped"
+
+
+@pytest.mark.parametrize(
+    ("proxies", "seen"), [(1, "198.51.100.7"), (2, "203.0.113.9")], ids=["nginx", "one before it"]
+)
+def test_our_limits_find_the_client_as_allauths_do(settings: Any, proxies: int, seen: str) -> None:
+    """#611: behind an outer proxy the last address is the proxy's, and everyone shared it."""
+    from allauth.account.adapter import get_adapter
+    from django.test import RequestFactory
+
+    from code_api import rates
+
+    settings.ALLAUTH_TRUSTED_PROXY_COUNT = proxies
+    request = RequestFactory().get("/", HTTP_X_FORWARDED_FOR="203.0.113.9, 198.51.100.7")
+    assert rates.client_address(request) == get_adapter().get_client_ip(request) == seen

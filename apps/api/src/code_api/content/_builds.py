@@ -1,15 +1,38 @@
 """The index's builds, as other apps ask for them (M4.7 spec, M4F.2): the one a draft started
 from, the live one, main's last good one, whether a commit was refused."""
 
+import hashlib
+from functools import cache
+from pathlib import Path
+
+import code_problems
 from django.db.models import QuerySet
 
+import code_figures
+import code_graph
+import code_schema
 from code_api.codec import shape
 from code_api.content.models import IndexBuild, Region
 from code_schema import Node
 
 APPLIED = IndexBuild.Outcome.APPLIED
+REFUSED = IndexBuild.Outcome.REFUSED
 # The shape of the documents a build writes: a build of another shape is not read (#597).
 FORMAT = shape(Node)
+
+
+@cache
+def reader() -> str:
+    """A short digest of the code that reads content. A refusal is this code's word, so newer code
+    tries the same commit again (#613); no version number has to be remembered."""
+    digest = hashlib.sha256()
+    for package in (code_figures, code_graph, code_problems, code_schema):
+        root = Path(package.__path__[0])
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+                digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
 
 
 def readable() -> QuerySet[IndexBuild]:
@@ -28,8 +51,9 @@ def latest() -> IndexBuild | None:
 
 
 def applied_from(*, digest: str | None = None, source: str | None = None) -> IndexBuild | None:
-    """The latest applied build with a commit, of that digest or from that source."""
-    found = readable().exclude(commit="")
+    """The latest applied build with a commit, of that digest or from that source. Its commit is
+    what is asked for, so a build of an older format counts too (#618)."""
+    found = IndexBuild.objects.filter(outcome=APPLIED).exclude(commit="")
     if digest is not None:
         found = found.filter(digest=digest)
     if source is not None:
@@ -37,9 +61,10 @@ def applied_from(*, digest: str | None = None, source: str | None = None) -> Ind
     return found.order_by("-id").first()
 
 
-def built_from(commit: str) -> IndexBuild | None:
-    """The latest build of that commit."""
-    return IndexBuild.objects.filter(commit=commit).order_by("-id").first()
+def refused(commit: str) -> bool:
+    """Whether this code's last word on that commit was no."""
+    last = IndexBuild.objects.filter(commit=commit).order_by("-id").first()
+    return last is not None and last.outcome == REFUSED and last.reader == reader()
 
 
 def regions() -> list[Region]:

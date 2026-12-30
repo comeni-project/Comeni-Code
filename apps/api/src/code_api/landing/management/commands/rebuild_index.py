@@ -32,7 +32,7 @@ class Command(BaseCommand):
         if isinstance(source, FolderSource) and not source.path.is_dir():
             raise CommandError(f"CA0005 {source.path} is not a folder", returncode=2)
         try:
-            done = follow(source)
+            done = follow(source, again=True)
         except GitHubError as error:
             # Cannot start: the source could not be read. Never refusal's exit 1 (the final review).
             raise CommandError(f"CA0007 {error}", returncode=2) from error

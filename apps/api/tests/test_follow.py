@@ -70,10 +70,48 @@ def test_a_build_from_another_folder_is_put_back_to_main(tmp_path: Path) -> None
     assert back is not None and back.commit == "c1"
 
 
-def test_a_folder_source_builds_every_round() -> None:
-    follow.follow(FolderSource(SALMON))
-    follow.follow(FolderSource(SALMON))
-    assert applied() == ["", ""]
+def test_an_unchanged_folder_writes_nothing(tmp_path: Path, broken: Path) -> None:
+    """#614: a folder has no head to compare, so what it holds is compared."""
+    folder = tmp_path / "content"
+    shutil.copytree(SALMON, folder)
+    assert follow.follow(FolderSource(folder)).build is not None
+    assert follow.follow(FolderSource(folder)).build is None
+    assert IndexBuild.objects.count() == 1
+    # A stray file refuses without changing the digest: a new outcome, said once.
+    (folder / "node.yaml").write_text("x: 1\n")
+    refused = follow.follow(FolderSource(folder)).build
+    assert refused is not None and refused.outcome == "refused"
+    assert follow.follow(FolderSource(folder)).build is None
+    # And taking it away is a change again.
+    (folder / "node.yaml").unlink()
+    back = follow.follow(FolderSource(folder)).build
+    assert back is not None and back.outcome == "applied"
+    assert follow.follow(FolderSource(folder)).build is None
+
+
+def test_a_refused_head_is_tried_again_by_newer_code(broken: Path) -> None:
+    """#613: the refusal was the older validator's; this one may read the commit."""
+    fake = FakeGitHub(main="c1", trees={"c1": SALMON, "c2": broken})
+    follow.follow(GitHubSource(fake))
+    fake.main = "c2"
+    follow.follow(GitHubSource(fake))  # refused
+    assert follow.follow(GitHubSource(fake)).build is None
+    IndexBuild.objects.filter(commit="c2").update(reader="older code")
+    fake.trees["c2"] = SALMON  # what the newer code makes of it
+    again = follow.follow(GitHubSource(fake)).build
+    assert again is not None and (again.commit, again.outcome) == ("c2", "applied")
+
+
+def test_a_new_format_with_a_refused_head_reads_the_last_good_commit(broken: Path) -> None:
+    """#613: no build is readable, and main's head is refused by this code too."""
+    fake = FakeGitHub(main="c1", trees={"c1": SALMON, "c2": broken})
+    follow.follow(GitHubSource(fake))
+    fake.main = "c2"
+    follow.follow(GitHubSource(fake))  # refused
+    IndexBuild.objects.update(format="an older shape", reader="older code")
+    assert follow.follow(GitHubSource(fake)).build.outcome == "refused"  # type: ignore[union-attr]
+    back = follow.follow(GitHubSource(fake)).build
+    assert back is not None and (back.commit, back.outcome) == ("c1", "applied")
 
 
 def test_a_github_error_mid_build_keeps_the_index_and_leaves_no_folder(

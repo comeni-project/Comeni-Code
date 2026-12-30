@@ -347,3 +347,16 @@ def test_a_replaced_image_lands_as_its_bytes(
     landing.run(landing.start(fresh(draft), by=otto), fake)
     _, files, _ = fake.commits["commit-1"]
     assert files[IMAGE] == redrawn
+
+
+def test_a_draft_from_an_older_format_still_finds_its_commit() -> None:
+    """#618: only the build's commit is read, so the shape of its documents does not matter."""
+    from code_api.content.services import applied, applied_from
+
+    IndexBuild.objects.all().delete()
+    IndexBuild.objects.create(
+        outcome="applied", digest="d1", commit="c1", format="an older shape", node_count=1
+    )
+    build = applied_from(digest="d1")
+    assert build is not None and build.commit == "c1"
+    assert applied() is None  # and it is still not read

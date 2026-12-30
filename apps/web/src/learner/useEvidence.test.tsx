@@ -43,6 +43,16 @@ describe("useEvidence", () => {
     expect(await (await learnerStore()).owned(null)).toHaveLength(1);
   });
 
+  it("puts what was done last at the end, whatever the clock says (#619)", async () => {
+    const before = entryOf("tpm", { kind: "forgotten" }, new Date("2031-01-01T00:00:00Z"));
+    await (await learnerStore()).add([{ ...before, owner: null, sent: false }]);
+    answering({ "GET /api/me": SIGNED_OUT });
+    mounted();
+    await waitFor(() => expect(screen.getByTestId("ready").textContent).toBe("true"));
+    await userEvent.click(await screen.findByRole("button", { name: "mark" }));
+    expect(known()).toBe("tpm");
+  });
+
   it("says when the log has been read, and not before", async () => {
     answering({}); // /api/me never answers
     const client = mounted();

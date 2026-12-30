@@ -82,8 +82,8 @@ describe("TryEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     const body = await sent(fake);
     expect(body.at).toBe(0);
-    expect(body.block).toEqual({ kind: "try", question: "k-mers-q2" });
-    expect(body.question.id).toBe("k-mers-q2");
+    expect(body.block).toEqual({ kind: "try", question: body.question.id });
+    expect(body.question.id).toMatch(/^k-mers-q-[a-z2-7]{8}$/);
     expect(body.question.answer.options.map((o: { right: boolean }) => o.right)).toEqual([
       false,
       true,

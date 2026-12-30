@@ -285,7 +285,7 @@ describe("the problem's evidence (M8.2 D1)", () => {
     await vi.waitFor(() =>
       expect(onEvent).toHaveBeenCalledWith({
         kind: "answer",
-        check: "problem",
+        check: `problem:${PROBLEM.kit}`,
         right: false,
         hints: 1,
       }),

@@ -1,12 +1,19 @@
 """Storing and reading an account's evidence (M8.2 D4). The server derives nothing from it."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Max
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+)
 
 from code_api.accounts.services import User
 from code_api.errors import DomainError, Message
@@ -15,15 +22,35 @@ from code_api.learning.schemas import EvidenceRefusedOut
 
 BATCH = 100  # entries a batch may hold
 PAGE = 1000  # entries a read hands back
-AHEAD = timedelta(days=1)  # how far the browser's clock may run ahead of the server's
 
 Name = Annotated[str, Field(min_length=1, max_length=200)]
+
+
+def moment(at: str) -> datetime:
+    """When an entry says it happened. A time with no zone could be anyone's, so it is refused."""
+    try:
+        when = datetime.fromisoformat(at)
+        if when.tzinfo is None:
+            raise ValueError("a time needs its zone")
+        return when.astimezone(UTC)
+    except OverflowError:
+        raise ValueError("a time outside the calendar") from None
+
+
+def _a_time(at: str) -> str:
+    moment(at)
+    return at
+
+
+# Kept as the browser wrote it: it orders its log by this text (#620). Any date is taken, since a
+# wrong clock is no reason to lose an answer (#615).
+At = Annotated[str, Field(max_length=40), AfterValidator(_a_time)]
 
 
 class _Entry(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     id: UUID
-    at: AwareDatetime  # a time with no zone could be anyone's: refused, never compared naive
+    at: At
     node: Name
 
 
@@ -115,7 +142,6 @@ def read(raw: list[Any]) -> list[EntryIn]:
     """The batch's entries, each checked by its version and kind; the first bad one refuses all."""
     if len(raw) > BATCH:
         raise Refused(f"a batch holds at most {BATCH} entries; this one holds {len(raw)}")
-    latest = datetime.now(UTC) + AHEAD
     entries: list[EntryIn] = []
     for index, item in enumerate(raw):
         try:
@@ -125,8 +151,6 @@ def read(raw: list[Any]) -> list[EntryIn]:
             where = ".".join(str(part) for part in first["loc"])
             sentence = f"entry {index} is not evidence: {where}: {first['msg']}"
             raise Refused(sentence, index) from wrong
-        if entry.at > latest:
-            raise Refused(f"entry {index} is dated more than a day ahead", index)
         entries.append(entry)
     return entries
 
@@ -137,7 +161,7 @@ def store(user: User, entries: list[EntryIn]) -> int | None:
         Evidence(
             user=user,
             client_id=entry.id,
-            at=entry.at,
+            at=moment(entry.at),
             node=entry.node,
             kind=entry.kind,
             payload=entry.model_dump(mode="json", by_alias=True),

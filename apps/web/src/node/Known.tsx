@@ -5,7 +5,11 @@ import { useEffect, useRef } from "react";
 import { checksOf, passed } from "../learner/known";
 import { useEvidence } from "../learner/useEvidence";
 
-type Checked = { id: string; questions: readonly { id: string }[]; problem?: unknown };
+type Checked = {
+  id: string;
+  questions: readonly { id: string }[];
+  problem?: { kit: string } | null;
+};
 
 export function Known({ node, big = false }: { node: Checked; big?: boolean }) {
   const { entries, known, append } = useEvidence();

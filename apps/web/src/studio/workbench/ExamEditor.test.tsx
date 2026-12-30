@@ -66,7 +66,8 @@ describe("ExamEditor", () => {
   });
 
   it("a new question is sent with POST, then selected by its id", async () => {
-    const made = { ...examQuestion("k-mers-q1", "draft", "choice"), title: "Which mark?" };
+    vi.spyOn(crypto, "getRandomValues").mockImplementationOnce((bytes) => bytes); // all zeros
+    const made = { ...examQuestion("k-mers-q-aaaaaaaa", "draft", "choice"), title: "Which mark?" };
     const fake = renderPool([], {
       "POST /api/studio/drafts/d-1/edits add-exam-question": savedWith([made]),
     });
@@ -82,7 +83,7 @@ describe("ExamEditor", () => {
     await leave();
     const body = await bodyOf(fake, "add-exam-question");
     expect(body.question).toMatchObject({
-      id: "k-mers-q1",
+      id: "k-mers-q-aaaaaaaa",
       answer: { kind: "choice" },
       title: "Which mark?",
       stem: [{ kind: "text", markdown: "Which mark does it leave?\n" }],

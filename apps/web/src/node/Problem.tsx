@@ -10,7 +10,7 @@ import { ANSWER_BYTES, browserSeed, fetchDataset, sendAnswer, tooLong } from "..
 import { queryKeys } from "../api/queries";
 import type { AnswerOut, CalloutBlock, LearnerProblemOut } from "../api/schema";
 import { componentsFor, Prose } from "../body/prose";
-import { type Event, PROBLEM } from "../learner/log";
+import { type Event, problemCheck } from "../learner/log";
 import { Field, TextArea } from "../ui/Field";
 import { RUNGS } from "./rungs";
 import { Tag } from "./tags";
@@ -208,7 +208,7 @@ function Answering({
     try {
       const verdict = await sendAnswer(live.node, { seed, version: live.version, answer });
       setFound(verdict);
-      onEvent?.({ kind: "answer", check: PROBLEM, right: verdict.right, hints });
+      onEvent?.({ kind: "answer", check: problemCheck(problem.kit), right: verdict.right, hints });
     } catch (error) {
       setFound(null);
       failed(error);

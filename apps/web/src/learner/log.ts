@@ -34,7 +34,7 @@ export type Entry = Stamp &
 type EntryV1 =
   | {
       kind: "answer";
-      check: string; // a try or exam question's id, or "problem"
+      check: string; // a try or exam question's id, or `problemCheck`
       right: boolean;
       hints: number; // how many were open when the answer was given
       misconception: string | null; // the misconception a wrong answer matched
@@ -44,8 +44,16 @@ type EntryV1 =
   | { kind: "known"; source: Source }
   | { kind: "forgotten" };
 
-/** The check id a node's problem is answered under. */
-export const PROBLEM = "problem";
+/** The check id a node's problem is answered under. Its kit is what it asks for, so another kit is
+ * another problem, and new data for the same kit is the same one (issue 621). */
+export const problemCheck = (kit: string): string => `problem:${kit}`;
+
+/** The time to stamp on what comes after `entries`: now, or just past the latest of them when this
+ * clock is behind it, so what was done last is always last (issue 619). */
+export function nextTime(entries: readonly Entry[], now: Date = new Date()): Date {
+  const latest = entries.reduce((most, entry) => Math.max(most, Date.parse(entry.at) || 0), 0);
+  return new Date(Math.max(now.getTime(), latest + 1));
+}
 
 /** `event` about `node`, stamped now with a fresh id; tests pass the time and the id. */
 export function entryOf(

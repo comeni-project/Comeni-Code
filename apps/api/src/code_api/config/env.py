@@ -24,6 +24,8 @@ class Env(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # `CODE_SMTP_HOST=` left blank is unset, as every other blank setting is (#612).
+        env_ignore_empty=True,
         # A rejected value is never echoed: it may be the secret key or a database password.
         hide_input_in_errors=True,
     )
@@ -67,14 +69,6 @@ class Env(BaseSettings):
     ai_base_url: str | None = None
     settings_key: SecretStr | None = None
     ai_chatgpt_dir: Path | None = None
-
-    @field_validator(
-        "ai_model", "ai_api_key", "ai_base_url", "settings_key", "ai_chatgpt_dir", mode="before"
-    )
-    @classmethod
-    def _empty_is_unset(cls, value: object) -> object:
-        """`CODE_AI_MODEL=` exported empty means unset, as in Labs."""
-        return None if isinstance(value, str) and value.strip() == "" else value
 
     @field_validator("settings_key")
     @classmethod
