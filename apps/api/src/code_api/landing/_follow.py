@@ -146,6 +146,7 @@ def configured_source() -> Source | None:
 class Followed:
     build: IndexBuild | None  # the last build this round made; None when nothing was built
     landed: int
+    refused: tuple[IndexBuild, ...] = ()  # those tried this round that this code cannot read
     skipped: bool = False  # another follower held the lock
 
 
@@ -173,6 +174,7 @@ def follow(source: Source, *, again: bool = False, wait: bool = False) -> Follow
 def _round(source: Source, again: bool) -> Followed:
     build = rebuild_index if again else refresh_index
     built: IndexBuild | None = None
+    refused: list[IndexBuild] = []
     for wanted in source.wanted(now=again):
         live = _live()
         if (
@@ -185,11 +187,12 @@ def _round(source: Source, again: bool) -> Followed:
             built = build(folder, commit=wanted.commit, source=source.kind, version=wanted.version)
         if built is None or built.outcome == IndexBuild.Outcome.APPLIED:
             break  # None: the latest attempt was this one, applied or a folder still refused
+        refused.append(built)
     live = _live()
     landed = 0
     if live is not None and live.commit and live.source == source.kind:
         landed = mark_landed(live.commit, source.contains)
-    return Followed(build=built, landed=landed)
+    return Followed(build=built, landed=landed, refused=tuple(refused))
 
 
 def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:

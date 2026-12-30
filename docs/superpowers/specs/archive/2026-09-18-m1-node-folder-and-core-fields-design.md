@@ -1,6 +1,6 @@
 # M1 part 1 — the node folder and its core fields
 
-> **Replaced in part** by [node identity](../2026-12-30-self-host-3-node-identity-design.md) (2026-12-30): the id is the folder's *first* name;
+> **Replaced in part** by [node identity](2026-12-30-self-host-3-node-identity-design.md) (2026-12-30): the id is the folder's *first* name;
 > `names.yaml` says what a node is called since.
 
 **Status: agreed 2026-09-18.** This is part 1 of phase M1 (architecture spec R4). The parts list is

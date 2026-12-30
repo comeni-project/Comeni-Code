@@ -1,5 +1,8 @@
 # M4.7 — Following the content repository
 
+> **Replaced in part** by [content packages](2026-12-30-self-host-4-content-packages-design.md) (2026-12-30): there are
+> three sources (M4F.2), and a landed node reaches learners elsewhere when it is published (M4F.4).
+
 **Status: agreed 2026-10-06.** The seventh part of M4 (#74), issue #125. Designed with the
 operator in conversation on 2026-10-06, section by section. It builds on M4.6's landing (archived
 spec `2026-10-06-m4-landing-design.md`): approved drafts go out as one pull request per batch, and

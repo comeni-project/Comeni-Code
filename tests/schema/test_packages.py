@@ -2,6 +2,7 @@
 
 import gzip
 import io
+import shutil
 import tarfile
 from collections.abc import Callable
 from pathlib import Path
@@ -86,6 +87,21 @@ BAD: dict[str, Callable[[], bytes]] = {
     "a short commit": lambda: archive({"package.yaml": b"version: 13\ncommit: b695661\n"}),
     "a path outside": lambda: archive({"package.yaml": MANIFEST, "../x": b"x"}),
     "a path from the root": lambda: archive({"package.yaml": MANIFEST, "/tmp/x": b"x"}),
+    "a version no database holds": lambda: archive(
+        {"package.yaml": MANIFEST.replace(b"13", b"202612300001")}
+    ),
+    "a manifest nested without end": lambda: archive({"package.yaml": b"[" * 100_000}),
+    "a time that is no time": lambda: archive(
+        {"package.yaml": MANIFEST}, pax_headers={"mtime": "inf"}
+    ),
+    "a sparse file": lambda: archive(
+        {"package.yaml": MANIFEST},
+        pax_headers={
+            "GNU.sparse.size": "1000000000000",
+            "GNU.sparse.numblocks": "1",
+            "GNU.sparse.map": "0,1",
+        },
+    ),
     "a device": lambda: archive({"package.yaml": MANIFEST}, type=tarfile.CHRTYPE),
 }
 
@@ -142,4 +158,39 @@ def test_the_command_writes_nothing_it_cannot_read_back(
     asked = ["package", str(SALMON), "--version", "1", "--commit", "b695661", "--output", str(out)]
     assert main(asked) == 1
     assert "40 hexadecimal" in capsys.readouterr().out
+    assert not out.exists()
+
+
+def test_a_disk_that_fails_is_not_the_packages_fault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object, **__: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(tarfile.TarFile, "extractall", full)
+    with pytest.raises(OSError, match="No space"):
+        read_package(write_package(SALMON, THIS), tmp_path)
+
+
+@pytest.mark.parametrize("at", ["LICENSE", "statistics/probability/note.yaml", "statistics/extra"])
+def test_a_link_is_never_followed_into_a_package(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], at: str
+) -> None:
+    """Its target could be anything on the machine that publishes."""
+    root = tmp_path / "content"
+    shutil.copytree(SALMON, root)
+    node = next(root.glob("statistics/*/node.yaml")).parent
+    link = root / at if at == "LICENSE" else node / at.rsplit("/", 1)[1]
+    secret = tmp_path / "secret"
+    if at.endswith("extra"):
+        secret.mkdir()
+    else:
+        secret.write_text("a: 1\n", encoding="utf-8")
+    link.symlink_to(secret)
+    with pytest.raises(ValueError, match="is a link"):
+        write_package(root, THIS)
+    out = tmp_path / "content.tar.gz"
+    asked = ["package", str(root), "--version", "1", "--commit", COMMIT, "--output", str(out)]
+    assert main(asked) == 1
+    assert capsys.readouterr().out
     assert not out.exists()

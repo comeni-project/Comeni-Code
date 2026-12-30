@@ -61,6 +61,7 @@ class Server:
         self.etag = '"e1"'
         self.cut = False  # says its whole size and sends half
         self.status = 200
+        self.encoding = ""  # a Content-Encoding some servers give a .tar.gz
         self.asked: list[str | None] = []  # each request's If-None-Match
         self.address = ""
 
@@ -91,6 +92,8 @@ def server() -> Iterator[Server]:
             self.send_response(200)
             self.send_header("ETag", state.etag)
             self.send_header("Content-Length", str(len(state.data)))
+            if state.encoding:
+                self.send_header("Content-Encoding", state.encoding)
             self.end_headers()
             self.wfile.write(state.data[: len(state.data) // 2] if state.cut else state.data)
 
@@ -220,7 +223,7 @@ def test_a_failure_to_ask_is_tried_again_within_the_hour(
     assert landing.follow(source).build is None
     landing.follow(source)
     assert len(server.asked) == 1  # not every five minutes
-    assert 0 < cache.get(landing.ASKED_KEY) - time.time() <= 3600
+    assert 0 < cache.get(landing.ASKED_KEY)["again"] - time.time() <= 3600
 
 
 def test_a_download_cut_short_is_taken_whole_the_next_time(
@@ -283,8 +286,7 @@ def test_another_address_is_asked_without_the_first_ones_tag(
 ) -> None:
     server.offer(published(13), '"a"')
     landing.follow(source)
-    tomorrow()
-    landing.follow(PackageSource(server.address.replace("/latest", "/file")))
+    landing.follow(PackageSource(server.address.replace("/latest", "/file")))  # and at once
     assert server.asked == [None, None]
     assert kept() == [13]
 
@@ -304,6 +306,66 @@ def test_a_site_moved_from_main_to_packages_and_back(
     assert draft.state == "open"
 
 
+@pytest.mark.parametrize("where", ["kept", "arriving"])
+def test_a_full_disk_refuses_no_package(
+    source: PackageSource,
+    server: Server,
+    published: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    where: str,
+) -> None:
+    server.offer(published(13), '"a"')
+    if where == "kept":
+        landing.follow(source)
+        IndexBuild.objects.all().delete()
+    with monkeypatch.context() as broken:
+
+        def full(*_: object, **__: object) -> None:
+            raise OSError(28, "No space left on device")
+
+        broken.setattr("tarfile.TarFile.extractall", full)
+        if where == "kept":
+            with pytest.raises(OSError, match="No space"):
+                landing.follow(source)
+        else:
+            assert landing.follow(source).build is None
+    assert not IndexBuild.objects.exists()
+    if where == "arriving":
+        tomorrow()
+    landing.follow(source)
+    assert shown() == 13
+
+
+def test_it_asks_at_once_when_nothing_is_kept(
+    source: PackageSource, server: Server, published: Any
+) -> None:
+    """The database was made again, and Redis was not."""
+    server.offer(published(13), '"a"')
+    landing.follow(source)
+    ContentPackage.objects.all().delete()
+    IndexBuild.objects.all().delete()
+    landing.follow(source)
+    assert shown() == 13
+
+
+def test_a_server_that_names_the_gzip_an_encoding(
+    source: PackageSource, server: Server, published: Any
+) -> None:
+    server.offer(published(13), '"a"')
+    server.encoding = "x-gzip"
+    landing.follow(source)
+    assert shown() == 13
+
+
+def test_a_download_that_never_ends_is_given_up(
+    source: PackageSource, server: Server, published: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server.offer(published(13), '"a"')
+    monkeypatch.setattr("code_api.landing._packages.WHOLE", -1)
+    assert landing.follow(source).build is None
+    assert kept() == []
+
+
 # ── By hand (P8), the settings (P5) and the start ───────────────────────────────────────────────
 
 
@@ -311,6 +373,25 @@ def test_a_site_moved_from_main_to_packages_and_back(
 def by_hand(settings: Any) -> None:
     settings.CODE_GITHUB_APP = settings.CODE_CONTENT_ROOT = None
     settings.CODE_CONTENT_PACKAGES = "files"
+
+
+@pytest.mark.usefixtures("by_hand")
+def test_a_refused_package_is_said_even_when_an_older_one_is_built(
+    published: Any,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    file = tmp_path / "content.tar.gz"
+    file.write_bytes(published(13))
+    call_command("rebuild_index", package=file)
+    upgraded(monkeypatch, stricter=True)
+    file.write_bytes(published(14, broken=True))
+    with pytest.raises(SystemExit):
+        call_command("rebuild_index", package=file)
+    said = capsys.readouterr()
+    assert "content 14 cannot be read" in said.err and "content 13, 26 nodes" in said.out
+    assert shown() == 13
 
 
 @pytest.mark.usefixtures("by_hand")
@@ -323,7 +404,7 @@ def test_a_package_from_disk(
     assert (shown(), kept()) == (13, [13])
     assert "content 13" in capsys.readouterr().out
     file.write_bytes(published(12))
-    call_command("rebuild_index", package=file)
+    call_command("rebuild_index", package=file)  # 13 is shown already, and stays
     assert "content 13 is kept, which is newer" in capsys.readouterr().out
     file.write_bytes(published(14, broken=True))
     with pytest.raises(SystemExit) as stopped:
@@ -332,6 +413,9 @@ def test_a_package_from_disk(
     said = capsys.readouterr().err
     assert "content 14 cannot be read by this version of Comeni Code" in said
     assert shown() == 13
+    with pytest.raises(SystemExit):  # nor the second time it is given
+        call_command("rebuild_index", package=file)
+    assert "content 14 cannot be read" in capsys.readouterr().err
     file.write_bytes(b"no")
     with pytest.raises(CommandError, match="CS0711"):
         call_command("rebuild_index", package=file)

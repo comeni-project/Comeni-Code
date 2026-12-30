@@ -28,6 +28,8 @@ MANIFEST = "package.yaml"
 # Beside the nodes: what is read, and the licence whoever has the file must have too.
 _TOP = (REGIONS, PROVIDERS, NAMES, "LICENSE")
 MAX_UNPACKED = 500 * 1024 * 1024
+MAX_VERSION = 2**31 - 1  # what a database's integer holds
+_MAX_MANIFEST = 1000  # bytes
 
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _CHUNK = 1 << 16
@@ -50,10 +52,15 @@ def _text(package: Package) -> bytes:
 
 def write_package(root: Path, package: Package) -> bytes:
     """`root`'s content as a package. Its order, times and owners are fixed, so the same content
-    makes the same bytes. The caller has validated it."""
+    makes the same bytes. The caller has validated it. A link is refused: what it points at could
+    be anything on this machine, and a package is public."""
+    real = root.resolve()
     files = [root / name for name in _TOP]
     for folder in read_content(root).folders.values():
         files += (root / folder).rglob("*")
+    for path in files:
+        if path.exists() and path.resolve() != real / path.relative_to(root):
+            raise ValueError(f"{path.relative_to(root).as_posix()} is a link")
     held = {
         path.relative_to(root).as_posix(): path.read_bytes()
         for path in files
@@ -86,18 +93,30 @@ def _whole(archive: IO[bytes], out: IO[bytes], limit: int) -> None:
 
 def unpack(archive: IO[bytes], into: Path, *, limit: int = MAX_UNPACKED) -> None:
     """A `tar.gz` unpacked in `into`, or `BadArchive` and nothing written: one that is damaged,
-    too large, or has a path outside its folder."""
+    too large, or has a path outside its folder. A disk that fails is raised as it is: it says
+    nothing about the archive."""
     with tempfile.TemporaryFile() as whole:
         try:
             _whole(archive, whole, limit)
             with tarfile.open(fileobj=whole, mode="r:") as tar:
+                size = 0
                 for member in tar.getmembers():
+                    # A sparse file says it is larger than what the archive holds of it.
+                    size += member.size
+                    if member.issparse() or size > limit:
+                        raise BadArchive(f"{member.name} is larger than it says")
                     # The `data` filter strips a leading / quietly; refuse it, and `..`.
                     if member.name.startswith("/") or ".." in Path(member.name).parts:
                         raise BadArchive(f"it has a path outside its folder: {member.name}")
                     tarfile.data_filter(member, str(into))
                 tar.extractall(into, filter="data")
-        except (tarfile.TarError, OSError, EOFError, zlib.error) as error:
+        except (
+            tarfile.TarError,
+            gzip.BadGzipFile,
+            EOFError,
+            zlib.error,
+            OverflowError,
+        ) as error:
             raise BadArchive(f"it could not be unpacked: {error}") from error
 
 
@@ -105,6 +124,8 @@ def _manifest(into: Path) -> Package:
     path = into / MANIFEST
     if not path.is_file():
         raise BadArchive(f"it has no {MANIFEST}")
+    if path.stat().st_size > _MAX_MANIFEST:
+        raise BadArchive(f"its {MANIFEST} is too long")
     try:
         data, _, problems = load_mapping(path.read_text(encoding="utf-8"), file=MANIFEST)
     except UnicodeDecodeError as error:
@@ -112,8 +133,8 @@ def _manifest(into: Path) -> Package:
     if data is None:
         raise BadArchive(f"its {MANIFEST} cannot be read: {problems[0].message}")
     version, commit = data.get("version"), data.get("commit")
-    if type(version) is not int or version < 1:
-        raise BadArchive("its version is not a whole number from 1")
+    if type(version) is not int or not 1 <= version <= MAX_VERSION:
+        raise BadArchive(f"its version is not a whole number from 1 to {MAX_VERSION}")
     if not isinstance(commit, str) or not _COMMIT.fullmatch(commit):
         raise BadArchive("its commit is not 40 hexadecimal characters")
     return Package(version=version, commit=commit)

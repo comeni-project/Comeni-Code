@@ -7,7 +7,7 @@
 **Architecture:** `code-schema` writes and reads a package, one `tar.gz`. `PackageSource` is a third source of the follower: it asks an address once a day, keeps packages in Postgres, and
 gives the newest this code can read. One fact, `authoring`, decides what Studio, the API and the learner's pages offer.
 
-**Spec:** [content packages](../specs/2026-12-30-self-host-4-content-packages-design.md) (P1–P10). Issue #628. **Execution:** native.
+**Spec:** [content packages](../../specs/archive/2026-12-30-self-host-4-content-packages-design.md) (P1–P10). Issue #628. **Execution:** native.
 
 ## Global constraints
 

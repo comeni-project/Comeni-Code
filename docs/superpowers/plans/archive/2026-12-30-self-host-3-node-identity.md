@@ -7,7 +7,7 @@
 **Architecture:** `names.yaml` maps each renamed node's id to its later names. `read_content` turns a folder's name into an id through it, so nothing above it knows about names.
 Each node has a digest of its files, which the index and a draft keep; a landing first brings the index to `main`'s head and then compares digests.
 
-**Spec:** [node identity](../specs/2026-12-30-self-host-3-node-identity-design.md) (I1–I7). Issue #627. **Execution:** native.
+**Spec:** [node identity](../../specs/archive/2026-12-30-self-host-3-node-identity-design.md) (I1–I7). Issue #627. **Execution:** native.
 
 ## Global constraints
 

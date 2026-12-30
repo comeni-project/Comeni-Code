@@ -120,7 +120,11 @@ def package(root: Path, made: Package, output: Path) -> int:
         if not content.nodes:
             print("code-schema: a package with no nodes would empty every site", file=sys.stderr)
         return 1
-    data = write_package(root, made)
+    try:
+        data = write_package(root, made)
+    except ValueError as wrong:
+        print(f"code-schema: not packaged: {wrong}")
+        return 1
     with tempfile.TemporaryDirectory() as into:
         _, problems = read_package(data, Path(into))
     for problem in problems:

@@ -7,13 +7,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import QuerySet
 
 from code_api.content.models import ContentPackage, IndexBuild
 from code_schema import Problem
 from code_schema.packages import Package, read_package
 
+KEEP_LOCK = 5_172_033
 PACKAGE = "package"  # the source a build of one records
 
 
@@ -40,20 +41,27 @@ def keep(data: bytes, *, address: str = "", etag: str = "") -> Kept:
     kept too, since newer code may read it. `etag` is what `address` called these very bytes."""
     with tempfile.TemporaryDirectory(prefix="code-package-") as folder:
         package, problems = read_package(data, Path(folder))
-    newest = ContentPackage.objects.order_by("-version").first()
     if package is None:
+        newest = packages().first()
         return Kept(None, problems, None if newest is None else newest.version)
+    with transaction.atomic(), connection.cursor() as cursor:
+        # The worker and `rebuild_index --package` may both bring one: they take turns.
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [KEEP_LOCK])
+        return _kept(package, data, address, etag)
+
+
+def _kept(package: Package, data: bytes, address: str, etag: str) -> Kept:
+    newest = ContentPackage.objects.order_by("-version").first()
     if newest is not None and package.version <= newest.version:
         if bytes(newest.data) == data and address:
             newest.address, newest.etag = address, etag
             newest.save(update_fields=["address", "etag"])
         return Kept(package, [], newest.version)
-    with transaction.atomic():
-        ContentPackage.objects.create(
-            version=package.version, commit=package.commit, data=data, address=address, etag=etag
-        )
-        used = _in_use() or (None if newest is None else newest.version)
-        ContentPackage.objects.exclude(version__in=[package.version, used or 0]).delete()
+    ContentPackage.objects.create(
+        version=package.version, commit=package.commit, data=data, address=address, etag=etag
+    )
+    used = _in_use() or (None if newest is None else newest.version)
+    ContentPackage.objects.exclude(version__in=[package.version, used or 0]).delete()
     return Kept(package, [], package.version)
 
 
@@ -62,5 +70,7 @@ def opened(version: int) -> Iterator[Path]:
     """A kept package's content in a folder, deleted afterwards."""
     data = bytes(ContentPackage.objects.get(version=version).data)
     with tempfile.TemporaryDirectory(prefix="code-package-") as folder:
-        read_package(data, Path(folder))
+        _, problems = read_package(data, Path(folder))
+        if problems:  # it was whole when it was kept: no build may be made, and refused, from this
+            raise RuntimeError(f"kept content {version} cannot be unpacked: {problems[0]}")
         yield Path(folder)

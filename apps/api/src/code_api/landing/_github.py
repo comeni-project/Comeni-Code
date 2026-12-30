@@ -302,7 +302,7 @@ class Client:
         try:
             with archive.open("rb") as packed:
                 unpack(packed, into)
-        except BadArchive as error:
+        except (BadArchive, OSError) as error:
             raise GitHubError(f"The tarball of {commit} cannot be used: {error}.") from error
         finally:
             archive.unlink(missing_ok=True)
