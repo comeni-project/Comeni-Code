@@ -1,5 +1,7 @@
 // Settings (settings 1, S11): what an operator sets for this site, with no file and no restart. The
-// API declares each setting and this page draws what it is sent, so it knows none by name.
+// API declares each setting and this page draws what it is sent, so it knows none by
+// name but where the GitHub App stands, which is more than a setting.
+import { Fragment } from "react";
 import { Link } from "react-router";
 import { useAuthoring, useSettings } from "../../api/queries";
 import type { SettingsOut } from "../../api/schema";
@@ -7,6 +9,7 @@ import { ErrorNotice } from "../../layout/ErrorNotice";
 import { GitHubSection } from "./GitHubSection";
 import { GroupSection } from "./GroupSection";
 import { LINK, PANEL } from "./parts";
+import { StepsLeft } from "./StepsLeft";
 
 export function SettingsPage() {
   const settings = useSettings();
@@ -23,13 +26,16 @@ export function SettingsPage() {
           .
         </p>
       </header>
-      {authoring && <GitHubSection />}
       {settings.isPending && <p className="text-[14px] text-ink-2">Loading the settings…</p>}
       {settings.isError && <ErrorNotice error={settings.error} />}
       {settings.data !== undefined && (
         <>
+          <StepsLeft steps={settings.data.steps} />
           {settings.data.groups.map((group) => (
-            <GroupSection key={group.key} group={group} />
+            <Fragment key={group.key}>
+              <GroupSection group={group} />
+              {group.key === "lessons" && authoring && <GitHubSection />}
+            </Fragment>
           ))}
           <InFiles files={settings.data.files} />
         </>

@@ -4,6 +4,8 @@ from typing import Literal
 
 from ninja import Schema
 
+from code_api.steps import Step
+
 
 class ChoiceOut(Schema):
     value: str
@@ -41,6 +43,7 @@ class InFilesOut(Schema):
 class SettingsOut(Schema):
     groups: list[GroupOut]
     files: list[InFilesOut]
+    steps: list[Step]  # what sets a site up, done and not
 
 
 class GroupIn(Schema):

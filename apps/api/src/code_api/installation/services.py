@@ -50,7 +50,7 @@ class SetInFiles(DomainError):
     code = "CA0124"
 
     def __init__(self, found: Group) -> None:
-        super().__init__(f"{found.title} is set by {found.switch.variable} in .env, which wins.")
+        super().__init__(f"{found.title} is set by {found.locked_by} in .env, which wins.")
 
 
 class NotThat(DomainError):
@@ -71,15 +71,29 @@ class Option:
     variable: str  # what sets it in `.env`; Django's settings hold it by the same name
     kind: Literal["text", "pick", "secret"] = "text"
     choices: tuple[tuple[str, str], ...] = ()  # each value and its label
-    default: str | None = None
+    default: str | None | Callable[[], str] = None
+    # What `.env` says, and by which variable, where that is not this one's own value.
+    pins: Callable[[], tuple[str, str] | None] | None = None
     check: Callable[[str], str] = _any  # the value as it is kept, or `NotThat`
     # A secret is entered again when one of these changes: it is theirs, and must reach no other.
     bound_to: tuple[str, ...] = ()
 
     @property
-    def pinned(self) -> str | None:
+    def pinned_by(self) -> tuple[str, str] | None:
+        """The variable in `.env` that sets it, and to what."""
+        if self.pins is not None:
+            return self.pins()
         value = getattr(settings, self.variable)
-        return None if value is None else str(value)
+        return None if value is None else (self.variable, str(value))
+
+    @property
+    def pinned(self) -> str | None:
+        by = self.pinned_by
+        return None if by is None else by[1]
+
+    @property
+    def fallback(self) -> str | None:
+        return self.default() if callable(self.default) else self.default
 
     def read(self, given: str) -> str:
         if self.kind == "pick" and given not in dict(self.choices):
@@ -99,6 +113,8 @@ class Group:
     help: str = ""
     check: Callable[[Values], None] = _together  # what the values must be together, or `NotThat`
     note: Callable[[], str | None] = field(default=lambda: None)  # what the page says besides
+    after: Callable[[], object] | None = None  # what a change sets going, once it is saved
+    first: bool = False  # before the others on the page
     tries: str | None = None  # the label of its test, which `installation/api.py` runs
 
     @property
@@ -106,8 +122,13 @@ class Group:
         return self.options[0]
 
     @property
+    def locked_by(self) -> str | None:
+        by = self.switch.pinned_by
+        return None if by is None else by[0]
+
+    @property
     def locked(self) -> bool:
-        return self.switch.pinned is not None
+        return self.locked_by is not None
 
 
 @cache
@@ -120,7 +141,7 @@ def groups() -> dict[str, Group]:
     ]
     keys = [option.key for found in declared for option in found.options]
     assert len(set(keys)) == len(keys), "two settings have one key"
-    return {found.key: found for found in declared}
+    return {found.key: found for found in sorted(declared, key=lambda found: not found.first)}
 
 
 def group(key: str) -> Group:
@@ -146,14 +167,14 @@ def values(key: str) -> dict[str, str | None]:
     found = group(key)
     if found.locked:
         return {
-            option.key: option.pinned if option.pinned is not None else option.default
+            option.key: option.pinned if option.pinned is not None else option.fallback
             for option in found.options
         }
     kept = _kept(found)
     if found.switch.key not in kept:
-        return {option.key: option.default for option in found.options}
+        return {option.key: option.fallback for option in found.options}
     return {
-        option.key: _opened(option, kept[option.key]) if option.key in kept else option.default
+        option.key: _opened(option, kept[option.key]) if option.key in kept else option.fallback
         for option in found.options
     }
 
@@ -188,7 +209,7 @@ def keep(key: str, given: Values, *, by: int) -> None:
     typed = {name: value.strip() for name, value in given.items() if value and value.strip()}
     before = _kept(found)
     after: dict[str, str] = {}
-    defaults = {option.key: option.default for option in found.options}
+    defaults = {option.key: option.fallback for option in found.options}
     if found.switch.key in typed:
         for option in found.options:
             if option.key in typed:
@@ -201,7 +222,8 @@ def keep(key: str, given: Values, *, by: int) -> None:
             now[option.key] = _opened(option, before[option.key])
     found.check(now)
     for option in found.options:
-        if option.key in after:
+        # A default is not kept, so that a better one of a later release reaches the site.
+        if option.key in after and (option is found.switch or now[option.key] != option.fallback):
             value = after[option.key]
             if option.kind == "secret":
                 value = secrets.seal(value).decode()
@@ -210,3 +232,5 @@ def keep(key: str, given: Values, *, by: int) -> None:
             )
         elif not (after and option.kind == "secret"):
             Kept.objects.filter(key=option.key).delete()
+    if found.after is not None:
+        transaction.on_commit(found.after, robust=True)  # beat catches up with a broker down

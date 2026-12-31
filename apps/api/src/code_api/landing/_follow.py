@@ -24,10 +24,12 @@ from django.utils import timezone
 from code_api.content import services as content
 from code_api.content.services import IndexBuild, rebuild_index, refresh_index
 from code_api.drafts import services as drafts
+from code_api.installation import services as installation
 from code_api.landing import _github
 from code_api.landing._github import GitHub, GitHubError
 from code_api.landing._packages import BY_HAND, ask
 from code_api.landing.models import Landing
+from code_api.site import authoring
 
 log = logging.getLogger(__name__)
 FOLLOW_LOCK = 5_172_032
@@ -134,9 +136,9 @@ def configured_source() -> Source | None:
     client = _github.from_settings()
     if client is not None:
         return GitHubSource(client)
-    packages: str | None = settings.CODE_CONTENT_PACKAGES
-    if packages is not None:
-        return PackageSource(None if packages == BY_HAND else packages)
+    if not authoring():
+        address = installation.get("lessons", "lessons.address")
+        return PackageSource(None if address == BY_HAND else address)
     root: Path | None = settings.CODE_CONTENT_ROOT
     return None if root is None else FolderSource(root)
 

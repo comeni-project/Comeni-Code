@@ -2,6 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { sentenceOf } from "../../api/client";
+import { queryKeys } from "../../api/queries";
 
 export const PANEL = "flex flex-col gap-4 rounded-panel border border-border bg-surface px-5 py-4";
 export const INPUT =
@@ -38,6 +39,10 @@ export function useChange<State>(key: readonly string[]) {
       // A read still on its way is older than this answer, and must not take its place.
       await client.cancelQueries({ queryKey: key, exact: true });
       client.setQueryData(key, after);
+      // What is left to set up is on the settings' own answer.
+      if (key !== queryKeys.settings) {
+        void client.invalidateQueries({ queryKey: queryKeys.settings, exact: true });
+      }
       return after;
     });
   return { run, trouble, busy };

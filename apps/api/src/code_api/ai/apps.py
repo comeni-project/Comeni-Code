@@ -11,6 +11,7 @@ from code_api.mounts import Mount
 class AiConfig(AppConfig):
     name = "code_api.ai"
     label = "ai"
+    steps = ("code_api.ai._steps.steps",)
     routes: ClassVar[tuple[Mount, ...]] = (
         Mount("/studio/ai", "code_api.ai.api.router", writing=False),
     )

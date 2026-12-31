@@ -8,12 +8,12 @@ from collections.abc import Iterator
 from datetime import timedelta
 
 import requests
-from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
 from code_api import site
 from code_api.content import services as content
+from code_api.installation import services as installation
 from code_api.notices import Notice
 
 log = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ MAX_PACKAGE = 200 * 1024 * 1024  # bytes
 ASKED_KEY = "content:packages:asked"  # which address, how it went, and when to ask again
 A_DAY, AN_HOUR = 24 * 3600, 3600
 LONG = timedelta(days=2)  # a day between two askings, and a day of failures
-BY_HAND = "files"  # CODE_CONTENT_PACKAGES when nothing is asked for newer ones
+BY_HAND = "files"  # the address when nothing is asked for newer ones
 TIMEOUT = (10, 60)  # seconds to connect, and between two answers
 WHOLE = 15 * 60  # seconds for all of it: other rounds wait meanwhile
 
@@ -84,6 +84,6 @@ def notices() -> Iterator[Notice]:
         yield Notice(
             says=f"Content {newest.version} needs a newer release of Comeni Code. {readers}"
         )
-    given_by_hand = settings.CODE_CONTENT_PACKAGES == BY_HAND
+    given_by_hand = installation.get("lessons", "lessons.address") == BY_HAND
     if newest is not None and not given_by_hand and timezone.now() - newest.asked_at > LONG:
         yield Notice(says=f"No newer content could be asked for since {newest.asked_at:%-d %B}.")

@@ -188,6 +188,7 @@ STATIC_ROOT = ENV.static_root
 CODE_CONTENT_ROOT = ENV.content_root
 # Where published packages come from: an address, or `files` for by hand (self-hosting part 4, P5).
 CODE_CONTENT_PACKAGES = ENV.content_packages
+CODE_CONTENT_DEFAULT = ENV.content_default
 
 # The GitHub App Studio lands as, where `.env` gives it (M4L.4); else the Settings page may.
 CODE_GITHUB_APP = github_app(ENV)

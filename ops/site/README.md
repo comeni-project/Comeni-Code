@@ -18,7 +18,7 @@ docker compose exec api python apps/api/manage.py createsuperuser
 ```
 
 Open the address and sign in. *Open Studio*, then *Settings*, is where you say who runs the site, for its privacy page, and set up mail,
-sign-up and signing in with GitHub. *People* adds everyone else: each person gets a link to set their password.
+sign-up and signing in with GitHub. It lists what is left to set up, and is where you choose to write your own lessons instead of showing the published ones. *People* adds everyone else: each person gets a link to set their password.
 *Studio*, *AI*, connects a model, if you want one: the site works without.
 
 ## Back it up

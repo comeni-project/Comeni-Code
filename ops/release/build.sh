@@ -6,7 +6,7 @@ set -euo pipefail
 source ops/release/common.sh
 
 # The lessons a new site opens with (self-hosting part 7, I6), from where every site takes them.
-CONTENT="${CONTENT:-$(sed -n 's/.*CODE_CONTENT_PACKAGES-\(http[^}]*\)}.*/\1/p' ops/site/compose.yaml)}"
+CONTENT="${CONTENT:-$(sed -n 's/^PUBLISHED = "\(http[^"]*\)".*/\1/p' apps/api/src/code_api/config/env.py)}"
 mkdir -p release
 curl -fsSL "$CONTENT" -o release/content.tar.gz \
   || refuse "No published lessons at $CONTENT. A site cannot open without any: publish them first."

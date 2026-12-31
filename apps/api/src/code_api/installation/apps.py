@@ -14,4 +14,5 @@ class InstallationConfig(AppConfig):
         Mount("/studio/settings", "code_api.installation.api.router", writing=False),
     )
     settings_groups = ("code_api.installation._site.GROUPS",)
+    steps = ("code_api.installation._site.site_steps",)
     notices = ("code_api.installation._site.notices",)

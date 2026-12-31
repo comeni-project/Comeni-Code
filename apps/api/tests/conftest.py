@@ -48,6 +48,7 @@ def _set_by_the_page(settings: Any) -> None:
     """What the Settings page sets is not set in files, whatever a developer's `.env` says; but
     sign-up is open, as most tests that make an account want it."""
     settings.CODE_RUN_BY = settings.CODE_SMTP_HOST = settings.CODE_GITHUB_CLIENT_ID = None
+    settings.CODE_CONTENT_PACKAGES = None
     settings.CODE_SIGN_UP = "open"
 
 

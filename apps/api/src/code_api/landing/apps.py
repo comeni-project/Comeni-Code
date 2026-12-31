@@ -35,5 +35,7 @@ class LandingConfig(AppConfig):
     }
     # A round when the worker starts, so an upgrade shows its content without waiting for beat.
     at_start: ClassVar[tuple[str, ...]] = ("code_api.landing._follow.follow_main",)
+    settings_groups = ("code_api.landing._lessons.GROUPS",)
+    steps = ("code_api.landing._lessons.steps",)
     notices = ("code_api.landing._packages.notices",)
     draft_parts = ("code_api.landing.services.LiveLanding",)

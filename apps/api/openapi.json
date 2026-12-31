@@ -7065,11 +7065,19 @@
             },
             "title": "Groups",
             "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
           }
         },
         "required": [
           "groups",
-          "files"
+          "files",
+          "steps"
         ],
         "title": "SettingsOut",
         "type": "object"
@@ -7800,6 +7808,40 @@
           "minutes"
         ],
         "title": "StartWorkIn",
+        "type": "object"
+      },
+      "Step": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "needed": {
+            "default": true,
+            "title": "Needed",
+            "type": "boolean"
+          },
+          "says": {
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": [
+          "says",
+          "done"
+        ],
+        "title": "Step",
         "type": "object"
       },
       "StopOut": {

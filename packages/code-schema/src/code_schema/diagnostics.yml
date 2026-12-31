@@ -3055,8 +3055,8 @@ codes:
     says: a site that shows published lessons was asked to write one
     refuses: true
     fix: |
-      Write it on the site where lessons are written. To write on this one, give it the GitHub App
-      or a content folder instead of CODE_CONTENT_PACKAGES.
+      Write it on the site where lessons are written. To write on this one, choose that under Lessons
+      on the Settings page.
     explanation: |
       What such a site shows comes whole, as a published version, so a lesson written there could
       never be landed. Its Studio keeps tracks, models and people (self-hosting part 4, P9).

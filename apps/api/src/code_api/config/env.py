@@ -31,6 +31,10 @@ REACHED = ("s3:", "azure:", "b2:", "rest:")
 _DEFAULT_PORT = {"http": "80", "https": "443"}
 
 
+# Where our own lessons are published; `ops/release/build.sh` reads this line.
+PUBLISHED = "https://github.com/comeni-project/comeni-code-packages/releases/latest/download/comeni-code-content.tar.gz"  # noqa: E501
+
+
 class Env(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="CODE_",
@@ -58,6 +62,8 @@ class Env(BaseSettings):
     # Published content (self-hosting part 4, P5): the address of the newest package, or `files`
     # for those given by hand. A site that has it shows published versions and offers no writing.
     content_packages: str | None = None
+    # What a site does until somebody chooses (settings 3, L2).
+    content_default: Literal["here", "published"] = "here"
     # The site's one address, as a browser shows it (self-hosting part 1, H1): a scheme, a host and
     # an optional port. The hosts Django answers, the scheme of a link and Secure cookies follow it.
     web_origin: str = "http://127.0.0.1:5173"
@@ -178,7 +184,7 @@ class Env(BaseSettings):
     @field_validator("content_packages")
     @classmethod
     def _an_address_or_files(cls, value: str | None) -> str | None:
-        if value is None or value == "files" or re.fullmatch(r"https?://[^\s/]+/\S+", value):
+        if value is None or value == "files" or is_package_address(value):
             return value
         raise ValueError("must be a package's http or https address, or `files`")
 
@@ -230,6 +236,10 @@ class Env(BaseSettings):
 
 def _host(origin: str) -> str:
     return re.sub(r":\d+$", "", origin.split("://", 1)[1])
+
+
+def is_package_address(value: str) -> bool:
+    return re.fullmatch(r"https?://[^\s/]+/\S+", value) is not None
 
 
 def on_this_computer(origin: str) -> bool:

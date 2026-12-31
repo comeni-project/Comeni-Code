@@ -123,7 +123,8 @@ def saved(path: Path, config: str) -> None:
 @pytest.fixture
 def built(tmp_path: Path) -> Path:
     """Where *Release* runs: what the two jobs before it left, and the stand-ins on the path."""
-    (tmp_path / "ops").symlink_to(REPO / "ops")
+    for folder in ("ops", "apps"):
+        (tmp_path / folder).symlink_to(REPO / folder)
     for name, text in (("docker", DOCKER), ("gh", GH)):
         (tmp_path / "bin").mkdir(exist_ok=True)
         (tmp_path / "bin" / name).write_text(text)

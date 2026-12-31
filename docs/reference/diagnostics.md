@@ -2284,7 +2284,7 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Write it on the site where lessons are written. To write on this one, give it the GitHub App or a content folder instead of CODE_CONTENT_PACKAGES.
+**Fix.** Write it on the site where lessons are written. To write on this one, choose that under Lessons on the Settings page.
 
 **Why.** What such a site shows comes whole, as a published version, so a lesson written there could never be landed. Its Studio keeps tracks, models and people (self-hosting part 4, P9).
 

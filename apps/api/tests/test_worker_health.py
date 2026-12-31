@@ -61,7 +61,8 @@ def test_worker_is_down_with_no_heartbeat(no_heartbeat: Redis) -> None:
 def test_redis_down_makes_health_503(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     closed = Redis.from_url("redis://127.0.0.1:1/0", socket_connect_timeout=2, socket_timeout=2)
     monkeypatch.setattr(redis_client, "client", lambda: closed)
-    monkeypatch.setitem(checks.CHECKS, "database", lambda: None)
+    for name in ("database", "content"):
+        monkeypatch.setitem(checks.CHECKS, name, lambda: None)
     response = client.get("/api/health")
     assert response.status_code == 503
     statuses = {c["name"]: c["status"] for c in response.json()["checks"]}

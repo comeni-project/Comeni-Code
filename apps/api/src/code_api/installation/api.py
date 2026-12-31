@@ -4,6 +4,7 @@ page, so a save needs no second read."""
 from django.http import HttpRequest
 from ninja import Router
 
+from code_api import steps
 from code_api.accounts.access import member, studio
 from code_api.accounts.services import Role
 from code_api.errors import Message
@@ -30,7 +31,7 @@ def _shown(group: Group) -> GroupOut:
         title=group.title,
         help=group.help,
         note=group.note(),
-        locked=group.switch.variable if group.locked else None,
+        locked=group.locked_by,
         tries=group.tries,
         options=[
             OptionOut(
@@ -51,6 +52,7 @@ def _page() -> SettingsOut:
     return SettingsOut(
         groups=[_shown(group) for group in installation.groups().values()],
         files=list(in_files()),
+        steps=steps.now(),
     )
 
 

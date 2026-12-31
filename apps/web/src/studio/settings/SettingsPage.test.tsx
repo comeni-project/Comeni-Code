@@ -1,5 +1,5 @@
 // The Settings page and Connect GitHub (settings 1, S5 to S11).
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { Route } from "react-router";
@@ -41,8 +41,9 @@ const MAIL: GroupOut = {
   ],
 };
 const SETTINGS: SettingsOut = {
-  groups: [MAIL],
+  groups: [{ ...MAIL, key: "lessons", title: "Lessons", tries: null, options: [] }, MAIL],
   files: [{ label: "Backups", value: "Not set up", variable: "CODE_BACKUPS" }],
+  steps: [],
 };
 const OFF: GitHubOut = {
   status: "off",
@@ -140,6 +141,30 @@ describe("Settings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save Mail" }));
     expect((await screen.findByRole("alert")).textContent).toContain("password again");
     expect(host.value).toBe("smtp.example.org.uk");
+  });
+
+  it("lists what is left to set up, while a needed step is left", async () => {
+    const step = (says: string, done: boolean, needed: boolean, link: string | null) => ({
+      says,
+      done,
+      needed,
+      link,
+    });
+    const steps = [
+      step("Say who runs this site", false, true, "/studio/settings#settings-site"),
+      step("Set up backups", true, true, null),
+      step("Connect a model", false, false, "/studio/ai"),
+    ];
+    open(ON, { "GET /api/studio/settings": { body: { ...SETTINGS, steps } } });
+    const link = await screen.findByRole("link", { name: "Say who runs this site" });
+    expect(link.getAttribute("href")).toBe("#settings-site");
+    expect(screen.getByText("(done)")).toBeTruthy();
+    expect(screen.getByText("if you want")).toBeTruthy();
+    cleanup();
+    const optional = { ...SETTINGS, steps: steps.slice(1) };
+    open(ON, { "GET /api/studio/settings": { body: optional } });
+    await screen.findByLabelText("Mail server");
+    expect(screen.queryByText("Set up this site")).toBeNull();
   });
 
   it("sends a test of what is saved, and says how it went", async () => {

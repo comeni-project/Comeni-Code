@@ -34,7 +34,8 @@ def closed() -> bool:
 
 
 def authoring() -> bool:
-    return settings.CODE_CONTENT_PACKAGES is None
+    """Whether lessons are written here; if not, it shows published ones (settings 3, L1)."""
+    return installation.get("lessons", "lessons.from") == "here"
 
 
 def sign_up_open() -> bool:

@@ -41,7 +41,7 @@ sign-in methods, answers and assistant chats at once, and ends every session.
 
 | Address | Why | When |
 |---|---|---|
-| `github.com`, and the storage it redirects to | newer lessons | daily; not with `CODE_CONTENT_PACKAGES=files` |
+| `github.com`, and the storage it redirects to | newer lessons | daily, where published lessons are shown; not with `CODE_CONTENT_PACKAGES=files` |
 | `api.github.com` | whether a newer release is out | daily |
 | `acme-v02.api.letsencrypt.org` | the certificate | with `CODE_TLS=auto` |
 | where `CODE_BACKUPS` says | backups, encrypted | hourly, when it is an address |

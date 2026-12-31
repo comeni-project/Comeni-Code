@@ -9,11 +9,13 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
-from code_api import site
+from code_api import site, steps
 from code_api.config.limits import RUN_BY
+from code_api.installation import services as installation
 from code_api.installation.schemas import InFilesOut
 from code_api.installation.services import Group, NotThat, Option, Values, only_here
 from code_api.notices import Notice
+from code_api.steps import Step
 
 
 def _short(value: str) -> str:
@@ -159,6 +161,27 @@ def notices() -> Iterator[Notice]:
             says="CODE_SIGN_UP=open in .env, but without mail nobody could finish signing up, so "
             "it stays closed. Set up mail on the Settings page."
         )
+    yield from _to_set_up()
+
+
+def _to_set_up() -> Iterator[Notice]:
+    if settings.CODE_RELEASE and (left := steps.left()):  # development says nothing
+        noun = "step is" if left == 1 else "steps are"
+        yield Notice(says=f"{left} {noun} left to set up this site: see the Settings page.")
+
+
+def site_steps() -> Iterator[Step]:
+    yield Step(
+        says="Say who runs this site",
+        done=installation.get("site", "site.run_by") is not None,
+        link="/studio/settings#settings-site",
+    )
+    yield Step(
+        says="Set up mail, for sign-up and forgotten passwords",
+        done=installation.get("mail", "mail.host") is not None,
+        needed=False,
+        link="/studio/settings#settings-mail",
+    )
 
 
 def _backups() -> str:

@@ -262,6 +262,7 @@ export interface ApiSchemas {
   SourceIn: SourceIn;
   SpanOut: SpanOut;
   StartWorkIn: StartWorkIn;
+  Step: Step;
   StopOut: StopOut;
   StoredOut: StoredOut;
   StubMapping: StubMapping;
@@ -1992,6 +1993,13 @@ export interface StubMapping {
 export interface SettingsOut {
   files: InFilesOut[];
   groups: GroupOut[];
+  steps: Step[];
+}
+export interface Step {
+  done: boolean;
+  link?: string | null;
+  needed?: boolean;
+  says: string;
 }
 export interface SignInOut {
   expires_at: number;
