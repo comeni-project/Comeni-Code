@@ -43,10 +43,11 @@ docker compose down -v --remove-orphans >/dev/null 2>&1 || true
 
 # ── What is not filled in, or wrong, is said before anything starts ─────────────────────────────
 cp env.example .env
+# First, so that one thing is missing: of two, Compose names either.
+sed -i "s|^CODE_RUN_BY=.*|CODE_RUN_BY='O\$Lab, University of Example (lab@example.org)'|" .env
 up && fail "it started without an address"
 grep -q "Set CODE_WEB_ORIGIN in .env" up.log || fail "it does not say the address is missing: $(cat up.log)"
 sed -i -e 's|^CODE_WEB_ORIGIN=.*|CODE_WEB_ORIGIN=https://code.test|' \
-  -e "s|^CODE_RUN_BY=.*|CODE_RUN_BY='O\$Lab, University of Example (lab@example.org)'|" \
   -e 's|^CODE_TLS=.*|CODE_TLS=files|' .env
 printf 'CODE_HTTP_PORT=127.0.0.1:18090\nCODE_HTTPS_PORT=127.0.0.1:18444\n' >>.env
 cat >compose.override.yaml <<'EOF'
