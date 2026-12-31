@@ -43,6 +43,10 @@ if curl -s -D - -o /dev/null "$BASE/api/health" | grep -qi '^content-security-po
 fi
 echo "ok   /api/health sends none"
 
+# What the browser receives, and under which licences (self-hosting part 6, L8).
+curl -sf "$BASE/licenses.txt" | grep '^@fontsource-variable/lexend ' >/dev/null || fail "/licenses.txt does not name the fonts"
+echo "ok   /licenses.txt names what the app is sent with"
+
 docs=$(curl -sf "$BASE/api/docs") || fail "/api/docs did not answer 200"
 asset=$(printf '%s' "$docs" | grep -o '/static/[^"]*' | head -n 1)
 [ -n "$asset" ] || fail "/api/docs names no /static/ file"

@@ -73,6 +73,13 @@ jobs:
           uv run python apps/api/manage.py makemigrations --check --dry-run
           uv run python apps/api/manage.py migrate
 
+      # A site that ran a migration never runs it again (self-hosting part 6, L6). The token only
+      # reads; it is here for the number of questions GitHub answers without one.
+      - name: Released migrations are as released
+        run: python3 ops/release/migrations.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Lint
         run: uv run ruff check .
 

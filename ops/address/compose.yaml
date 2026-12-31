@@ -72,7 +72,7 @@ services:
 
   # A lab's own proxy: in a container beside the site, and on the host itself.
   outer: &outer
-    image: nginx:1.31-alpine@sha256:62ff2089abf5a9ed33bd232895bef5e22f7bb4b200675cec49a5ebc48e3d4ac8
+    image: nginx:1.31-trixie@sha256:d7651a0bea498cc758e97b83fd83bfd43971169f4a5ef8009ccda1cec48813e7
     environment:
       OUTER_LISTEN: "443"
       OUTER_TO: web:80

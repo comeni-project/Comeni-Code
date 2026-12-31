@@ -81,11 +81,15 @@ during the build.
 - *API*: a Python package keeps its licence files where it is installed; the notices name each and where they are.
 - *Both*: the system packages, with version, licence, and where the source of each is published.
 
+Two things change so that little is left to do by hand *(found while building)*. **The web image starts from nginx's Debian
+image**, whose packages all carry their licences; Alpine's carry none. It is 140 MB larger. **The API image compiles its
+database driver** against Debian's own libraries, as its authors prefer for a real site; the ready-made one brings fifteen
+libraries with no licence, OpenSSL among them, which Debian's fixes would never reach. A checkout keeps the ready-made one.
+
 **One reviewed file holds what no tool finds**: the accepted licences, the packages whose licence is stated unclearly, and
 the notices added by hand. Those are the two fonts and Tailwind, which reach the bundle through the styles;
-`remark-math` and `tokenizers`, which ship no licence text; the fifteen libraries inside `psycopg-binary`, with the GPL text the
-LGPL asks for; the API's docs page (Swagger UI, ReDoc); and the texts Alpine leaves out of its packages. A package that is
-neither clear nor in that file fails the build.
+`remark-math` and `tokenizers`, which ship no licence text; and the API's docs page (Swagger UI, ReDoc). A package that is
+neither clear nor in that file fails the build, and so does an entry nothing needs any more.
 
 **L9. `SECURITY.md` says what is supported** (gap 43): the newest release, with a link to the list of them. Telling an operator
 inside the app that a release is out is part 7's one notice.
@@ -113,7 +117,7 @@ inside the app that a release is out is part 7's one notice.
   migration could edit it too.
 - **Keeping old scripts in the new image**, so old tabs go on working. They would also go on calling a changed API.
 - **Asking `/api/me` for the number.** An author can save for an hour without it being asked.
-- **Plain `psycopg` with Debian's own library**, which would carry its notices for us. It is slower, for every request.
+- **The ready-made database driver in the image**, with notices for its fifteen libraries kept by hand.
 - **Signing images now.** Our own signature is decided for before the first outside lab (#634), content and app together.
 - **ARM machines**: later, as the plan says.
 
@@ -123,6 +127,7 @@ inside the app that a release is out is part 7's one notice.
 - **A deleted release cannot be made again under its number.** So none is ever deleted; `docs/internals/` says so.
 - **A failed run may leave images without a release.** They do no harm: nothing names them, and the next run takes the
   same number and new fingerprints.
+- **A Python package with compiled code inside says what its authors say of it.** What they built in, we do not look for.
 - **The licence list is our reading of the licences, not a lawyer's.**
 
 ## What the operator is asked for

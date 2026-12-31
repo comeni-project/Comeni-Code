@@ -12,10 +12,17 @@ COPY apps/web/ ./
 # The release's number, or 0 for development (self-hosting part 6, L2).
 ARG CODE_RELEASE=0
 RUN VITE_CODE_RELEASE=$CODE_RELEASE npm run build
+COPY ops/release/ /ops/release/
+RUN npm run notices
 
-FROM nginx:1.31-alpine@sha256:62ff2089abf5a9ed33bd232895bef5e22f7bb4b200675cec49a5ebc48e3d4ac8
+# Debian's, for its packages carry their licences, and Alpine's do not (self-hosting part 6, L8).
+FROM nginx:1.31-trixie@sha256:d7651a0bea498cc758e97b83fd83bfd43971169f4a5ef8009ccda1cec48813e7
 COPY ops/nginx/nginx.conf ops/nginx/app.conf /etc/nginx/
 COPY --chmod=755 ops/nginx/servers.sh /docker-entrypoint.d/40-code-servers.sh
 # The certificates nginx gets for itself, and its account's key: a volume, owned by its user.
 RUN mkdir -m 700 /var/lib/acme && chown nginx /var/lib/acme
 COPY --from=build /web/dist /usr/share/nginx/html
+COPY ops/release/system-notices.sh /tmp/
+COPY LICENSE /usr/share/licenses/comeni-code/
+RUN cp /usr/share/nginx/html/licenses.txt /usr/share/licenses/comeni-code/NOTICES \
+    && /tmp/system-notices.sh >> /usr/share/licenses/comeni-code/NOTICES && rm /tmp/system-notices.sh

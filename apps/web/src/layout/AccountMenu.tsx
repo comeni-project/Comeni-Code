@@ -38,6 +38,10 @@ export function AccountMenu({ user, onClose }: { user: MemberOut; onClose: () =>
           Open Studio
         </Link>
       )}
+      {/* A file beside the app, made when it is built (self-hosting part 6, L8). */}
+      <a role="menuitem" href="/licenses.txt" target="_blank" rel="noopener" className={ITEM}>
+        Licences
+      </a>
       <button role="menuitem" type="button" onClick={() => out.mutate()} className={ITEM}>
         Sign out
       </button>

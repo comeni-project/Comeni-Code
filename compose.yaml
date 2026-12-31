@@ -133,7 +133,7 @@ services:
         condition: service_healthy
     healthcheck:
       # The port is open: neither a redirect to HTTPS nor an outbound proxy can fail it (H6).
-      test: ["CMD", "nc", "-z", "127.0.0.1", "80"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80"]
       interval: 5s
       timeout: 3s
       retries: 10
