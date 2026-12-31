@@ -181,6 +181,7 @@ def undo(folder: Path, release: int) -> Closed | None:
         was = closed(folder, release)
         if was is not None:
             _name(folder, {release: was.before})
+            (folder / "closed").unlink()  # its database goes, and must never be meant again
         return was
 
 

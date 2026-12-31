@@ -73,13 +73,12 @@ def test_the_room_that_is_kept_goes_before_the_copy_does(
     folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     reserve = folder / volume.RESERVE
-    monkeypatch.setattr(_restore, "_databases", set)
     monkeypatch.setattr(_restore, "KEPT", 4096)
     monkeypatch.setattr(_restore, "postgres", lambda sql: [])
     left: list[bool] = []
     monkeypatch.setattr(_restore, "drop", lambda name: left.append(reserve.exists()))
     with pytest.raises(OSError, match="full"), _restore.filled(folder, "{name}") as name:
-        assert name == "code_2" and reserve.stat().st_size == 4096
+        assert name.startswith("code_") and reserve.stat().st_size == 4096
         raise OSError("full")
     assert left == [False]
 

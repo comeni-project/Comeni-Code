@@ -1,8 +1,8 @@
 # Self-hosting part 9: upgrade
 
-**Status:** to be built under the operator's standing approval of 2026-12-31 ("you can merge plan and build until you finish"); what is decided here is listed for them to read.
+**Status:** built under the operator's standing approval of 2026-12-31 ("you can merge plan and build until you finish"); what is decided here is listed for them to read.
 A fresh review tried the first draft in throwaways, found three ways it lost answers, and proposed the simpler design below. **Issue:** #633, of #624. **Gap:** 60.
-**Builds on:** [backup and restore](archive/2026-12-31-self-host-8-backup-design.md), B7 and B8.
+**Builds on:** [backup and restore](2026-12-31-self-host-8-backup-design.md), B7 and B8.
 
 **What it is for.** An institution moves its site to a newer release with one command. If that fails, whatever the reason and the moment, the old site is whole and starts again, with every
 answer it was given.
@@ -88,3 +88,12 @@ Real differences between two releases, and that release 1's own script starts re
 - **Upgrading by itself.** An institution chooses when its site stops for some minutes; Studio says that a release is out.
 - **A backup as the first step.** Hourly copies exist, and a storage that is down should not keep a site on a release with a defect.
 - **`ALLOW_CONNECTIONS false` while copying.** Killed there, it would leave the old site shut.
+
+## Settled while building
+
+- **A database's name is never used twice.** A restore that was undone left a file that named its database; the next upgrade's copy got the same name, and with it stayed closed. Names now hold the time.
+- **When Docker does not say how far an upgrade came, nothing is moved.** Confirmed or not are both possible then, and the old release cannot have a confirmed site back. The same command asks again.
+- **One `./site` at a time,** by a lock on the folder that the containers it starts do not hold.
+- **Before the files move, the old programs must still be stopped:** someone may have started them during a long migration, and what they took would be missing from the copy.
+- **Nobody has to be reading.** With the output closed, the script still starts the old site again.
+- **The release it already runs is no error:** the same command, given again after a kill at the very end, ends well.

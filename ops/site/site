@@ -6,6 +6,16 @@ from=$PWD
 cd "$(dirname "$0")"
 terminal=-T
 if [ -t 0 ]; then terminal=; fi
+# Whoever read what this says may be gone. Then a line is lost, and never the start of the site.
+trap '' PIPE
+
+# One of these at a time, in this folder. What is started lets go of it, or a script that was killed
+# would hold it for as long as its last container runs.
+alone() {
+  exec 9<.
+  flock -n 9 || { echo "Another ./site is at work here." >&2; exit 1; }
+}
+docker() { command docker "$@" 9<&-; }
 
 again() { # with what the last step wrote, which a running container does not read
   docker compose stop api worker beat
@@ -35,30 +45,39 @@ copying() { # one at a time, by its name; a script that was killed may have left
 
 put_back() { # the old files, the one that decides first
   for file in compose.yaml $files; do
-    if [ -f "before/$file" ]; then mv "before/$file" "$file"; fi
+    if [ -f "before/$file" ]; then mv "before/$file" "$file" || return 1; fi
   done
   sync
   rm -rf before
 }
 
-# Whether the new release was confirmed and only the end is missing. Asked of the release whose files
-# are in place; with no answer it was not, and then the old one starts or says why it cannot.
-confirmed() {
-  [ -d before ] && ! cmp -s before/compose.yaml compose.yaml &&
-    [ "$(docker compose run --rm --no-deps -T restore upgrade state)" = settled ]
+# How the last upgrade stands: `none`, `unfinished`, `confirmed` with only its end missing, or
+# `unknown`. The release whose files are in place is asked; with no answer nothing may be moved, for
+# the old release cannot have a site back that was confirmed.
+stands() {
+  if [ ! -d before ]; then
+    echo none
+  elif [ ! -f before/compose.yaml ] || cmp -s before/compose.yaml compose.yaml; then
+    echo unfinished
+  else
+    case "$(docker compose run --rm --no-deps -T restore upgrade state)" in
+      settled) echo confirmed ;;
+      unfinished) echo unfinished ;;
+      *) echo unknown ;;
+    esac
+  fi
 }
 
 finish() {
-  rm -rf before new
+  rm -rf before
   again || return 1
   docker compose run --rm -T restore upgrade tidy || true
 }
 
 start_old() {
-  docker rm -f comeni-code-upgrade >/dev/null 2>&1 || true
   if [ -d before ]; then
     docker compose stop api worker beat redis || true
-    put_back
+    put_back || return 1
   fi
   docker compose up -d --wait --remove-orphans || return 1
   docker compose run --rm -T restore upgrade tidy || true
@@ -68,8 +87,14 @@ went_wrong() {
   status=$?
   set +e
   trap - EXIT HUP INT TERM
-  echo 2>/dev/null >&2 || exec >/dev/null 2>&1 # the terminal is gone, and this must still end well
-  if [ "$step" = stopped ] && confirmed; then step=confirmed; fi
+  echo >&2 2>/dev/null || exec >/dev/null 2>&1 # nobody reads any more, and this must still end well
+  docker rm -f comeni-code-upgrade >/dev/null 2>&1
+  if [ "$step" = stopped ]; then
+    case "$(stands)" in
+      confirmed) step=confirmed ;;
+      unknown) step=unknown ;;
+    esac
+  fi
   case "$step" in
     nothing) echo "Nothing has changed: the site runs as before." >&2 ;;
     stopped)
@@ -80,6 +105,7 @@ went_wrong() {
         echo "The old release did not start. Its files and data are in place: docker compose up -d --wait" >&2
       fi
       ;;
+    unknown) echo "Docker does not say how far it came, so nothing was moved. Run the same command again." >&2 ;;
     confirmed)
       if finish >&2; then
         echo "The new release runs." >&2
@@ -109,19 +135,39 @@ well() { # health says so, and beat, which has none of its own, does not start o
 upgrade() { # run by the new release's script, in the site's folder
   trap went_wrong EXIT
   trap 'exit 1' HUP INT TERM
-  if confirmed; then
-    echo "The last upgrade only had to be ended."
-    rm -rf before
-    again
-  elif [ -d before ]; then
-    echo "An upgrade was left unfinished: starting the old release first."
-    start_old
-  fi
+  docker rm -f comeni-code-upgrade >/dev/null 2>&1 || true
+  case "$(stands)" in
+    confirmed)
+      echo "The last upgrade only has to be ended …"
+      step=confirmed
+      finish
+      step=nothing
+      ;;
+    unfinished)
+      echo "An upgrade was left unfinished: starting the old release first …"
+      step=stopped
+      start_old
+      step=nothing
+      ;;
+    unknown)
+      echo "Docker does not say how the last upgrade stands." >&2
+      step=unknown
+      exit 1
+      ;;
+  esac
   docker compose up -d --wait postgres redis
   images=$(new config --images)
   for image in $images; do
     docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image"
   done
+  this=$(docker compose run --rm --no-deps -T --entrypoint printenv restore CODE_RELEASE)
+  that=$(new run --rm --no-deps -T --entrypoint printenv restore CODE_RELEASE)
+  if [ "$this" = "$that" ]; then
+    trap - EXIT
+    rm -rf new
+    echo "This site runs release $this."
+    return
+  fi
   new run --rm --no-deps -T prepare python -m code_api.config.prepare --look \
     /var/lib/code/secrets /var/lib/code/database /var/lib/code/tls
   copying check
@@ -132,9 +178,16 @@ upgrade() { # run by the new release's script, in the site's folder
   docker compose stop $(docker compose config --services | grep -vxE 'postgres|redis|web|prepare|migrate|content')
   copying copy
 
+  if [ -n "$(docker compose ps -q --status running api worker beat)" ]; then
+    echo "Someone started the site meanwhile, so the copy may miss what was done since." >&2
+    exit 1
+  fi
+
   rm -rf before.part
   mkdir before.part
-  for file in $files; do cp -p "$file" before.part/; done
+  for file in $files; do # an institution may have deleted the ones only people read
+    if [ -f "$file" ]; then cp -p "$file" before.part/; fi
+  done
   mv before.part before
   sync
   for file in $files; do mv "new/$file" "$file"; done # compose.yaml is the last
@@ -151,6 +204,7 @@ upgrade() { # run by the new release's script, in the site's folder
   docker compose run --rm -T restore upgrade confirm
   step=confirmed
   finish
+  rm -rf new
   trap - EXIT
   echo "The new release runs. Keep its archive."
 }
@@ -166,11 +220,13 @@ case "${1:-}" in
     ;;
   restore)
     shift
+    alone
     # shellcheck disable=SC2086
     docker compose run --rm $terminal restore restore "$@"
     again
     ;;
   open)
+    alone
     # shellcheck disable=SC2086
     docker compose run --rm $terminal restore open_site
     again
@@ -183,6 +239,7 @@ case "${1:-}" in
       exit 2
     fi
     trap - HUP INT TERM
+    alone
     rm -rf new
     mkdir new
     tar xzf "$archive" -C new --strip-components 1

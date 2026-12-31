@@ -95,6 +95,14 @@ def test_it_can_be_undone_even_restored_twice(folder: Path) -> None:
     assert volume.undo(folder, 8) is None
 
 
+def test_a_restore_that_was_undone_does_not_close_the_next_release(folder: Path) -> None:
+    restored(folder, "code_2")
+    volume.undo(folder, 8)
+    volume.arm(folder, 9, "code_2")
+    volume.confirm(folder, 9)
+    assert stands(folder, 9) == ("code_2", False) and volume.named(folder) == {"code_2"}
+
+
 def test_opening_ends_every_link_and_keeps_the_key_it_was_given(folder: Path) -> None:
     key = volume.read(folder, "code_secret_key")
     restored(folder, "code_2")

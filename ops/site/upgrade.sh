@@ -101,6 +101,7 @@ upgrade() { ./site upgrade "$place/new.tar.gz" >"$place/log" 2>&1; }
 # ── The old site ────────────────────────────────────────────────────────────────────────────────
 sed -e 's|^CODE_WEB_ORIGIN=.*|CODE_WEB_ORIGIN=https://code.test|' -e "s|^CODE_RUN_BY=.*|CODE_RUN_BY='A lab'|" \
   -e 's|^CODE_TLS=.*|CODE_TLS=files|' env.example >.env
+rm env.example README.md # as people do
 printf 'CODE_HTTP_PORT=127.0.0.1:18091\nCODE_HTTPS_PORT=127.0.0.1:18445\nCODE_CONTENT_PACKAGES=files\nCODE_BACKUPS=folder\n' >>.env
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=code.test \
   -addext subjectAltName=DNS:code.test -keyout tls/privkey.pem -out tls/fullchain.pem 2>/dev/null
@@ -148,8 +149,13 @@ started=$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q api)"
 # shellcheck disable=SC2016 # for Compose to read
 archive new compose.yaml 's|    CODE_DEBUG: "false"|&\n    CODE_NEW: ${CODE_NEW:?Set CODE_NEW in .env}|'
 refused "Set CODE_NEW in .env" "a setting the new release needs"
+as_root "head -c 1200M /dev/zero > /var/lib/code/database/something-else"
+archive new
+refused "GB free, and this needs" "no room for a second database"
+as_root "rm /var/lib/code/database/something-else"
 cp "$old" "$place/new.tar.gz"
-refused "already runs release $before" "the same release"
+upgrade || fail "the release it runs is an error: $(cat "$place/log")"
+grep -q "This site runs release $before" "$place/log" || fail "it does not say so: $(cat "$place/log")"
 [ "$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q api)")" = "$started" ] || fail "the site was stopped for nothing"
 
 # ── Failures after it stopped ───────────────────────────────────────────────────────────────────
@@ -175,11 +181,35 @@ grep -qx "503 $after" "$place/seen" || fail "the new release was never seen wait
 if grep -Eq "^[^5].* $after\$" "$place/seen"; then fail "the new release served someone before it was confirmed"; fi
 ok "a release that waits serves nobody"
 
+# ── The script is stopped, or nobody reads what it says ─────────────────────────────────────────
+copies() { # until the new release is at work on its copy
+  for _ in $(seq 600); do
+    [ "$(query "select count(*) from pg_database where datname like 'code\\_%'")" = 1 ] && return
+    sleep 0.2
+  done
+  return 1
+}
+archive slow
+upgrade &
+copies || fail "no copy was begun: $(cat "$place/log")"
+pkill -TERM -f "sh new/site upgrade-here"
+if wait $!; then fail "a script that was stopped went on"; fi
+whole "stopped while copying"
+ok "stopped while copying"
+archive broken
+stopped=$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q api)")
+./site upgrade "$place/new.tar.gz" 2>&1 | sed -n "/api-1 *Stopped/q" || true
+[ "$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q api)")" != "$stopped" ] || fail "nobody reads: the site was never stopped"
+whole "nobody reads what it says"
+ok "nobody reads what it says"
+
 # ── The script is killed ────────────────────────────────────────────────────────────────────────
 # In step 3, with its container left at work: the old site starts, is used, and the copy must not count.
 archive slow
 upgrade &
-for _ in $(seq 900); do [ -n "$(docker ps -q --filter name=^comeni-code-upgrade$)" ] && [ "$(query "select count(*) from pg_database where datname = 'code_2'")" = 1 ] && break; sleep 0.2; done
+copies || fail "no copy was begun: $(cat "$place/log")"
+./site upgrade "$place/new.tar.gz" >"$place/second" 2>&1 && fail "two upgrades ran at once"
+grep -q "Another ./site is at work" "$place/second" || fail "the second does not say why: $(cat "$place/second")"
 pkill -9 -f "sh new/site upgrade-here" || fail "there was no script to kill"
 wait || true
 [ -n "$(docker ps -q --filter name=^comeni-code-upgrade$)" ] || fail "the container was not left at work"
@@ -210,13 +240,17 @@ grep -q "An upgrade is not finished" "$place/log" || fail "it does not say why: 
 archive broken
 refused "division by zero" "killed before it was confirmed"
 
+# ── A restore that was tried and undone must not matter to what follows ─────────────────────────
+printf '1\nrestore\n' | ./site restore >"$place/log" 2>&1 || fail "no restore: $(cat "$place/log")"
+./site restore --undo >"$place/log" 2>&1 || fail "no way back: $(cat "$place/log")"
+
 # ── It succeeds, though someone looks at the database; killed once more before its end ──────────
 docker compose exec -T postgres psql -U code -d code -c 'select pg_sleep(900)' >/dev/null 2>&1 &
 archive new site 's|^  step=confirmed$|&\n  kill -9 $$|'
 upgrade || true
 archive new
-if upgrade; then fail "it upgraded to the release it runs"; fi
-grep -q "already runs release $after" "$place/log" || fail "it did not end what was left: $(tail -30 "$place/log")"
+upgrade || fail "the end that was missing is an error: $(tail -30 "$place/log")"
+grep -q "only has to be ended" "$place/log" || fail "it was not killed there: $(cat "$place/log")"
 [ "$(runs)" = "$after" ] || fail "release $(runs) runs, not the new one"
 docker compose exec -T api python - more "$cookies" "$finished" <"$walk" || fail "the new release does not hold all that was finished"
 finished=$((finished + 1))
@@ -225,10 +259,10 @@ finished=$((finished + 1))
 ok "release $after runs, with all $finished lessons"
 
 # ── The old program does not come back over it, and its backup does ─────────────────────────────
-tar xzf "$old" -C "$place/old"
+tar xzf "$old" -C "$place/old" --exclude='*/backups' # the site's own user's by now
 docker compose up -d --wait --wait-timeout 60 >"$place/log" 2>&1 && fail "the old release started on the new one's data"
 grep -q "of release $after, and this is release $before" <<<"$(docker compose logs --no-color prepare 2>&1)" || fail "prepare does not say why"
-tar xzf "$place/new.tar.gz" -C "$place/old"
+tar xzf "$place/new.tar.gz" -C "$place/old" --exclude='*/backups'
 docker compose up -d --wait >"$place/log" 2>&1 || fail "the new release did not start again: $(cat "$place/log")"
 printf '1\nrestore\n' | ./site restore >"$place/log" 2>&1 || fail "release $after cannot restore what release $before copied: $(cat "$place/log")"
 printf '\ncode.test\n' | ./site open >"$place/log" 2>&1 || fail "it did not open: $(cat "$place/log")"

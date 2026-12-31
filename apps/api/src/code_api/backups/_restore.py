@@ -139,8 +139,8 @@ def _room_kept(data: Path) -> Iterator[None]:
 def filled(data: Path, start: str) -> Iterator[str]:
     """A new database, made by `start`, for the caller to fill; its name. None is left behind when
     that fails."""
-    taken = _databases()
-    name = next(f"code_{n}" for n in range(2, 10_000) if f"code_{n}" not in taken)
+    # Never a name that was used: a file or a run that was killed may still mean the one before.
+    name = f"code_{time.time_ns()}"
     try:
         with _room_kept(data):
             postgres(start.format(name=name))

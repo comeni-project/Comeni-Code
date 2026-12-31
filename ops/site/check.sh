@@ -161,7 +161,7 @@ ok "a disk that is gone is said, and a damaged backup never reaches the live sit
 
 # ── A restore on the same server ────────────────────────────────────────────────────────────────
 people leaves
-beside() { docker compose exec -T postgres psql -U code -d postgres -XAtc "select count(*) from pg_database where datname = 'code_2'"; }
+beside() { docker compose exec -T postgres psql -U code -d postgres -XAtc "select count(*) from pg_database where datname like 'code\\_%'"; }
 (restore || true) &
 for _ in $(seq 600); do [ "$(beside)" = 1 ] && break; sleep 0.1; done
 [ "$(beside)" = 1 ] || fail "the restore never began"
