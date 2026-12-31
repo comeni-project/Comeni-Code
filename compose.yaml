@@ -54,7 +54,7 @@ services:
       # From 18 the image keeps data in a versioned directory under /var/lib/postgresql.
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U code -d code"]
+      test: ["CMD-SHELL", "pg_isready -U code -d postgres"]
       interval: 2s
       timeout: 3s
       retries: 30

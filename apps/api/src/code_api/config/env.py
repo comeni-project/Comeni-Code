@@ -59,6 +59,8 @@ class Env(BaseSettings):
     web_origin: str = "http://127.0.0.1:5173"
     # Who runs this site and how to reach them, in the operator's words (self-hosting part 7, I9).
     run_by: str | None = Field(None, max_length=300)
+    # A restored site that nobody has opened yet (part 8, B8): it answers nothing, sends nothing.
+    closed: bool = False
     # GitHub sign-in is off unless both halves of an OAuth client are set.
     github_client_id: str | None = None
     github_client_secret: SecretStr | None = None

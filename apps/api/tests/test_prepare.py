@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from cryptography.fernet import Fernet
 
-from code_api.config import prepare
+from code_api.config import prepare, volume
 from code_api.config.env import load
 
-MADE = ("code_secret_key", "code_settings_key", "postgres_password", "redis_password", "database")
+MADE = tuple(prepare.MADE)
 SITE = {"CODE_WEB_ORIGIN": "https://code.example.org", "CODE_SIGN_UP": "closed"}
 
 
@@ -43,8 +43,9 @@ def held(site: Path) -> dict[str, str]:
 def test_a_new_site_has_all_it_needs(site: Path) -> None:
     assert run(site) == 0
     found = held(site)
-    assert set(found) == {*MADE, "code_database_url", "code_redis_url", "redis.conf"}
-    assert len({found[name] for name in MADE}) == 5 and len(found["code_secret_key"]) >= 50
+    derived = {"code_database_url", "code_redis_url", "code_closed", "redis.conf"}
+    assert set(found) == {*MADE, *derived} and found["code_closed"] == "false"
+    assert len({found[name] for name in MADE}) == len(MADE) and len(found["code_secret_key"]) >= 50
     Fernet(found["code_settings_key"])
     env = load()
     assert env.secret_key.get_secret_value() == found["code_secret_key"]
@@ -60,7 +61,7 @@ def test_a_second_run_changes_nothing(site: Path) -> None:
     assert run(site) == 0 and held(site) == before
 
 
-@pytest.mark.parametrize("stops_after", range(5))
+@pytest.mark.parametrize("stops_after", range(len(MADE)))
 def test_one_that_was_killed_is_finished_and_changes_nothing(
     site: Path, monkeypatch: pytest.MonkeyPatch, stops_after: int
 ) -> None:
@@ -109,6 +110,20 @@ def test_a_database_without_its_secrets_stops(
     assert lost in capsys.readouterr().err and lost not in held(site)
 
 
+def test_a_site_from_before_a_secret_was_added_starts(site: Path) -> None:
+    run(site)
+    (site / "data" / "18").mkdir()
+    (site / "secrets" / "recovery_key").unlink()
+    assert run(site) == 0 and held(site)["recovery_key"]
+
+
+def test_a_new_database_volume_begins_with_the_first_database(site: Path) -> None:
+    run(site)
+    volume.switch(site / "secrets", "code_2", copied_at="", recovery_key="k")
+    assert run(site) == 0
+    assert (held(site)["database"], held(site)["code_closed"]) == ("code", "false")
+
+
 def test_who_reads_them_can(site: Path) -> None:
     """Postgres and Redis run as other users; the volume is only in our containers."""
     run(site)
@@ -154,6 +169,7 @@ def test_https_needs_an_https_address(
 def test_the_live_database_is_the_one_its_file_names(site: Path) -> None:
     """An upgrade names another; a later start must not go back (part 9)."""
     run(site)
+    (site / "data" / "18").mkdir()
     (site / "secrets" / "database").unlink()
     (site / "secrets" / "database").write_text("code_2")
     run(site)

@@ -25,5 +25,6 @@ class HealthConfig(AppConfig):
         # Whether a newer release is out (self-hosting part 7, I8).
         "health-releases": {"task": "code_api.health.releases.ask", "schedule": 24 * 3600},
     }
+    while_closed: ClassVar[tuple[str, ...]] = ("code_api.health.heartbeat.heartbeat",)
     at_start: ClassVar[tuple[str, ...]] = ("code_api.health.releases.ask",)
     notices = ("code_api.health.releases.notices",)

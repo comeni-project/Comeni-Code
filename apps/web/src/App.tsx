@@ -7,10 +7,12 @@ import { ForgotPasswordPage, SetPasswordPage } from "./account/SetPassword";
 import { SignInErrorPage } from "./account/SignInErrorPage";
 import { SignInPage } from "./account/SignInPage";
 import { SignUpPage } from "./account/SignUpPage";
+import { useClosed } from "./api/queries";
 import { ExplorePage } from "./explore/ExplorePage";
 import { HealthPage } from "./health/HealthPage";
 import { Specimen } from "./identity/Specimen";
 import { KnowledgePage } from "./knowledge/KnowledgePage";
+import { ClosedPage } from "./layout/ClosedPage";
 import { loadStudio, MoveToNewRelease, StudioFailed } from "./layout/NewRelease";
 import { TopBar } from "./layout/TopBar";
 import { FocusOnNavigate, usePageTitle } from "./layout/title";
@@ -47,6 +49,7 @@ function NotFound() {
 }
 
 export function App() {
+  if (useClosed()) return <ClosedPage />;
   return (
     <>
       {/* The evidence log kept in step with the account, on every page (M8.2 D5). */}

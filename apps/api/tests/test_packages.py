@@ -525,6 +525,14 @@ def test_a_first_start_waits_for_the_workers_round(
     assert waits == [True, True]
 
 
+def test_a_closed_site_asks_for_no_newer_lessons(
+    site: Server, published: Any, tmp_path: Path, settings: Any
+) -> None:
+    settings.CODE_CLOSED = True
+    site.offer(published(14), '"a"')
+    assert "Content 13: " in first(tmp_path, published(13)) and site.asked == []
+
+
 def test_only_the_newest_kept_counts_as_asked_for(site: Server, published: Any) -> None:
     for version in (13, 14):
         content.keep(published(version))

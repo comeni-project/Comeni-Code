@@ -6,7 +6,6 @@ word on its settings. Everything else waits for it.
 SECRETS is the volume the other containers read; DATA is Postgres', looked at and never
 written; TLS is the folder of a certificate the institution brings."""
 
-import fcntl
 import os
 import secrets
 import sys
@@ -16,6 +15,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet
 from pydantic import ValidationError
 
+from code_api.config import volume
 from code_api.config.env import load
 
 # Letters, digits, `-` and `_` only: they go into addresses and Redis' configuration as they are.
@@ -24,28 +24,27 @@ MADE: dict[str, Callable[[], str]] = {
     "code_settings_key": lambda: Fernet.generate_key().decode(),
     "postgres_password": lambda: secrets.token_urlsafe(32),
     "redis_password": lambda: secrets.token_urlsafe(32),
-    "database": lambda: "code",  # which one is live; no secret, and only an upgrade changes it
+    "database": lambda: volume.FIRST,  # which one is live: no secret
+    "recovery_key": lambda: secrets.token_urlsafe(32),  # opens this site's backups
 }
+# Those a database already there was made with. The rest can be made anew beside it: a release may
+# bring another, and a site from before it must still start.
+OPENS = ("code_secret_key", "code_settings_key", "postgres_password", "database")
 
 
 # Each has one home, the volume. Typed in `.env`, one would outlive a restore that must change it,
 # or name another database than the live one.
-OURS = ("CODE_SECRET_KEY", "CODE_SETTINGS_KEY", "CODE_DATABASE_URL", "CODE_REDIS_URL")
+OURS = (
+    "CODE_SECRET_KEY",
+    "CODE_SETTINGS_KEY",
+    "CODE_DATABASE_URL",
+    "CODE_REDIS_URL",
+    "CODE_CLOSED",
+)
 
 
 class Lost(Exception):
     pass
-
-
-def _whole(folder: Path, name: str, text: str) -> Path:
-    """`text` in a file beside its name, on the disk, for whoever reads the volume."""
-    path = folder / f".{name}"
-    with path.open("w", encoding="utf-8") as file:
-        file.write(text)
-        file.flush()
-        os.fsync(file.fileno())
-    path.chmod(0o444)  # Postgres and Redis run as users of their own
-    return path
 
 
 def make(folder: Path) -> None:
@@ -54,27 +53,18 @@ def make(folder: Path) -> None:
         left.unlink()
     for name, new in MADE.items():
         if not (folder / name).exists():
-            _whole(folder, name, new()).replace(folder / name)
-
-
-def derive(folder: Path) -> None:
-    """What the programs read, made from the secrets each time, so the two always agree."""
-    postgres = (folder / "postgres_password").read_text(encoding="utf-8")
-    redis = (folder / "redis_password").read_text(encoding="utf-8")
-    database = (folder / "database").read_text(encoding="utf-8")
-    for name, text in {
-        "code_database_url": f"postgresql://code:{postgres}@postgres:5432/{database}",
-        "code_redis_url": f"redis://:{redis}@redis:6379/0",
-        # A broker holds nothing that must survive a restart.
-        "redis.conf": f'save ""\nappendonly no\nrequirepass {redis}\n',
-    }.items():
-        _whole(folder, name, text).replace(folder / name)
+            volume.write(folder, name, new())
 
 
 def look(folder: Path, data: Path) -> None:
-    """A database already there opens with its own secrets only: new ones would hide the loss."""
-    missing = [name for name in MADE if not (folder / name).exists()]
-    if missing and any(data.iterdir()):
+    """A database already there opens with its own secrets only: new ones would hide the loss. An
+    empty volume holds only the database Postgres is about to make, whatever was live before."""
+    if not any(data.iterdir()):
+        if (folder / "database").exists():
+            volume.write(folder, "database", volume.FIRST)
+        return
+    missing = [name for name in OPENS if not (folder / name).exists()]
+    if missing:
         raise Lost(
             f"There is a database, and its secrets are gone: {', '.join(missing)}. New ones would "
             "not open it. To begin again without its people and their answers: docker compose "
@@ -108,17 +98,14 @@ def wrong_settings(tls: Path) -> list[str]:
 
 
 def main(folder: Path, data: Path, tls: Path) -> int:
-    held = os.open(folder, os.O_RDONLY)
     try:
-        fcntl.flock(held, fcntl.LOCK_EX)  # two at once would each make their own
-        look(folder, data)
-        make(folder)
-        derive(folder)
+        with volume.locked(folder):
+            look(folder, data)
+            make(folder)
+            volume.derive(folder)
     except Lost as why:
         print(why, file=sys.stderr)
         return 1
-    finally:
-        os.close(held)
     if wrong := wrong_settings(tls):
         print("Settings in .env that need you:", file=sys.stderr)
         for line in wrong:

@@ -54,6 +54,7 @@ CODE_RELEASE = ENV.release
 
 MIDDLEWARE = [
     "code_api.site.ReleaseHeader",
+    "code_api.site.ClosedGate",
     "django.middleware.security.SecurityMiddleware",
     # Serves /static/ with DEBUG off, so the API docs page loads in every environment.
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -116,6 +117,7 @@ CODE_WEB_ORIGIN = ENV.web_origin
 CODE_SIGN_UP = ENV.sign_up
 CODE_MAIL = ENV.mail
 CODE_RUN_BY = ENV.run_by
+CODE_CLOSED = ENV.closed
 ACCOUNT_ADAPTER = "code_api.accounts.adapter.AccountAdapter"
 SOCIALACCOUNT_ADAPTER = "code_api.accounts.adapter.SocialAccountAdapter"
 # GitHub never signs a person into an existing account by matching its email: only a linked

@@ -10,7 +10,7 @@ from functools import wraps
 from typing import Any
 
 from django.conf import settings
-from django.http import HttpRequest, HttpResponseBase
+from django.http import HttpRequest, HttpResponseBase, JsonResponse
 from django.utils.deprecation import MiddlewareMixin
 from ninja import NinjaAPI
 
@@ -20,6 +20,16 @@ from code_api.errors import DomainError
 class WrittenElsewhere(DomainError):
     code, status = "CA0118", 404
     says = "Lessons are written on another site."
+
+
+class Closed(DomainError):
+    code, status = "CA0122", 503
+    says = "This site is being restored. Come back soon."
+
+
+def closed() -> bool:
+    """Restored, and not yet opened by whoever runs it (part 8, B8)."""
+    return bool(settings.CODE_CLOSED)
 
 
 def authoring() -> bool:
@@ -46,6 +56,16 @@ class ReleaseHeader(MiddlewareMixin):
         if settings.CODE_RELEASE:
             response["Comeni-Code-Release"] = str(settings.CODE_RELEASE)
         return response
+
+
+class ClosedGate(MiddlewareMixin):
+    """The one way in to a closed site is its health."""
+
+    def process_request(self, request: HttpRequest) -> HttpResponseBase | None:
+        if not closed() or request.path == "/api/health":
+            return None
+        said = Closed()
+        return JsonResponse(said.body().model_dump(), status=said.status)
 
 
 def only_where_written(api: NinjaAPI) -> Callable[[Callable[..., Any]], Callable[..., Any]]:

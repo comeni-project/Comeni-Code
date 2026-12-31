@@ -66,7 +66,7 @@ services:
       prepare:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U code -d code"]
+      test: ["CMD-SHELL", "pg_isready -U code -d postgres"]
       interval: 2s
       timeout: 3s
       retries: 30
