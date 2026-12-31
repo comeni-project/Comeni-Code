@@ -105,7 +105,7 @@ export const renderAt = (path: string, routes: ReactNode) => {
 };
 
 /** A site that writes lessons, lets anyone sign up and sends mail. */
-const SITE = { authoring: true, sign_up: true, mail: true };
+const SITE = { authoring: true, sign_up: true, mail: true, run_by: null };
 
 export const SIGNED_OUT: Answer = { body: { user: null, site: SITE } satisfies MeOut };
 
@@ -125,7 +125,10 @@ export const onLearnersSite = (me: Answer): Answer => ({
 /** The same answer from a site whose operator adds people, and which sends no mail. */
 export const onClosedSite = (me: Answer): Answer => ({
   ...me,
-  body: { ...(me.body as MeOut), site: { authoring: false, sign_up: false, mail: false } },
+  body: {
+    ...(me.body as MeOut),
+    site: { authoring: false, sign_up: false, mail: false, run_by: null },
+  },
 });
 
 /** An account that holds no answers, asked for them: signing out asks first. */

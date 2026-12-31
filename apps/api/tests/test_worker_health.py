@@ -65,17 +65,20 @@ def test_redis_down_makes_health_503(client: Client, monkeypatch: pytest.MonkeyP
     response = client.get("/api/health")
     assert response.status_code == 503
     statuses = {c["name"]: c["status"] for c in response.json()["checks"]}
-    assert statuses == {"database": "ok", "redis": "down", "worker": "down"}
+    assert statuses == {"database": "ok", "redis": "down", "worker": "down", "content": "ok"}
 
 
 @pytest.mark.django_db
-def test_health_lists_database_redis_and_worker_in_order(
-    client: Client, no_heartbeat: Redis
-) -> None:
+def test_health_lists_each_check_in_order(client: Client, no_heartbeat: Redis) -> None:
     write_heartbeat(time.time())
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert [c["name"] for c in response.json()["checks"]] == ["database", "redis", "worker"]
+    assert [c["name"] for c in response.json()["checks"]] == [
+        "database",
+        "redis",
+        "worker",
+        "content",
+    ]
 
 
 def test_beat_schedules_the_heartbeat() -> None:

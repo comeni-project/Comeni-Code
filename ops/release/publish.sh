@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Pull both images as a stranger would, and only if they hold what was checked make release NUMBER of
-# COMMIT (self-hosting part 6, L3 to L5). BEFORE is the release before, blank for the first; NOTES
+# Pull both images as a stranger would, and only if they hold what was checked, and the archive names
+# them, make release NUMBER of COMMIT (self-hosting part 6, L3 to L5). BEFORE is the release before, blank for the first; NOTES
 # what the person who pressed the button typed.
 set -euo pipefail
 # shellcheck source=ops/release/common.sh
@@ -9,21 +9,22 @@ source ops/release/common.sh
 TAG="release-$NUMBER"
 unpublished
 
-# With no sign-in at all, whatever this machine holds.
-stranger=$(mktemp -d)
 {
   echo "number: $NUMBER"
   echo "commit: $COMMIT"
   echo "images:"
 } > release.yaml
+# The archive that was installed and tried, which must name these very images.
+compose=$(tar -xzOf comeni-code-site.tar.gz comeni-code-site/compose.yaml)
 while read -r image fingerprint; do
-  docker --config "$stranger" pull -q "$fingerprint" >/dev/null || refuse \
-    "$fingerprint cannot be pulled without signing in. Make the package public (its page, Package settings, Change visibility), then run this job again."
+  pull_as_a_stranger "$fingerprint"
   docker save "$fingerprint" -o pulled.tar
   checked=$(sed -n "s/^$image //p" release/contents)
   held=$(contents pulled.tar)
   rm pulled.tar
   [ "$held" = "$checked" ] || refuse "$fingerprint holds $held, and what was checked is $checked"
+  grep -qE "^ +image: ${fingerprint//./\\.}\$" <<<"$compose" \
+    || refuse "the archive that was tried does not name $fingerprint"
   echo "  ${image#comeni-code-}: $fingerprint" >> release.yaml
 done < pushed/fingerprints
 sed 's/^\([a-z]*\) /  \1: /' release/others >> release.yaml
@@ -41,7 +42,7 @@ listed=()
 # On the commit that was built: main may have moved since. If its workflows changed, GitHub refuses
 # this token, whatever `gh` advises.
 stale="GitHub would not make it. If main's workflows changed since this run began, press the button again."
-gh release create "$TAG" release.yaml --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+gh release create "$TAG" release.yaml comeni-code-site.tar.gz --repo "$GITHUB_REPOSITORY" --draft --prerelease \
   --target "$COMMIT" --title "Release $NUMBER" --notes-file notes.md "${listed[@]}" || refuse "$stale"
 gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false || refuse "$stale"
 

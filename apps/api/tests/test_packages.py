@@ -5,22 +5,28 @@ import shutil
 import threading
 import time
 from collections.abc import Iterator
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import StringIO
 from pathlib import Path
 from typing import Any
 
 import pytest
 from django.core.cache import cache
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 from fake_github import FakeGitHub
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.celery import at_start
 from code_api.content import live
+from code_api.content import services as content
+from code_api.content._builds import FORMAT
 from code_api.content.models import ContentPackage, IndexBuild
 from code_api.drafts import services as drafts
 from code_api.landing import services as landing
+from code_api.landing.management.commands import first_content
 from code_api.landing.services import GitHubSource, PackageSource
 from code_schema.packages import Package, write_package
 
@@ -440,4 +446,121 @@ def test_the_setting_chooses_the_source(settings: Any, by_hand: None) -> None:
 
 
 def test_a_round_runs_when_the_worker_starts() -> None:
-    assert at_start() == ["code_api.landing._follow.follow_main"]
+    assert "code_api.landing._follow.follow_main" in at_start()
+
+
+# ── A site's first lessons (self-hosting part 7, I6) ─────────────────────────────────────────────
+
+
+def first(tmp_path: Path, data: bytes | None) -> str:
+    file = tmp_path / "content.tar.gz"
+    if data is not None:
+        file.write_bytes(data)
+    out = StringIO()
+    call_command("first_content", str(file), stdout=out, stderr=out)
+    return out.getvalue()
+
+
+@pytest.fixture
+def site(settings: Any, server: Server) -> Server:
+    settings.CODE_CONTENT_PACKAGES = server.address
+    return server
+
+
+def test_a_new_site_shows_what_its_release_came_with(
+    site: Server, published: Any, tmp_path: Path
+) -> None:
+    site.status = 503
+    assert "Content 13: " in first(tmp_path, published(13))
+    assert shown() == 13
+
+
+def test_a_new_site_shows_newer_lessons_when_there_are_some(
+    site: Server, published: Any, tmp_path: Path
+) -> None:
+    site.offer(published(14), '"a"')
+    assert "Content 14: " in first(tmp_path, published(13))
+    assert shown() == 14
+
+
+def test_a_newer_package_nobody_can_read_yet_stops_no_first_start(
+    site: Server, published: Any, tmp_path: Path
+) -> None:
+    site.offer(published(14, broken=True), '"a"')
+    said = first(tmp_path, published(13))
+    assert "content 14 cannot be read by this release" in said and "Content 13: " in said
+    assert shown() == 13
+
+
+@pytest.mark.parametrize("given", [None, b"damaged"])
+def test_a_site_without_lessons_does_not_open(
+    site: Server, tmp_path: Path, given: bytes | None
+) -> None:
+    site.status = 503
+    with pytest.raises(CommandError, match="no lessons"):
+        first(tmp_path, given)
+
+
+def test_content_with_no_lessons_in_it_opens_nothing(site: Server, tmp_path: Path) -> None:
+    site.status = 503
+    IndexBuild.objects.create(
+        commit="c", version=1, outcome="applied", source="package", format=FORMAT, node_count=0
+    )
+    with pytest.raises(CommandError, match="no lessons"):
+        first(tmp_path, None)
+
+
+def test_a_first_start_waits_for_the_workers_round(
+    site: Server, published: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits = []
+    follow = landing.follow
+
+    def seen(source: Any, *, wait: bool = False) -> Any:
+        waits.append(wait)
+        return follow(source, wait=wait)
+
+    monkeypatch.setattr(first_content, "follow", seen)
+    first(tmp_path, published(13))
+    assert waits == [True, True]
+
+
+def test_only_the_newest_kept_counts_as_asked_for(site: Server, published: Any) -> None:
+    for version in (13, 14):
+        content.keep(published(version))
+    long_ago = timezone.now() - timedelta(days=9)
+    ContentPackage.objects.update(asked_at=long_ago)
+    content.asked()
+    dated = ContentPackage.objects.filter(asked_at__gt=long_ago)
+    assert list(dated.values_list("version", flat=True)) == [14]
+
+
+def test_the_next_start_builds_nothing(site: Server, published: Any, tmp_path: Path) -> None:
+    site.offer(published(14), '"a"')
+    first(tmp_path, published(13))
+    builds = IndexBuild.objects.count()
+    assert "Content 14: " in first(tmp_path, None)
+    assert IndexBuild.objects.count() == builds
+
+
+def test_a_site_where_lessons_are_written_may_open_empty(settings: Any, tmp_path: Path) -> None:
+    settings.CODE_CONTENT_PACKAGES = None
+    assert "may open empty" in first(tmp_path, None)
+
+
+def test_health_says_when_there_is_nothing_to_read(site: Server, published: Any) -> None:
+    from code_api.health import checks
+
+    with pytest.raises(RuntimeError, match="no lessons"):
+        checks.content()
+    site.offer(published(13), '"a"')
+    landing.follow(PackageSource(site.address))
+    checks.content()
+    IndexBuild.objects.all().delete()
+
+
+def test_health_does_not_mind_an_empty_writing_site(settings: Any) -> None:
+    from code_api.health import checks
+
+    settings.CODE_CONTENT_PACKAGES = None
+    checks.content()

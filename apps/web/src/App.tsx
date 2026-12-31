@@ -2,6 +2,7 @@
 import { lazy, Suspense } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { AccountPage } from "./account/AccountPage";
+import { PrivacyPage } from "./account/PrivacyPage";
 import { ForgotPasswordPage, SetPasswordPage } from "./account/SetPassword";
 import { SignInErrorPage } from "./account/SignInErrorPage";
 import { SignInPage } from "./account/SignInPage";
@@ -79,6 +80,7 @@ export function App() {
             </StudioFailed>
           }
         />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/health" element={<HealthPage />} />
         <Route path="/identity" element={<Specimen />} />
         <Route path="*" element={<NotFound />} />

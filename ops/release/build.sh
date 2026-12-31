@@ -5,6 +5,12 @@ set -euo pipefail
 # shellcheck source=ops/release/common.sh
 source ops/release/common.sh
 
+# The lessons a new site opens with (self-hosting part 7, I6), from where every site takes them.
+CONTENT="${CONTENT:-$(sed -n 's/.*CODE_CONTENT_PACKAGES-\(http[^}]*\)}.*/\1/p' ops/site/compose.yaml)}"
+mkdir -p release
+curl -fsSL "$CONTENT" -o release/content.tar.gz \
+  || refuse "No published lessons at $CONTENT. A site cannot open without any: publish them first."
+
 [ -f .env ] || cp .env.example .env
 # One plain image each, so what is checked, saved and pushed is one thing.
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
@@ -17,7 +23,6 @@ page=$(curl -sf "${CODE_STACK_URL:-http://127.0.0.1:8090}/")
 grep -q "name=\"code-release\" content=\"$NUMBER\"" <<<"$page" || refuse "The pages do not say they are release $NUMBER"
 [ "$said" = "$NUMBER" ] || refuse "The API says it is release '$said', not $NUMBER"
 
-mkdir -p release
 : > release/contents
 for image in "${IMAGES[@]}"; do
   docker save "$image" -o "release/$image.tar"

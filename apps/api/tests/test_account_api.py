@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from allauth.account.models import EmailAddress
+from django.contrib.sessions.models import Session
 from django.test import Client
 
 from code_api.accounts.models import User
@@ -112,6 +113,18 @@ def test_a_tab_open_when_the_account_is_deleted_is_signed_out(client: Client) ->
     signed_in(client)
     client.post("/api/account/delete")
     assert other.get("/api/me").json()["user"] is None
+    kept = [session.get_decoded() for session in Session.objects.all()]
+    assert "ada@example.org" not in str(kept)  # allauth writes the address into each
+
+
+def test_deleting_an_account_ends_nobody_elses_session(client: Client) -> None:
+    member()
+    member("grace@example.org")
+    grace = Client()
+    signed_in(grace, "grace@example.org")
+    signed_in(client)
+    client.post("/api/account/delete")
+    assert grace.get("/api/me").json()["user"]["email"] == "grace@example.org"
 
 
 def test_a_github_only_account_also_needs_a_recent_sign_in(client: Client) -> None:

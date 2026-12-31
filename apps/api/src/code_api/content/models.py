@@ -7,6 +7,7 @@ key into it, so a rebuild replaces it wholesale.
 """
 
 from django.db import models
+from django.utils import timezone
 
 
 class Region(models.Model):
@@ -72,6 +73,8 @@ class ContentPackage(models.Model):
     address = models.TextField(blank=True)
     etag = models.TextField(blank=True)
     kept_at = models.DateTimeField(auto_now_add=True)
+    # When its site last heard that nothing newer is out, or was given it (self-hosting part 7, I8).
+    asked_at = models.DateTimeField(default=timezone.now)
 
 
 class IndexBuild(models.Model):

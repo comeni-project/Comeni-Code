@@ -6,6 +6,8 @@ from typing import Any
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from celery import shared_task
+from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
@@ -84,6 +86,10 @@ def anonymise(user: User) -> None:
     User.objects.select_for_update(no_key=True).get(pk=user.pk)
     EmailAddress.objects.filter(user=user).delete()
     SocialAccount.objects.filter(user=user).delete()
+    # allauth writes the address into each session, and Django keeps no index of whose each is.
+    for session in Session.objects.iterator():
+        if session.get_decoded().get(SESSION_KEY) == str(user.pk):
+            session.delete()
     for held in personal():  # the learner's record goes with them (M8.2 D4)
         held.forget(user)
     user.email = f"deleted-{user.public_id}@invalid"

@@ -38,6 +38,18 @@ describe("AccountButton", () => {
     );
   });
 
+  it("is marked for an operator when something needs them", async () => {
+    answering({
+      "GET /api/me": signedInAs("operator"),
+      "GET /api/studio/notices": { body: [{ says: "Release 9 is out.", link: null }] },
+    });
+    at();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Account, something needs you" }),
+    );
+    expect(screen.getByRole("menuitem", { name: /Open Studio/ })).toHaveTextContent("1 needs you");
+  });
+
   it("opens the Account page for anyone signed in (M8.1)", async () => {
     answering({ "GET /api/me": signedInAs("") });
     at();

@@ -26,13 +26,12 @@ from code_api.content.services import IndexBuild, rebuild_index, refresh_index
 from code_api.drafts import services as drafts
 from code_api.landing import _github
 from code_api.landing._github import GitHub, GitHubError
-from code_api.landing._packages import ask
+from code_api.landing._packages import BY_HAND, ask
 from code_api.landing.models import Landing
 
 log = logging.getLogger(__name__)
 FOLLOW_LOCK = 5_172_032
 MAIN_KEY = "studio:follow:main"
-BY_HAND = "files"  # CODE_CONTENT_PACKAGES when nothing is asked for newer ones
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ import { useMe } from "../api/queries";
 import { InStudio } from "../body/Formula";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { usePageTitle } from "../layout/title";
+import { Notices } from "./Notices";
 import { pageAt } from "./pages";
 import { Rail } from "./Rail";
 import { StudioBar } from "./StudioBar";
@@ -65,7 +66,10 @@ export function StudioShell() {
         <StudioBar />
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           {role !== null && <Rail role={role} collapsed={FOCUSED.test(pathname)} />}
-          <main className="flex min-w-0 flex-1 flex-col gap-4 px-[26px] py-[22px]">{inside}</main>
+          <main className="flex min-w-0 flex-1 flex-col gap-4 px-[26px] py-[22px]">
+            {role !== null && <Notices />}
+            {inside}
+          </main>
         </div>
       </div>
     </InStudio.Provider>

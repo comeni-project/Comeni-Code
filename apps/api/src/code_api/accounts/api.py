@@ -1,5 +1,6 @@
 """Who is asking, and of what site; and the age a GitHub sign-up needs (M4A.3, M8.1 D2)."""
 
+from django.conf import settings
 from django.http import HttpRequest
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -27,11 +28,15 @@ class SiteFactsOut(Schema):
     authoring: bool  # whether lessons are written here; false where they are published ones
     sign_up: bool  # whether anyone may make an account, or an operator adds people
     mail: bool  # whether it sends mail: a forgotten password, a code
+    run_by: str | None  # who runs it, in their words, for the privacy page (part 7, I9)
 
     @staticmethod
     def now() -> SiteFactsOut:
         return SiteFactsOut(
-            authoring=site.authoring(), sign_up=site.sign_up_open(), mail=site.sends_mail()
+            authoring=site.authoring(),
+            sign_up=site.sign_up_open(),
+            mail=site.sends_mail(),
+            run_by=settings.CODE_RUN_BY,
         )
 
 

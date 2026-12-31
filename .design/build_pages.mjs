@@ -716,6 +716,17 @@ function miniLine(stops, name, w = 560) {
   return s + '</svg>';
 }
 // ── account menu ────────────────────────────────────────────────
+function privacy() {
+  const part = (title, text) => `<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:18px;font-weight:600">${title}</span><span style="font-size:15px;line-height:1.65;color:${c.ink2}">${text}</span></div>`;
+  return page(1440, 980, `${learnBar()}
+  <main style="width:616px;margin:0 auto;display:flex;flex-direction:column;gap:28px;padding:32px 28px">
+    <div style="display:flex;flex-direction:column;gap:8px">${h1('Privacy', 30)}<span style="font-size:15px;color:${c.ink2}">This site is run by [who runs it]. Questions go to them.</span></div>
+    ${part('Without an account', 'Your answers, routes and what you know stay in this browser.')}
+    ${part('With an account', 'This site also keeps your email, your name if you give one, and your answers. An operator sees your email, name and role: never your answers, or what you know.')}
+    ${part('What else is seen', 'The server’s log, YouTube where a lesson has a video, and a model or GitHub where this site uses them.')}
+    ${part('Taking it, or deleting it', '<a href="#">Account</a> gives you a copy of all of it, and deletes it.')}
+  </main>`);
+}
 function account() {
   const item = (s, extra = '') => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:8px;font-size:14px">${s}${extra}</div>`;
   return `${head(c)}
@@ -859,7 +870,9 @@ function people() {
       ${primary(c, 'Continue')}
     </div>
     <span style="font-size:12.5px;color:${c.ink3}">Only people who are 13 or older. When someone leaves, remove them, so nobody given their address later can get in.</span>`);
+  const notice = `<div style="padding:10px 14px;border-radius:10px;background:${c.openSoft};color:${c.open};font-size:14px">Release 9 is out; this site runs release 7. <span style="text-decoration:underline">What changed</span></div>`;
   return studio('People', `
+    ${notice}
     <div style="display:flex;justify-content:space-between;align-items:flex-start">${titleRow('People', 'Everyone with an account here. Only operators see this page.')}${primary(c, 'Add a person')}</div>
     ${add}
     ${passed}
@@ -3303,6 +3316,7 @@ const LEARN = [
   ['SignIn', 'L14 · Sign in — one button per configured provider', signIn(), 1440, 860, 'Reached from: Sign in in the top bar (signed out), Studio while signed out (with ?next=).\nLeads to: where you came from.\nM4.8a: the provider buttons come from allauth\u2019s config, one generic button each (GitHub today, ORCID when its keys are set); email and password below. Create an account is hidden where sign-up is closed.'],
   ['SignUp', 'L16 · Sign up — 13 or older, a code for email', signUp(), 1440, 860, 'Reached from: Create an account on Sign in, Start and the account menu (signed out); closed where an operator adds people.\nLeads to: where you came from, signed in as a learner.\nM8.1: anyone 13+ signs up; email accounts confirm a 6-digit code before they can sign in, and GitHub waits until the box is ticked.'],
   ['SetPassword', 'L15 · Set your password — the one link, and a site that adds its people', setPassword(), 1440, 860, 'Reached from: the link an operator passes on, or a mailed one (/set-password#<secret>).\nSelf-hosting part 5: the secret is after the #, which no browser sends. The page asks first whether the link still works, and says whose account it is. On a site where sign-up is closed, or that sends no mail, Sign up and Forgot your password say whom to ask.'],
+  ['Privacy', 'L18 · Privacy — what this site keeps', privacy(), 1440, 980, 'Reached from: Privacy under every sign-in page, and in the account menu.\nSelf-hosting part 7: written from the site’s own settings; what a site does not do is not mentioned.'],
   ['Account', 'L17 · Account — your data, and deleting the account', accountPage(), 1440, 1000, 'Reached from: Account in the account menu.\nM8.1: name, email, role and sign-in methods; Download my data (JSON); Delete account behind a fresh sign-in: the account is anonymised, Studio history reads Former member; refused only to the last active operator.'],
   ['FigureKits', 'L5 · Figures — the general kits (M6.4)', figureKits(), 1440, 3060, 'M6.4: the four general kits on a node page, each a library component drawn from a data file in the node\u2019s folder (figures/<name>.yaml): table, chart (Vega-Lite, an allowlisted subset), flow (laid out from nodes and edges) and sequence-track. Figures and images share one Figure N. sequence. A try question may show a figure; answering by the figure is M6.6. A figure whose data fails the browser\u2019s own check is never half-drawn: its alt text stands in.\nOne series spends no colour beyond the categorical palette S16 uses; settled spends none.'],
 ];
@@ -3340,7 +3354,7 @@ const STUDIO = [
   ['WorkbenchProblemNew', 'S5 · Workbench — Problem, M6.8: a node with none', workbench({ tab: 'Problem', body: benchProblemNew(), preview: `<div style="font-size:13px;color:${c.ink3};padding:20px 4px">No problem to preview.</div>`, checks: 0 }), 1680, 1060, 'M6.8: a node without a problem. Each kit is shown with its sample; starting from one writes a first file from the kit\u2019s example params and adds the block at the body\u2019s end.'],
   ['ReviewProblem', 'S6 · Review, M6.8b — a problem key', reviewProblem(), 1680, 1000, 'M6.8b: the problem key drawn as the learner page draws it, with no Download or answer, then what only a reviewer judges: the rationale, which mistakes name which callout, the kit and its params, the self-test, and the file itself. Changes shows the file before and after.'],
   ['WorkbenchExamFigure', 'S3 · Workbench — Exam pool, M6.6b: a figure answer and figure options', workbench({ tab: 'Exam pool', body: benchExamFigure(), preview: benchExamFigurePreview() }), 1680, 1060, 'M6.6b: the answer kind Figure takes a figure whose file has a task, made in the composer; its right answers are computed and named. A choice option holds text or a figure. The preview answers it as a learner would, then shows the results view with the marks.'],
-  ['People', 'S14 · People — accounts, roles, password links', people(), 1680, 1060, 'Reached from: People at the bottom of the rail (operators only).\nSelf-hosting part 5: every account by name, address, role and state; never what someone learned or when they last signed in. Add a person makes the account and shows its password link once. History and All changes say who changed what. The site always keeps an operator who can sign in (CA0108).'],
+  ['People', 'S14 · People — accounts, roles, password links', people(), 1680, 1060, 'Reached from: People at the bottom of the rail (operators only).\nSelf-hosting part 5: every account by name, address, role and state; never what someone learned or when they last signed in. Add a person makes the account and shows its password link once. History and All changes say who changed what. The site always keeps an operator who can sign in (CA0108).\nPart 7: what needs an operator, one line each, is at the top of every Studio page and only for them; it goes when its reason goes.'],
 ];
 const IDENTITY = [
   ['IdentityCodeLight', 'Identity · Code light', code(T.light), 1280, 860],

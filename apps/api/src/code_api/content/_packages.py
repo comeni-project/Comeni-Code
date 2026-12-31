@@ -9,6 +9,7 @@ from pathlib import Path
 
 from django.db import connection, transaction
 from django.db.models import QuerySet
+from django.utils import timezone
 
 from code_api.content.models import ContentPackage, IndexBuild
 from code_schema import Problem
@@ -28,6 +29,12 @@ class Kept:
 def packages() -> QuerySet[ContentPackage]:
     """The kept ones, newest first, without their bytes."""
     return ContentPackage.objects.defer("data").order_by("-version")
+
+
+def asked() -> None:
+    """The newest kept is the newest there is, as of now."""
+    newest = ContentPackage.objects.order_by("-version").values("pk")[:1]
+    ContentPackage.objects.filter(pk__in=newest).update(asked_at=timezone.now())
 
 
 def _in_use() -> int | None:

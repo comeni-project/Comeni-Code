@@ -2,5 +2,6 @@
 worker task is found here."""
 
 from code_api.health.heartbeat import heartbeat
+from code_api.health.releases import ask
 
-__all__ = ["heartbeat"]
+__all__ = ["ask", "heartbeat"]

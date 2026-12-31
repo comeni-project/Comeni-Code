@@ -3,6 +3,7 @@ to L5). The rehearsal runs the real ones."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -12,6 +13,7 @@ from typing import Any
 
 import pytest
 from fake_releases import GitHub
+from pack import pack
 from places import REPO
 
 RELEASE = REPO / "ops" / "release"
@@ -142,7 +144,42 @@ def built(tmp_path: Path) -> Path:
             for one, digit in (("api", "3"), ("web", "4"))
         )
     )
+    archive(tmp_path, "3", "4")
     return tmp_path
+
+
+def archive(where: Path, api: str, web: str) -> None:
+    """The one that was installed, around the images of these fingerprints."""
+    one, two = (
+        f"ghcr.io/x/comeni-code-{n}@sha256:{d * 64}" for n, d in (("api", api), ("web", web))
+    )
+    (where / "comeni-code-site.tar.gz").write_bytes(pack(one, two, b"lessons"))
+
+
+def test_a_release_installs_the_archive_it_publishes(built: Path) -> None:
+    (built / "ops").unlink()
+    shutil.copytree(REPO / "ops", built / "ops")
+    check = built / "ops/site/check.sh"
+    check.write_text('#!/bin/sh\ncp "$1" tried.tar.gz\nexit ${CHECK:-0}\n')
+    (built / "release/content.tar.gz").write_bytes(b"lessons")
+    (built / "comeni-code-site.tar.gz").unlink()
+    path = f"{built / 'bin'}:{os.environ['PATH']}"
+    code, out = run(["ops/release/install.sh"], built, NUMBER="7", PATH=path)
+    assert code == 0, out
+    with tarfile.open(built / "tried.tar.gz") as tried:
+        compose = tried.extractfile("comeni-code-site/compose.yaml")
+        assert compose is not None and compose.read().count(b"image: ghcr.io/x/") == 2
+    assert run(["ops/release/install.sh"], built, NUMBER="7", PATH=path, CHECK="1")[0] == 1
+
+
+def test_nothing_is_built_without_published_lessons(built: Path) -> None:
+    (built / "bin/curl").write_text('#!/bin/sh\necho "$@" > curl.log\nexit 22\n')
+    (built / "bin/curl").chmod(0o755)
+    path = f"{built / 'bin'}:{os.environ['PATH']}"
+    code, out = run(["ops/release/build.sh"], built, NUMBER="7", PATH=path)
+    assert code == 1 and "No published lessons at https://github.com/" in out
+    assert "comeni-code-content.tar.gz" in (built / "curl.log").read_text()
+    assert not (built / "docker.log").exists()
 
 
 def publish(built: Path, **env: str) -> tuple[int, str]:
@@ -173,6 +210,7 @@ def test_a_release_names_its_images_and_sits_on_what_was_built(built: Path) -> N
         f"  redis: redis:8@sha256:{'6' * 64}\n"
     )
     call = created(built)
+    assert "'release.yaml', 'comeni-code-site.tar.gz'" in call
     assert f"'--target', '{COMMIT}'" in call and "'--prerelease'" in call and "'--draft'" in call
     assert "'--generate-notes', '--notes-start-tag', 'release-6'" in call
     assert "'DELETE', 'repos/o/r/releases/77'" in (built / "gh.log").read_text()
@@ -198,6 +236,12 @@ def test_the_first_release_has_only_what_was_typed(built: Path) -> None:
 def test_nothing_is_made_when_it_cannot_be_had(built: Path, env: dict[str, str], said: str) -> None:
     code, out = publish(built, **env)
     assert code == 1 and said in out and not created(built)
+
+
+def test_nothing_is_made_when_another_archive_was_tried(built: Path) -> None:
+    archive(built, "3", "9")
+    code, out = publish(built)
+    assert code == 1 and "does not name" in out and not created(built)
 
 
 def test_nothing_is_made_of_an_image_that_was_not_checked(built: Path) -> None:
@@ -241,7 +285,12 @@ def test_no_job_that_runs_our_code_can_publish() -> None:
         name: {k for k, v in job["permissions"].items() if v == "write"}
         for name, job in jobs.items()
     }
-    assert may == {"build": set(), "push": {"packages"}, "release": {"contents"}}
+    assert may == {
+        "build": set(),
+        "push": {"packages"},
+        "install": set(),
+        "release": {"contents"},
+    }
     assert flow["permissions"] == {"contents": "read"} and set(flow[True]) == {"workflow_dispatch"}
     for name in ("push", "release"):
         steps = " ".join(step.get("run", "") for step in jobs[name]["steps"])

@@ -119,6 +119,10 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
             sociallogin.email_addresses = [EmailAddress(email=address, verified=True, primary=True)]
         extra = sociallogin.account.extra_data
         user.name = str(extra.get("name") or extra.get("login") or "")
+        # GitHub sends the whole public profile, at every sign-in: only what is used is kept.
+        sociallogin.account.extra_data = {
+            key: extra[key] for key in ("name", "login") if key in extra
+        }
         return user
 
     def save_user(self, request: HttpRequest, sociallogin: SocialLogin, form: Any = None) -> User:

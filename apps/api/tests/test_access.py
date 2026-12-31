@@ -99,7 +99,7 @@ def test_me_is_null_for_nobody(client: Client) -> None:
     assert response.json() == {
         "user": None,
         "evidence": None,
-        "site": {"authoring": True, "sign_up": True, "mail": True},
+        "site": {"authoring": True, "sign_up": True, "mail": True, "run_by": None},
     }
 
 
@@ -120,7 +120,7 @@ def test_me_names_the_signed_in_member(client: Client) -> None:
             "role": "author",
         },
         "evidence": "0" * 32,
-        "site": {"authoring": True, "sign_up": True, "mail": True},
+        "site": {"authoring": True, "sign_up": True, "mail": True, "run_by": None},
     }
 
 

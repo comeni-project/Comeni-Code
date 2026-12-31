@@ -38,6 +38,12 @@ if [ -n "$tls" ] && [ "${origin#https://}" = "$origin" ]; then
   stop "CODE_TLS=$tls serves HTTPS, so CODE_WEB_ORIGIN must start with https://"
 fi
 
+# On IPv6 too, where the machine has it: else such a visitor arrives by Docker's own address (#659).
+listen() { # a port, and what else the line says
+  echo "listen $1;"
+  if [ -e "${CODE_NGINX_IPV6:-/proc/net/if_inet6}" ]; then echo "  listen [::]:$1;"; fi
+}
+
 out="${CODE_NGINX_OUT:-/etc/nginx/conf.d}/default.conf"
 
 if [ -z "$tls" ]; then
@@ -46,7 +52,7 @@ if [ -z "$tls" ]; then
   fi
   cat >"$out" <<EOF
 server {
-  listen 80;
+  $(listen 80)
   include /etc/nginx/app.conf;
 }
 EOF
@@ -84,14 +90,14 @@ cat >"$out" <<EOF
 $issuer
 # Port 80 answers the authority's question, which the module does, and sends everyone else on.
 server {
-  listen 80;
+  $(listen 80)
   location / {
     return 301 $origin\$request_uri;
   }
 }
 
 server {
-  listen 443 ssl;
+  $(listen "443 ssl")
   http2 on;
   server_name $host;
   $certificate
