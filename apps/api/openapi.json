@@ -6749,6 +6749,17 @@
             "title": "Mail",
             "type": "boolean"
           },
+          "run_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run By"
+          },
           "sign_up": {
             "title": "Sign Up",
             "type": "boolean"
@@ -6757,7 +6768,8 @@
         "required": [
           "authoring",
           "sign_up",
-          "mail"
+          "mail",
+          "run_by"
         ],
         "title": "SiteFactsOut",
         "type": "object"

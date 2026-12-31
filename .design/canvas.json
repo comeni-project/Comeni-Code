@@ -267,9 +267,18 @@
       "page": "learn"
     },
     {
+      "file": "Privacy.dc.html",
+      "title": "L18 · Privacy — what this site keeps",
+      "x": 1560,
+      "y": 18340,
+      "w": 1440,
+      "h": 980,
+      "page": "learn"
+    },
+    {
       "file": "Account.dc.html",
       "title": "L17 · Account — your data, and deleting the account",
-      "x": 1560,
+      "x": 3120,
       "y": 18340,
       "w": 1440,
       "h": 1000,
@@ -278,8 +287,8 @@
     {
       "file": "FigureKits.dc.html",
       "title": "L5 · Figures — the general kits (M6.4)",
-      "x": 3120,
-      "y": 18340,
+      "x": 0,
+      "y": 19700,
       "w": 1440,
       "h": 3060,
       "page": "learn"
@@ -899,8 +908,16 @@
       "page": "learn"
     },
     {
-      "id": "note-account",
+      "id": "note-privacy",
       "x": 1560,
+      "y": 18090,
+      "w": 620,
+      "text": "Reached from: Privacy under every sign-in page, and in the account menu.\nSelf-hosting part 7: written from the site’s own settings; what a site does not do is not mentioned.",
+      "page": "learn"
+    },
+    {
+      "id": "note-account",
+      "x": 3120,
       "y": 18090,
       "w": 620,
       "text": "Reached from: Account in the account menu.\nM8.1: name, email, role and sign-in methods; Download my data (JSON); Delete account behind a fresh sign-in: the account is anonymised, Studio history reads Former member; refused only to the last active operator.",
@@ -908,8 +925,8 @@
     },
     {
       "id": "note-figurekits",
-      "x": 3120,
-      "y": 18090,
+      "x": 0,
+      "y": 19450,
       "w": 620,
       "text": "M6.4: the four general kits on a node page, each a library component drawn from a data file in the node’s folder (figures/<name>.yaml): table, chart (Vega-Lite, an allowlisted subset), flow (laid out from nodes and edges) and sequence-track. Figures and images share one Figure N. sequence. A try question may show a figure; answering by the figure is M6.6. A figure whose data fails the browser’s own check is never half-drawn: its alt text stands in.\nOne series spends no colour beyond the categorical palette S16 uses; settled spends none.",
       "page": "learn"

@@ -1456,6 +1456,7 @@ export interface MeOut {
 export interface SiteFactsOut {
   authoring: boolean;
   mail: boolean;
+  run_by: string | null;
   sign_up: boolean;
 }
 /**

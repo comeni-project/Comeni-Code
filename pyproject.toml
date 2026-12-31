@@ -21,7 +21,7 @@ testpaths = ["tests", "apps/api/tests"]
 DJANGO_SETTINGS_MODULE = "code_api.config.settings"
 # `tests/` is on the path so `guards.purity` imports without making `tests` a package; the API's
 # tests directory so its helpers (`fake_github`) do.
-pythonpath = ["ops/release", "tests", "apps/api/tests"]
+pythonpath = ["ops/release", "ops/site", "tests", "apps/api/tests"]
 addopts = ["--import-mode=importlib", "--strict-markers"]
 markers = [
     "plants_a_foreign_write: the test makes a write from the wrong app on purpose, to watch the write guard fail",
@@ -54,7 +54,7 @@ files = ["packages", "apps/api", "tests", "ops"]
 plugins = ["pydantic.mypy", "mypy_django_plugin.main"]
 exclude = ['^tests/guards/fixtures/']
 # apps/api/src is listed so each file there has exactly one module name.
-mypy_path = ["ops/release", "tests", "apps/api/src", "apps/api/tests"]
+mypy_path = ["ops/release", "ops/site", "tests", "apps/api/src", "apps/api/tests"]
 explicit_package_bases = true
 
 # allauth ships no type information (no py.typed); its imports are typed as Any, and only there.

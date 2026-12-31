@@ -20,6 +20,14 @@ unpublished() {
     "Release $NUMBER is already published. Press the button for a new one."
 }
 
+# With no sign-in at all, whatever this machine holds.
+pull_as_a_stranger() { # an image, by fingerprint
+  local nobody
+  nobody=$(mktemp -d)
+  docker --config "$nobody" pull -q "$1" >/dev/null || refuse \
+    "$1 cannot be pulled without signing in. Make the package public (its page, Package settings, Change visibility), then run this job again."
+}
+
 # An image's contents, whoever holds it: its config's digest, which a push does not change. The
 # fingerprint a registry gives is of the packed layers, and may not exist until they are pushed.
 contents() { # a file `docker save` wrote

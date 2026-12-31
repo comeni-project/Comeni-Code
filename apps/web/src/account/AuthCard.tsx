@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
+import { Link } from "react-router";
 import { TopBar } from "../layout/TopBar";
 
 export function AuthPage({ children }: { children: ReactNode }) {
@@ -10,6 +11,11 @@ export function AuthPage({ children }: { children: ReactNode }) {
       <TopBar />
       <main className="flex flex-wrap items-start justify-center gap-14 px-4 pt-14 pb-16">
         {children}
+        <p className="w-full text-center text-[13.5px] text-ink-3">
+          <Link to="/privacy" className="underline">
+            Privacy
+          </Link>
+        </p>
       </main>
     </div>
   );

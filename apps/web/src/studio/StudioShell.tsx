@@ -67,7 +67,7 @@ export function StudioShell() {
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           {role !== null && <Rail role={role} collapsed={FOCUSED.test(pathname)} />}
           <main className="flex min-w-0 flex-1 flex-col gap-4 px-[26px] py-[22px]">
-            {role === "operator" && <Notices />}
+            {role !== null && <Notices />}
             {inside}
           </main>
         </div>

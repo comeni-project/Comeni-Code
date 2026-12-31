@@ -23,6 +23,10 @@ for image in "${IMAGES[@]}"; do
   docker save "$image" -o "release/$image.tar"
   echo "$image $(contents "release/$image.tar")" >> release/contents
 done
+# The lessons a new site opens with (self-hosting part 7, I6).
+CONTENT="${CONTENT:-https://github.com/comeni-project/comeni-code-packages/releases/latest/download/comeni-code-content.tar.gz}"
+curl -fsSL "$CONTENT" -o release/content.tar.gz \
+  || refuse "No published lessons at $CONTENT. A site cannot open without any: publish them first."
 # The images a site runs that are not ours, as compose.yaml pins them.
 docker compose config --format json \
   | jq -r '.services | "postgres \(.postgres.image)\nredis \(.redis.image)"' > release/others

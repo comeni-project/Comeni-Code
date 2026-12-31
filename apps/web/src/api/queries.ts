@@ -193,13 +193,16 @@ export const useHealth = (pollMs: number | false) =>
   });
 
 /** What needs an operator (self-hosting part 7, I8): asked once an hour, by operators alone. */
-export const useNotices = () =>
-  useQuery({
+export const useNotices = () => {
+  const role = useMe().data?.user?.role;
+  return useQuery({
+    enabled: role === "operator",
     queryKey: queryKeys.notices,
     queryFn: ({ signal }) => fetchNotices(signal),
     retry: false,
     staleTime: 3_600_000,
   });
+};
 
 /** Who is signed in: the one answer the bar, the menu, the gate and People read (M4S.3). */
 export const useMe = () =>

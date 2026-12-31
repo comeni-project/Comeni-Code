@@ -46,6 +46,11 @@ sed -i -e 's|^CODE_WEB_ORIGIN=.*|CODE_WEB_ORIGIN=https://code.test|' \
   -e "s|^CODE_RUN_BY=.*|CODE_RUN_BY='O\$Lab, University of Example (lab@example.org)'|" \
   -e 's|^CODE_TLS=.*|CODE_TLS=files|' .env
 printf 'CODE_HTTP_PORT=127.0.0.1:18090\nCODE_HTTPS_PORT=127.0.0.1:18444\n' >>.env
+cat >compose.override.yaml <<'EOF'
+services:
+  web:
+    ports: ["[::1]:18444:443"]
+EOF
 up && fail "it started without the certificate it was told of"
 logged prepare "files needs tls/fullchain.pem" || fail "prepare does not say what is missing"
 [ -z "$(docker compose ps -q postgres)" ] || fail "something started before the settings were right"
@@ -70,6 +75,12 @@ up || fail "it did not start: $(tail -5 up.log)"
 for _ in $(seq 60); do [ "$(answers /api/health)" = 200 ] && break; sleep 1; done
 [ "$(answers /api/health)" = 200 ] || fail "it is not healthy: $(answers /api/health)"
 ok "it starts, over HTTPS, and is healthy"
+if [ -e /proc/net/if_inet6 ]; then
+  curl -sk -o /dev/null --connect-to 'code.test:443:[::1]:18444' https://code.test/start || fail "it does not answer on IPv6"
+  grep -Eq '[0-9a-f]*:[0-9a-f:]+ \[.*GET /start ' <<<"$(docker compose logs --no-color --no-log-prefix web)" \
+    || fail "a visitor on IPv6 is not seen as one"
+  ok "a visitor on IPv6 is answered, and seen by their own kind of address"
+fi
 
 password=$(openssl rand -hex 12)
 docker compose exec -T -e DJANGO_SUPERUSER_EMAIL=op@example.org -e DJANGO_SUPERUSER_PASSWORD="$password" \
