@@ -11,6 +11,15 @@ refuse() {
 
 [[ ${NUMBER:-} =~ ^[1-9][0-9]*$ ]] || refuse "NUMBER is the release's, a whole number"
 
+# An old run started again must not touch a number that is out.
+unpublished() {
+  local out
+  out=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+    --jq '.[] | select(.draft | not) | .tag_name')
+  ! grep -qx "release-$NUMBER" <<<"$out" || refuse \
+    "Release $NUMBER is already published. Press the button for a new one."
+}
+
 # An image's contents, whoever holds it: its config's digest, which a push does not change. The
 # fingerprint a registry gives is of the packed layers, and may not exist until they are pushed.
 contents() { # a file `docker save` wrote

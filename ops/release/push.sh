@@ -4,6 +4,7 @@
 set -euo pipefail
 # shellcheck source=ops/release/common.sh
 source ops/release/common.sh
+unpublished
 
 mkdir -p pushed
 : > pushed/fingerprints

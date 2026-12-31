@@ -2,28 +2,16 @@
 // followed, the page it leads to is loaded from the server. Never under someone reading or typing,
 // nor before what they did is saved, nor twice for one release.
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { Component, type ReactNode, useEffect, useRef } from "react";
+import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import { fetchMe } from "../api/accounts";
-import { newerRelease } from "../api/release";
+import { mayTry, newerRelease } from "../api/release";
 import { keptHere } from "../learner/shared";
 import { SECONDARY } from "./buttons";
 import { reload } from "./leave";
 
-const TRIED = "code-release";
 /** After this long on a page, its reader may have begun something there. */
 const SOON_MS = 1500;
-
-/** Whether this tab may load itself again for `release`: once, and only if it can remember that. */
-function mayTry(release: number): boolean {
-  try {
-    if (sessionStorage.getItem(TRIED) === String(release)) return false;
-    sessionStorage.setItem(TRIED, String(release));
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 const saved = (client: QueryClient, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -36,25 +24,37 @@ const saved = (client: QueryClient, signal: AbortSignal) =>
     signal.addEventListener("abort", stop);
   });
 
+/** Loads the page again for `release` when that loses nothing; false when it stays. */
+async function move(
+  release: number,
+  client: QueryClient,
+  left: AbortSignal,
+  soon: () => boolean = () => true,
+): Promise<boolean> {
+  do {
+    await saved(client, left);
+    if (!(await keptHere())) return false;
+  } while (client.isMutating() > 0); // begun while we asked
+  if (left.aborted || !soon() || !mayTry(release)) return false;
+  reload();
+  return true;
+}
+
 export function MoveToNewRelease() {
   const { pathname } = useLocation();
   const how = useNavigationType();
   const client = useQueryClient();
   const at = useRef(pathname);
+  /** When a link was last followed. A page that then corrects its own address is the same arrival. */
+  const arrived = useRef<number | null>(null);
   useEffect(() => {
-    if (pathname === at.current) return;
+    if (pathname !== at.current && how !== "REPLACE") arrived.current = performance.now();
     at.current = pathname;
+    const since = arrived.current;
     const release = newerRelease();
-    // A page that corrects its own address was not left.
-    if (release === null || how === "REPLACE") return;
-    const arrived = performance.now();
+    if (release === null || since === null) return;
     const left = new AbortController();
-    void (async () => {
-      await saved(client, left.signal);
-      if (!(await keptHere())) return;
-      if (left.signal.aborted || performance.now() - arrived > SOON_MS) return;
-      if (mayTry(release)) reload();
-    })();
+    void move(release, client, left.signal, () => performance.now() - since <= SOON_MS);
     return () => left.abort();
   }, [pathname, how, client]);
   return null;
@@ -64,20 +64,42 @@ export function MoveToNewRelease() {
 class NoScript extends Error {}
 
 /** Studio's script. A new release takes the old one away, so a failure asks the API which release
- * this is; only then is loading the page again any help. */
+ * this is; `StudioFailed` does the rest. */
 export async function loadStudio<T>(load: () => Promise<T>): Promise<T> {
   try {
     return await load();
   } catch {
     await fetchMe().catch(() => {});
-    const release = newerRelease();
-    if (release === null || !mayTry(release)) throw new NoScript();
-    reload();
-    return new Promise<T>(() => {}); // the page is going
+    throw new NoScript();
   }
 }
 
-/** What shows when Studio's script cannot be had. */
+/** Without Studio's script: the new release's page, where there is one, else plain words. */
+function NoStudio() {
+  const client = useQueryClient();
+  const [stays, setStays] = useState(newerRelease() === null);
+  useEffect(() => {
+    const release = newerRelease();
+    if (release === null) return;
+    const left = new AbortController();
+    void move(release, client, left.signal).then((going) => {
+      if (!going && !left.signal.aborted) setStays(true);
+    });
+    return () => left.abort();
+  }, [client]);
+  if (!stays) return null;
+  return (
+    <main className="mx-auto flex max-w-2xl flex-col items-start gap-3 px-7 py-8">
+      <h1 className="text-[22px] font-semibold">Studio could not be opened</h1>
+      <p className="text-[15px] text-ink-2">Check your connection, then try again.</p>
+      <button type="button" className={SECONDARY} onClick={reload}>
+        Try again
+      </button>
+    </main>
+  );
+}
+
+/** Catches a missing Studio script, and nothing else. */
 export class StudioFailed extends Component<{ children: ReactNode }, { error: unknown }> {
   override state: { error: unknown } = { error: null };
 
@@ -89,14 +111,6 @@ export class StudioFailed extends Component<{ children: ReactNode }, { error: un
     const { error } = this.state;
     if (error === null) return this.props.children;
     if (!(error instanceof NoScript)) throw error; // a fault of ours, not of the connection
-    return (
-      <main className="mx-auto flex max-w-2xl flex-col items-start gap-3 px-7 py-8">
-        <h1 className="text-[22px] font-semibold">Studio could not be opened</h1>
-        <p className="text-[15px] text-ink-2">Check your connection, then try again.</p>
-        <button type="button" className={SECONDARY} onClick={reload}>
-          Try again
-        </button>
-      </main>
-    );
+    return <NoStudio />;
   }
 }

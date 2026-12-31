@@ -104,8 +104,8 @@ if args[0] == "api" and "/commits/" in args[1]:
 elif args[0] == "api" and "/releases/tags/" in args[1]:
     print(os.environ.get("IMMUTABLE", "true"))
 elif args[0] == "api" and "--paginate" in args:
-    print("77")
-elif args[:2] == ["release", "edit"] and os.environ.get("REFUSES"):
+    print("77" if ".id" in args[-1] else os.environ.get("OUT", "release-6"))
+elif args[0] == "release" and args[1] == os.environ.get("REFUSES"):
     sys.exit("HTTP 404")
 """
 
@@ -189,7 +189,11 @@ def test_the_first_release_has_only_what_was_typed(built: Path) -> None:
 
 @pytest.mark.parametrize(
     ("env", "said"),
-    [({"PRIVATE": "1"}, "Make the package public"), ({"COMMIT": "main"}, "in full")],
+    [
+        ({"PRIVATE": "1"}, "Make the package public"),
+        ({"COMMIT": "main"}, "in full"),
+        ({"OUT": "release-6\nrelease-7"}, "already published"),
+    ],
 )
 def test_nothing_is_made_when_it_cannot_be_had(built: Path, env: dict[str, str], said: str) -> None:
     code, out = publish(built, **env)
@@ -207,12 +211,25 @@ def test_nothing_is_made_of_an_image_that_was_not_checked(built: Path) -> None:
     [
         ({"TAG_AT": OTHER}, "was built"),
         ({"IMMUTABLE": "false"}, "turn immutable releases on"),
-        ({"REFUSES": "1"}, "press the button again"),
+        ({"REFUSES": "create"}, "press the button again"),
+        ({"REFUSES": "edit"}, "press the button again"),
     ],
 )
 def test_what_github_did_is_looked_at(built: Path, env: dict[str, str], said: str) -> None:
     code, out = publish(built, **env)
     assert code == 1 and said in out
+
+
+def test_an_old_run_does_not_push_over_a_release(built: Path) -> None:
+    env = {"NUMBER": "7", "OUT": "release-7", "GITHUB_REPOSITORY": "o/r"}
+    path = f"{built / 'bin'}:{os.environ['PATH']}"
+    code, out = run([str(RELEASE / "push.sh")], built, **env, PATH=path)
+    assert code == 1 and "already published" in out and not (built / "docker.log").exists()
+
+
+def test_the_migrations_are_compared_again_before_a_build() -> None:
+    text = (REPO / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    assert text.index("ops/release/migrations.py") < text.index("ops/release/build.sh")
 
 
 def test_no_job_that_runs_our_code_can_publish() -> None:

@@ -9,7 +9,7 @@ const made = (bundled: Bundled[], own: Rules = RULES) =>
   notices(bundled, own, () => "the text we keep", installed);
 const keeping = (name: string): Rules => ({
   ...RULES,
-  byHand: { web: [{ package: name, licence: "MIT", text: "x" }], webStyles: [] },
+  byHand: { web: [{ package: name, text: "x" }], webStyles: [] },
 });
 
 describe("the web app's notices", () => {

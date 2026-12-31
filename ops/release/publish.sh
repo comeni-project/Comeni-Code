@@ -7,6 +7,7 @@ set -euo pipefail
 source ops/release/common.sh
 [[ ${COMMIT:-} =~ ^[0-9a-f]{40}$ ]] || refuse "COMMIT is the one that was built, in full"
 TAG="release-$NUMBER"
+unpublished
 
 # With no sign-in at all, whatever this machine holds.
 stranger=$(mktemp -d)
@@ -37,11 +38,12 @@ gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
 printf '%s\n' "${NOTES:-}" > notes.md
 listed=()
 [ -z "${BEFORE:-}" ] || listed=(--generate-notes --notes-start-tag "$BEFORE")
-# On the commit that was built: main may have moved since.
+# On the commit that was built: main may have moved since. If its workflows changed, GitHub refuses
+# this token, whatever `gh` advises.
+stale="GitHub would not make it. If main's workflows changed since this run began, press the button again."
 gh release create "$TAG" release.yaml --repo "$GITHUB_REPOSITORY" --draft --prerelease \
-  --target "$COMMIT" --title "Release $NUMBER" --notes-file notes.md "${listed[@]}"
-gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false || refuse \
-  "GitHub would not publish it. If main's workflows changed since this run began, press the button again."
+  --target "$COMMIT" --title "Release $NUMBER" --notes-file notes.md "${listed[@]}" || refuse "$stale"
+gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false || refuse "$stale"
 
 at=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
 [ "$at" = "$COMMIT" ] || refuse "$TAG is on $at, and $COMMIT was built"

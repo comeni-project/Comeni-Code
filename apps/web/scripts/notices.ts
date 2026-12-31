@@ -14,7 +14,7 @@ export interface Bundled {
 export interface Rules {
   accepted: string[];
   byHand: {
-    web: { package: string; licence: string; text: string }[];
+    web: { package: string; text: string }[];
     webStyles: { package: string }[];
   };
 }

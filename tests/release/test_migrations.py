@@ -119,3 +119,10 @@ def test_it_sees_every_migration_there_is(monkeypatch: pytest.MonkeyPatch) -> No
         for path in (REPO / "apps/api/src").rglob("migrations/0*.py")
     }
     assert found
+
+
+def test_a_whole_clone_keeps_its_history(clone: Path, github: GitHub) -> None:
+    git(clone, "fetch", "-q", "--unshallow")
+    github.answers["releases"] = [release("release-10")]
+    assert check(clone, github)[0] == 0
+    assert not (clone / ".git" / "shallow").exists()

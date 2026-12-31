@@ -15,6 +15,7 @@ from typing import Any
 
 HERE = Path(__file__).parent
 _A_TEXT = re.compile(r"licen[cs]e|copying|notice", re.IGNORECASE)
+_CODE = {".py", ".pyi", ".pyc", ".so"}  # a module called `license.py` is no licence
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,8 @@ def read(found: Distribution) -> Package:
         or " AND ".join(kind.split("::")[-1].strip() for kind in kinds)
     )
     paths = [Path(str(found.locate_file(file))) for file in found.files or []]
-    texts = [p for p in paths if _A_TEXT.search(p.name) and p.is_file() and p.stat().st_size]
+    named = [p for p in paths if _A_TEXT.search(p.name) and p.suffix not in _CODE]
+    texts = [p for p in named if p.is_file() and p.stat().st_size]
     return Package(meta["Name"], found.version, says, tuple(sorted(map(str, texts))))
 
 

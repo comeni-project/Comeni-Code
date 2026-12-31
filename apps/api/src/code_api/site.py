@@ -1,6 +1,6 @@
 """What kind of site this is: the one place that says whether lessons are written here
-(self-hosting part 4, P9), who may sign up whether mail is sent (part 5, A3 and A4), and which
-release it runs (part 6, L2).
+(self-hosting part 4, P9), who may sign up and whether mail is sent (part 5, A3 and A4), and
+which release it runs (part 6, L2).
 
 Writing has one refusal here: a site that follows published packages has no writing, and says so
 before it asks who is calling."""

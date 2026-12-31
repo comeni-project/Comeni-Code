@@ -2,7 +2,12 @@
 
 let served: number | null = null;
 
-const own = () => Number(import.meta.env.VITE_CODE_RELEASE ?? 0);
+const TRIED = "code-release";
+/** The release this page has asked to be loaded again for: asking twice changes nothing. */
+let going: number | null = null;
+
+const own = () =>
+  Number(document.querySelector<HTMLMetaElement>('meta[name="code-release"]')?.content ?? 0);
 
 /** Every answer of the API passes here. One without the header, from development or a proxy's
  * error page, says nothing. */
@@ -16,7 +21,21 @@ export function heard(response: Response): Response {
 export const newerRelease = (): number | null =>
   own() > 0 && served !== null && served !== own() ? served : null;
 
+/** Whether this tab may load itself again for `release`: once, and only if it can remember that. */
+export function mayTry(release: number): boolean {
+  if (going === release) return true;
+  try {
+    if (sessionStorage.getItem(TRIED) === String(release)) return false;
+    sessionStorage.setItem(TRIED, String(release));
+  } catch {
+    return false;
+  }
+  going = release;
+  return true;
+}
+
 /** Between tests. */
 export function forgetRelease(): void {
   served = null;
+  going = null;
 }

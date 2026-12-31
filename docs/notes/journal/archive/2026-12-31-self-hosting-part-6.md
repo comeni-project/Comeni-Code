@@ -27,6 +27,14 @@ and Studio with the network down says so. `ops/address/check.sh` on the new base
   cache. Both are fine: it moves at the next link.
 - Our middleware must act on the way out only: around a request, the write guard finds it behind every library's write.
 
+- **The fresh review found ten things, all fixed.** The worst: a migration check that ran only in CI let a release made
+  meanwhile be ignored, so the release compares again. A link that arrives by a redirect never moved the page. GitHub's
+  refusal of a changed workflow comes when a release is *made*, not when it is published.
+- For parts 8 and 9, tried in a throwaway: the image can carry the server's own `pg_dump` and restic, copied from their pinned
+  images. A copy of 190 MB beside the live database took under 3 seconds; killed half way, it left nothing in the copy and the
+  live one whole. `ALLOW_CONNECTIONS false` keeps old code out, but not a connection already open. **A copy that fills the
+  disk can stop the live Postgres**, which cannot start again until there is room: check for room first.
+
 ## Left
 
 - The rehearsal in a throwaway public repository, *immutable releases*, public packages and release 1 wait for the operator.

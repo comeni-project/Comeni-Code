@@ -1,5 +1,6 @@
-"""A released migration never changes (self-hosting part 6, L6). CI runs it: a site that ran one
-would never run it again, so an edit reaches new sites only, and the two differ for good.
+"""A released migration never changes (self-hosting part 6, L6). CI runs it, and the release does
+again, since another may be out by then. A site that ran a migration never runs it again: an edit
+would reach new sites only, and the two would differ for good.
 
 It compares the code and not the layout, so a formatter's new version cannot demand what this
 forbids. When it cannot ask GitHub it fails."""
@@ -49,7 +50,9 @@ def main() -> int:
     if tag is None:
         print("Nothing is released yet, so every migration may still change.")
         return 0
-    _git("fetch", "--quiet", "--depth", "1", "origin", f"refs/tags/{tag}")
+    # A whole clone stays whole: a depth would cut a developer's history.
+    shallow = _git("rev-parse", "--is-shallow-repository").strip() == "true"
+    _git("fetch", "--quiet", *(["--depth", "1"] if shallow else []), "origin", f"refs/tags/{tag}")
     released = at("FETCH_HEAD")
     if not released:
         print(f"::error::{tag} has no migrations under {WHERE}, so nothing was compared.")

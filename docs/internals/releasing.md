@@ -7,7 +7,8 @@ in the [releases spec](../superpowers/specs/archive/2026-12-30-self-host-6-relea
 
 1. Merge what should be in it, and wait until CI is green on `main`.
 2. On GitHub: *Actions*, *Release*, *Run workflow*, on `main`. Type what a site's operator should know: something to do
-   before or after, or a fix they should not wait for. The list of merged pull requests is added for you.
+   before or after, or a fix they should not wait for. The box holds one line; a published release's notes can still be
+   edited. The list of merged pull requests is added for you.
 3. Three jobs run, in about a quarter of an hour. The release is there when all are green.
 
 **When it stops**
@@ -16,7 +17,8 @@ in the [releases spec](../superpowers/specs/archive/2026-12-30-self-host-6-relea
 |---|---|
 | CI has not passed on main | wait for it, or release the newest commit |
 | cannot be pulled without signing in | make that package public (once, for each image), then *Re-run failed jobs* |
-| GitHub would not publish it | press the button again: `main`'s workflows changed meanwhile |
+| GitHub would not make it | press the button again: `main`'s workflows changed meanwhile |
+| is already published | press the button: an old run was started again |
 | can still be changed | turn *immutable releases* on in the repository's settings; this release stays as it is, so make another |
 
 ## Rules

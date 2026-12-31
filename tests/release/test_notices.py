@@ -19,7 +19,7 @@ GOOD = Package("good", "1.0", "MIT License", ("/x/LICENSE",))
 
 
 def by_hand(name: str) -> dict[str, Any]:
-    entry = {"package": name, "licence": "Apache-2.0", "text": "LICENSE"}
+    entry = {"package": name, "text": "LICENSE"}
     return RULES | {"byHand": {"python": [entry], "pythonBeside": []}}
 
 
@@ -54,13 +54,14 @@ def test_an_entry_nothing_needs_stops_the_build(packages: list[Package], said: s
         notices(packages, by_hand("good"), OURS)
 
 
-def test_an_empty_text_is_none(tmp_path: Path) -> None:
+def test_an_empty_text_or_a_module_is_none(tmp_path: Path) -> None:
     from importlib.metadata import PathDistribution
 
     info = tmp_path / "odd-1.0.dist-info"
     info.mkdir()
     (info / "METADATA").write_text("Metadata-Version: 2.4\nName: odd\nVersion: 1.0\nLicense: MIT\n")
-    (info / "RECORD").write_text("odd-1.0.dist-info/LICENSE,,\nodd-1.0.dist-info/METADATA,,\n")
+    (info / "RECORD").write_text("odd-1.0.dist-info/LICENSE,,\nodd_license.py,,\n")
+    (tmp_path / "odd_license.py").write_text("def check(): ...")
     (info / "LICENSE").write_text("")
     assert read(PathDistribution(info)) == Package("odd", "1.0", "MIT", ())
 

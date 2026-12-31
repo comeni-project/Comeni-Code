@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { lazy, Suspense } from "react";
-import { Link, Route, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, Route, useLocation, useNavigate, useSearchParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetRelease, heard } from "../api/release";
 import { keptHere } from "../learner/shared";
@@ -17,11 +17,11 @@ const serves = (release: number) =>
   heard(new Response("{}", { headers: { "Comeni-Code-Release": String(release) } }));
 
 beforeEach(() => {
-  vi.stubEnv("VITE_CODE_RELEASE", "1");
+  document.head.innerHTML = '<meta name="code-release" content="1">';
   vi.mocked(keptHere).mockResolvedValue(true);
 });
 afterEach(() => {
-  vi.unstubAllEnvs();
+  document.head.innerHTML = "";
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.mocked(reload).mockClear();
@@ -32,12 +32,17 @@ afterEach(() => {
 let saved: () => void = () => {};
 function Page() {
   const go = useNavigate();
-  const [, search] = useSearchParams();
+  const { pathname } = useLocation();
+  const [tidy, search] = useSearchParams();
   const save = useMutation({ mutationFn: () => new Promise<void>((done) => (saved = done)) });
   return (
     <>
       <MoveToNewRelease />
       <Link to="/b">next</Link>
+      <Link to="/old">redirected</Link>
+      <Link to="/tidy">tidied</Link>
+      {pathname === "/old" && <Navigate replace to="/b" />}
+      {pathname === "/tidy" && !tidy.has("tidy") && <Navigate replace to="/tidy?tidy=1" />}
       <button type="button" onClick={() => search({ q: "x" })}>
         search
       </button>
@@ -61,6 +66,27 @@ describe("an open page and a new release", () => {
     await rest();
     expect(reload).not.toHaveBeenCalled();
     await press("next");
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  });
+
+  it.each(["redirected", "tidied"])("does so when the link's page is %s", async (link) => {
+    page();
+    serves(2);
+    await press(link);
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  });
+
+  it("waits for a save begun while it asked what is kept", async () => {
+    let answer: (kept: boolean) => void = () => {};
+    vi.mocked(keptHere).mockReturnValueOnce(new Promise((done) => (answer = done)));
+    page();
+    serves(2);
+    await press("next");
+    await press("save");
+    await act(async () => answer(true));
+    await rest();
+    expect(reload).not.toHaveBeenCalled();
+    act(() => saved());
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 
@@ -130,51 +156,59 @@ describe("an open page and a new release", () => {
     await rest();
     expect(reload).not.toHaveBeenCalled();
     serves(3);
-    await press("search"); // still at /b
-    await userEvent.click(screen.getByText("replace"));
-    await press("next");
+    await press("tidied");
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 });
-
-const gone = () => Promise.reject(new TypeError("Failed to fetch dynamically imported module"));
-const Broken = lazy(() => loadStudio<{ default: () => null }>(gone));
 
 describe("Studio's own script", () => {
   const answers = (release: string) =>
     vi.stubGlobal("fetch", () =>
       Promise.resolve(new Response("{}", { headers: { "Comeni-Code-Release": release } })),
     );
+  const studio = () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const gone = () => Promise.reject(new TypeError("Failed to fetch a dynamic import"));
+    const Broken = lazy(() => loadStudio<{ default: () => null }>(gone));
+    const element = (
+      <StudioFailed>
+        <Suspense fallback={null}>
+          <Broken />
+        </Suspense>
+      </StudioFailed>
+    );
+    renderAt("/studio", <Route path="*" element={element} />);
+  };
+  const said = () => screen.findByText("Studio could not be opened");
 
   it("loads the page again when a new release took it away", async () => {
     answers("2");
-    void loadStudio(gone);
+    studio();
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(screen.queryByText("Studio could not be opened")).toBeNull();
   });
 
-  it("fails plainly when it is only the network", async () => {
-    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
-    await expect(loadStudio(gone)).rejects.toThrow();
+  it("says so where the page's answers would be lost", async () => {
+    vi.mocked(keptHere).mockResolvedValue(false);
+    answers("2");
+    studio();
+    expect(await said()).toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("says so, with a way to try again", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("says so once it has been tried", async () => {
+    sessionStorage.setItem("code-release", "2");
+    answers("2");
+    studio();
+    expect(await said()).toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("says so when it is only the network, with a way to try again", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
-    renderAt(
-      "/studio",
-      <Route
-        path="*"
-        element={
-          <StudioFailed>
-            <Suspense fallback={null}>
-              <Broken />
-            </Suspense>
-          </StudioFailed>
-        }
-      />,
-    );
-    expect(await screen.findByText("Studio could not be opened")).toBeInTheDocument();
+    studio();
+    expect(await said()).toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
     await press("Try again");
     expect(reload).toHaveBeenCalledOnce();
   });

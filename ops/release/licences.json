@@ -22,14 +22,14 @@
   },
   "byHand": {
     "python": [
-      { "package": "tokenizers", "licence": "Apache-2.0", "why": "it ships no text", "text": "LICENSE" }
+      { "package": "tokenizers", "why": "it ships no text", "text": "LICENSE" }
     ],
     "pythonBeside": [
       { "package": "django-ninja", "what": "Swagger UI, in the API's docs page", "licence": "Apache-2.0", "text": "texts/swagger-ui.txt" },
       { "package": "django-ninja", "what": "ReDoc, in the API's docs page", "licence": "MIT", "text": "texts/redoc.txt" }
     ],
     "web": [
-      { "package": "remark-math", "licence": "MIT", "why": "it ships no text", "text": "texts/remark-math.txt" }
+      { "package": "remark-math", "why": "it ships no text", "text": "texts/remark-math.txt" }
     ],
     "webStyles": [
       { "package": "@fontsource-variable/lexend", "why": "the styles bring it, which the bundler's report leaves out" },
