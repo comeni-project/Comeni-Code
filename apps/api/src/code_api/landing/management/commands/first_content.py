@@ -1,0 +1,45 @@
+"""manage.py first_content FILE: a site that follows packages never opens without lessons
+(self-hosting part 7, I6). It shows the package its release came with, then the newest this release
+can read. Nothing serves the site before it ends well: exit 0 when lessons are shown, though a newer
+package was refused; 1 when there are none. A site where lessons are written may be empty."""
+
+from pathlib import Path
+from typing import Any
+
+from django.core.management.base import BaseCommand, CommandError, CommandParser
+
+from code_api import site
+from code_api.content.services import IndexBuild, applied, has_lessons, keep
+from code_api.landing.services import PackageSource, configured_source, follow
+
+
+class Command(BaseCommand):
+    help = "Show a site's first lessons, or fail."
+
+    def add_arguments(self, parser: CommandParser) -> None:
+        parser.add_argument("package", type=Path, help="the package this release came with")
+
+    def _refused(self, builds: tuple[IndexBuild, ...]) -> None:
+        for build in builds:
+            self.stderr.write(f"content {build.version} cannot be read by this release")
+            for problem in build.problems[:5]:
+                self.stderr.write(f"  {problem}")
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        if site.authoring():
+            self.stdout.write("Lessons are written on this site: it may open empty.")
+            return
+        # The release's own is shown before a newer one is asked for: only the newest and the one in
+        # use are kept, and a newer one may be unreadable.
+        if not has_lessons():
+            file: Path = options["package"]
+            for problem in keep(file.read_bytes()).problems if file.is_file() else ["not there"]:
+                self.stderr.write(f"{file.name}: {problem}")
+            self._refused(follow(PackageSource(None), wait=True).refused)
+        source = configured_source()
+        assert source is not None
+        self._refused(follow(source, wait=True).refused)
+        live = applied()
+        if live is None or not has_lessons():
+            raise CommandError("There are no lessons to show, so the site does not open.")
+        self.stdout.write(f"Content {live.version}: {live.node_count} lessons.")

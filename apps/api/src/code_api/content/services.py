@@ -2,7 +2,7 @@
 nodes, routes, search and exam pools, and goal suggestions (N3; part 10 spec, A2). Other apps use
 only the names in `__all__`."""
 
-from code_api.content._builds import applied, applied_from, latest, refused, regions
+from code_api.content._builds import applied, applied_from, has_lessons, latest, refused, regions
 from code_api.content._packages import PACKAGE, Kept, keep, opened, packages
 from code_api.content.goals import MAX_QUERY_LENGTH, suggest
 from code_api.content.index import INDEX_LOCK, rebuild_index, refresh_index
@@ -38,6 +38,7 @@ __all__ = [
     "current",
     "explore",
     "forget",
+    "has_lessons",
     "image_files",
     "image_shas",
     "keep",

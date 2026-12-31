@@ -46,6 +46,12 @@ def applied() -> IndexBuild | None:
     return readable().order_by("-id").first()
 
 
+def has_lessons() -> bool:
+    """Whether learners have anything to read."""
+    build = applied()
+    return build is not None and build.node_count > 0
+
+
 def latest() -> IndexBuild | None:
     """The latest attempt, applied or refused."""
     return IndexBuild.objects.order_by("-id").first()

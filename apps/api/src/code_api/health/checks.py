@@ -9,6 +9,8 @@ from typing import Literal
 from django.db import connection
 
 from code_api import redis as redis_client
+from code_api import site
+from code_api.content import services as lessons
 from code_api.health.heartbeat import HEARTBEAT_STALE_AFTER_SECONDS, last_heartbeat
 
 log = logging.getLogger(__name__)
@@ -44,7 +46,19 @@ def worker() -> None:
         raise RuntimeError(f"last heartbeat {age:.0f} s ago")
 
 
-CHECKS: dict[str, Callable[[], None]] = {"database": database, "redis": redis, "worker": worker}
+def content() -> None:
+    """A site that shows published lessons has some (self-hosting part 7, I6); one where they are
+    written may be empty."""
+    if not site.authoring() and not lessons.has_lessons():
+        raise RuntimeError("no lessons are shown")
+
+
+CHECKS: dict[str, Callable[[], None]] = {
+    "database": database,
+    "redis": redis,
+    "worker": worker,
+    "content": content,
+}
 
 
 def run(name: str, check: Callable[[], None]) -> CheckResult:
