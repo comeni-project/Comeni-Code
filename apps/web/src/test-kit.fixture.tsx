@@ -95,28 +95,37 @@ export const renderAt = (path: string, routes: ReactNode) => {
     ],
     { initialEntries: [path] },
   );
-  return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { ...QUERIES, retry: false } } })}
-    >
+  const client = new QueryClient({ defaultOptions: { queries: { ...QUERIES, retry: false } } });
+  const page = render(
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { ...page, client };
 };
 
-export const SIGNED_OUT: Answer = { body: { user: null, authoring: true } satisfies MeOut };
+/** A site that writes lessons, lets anyone sign up and sends mail. */
+const SITE = { authoring: true, sign_up: true, mail: true };
+
+export const SIGNED_OUT: Answer = { body: { user: null, site: SITE } satisfies MeOut };
 
 export const signedInAs = (role: string, name = "Ada"): Answer => ({
   body: {
     user: { public_id: "u-1", email: "ada@example.org", name, role },
-    authoring: true,
+    site: SITE,
   } satisfies MeOut,
 });
 
 /** The same answer from a site that shows published lessons and offers no writing. */
 export const onLearnersSite = (me: Answer): Answer => ({
   ...me,
-  body: { ...(me.body as MeOut), authoring: false },
+  body: { ...(me.body as MeOut), site: { ...SITE, authoring: false } },
+});
+
+/** The same answer from a site whose operator adds people, and which sends no mail. */
+export const onClosedSite = (me: Answer): Answer => ({
+  ...me,
+  body: { ...(me.body as MeOut), site: { authoring: false, sign_up: false, mail: false } },
 });
 
 /** An account that holds no answers, asked for them: signing out asks first. */

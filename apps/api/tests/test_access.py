@@ -96,7 +96,11 @@ def test_a_deactivated_members_session_stops_working(client: Client) -> None:
 def test_me_is_null_for_nobody(client: Client) -> None:
     response = client.get("/api/me")
     assert response.status_code == 200
-    assert response.json() == {"user": None, "evidence": None, "authoring": True}
+    assert response.json() == {
+        "user": None,
+        "evidence": None,
+        "site": {"authoring": True, "sign_up": True, "mail": True},
+    }
 
 
 def test_me_hands_out_the_csrf_cookie(client: Client) -> None:
@@ -116,7 +120,7 @@ def test_me_names_the_signed_in_member(client: Client) -> None:
             "role": "author",
         },
         "evidence": "0" * 32,
-        "authoring": True,
+        "site": {"authoring": True, "sign_up": True, "mail": True},
     }
 
 
@@ -159,7 +163,7 @@ def test_a_write_through_the_stacks_origin_passes_csrf() -> None:
     client.force_login(member(Role.OPERATOR))
     client.cookies["csrftoken"] = "a" * 32
     response = client.post(
-        "/api/team/invites",
+        "/api/people",
         {"email": "new@example.org", "role": "author"},
         content_type="application/json",
         headers={"X-CSRFToken": "a" * 32, "Origin": "http://127.0.0.1:8090"},
@@ -187,12 +191,11 @@ def test_the_scheme_is_the_origins_never_a_headers(settings: Any) -> None:
 @pytest.mark.parametrize(
     ("method", "url"),
     [
-        ("get", "/api/team/members"),
-        ("get", "/api/team/invites"),
-        ("post", "/api/team/invites"),
-        ("patch", "/api/team/members/00000000-0000-0000-0000-000000000000"),
-        ("post", "/api/team/members/00000000-0000-0000-0000-000000000000/deactivate"),
-        ("delete", "/api/team/invites/00000000-0000-0000-0000-000000000000"),
+        ("get", "/api/people"),
+        ("get", "/api/people/changes"),
+        ("post", "/api/people"),
+        ("post", "/api/people/00000000-0000-0000-0000-000000000000/role"),
+        ("post", "/api/people/00000000-0000-0000-0000-000000000000/deactivate"),
     ],
 )
 def test_every_studio_route_is_401_signed_out(client: Client, method: str, url: str) -> None:

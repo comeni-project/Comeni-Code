@@ -189,6 +189,7 @@ def test_the_web_origin_has_no_trailing_slash(monkeypatch: pytest.MonkeyPatch) -
         database_url=URL,
         redis_url=REDIS,
         web_origin="https://code.example/",
+        sign_up="closed",
     )
     assert env.web_origin == "https://code.example"
 
@@ -327,7 +328,17 @@ def test_a_blank_required_setting_is_missing(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def at(monkeypatch: pytest.MonkeyPatch, origin: str, **values: str) -> Env:
-    return make_env(monkeypatch, **(BASE | {"web_origin": origin} | values))
+    closed = {"sign_up": "closed"}  # an address with no mail must be (part 5, A4)
+    return make_env(monkeypatch, **(BASE | closed | {"web_origin": origin} | values))
+
+
+def test_open_sign_up_needs_mail_off_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    lab = "https://lab.example"
+    with pytest.raises(ValidationError, match="CODE_SIGN_UP=closed"):
+        at(monkeypatch, lab, sign_up="open")
+    assert not at(monkeypatch, lab).mail
+    assert at(monkeypatch, "http://127.0.0.1:8090", sign_up="open").mail
+    assert at(monkeypatch, lab, sign_up="open", smtp_host="relay").mail
 
 
 @pytest.mark.parametrize(

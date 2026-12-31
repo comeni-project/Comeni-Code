@@ -93,9 +93,9 @@ def test_a_router_must_say_whether_it_is_for_writing() -> None:
 
 
 def test_me_says_whether_lessons_are_written_here(settings: Any, writing_site: None) -> None:
-    assert Client().get("/api/me").json()["authoring"] is True
+    assert Client().get("/api/me").json()["site"]["authoring"] is True
     settings.CODE_CONTENT_PACKAGES = "files"
-    assert Client().get("/api/me").json()["authoring"] is False
+    assert Client().get("/api/me").json()["site"]["authoring"] is False
 
 
 def test_the_ai_page_holds_only_what_the_site_can_use(otto: User, learners_site: None) -> None:

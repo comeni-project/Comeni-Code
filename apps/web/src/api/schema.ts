@@ -1,4 +1,5 @@
 // Generated from apps/api/openapi.json by `npm run api-types`. Do not edit (M0 part 7 spec, P7.2).
+export type AccessKind = "added" | "link" | "role" | "deactivated" | "reactivated" | "removed";
 /**
  * T10.1's five. A level describes a node, never a learner.
  */
@@ -35,11 +36,12 @@ export type RequestState =
 export type RequestType = "goal" | "node";
 export type LinkKind = "needs" | "goes-deeper" | "related";
 export type Given = "approved" | "changes";
+export type LandingState = "pending" | "refused" | "open" | "failed" | "merged" | "closed";
+export type PersonState = "active" | "no-password" | "not-verified" | "deactivated";
 /**
  * In rank order: each role includes the ones before it.
  */
 export type Role = "author" | "reviewer" | "operator";
-export type LandingState = "pending" | "refused" | "open" | "failed" | "merged" | "closed";
 /**
  * Where on a route a text stands: before it, at a stop, or between two.
  */
@@ -61,6 +63,9 @@ export type TextAction = "edit" | "approve" | "self-approve" | "rewrite" | "rewr
 export interface ApiSchemas {
   AISettingsOut: AISettingsOut;
   AcceptProposalIn: AcceptProposalIn;
+  AccessChangeOut: AccessChangeOut;
+  AccessChangesOut: AccessChangesOut;
+  AccessKind: AccessKind;
   AccountOut: AccountOut;
   AddExamQuestion: AddExamQuestion;
   AddFigure: AddFigure;
@@ -134,8 +139,6 @@ export interface ApiSchemas {
   ImageRecord: ImageRecord;
   IndexOut: IndexOut;
   InsertBlock: InsertBlock;
-  InviteIn: InviteIn;
-  InviteOut: InviteOut;
   ItemOut: ItemOut;
   JudgePartOut: JudgePartOut;
   JudgeScoreOut: JudgeScoreOut;
@@ -144,6 +147,7 @@ export interface ApiSchemas {
   LandingIn: LandingIn;
   LandingOut: LandingOut;
   LandingState: LandingState;
+  LastLinkOut: LastLinkOut;
   LearnerProblemOut: LearnerProblemOut;
   Level: Level;
   Link: Link;
@@ -167,7 +171,11 @@ export interface ApiSchemas {
   OrderAnswer: OrderAnswer;
   PageOut: PageOut;
   PartScore: PartScore;
-  PendingInviteOut: PendingInviteOut;
+  PasswordLinkOut: PasswordLinkOut;
+  PeopleOut: PeopleOut;
+  PersonIn: PersonIn;
+  PersonOut: PersonOut;
+  PersonState: PersonState;
   PersonUsageOut: PersonUsageOut;
   ProblemBlock: ProblemBlock;
   ProblemKitOut: ProblemKitOut;
@@ -228,6 +236,7 @@ export interface ApiSchemas {
   SideCardOut: SideCardOut;
   SignInOut: SignInOut;
   SignInStateOut: SignInStateOut;
+  SiteFactsOut: SiteFactsOut;
   SiteIn: SiteIn;
   SiteOut: SiteOut;
   SiteUsageOut: SiteUsageOut;
@@ -246,7 +255,6 @@ export interface ApiSchemas {
   StubProposal: StubProposal;
   StudioFigureOut: StudioFigureOut;
   SubmitIn: SubmitIn;
-  TeamMemberOut: TeamMemberOut;
   TextAction: TextAction;
   TextBlock: TextBlock;
   TextContextOut: TextContextOut;
@@ -309,12 +317,30 @@ export interface AcceptProposalIn {
     [k: string]: unknown;
   };
 }
+export interface AccessChangeOut {
+  at: string;
+  by: string | null;
+  id: number;
+  kind: AccessKind;
+  role_from: string;
+  role_to: string;
+  who: string;
+}
+export interface AccessChangesOut {
+  changes: AccessChangeOut[];
+  more: boolean;
+}
 export interface AccountOut {
   created_at: string;
   email: string;
+  last_link: LastLinkOut | null;
   methods: string[];
   name: string;
   role: string;
+}
+export interface LastLinkOut {
+  at: string;
+  by: string;
 }
 export interface AddExamQuestion {
   kind: "add-exam-question";
@@ -1353,17 +1379,6 @@ export interface RegionChoiceOut {
   id: string;
   name: string;
 }
-export interface InviteIn {
-  email: string;
-  role: Role;
-}
-/**
- * What an invitee sees before signing up.
- */
-export interface InviteOut {
-  email: string;
-  role: string;
-}
 export interface JudgePartOut {
   reason: string;
   score: number;
@@ -1430,9 +1445,17 @@ export interface LinkTargetOut {
   title: string;
 }
 export interface MeOut {
-  authoring: boolean;
   evidence?: string | null;
+  site: SiteFactsOut;
   user: MemberOut | null;
+}
+/**
+ * What a page must know about its site (self-hosting part 5, A5).
+ */
+export interface SiteFactsOut {
+  authoring: boolean;
+  mail: boolean;
+  sign_up: boolean;
 }
 /**
  * Every error answer: the sentence a person reads and its diagnostic code (spec M4D.4), then
@@ -1534,11 +1557,31 @@ export interface PartScore {
   reason: string;
   score: number;
 }
-export interface PendingInviteOut {
+/**
+ * The password link, shown this once. `mailed` is null on a site that sends no mail.
+ */
+export interface PasswordLinkOut {
+  link: string;
+  mailed: boolean | null;
+  person: PersonOut;
+}
+export interface PersonOut {
   email: string;
-  expires_at: string;
+  name: string;
   public_id: string;
   role: string;
+  state: PersonState;
+}
+export interface PeopleOut {
+  learners: number;
+  more: boolean;
+  people: PersonOut[];
+  team: number;
+}
+export interface PersonIn {
+  email: string;
+  name?: string;
+  role?: Role | "";
 }
 export interface PersonUsageOut {
   calls: number;
@@ -1770,7 +1813,7 @@ export interface RevisionOut {
   saved_by: MemberOut | null;
 }
 export interface RoleIn {
-  role: Role;
+  role: Role | "";
 }
 export interface RouteBundleOut {
   code: string;
@@ -2171,13 +2214,6 @@ export interface StoredOut {
 }
 export interface SubmitIn {
   revision: number;
-}
-export interface TeamMemberOut {
-  active: boolean;
-  email: string;
-  name: string;
-  public_id: string;
-  role: string;
 }
 export interface TextDecisionIn {
   action: TextAction;

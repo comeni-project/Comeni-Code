@@ -21,7 +21,7 @@ function OrRule() {
 
 interface Props {
   next: string;
-  /** Runs before leaving, such as holding an invite; a failure stays on the page. */
+  /** Runs before leaving, such as recording the 13-or-older box; a failure stays on the page. */
   prepare?: () => Promise<unknown>;
   /** Where the "or" rule goes, against the form beside the buttons. */
   rule: "before" | "after";

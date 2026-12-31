@@ -2,4 +2,5 @@
 format's are in code-schema, beside the rule each belongs to."""
 
 MIN_PASSWORD = 10
+LINK_DAYS = 3  # how long a password link works
 MAX_GOALS = 3  # the goals one route may have

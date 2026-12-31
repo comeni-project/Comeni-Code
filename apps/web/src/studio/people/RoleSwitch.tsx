@@ -1,15 +1,20 @@
-// The Author · Reviewer · Operator switch of the S14 board, drawn as Code's segmented control.
+// Learner · Author · Reviewer · Operator (the S14 board), drawn as Code's segmented control.
 
 import { ROLE_LABEL } from "../../api/accounts";
 import { useAuthoring } from "../../api/queries";
-import type { Role } from "../../api/schema";
+import type { RoleIn } from "../../api/schema";
 import { ROLES } from "../../api/vocabulary";
 import { Segmented } from "../../ui/Segmented";
 
+export type Held = RoleIn["role"];
+
+export const heldName = (role: string): string =>
+  ROLES.some((known) => known === role) ? ROLE_LABEL[role as (typeof ROLES)[number]] : "Learner";
+
 interface Props {
   label: string;
-  value: string;
-  onChange: (role: Role) => void;
+  value: Held;
+  onChange: (role: Held) => void;
   disabled?: boolean;
 }
 
@@ -18,12 +23,12 @@ export function RoleSwitch({ label, value, onChange, disabled = false }: Props) 
   const authoring = useAuthoring();
   const roles = ROLES.filter((role) => authoring || role !== "author" || value === "author");
   return (
-    <Segmented
+    <Segmented<Held>
       label={label}
-      value={value as Role}
+      value={value}
       onChange={onChange}
       disabled={() => disabled}
-      options={roles.map((role) => ({ key: role, label: ROLE_LABEL[role] }))}
+      options={(["", ...roles] as const).map((role) => ({ key: role, label: heldName(role) }))}
     />
   );
 }

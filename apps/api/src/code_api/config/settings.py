@@ -6,7 +6,7 @@ M0 part 2 spec, P2.3.
 from code_api.config.auth import caches, mailers, social_providers
 from code_api.config.env import Env, database_from_url, export_for_libraries
 from code_api.config.landing import github_app
-from code_api.config.limits import MIN_PASSWORD
+from code_api.config.limits import LINK_DAYS, MIN_PASSWORD
 
 ENV = Env()
 export_for_libraries(ENV)
@@ -96,18 +96,22 @@ HEADLESS_CLIENTS = ("browser",)
 HEADLESS_FRONTEND_URLS = {
     "account_signup": f"{ENV.web_origin}/sign-up",
     "account_reset_password": f"{ENV.web_origin}/reset-password",
-    "account_reset_password_from_key": f"{ENV.web_origin}/reset-password/{{key}}",
+    "account_reset_password_from_key": f"{ENV.web_origin}/set-password#{{key}}",
     "account_confirm_email": f"{ENV.web_origin}/verify-email/{{key}}",
     "socialaccount_login_error": f"{ENV.web_origin}/sign-in/error",
 }
-# One address per account, the invite's, verified at sign-up: changing one's email is out of
-# M4.3 (#161). A reset for an unknown address mails nobody, since sign-up is invite-only.
+# One address per account, verified at sign-up: changing one's email is out of
+# M4.3 (#161). A reset for an unknown address mails nobody.
 ACCOUNT_MAX_EMAIL_ADDRESSES = 1
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
-# Where invite links point (M4A.2).
+# A password link, mailed or an operator's (self-hosting part 5, A2): once, for three days, its
+# secret after the `#`, which no browser sends and no log holds.
+ACCOUNT_PASSWORD_RESET_TOKEN_GENERATOR = "code_api.accounts.links.LinkTokens"
+PASSWORD_RESET_TIMEOUT = LINK_DAYS * 24 * 60 * 60
+# The site's address, who may sign up, and whether mail reaches anyone (`code_api/site.py`).
 CODE_WEB_ORIGIN = ENV.web_origin
-# Sign-up only through an invite (M4A.2); the invite's link proved the address, so no second
-# verification mail is sent.
+CODE_SIGN_UP = ENV.sign_up
+CODE_MAIL = ENV.mail
 ACCOUNT_ADAPTER = "code_api.accounts.adapter.AccountAdapter"
 SOCIALACCOUNT_ADAPTER = "code_api.accounts.adapter.SocialAccountAdapter"
 # GitHub never signs a person into an existing account by matching its email: only a linked
@@ -139,7 +143,7 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https" if ENV.https else "http"
 # The cache is Redis, so allauth's rate limits are shared by every worker (#161).
 CACHES = caches(ENV)
 
-# Mail: the console unless an SMTP host is set.
+# Mail: SMTP, the console on this computer, or nowhere.
 MAILERS = mailers(ENV)
 DEFAULT_FROM_EMAIL = ENV.email_from
 AUTH_PASSWORD_VALIDATORS = [

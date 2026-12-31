@@ -69,6 +69,14 @@ def member(request: HttpRequest) -> User:
     return request.user
 
 
+def hold(user: User) -> None:
+    """Lock the account in this transaction, for what is about to be kept for it; refused when it
+    was stopped or deleted meanwhile (#652)."""
+    held = User.objects.select_for_update(no_key=True).filter(pk=user.pk, is_active=True)
+    if not held.exists():
+        raise NotSignedIn()
+
+
 def active(by: User, role: Role, to: str) -> User:
     """`by` as their account is now, not as it was when the request or the job began: still active,
     and still of `role` or above."""

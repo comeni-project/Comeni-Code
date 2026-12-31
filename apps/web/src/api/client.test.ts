@@ -146,7 +146,7 @@ describe("sendJson", () => {
   it("carries the API's sentence out of a refusal", async () => {
     vi.stubGlobal("document", { cookie: "" });
     answers({ detail: "Studio needs an active operator.", code: "CA0108" }, 409);
-    await expect(sendJson("PATCH", "/api/team/members/x", {})).rejects.toMatchObject({
+    await expect(sendJson("PATCH", "/api/people/x", {})).rejects.toMatchObject({
       reason: "Studio needs an active operator.",
       status: 409,
     });

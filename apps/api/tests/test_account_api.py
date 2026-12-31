@@ -7,8 +7,7 @@ import pytest
 from allauth.account.models import EmailAddress
 from django.test import Client
 
-from code_api.accounts import invites
-from code_api.accounts.models import Invite, User
+from code_api.accounts.models import User
 from code_api.accounts.roles import Role
 from code_api.jobs import lifecycle
 from code_api.requests.services import SkeletonImport
@@ -47,22 +46,14 @@ def test_the_account_needs_a_signed_in_person(client: Client) -> None:
 
 
 def test_the_export_holds_only_this_account(client: Client) -> None:
-    ada = member()
+    member()
     member("grace@example.org")
-    Invite.objects.create(
-        email=ada.email,
-        role=Role.AUTHOR,
-        token_hash="x" * 64,
-        accepted_by=ada,
-        accepted_at=ada.date_joined,
-        expires_at=ada.date_joined,
-    )
     signed_in(client)
     answer = client.get("/api/account/export")
     assert answer["Content-Disposition"].startswith('attachment; filename="comeni-code-')
     data = answer.json()
     assert data["format"] == 1 and data["account"]["email"] == "ada@example.org"
-    assert [invite["role"] for invite in data["invites"]] == ["author"]
+    assert data["access"] == []
     assert "grace@example.org" not in answer.content.decode()
 
 
@@ -93,7 +84,7 @@ def test_delete_anonymises_and_studio_history_keeps_its_rows(client: Client) -> 
     assert gone.deleted_at is not None and not gone.has_usable_password()
     assert not EmailAddress.objects.filter(user=gone).exists()
     assert SkeletonImport.objects.get(pk=made.pk).owner_id == gone.pk
-    assert client.get("/api/me").json() == {"user": None, "evidence": None, "authoring": True}
+    assert client.get("/api/me").json()["user"] is None
 
 
 def test_the_last_active_operator_cannot_delete_409_ca0108(client: Client) -> None:
@@ -120,15 +111,7 @@ def test_a_tab_open_when_the_account_is_deleted_is_signed_out(client: Client) ->
     signed_in(other)
     signed_in(client)
     client.post("/api/account/delete")
-    assert other.get("/api/me").json() == {"user": None, "evidence": None, "authoring": True}
-
-
-def test_studio_lists_no_learners(client: Client) -> None:
-    member()
-    operator = member("op@example.org", role=Role.OPERATOR)
-    client.force_login(operator)
-    emails = [row["email"] for row in client.get("/api/team/members").json()]
-    assert emails == ["op@example.org"]
+    assert other.get("/api/me").json()["user"] is None
 
 
 def test_a_github_only_account_also_needs_a_recent_sign_in(client: Client) -> None:
@@ -138,33 +121,6 @@ def test_a_github_only_account_also_needs_a_recent_sign_in(client: Client) -> No
     client.force_login(user)
     answer = client.post("/api/account/delete")
     assert (answer.status_code, answer.json()["code"]) == (403, "CA0113")
-
-
-def test_deleting_leaves_the_address_on_no_invite(client: Client) -> None:
-    """Accepted, or still waiting and written another way: neither names a deleted person."""
-    ada = member()
-    accepted, _ = invites.mint("ada@example.org", Role.AUTHOR, by=None)
-    accepted.accepted_at, accepted.accepted_by = ada.date_joined, ada
-    accepted.save()
-    waiting, _ = invites.mint("Ada@Example.org", Role.AUTHOR, by=None)
-    other, _ = invites.mint("grace@example.org", Role.AUTHOR, by=None)
-    signed_in(client)
-    assert client.post("/api/account/delete").status_code == 204
-    assert not Invite.objects.filter(email__iexact="ada@example.org").exists()
-    waiting.refresh_from_db()
-    other.refresh_from_db()
-    assert invites.state(waiting) is invites.State.REVOKED
-    assert (other.email, invites.state(other)) == ("grace@example.org", invites.State.PENDING)
-
-
-def test_an_operator_who_deletes_their_account_leaves_no_usable_invite(client: Client) -> None:
-    member("other-op@example.org", role=Role.OPERATOR)
-    ada = member(role=Role.OPERATOR)
-    made, _ = invites.mint("back@example.org", Role.OPERATOR, by=ada)
-    signed_in(client)
-    assert client.post("/api/account/delete").status_code == 204
-    made.refresh_from_db()
-    assert invites.state(made) is invites.State.REVOKED
 
 
 def test_expired_sessions_are_cleared_every_day() -> None:

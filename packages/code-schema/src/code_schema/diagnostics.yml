@@ -2859,7 +2859,7 @@ codes:
     says: a Studio route was asked by nobody signed in
     refuses: true
     fix: |
-      Sign in, by email and password or GitHub; an account comes only from an invite.
+      Sign in, by email and password or GitHub; an operator adds people, or anyone signs up where that is open.
     explanation: |
       Studio is for the team, and the team signs in (M4.3 spec, M4A.4). Learner routes need no
       account and never answer this.
@@ -2880,6 +2880,7 @@ codes:
     concern: accounts
     says: no invite has this link, or no pending invite has this id
     refuses: true
+    retired: "2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)"
     fix: |
       Check the link was copied whole, or ask an operator for a new invite.
     explanation: |
@@ -2890,6 +2891,7 @@ codes:
     concern: accounts
     says: the invite has expired
     refuses: true
+    retired: "2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)"
     fix: |
       Ask an operator for a new invite.
     explanation: |
@@ -2901,6 +2903,7 @@ codes:
     concern: accounts
     says: the invite was withdrawn
     refuses: true
+    retired: "2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)"
     fix: |
       Ask an operator for a new invite.
     explanation: |
@@ -2911,6 +2914,7 @@ codes:
     concern: accounts
     says: the invite has been used
     refuses: true
+    retired: "2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)"
     fix: |
       Sign in with the account it made; an invite opens one sign-up.
     explanation: |
@@ -2919,40 +2923,45 @@ codes:
   CA0107:
     emitted_by: api
     concern: accounts
-    says: the address's account already holds a Studio role
+    says: an address being added already has an account
     refuses: true
     fix: |
-      Change the member's role on the Team page instead of inviting them.
+      Change that account on the People page: its role, a new password link, or Reactivate. To
+      start afresh for a new holder of the address, remove it first.
     explanation: |
-      One person has one account and one role (M4A.1). Since M8.1 an invite grants a role to an
-      account without one (a learner); a member's role is changed, not granted twice.
+      One address is one account, so whoever is given an address later must never fall into the
+      account of the person before (self-hosting part 5, A1, A8).
 
   CA0108:
     emitted_by: api
     concern: accounts
-    says: the change would leave Studio without an active operator
+    says: the change would leave the site without an operator who can sign in
     refuses: true
     fix: |
-      Make another member an operator first, then demote or deactivate this one.
+      Make another person an operator, wait until they have set a password, then change this
+      one.
     explanation: |
-      Only an operator invites and changes roles, so without one Studio could never be managed
-      again (M4.3 spec, M4A.1).
+      Only an operator adds people and changes roles. One who has never set a password is no
+      help: their link stops working with the operator who made it. `manage.py changepassword`
+      rescues a site (self-hosting part 5, A6, A8).
 
   CA0109:
     emitted_by: api
     concern: accounts
-    says: no member has this id
+    says: no account has this id, or it was removed
     refuses: true
     fix: |
-      Use a public id from the team list.
+      Use a public id from the People page.
     explanation: |
-      Members are named by their public id, never the database's key (M4A.1).
+      Accounts are named by their public id, never the database's key (M4A.1), and a removed one
+      is found by no action (self-hosting part 5, A7).
 
   CA0110:
     emitted_by: api
     concern: accounts
     says: accepting an invite needs the CSRF token
     refuses: true
+    retired: "2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)"
     fix: |
       Accept the invite from Code's own page, which sends the token from its csrftoken cookie.
     explanation: |
@@ -2964,6 +2973,7 @@ codes:
     concern: accounts
     says: accepting an invite needs a signed-in account
     refuses: true
+    retired: "2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)"
     fix: |
       Sign in, or create an account, with the address the invite was sent to, then accept.
     explanation: |
@@ -2974,6 +2984,7 @@ codes:
     concern: accounts
     says: the invite is for another address
     refuses: true
+    retired: "2026-12-30 — invites went; an operator adds people (self-hosting part 5, A1)"
     fix: |
       Sign out, then sign in or create an account with the address the invite was sent to.
     explanation: |
@@ -3049,6 +3060,39 @@ codes:
     explanation: |
       What such a site shows comes whole, as a published version, so a lesson written there could
       never be landed. Its Studio keeps tracks, models and people (self-hosting part 4, P9).
+
+  CA0119:
+    emitted_by: api
+    concern: accounts
+    says: an account whose address was never verified can only be removed or added over
+    refuses: true
+    fix: |
+      Add the person on the People page, which replaces the account, or remove it.
+    explanation: |
+      Someone signed up with the address and never proved it is theirs. A role or a password
+      link would hand the account to whoever claimed it (self-hosting part 5, A7).
+
+  CA0120:
+    emitted_by: api
+    concern: accounts
+    says: a deactivated account gets no password link
+    refuses: true
+    fix: |
+      Reactivate the account, then make the link.
+    explanation: |
+      Nobody can sign in to a deactivated account, so its link would open nothing (self-hosting
+      part 5, A8).
+
+  CA0121:
+    emitted_by: api
+    concern: accounts
+    says: an operator cannot deactivate or remove their own account on the People page
+    refuses: true
+    fix: |
+      Delete your account from your Account page, or ask another operator.
+    explanation: |
+      Stopping yourself by a slip would be hard to undo; deleting your own account asks you to
+      sign in again first (self-hosting part 5, A8).
 
   # ── CA0200–CA0299 · drafts ──────────────────────────────────────────────────────────────────
 

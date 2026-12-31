@@ -7,13 +7,15 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from code_api.accounts.roles import Role, can_act_as
 
 
 class UserManager(BaseUserManager["User"]):
     def create_user(self, email: str, password: str | None = None, **fields: Any) -> User:
-        user = self.model(email=self.normalize_email(email), **fields)
+        # In lower case, as allauth looks one up: any other could never sign in.
+        user = self.model(email=email.strip().lower(), **fields)
         user.set_password(password)  # None stores an unusable password: GitHub-only accounts
         user.save(using=self._db)
         return user
@@ -23,9 +25,10 @@ class UserManager(BaseUserManager["User"]):
 
         fields |= {"is_staff": True, "is_superuser": True, "role": Role.OPERATOR}
         user = self.create_user(email, password, **fields)
-        # One verified address, as an invite's sign-up records, so the one-address rule holds
-        # for an operator made from the command line too (#163).
+        # One verified address, as everyone else has, so the one-address rule holds for an
+        # operator made from the command line too (#163).
         EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
+        AccessEvent.objects.create(account=user, kind=AccessKind.ADDED, role_to=Role.OPERATOR)
         return user
 
 
@@ -44,10 +47,15 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
-    # When sign-up confirmed 13 or older (M8.1 D2); null for staff invited before M8.1.
+    # When sign-up confirmed 13 or older (M8.1 D2); null for whoever an operator added.
     age_confirmed_at = models.DateTimeField(null=True, blank=True)
     # When the account was anonymised (M8.1 D4); the row stays for Studio's history.
     deleted_at = models.DateTimeField(null=True, blank=True)
+    # Raised to end every session for good: Django alone only hides them while the account is
+    # inactive, so reactivating it would sign its old browsers in again (#651).
+    sessions_ended = models.PositiveIntegerField(default=0)
+    # Signed into every password link (`links.LinkTokens`) and raised to end those made before.
+    link_count = models.PositiveIntegerField(default=0)
 
     objects: ClassVar[UserManager] = UserManager()
 
@@ -60,34 +68,52 @@ class User(AbstractBaseUser, PermissionsMixin):
             models.UniqueConstraint(Lower("email"), name="accounts_user_email_ci_unique")
         ]
 
+    def _get_session_auth_hash(self, secret: str | None = None) -> str:
+        held: str = super()._get_session_auth_hash(secret)  # type: ignore[misc]
+        if not self.sessions_ended:
+            return held
+        value = f"{held}:{self.sessions_ended}"
+        signed = salted_hmac("code_api.sessions", value, secret=secret, algorithm="sha256")
+        return signed.hexdigest()
+
     def can_act_as(self, wanted: Role) -> bool:
         return can_act_as(self.role, wanted)
+
+    @property
+    def called(self) -> str:
+        """The name a list of changes uses; a removed account has none."""
+        return "Former member" if self.deleted_at else self.name or self.email
 
     def __str__(self) -> str:
         return self.email
 
 
-class Invite(models.Model):
-    """One invite to join the team with a role (M4A.2). Single-use; seven days.
+class AccessKind(models.TextChoices):
+    ADDED = "added"  # with a password link
+    LINK = "link"
+    ROLE = "role"
+    DEACTIVATED = "deactivated"
+    REACTIVATED = "reactivated"
+    REMOVED = "removed"
 
-    The token is never stored: only its SHA-256, so the table cannot be turned into sign-ups.
-    `public_id` names the invite in the team API, as a user's does.
-    """
+    @classmethod
+    def links(cls) -> tuple[str, ...]:
+        """The changes that made a password link."""
+        return (cls.ADDED, cls.LINK)
 
-    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    email = models.EmailField()
-    role = models.CharField(max_length=16, choices=Role.choices)
-    token_hash = models.CharField(max_length=64, unique=True)
-    invited_by = models.ForeignKey(
-        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="invites_sent"
+
+class AccessEvent(models.Model):
+    """One change to who may do what, and who made it (self-hosting part 5, A9). Append-only; no
+    `by` is the command line."""
+
+    account = models.ForeignKey(User, on_delete=models.CASCADE, related_name="access_events")
+    by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="access_changes"
     )
-    created_at = models.DateTimeField(default=timezone.now)
-    expires_at = models.DateTimeField()
-    accepted_at = models.DateTimeField(null=True, blank=True)
-    accepted_by = models.ForeignKey(
-        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="invite_accepted"
-    )
-    revoked_at = models.DateTimeField(null=True, blank=True)
+    kind = models.CharField(max_length=16, choices=AccessKind.choices)
+    role_from = models.CharField(max_length=16, blank=True)
+    role_to = models.CharField(max_length=16, blank=True)
+    at = models.DateTimeField(default=timezone.now)
 
     def __str__(self) -> str:
-        return f"{self.email} as {self.role}"
+        return f"{self.account_id} {self.kind}"

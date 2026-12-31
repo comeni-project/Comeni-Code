@@ -133,3 +133,16 @@ def test_a_top_file_may_import_its_top_only_module_whole(tmp_path: Path) -> None
     assert [each.split(": ")[1] for each in scan(root, apps).private] == [
         "code_api.accounts.access"
     ]
+
+
+def test_a_role_is_held_in_accounts_and_is_another_word_elsewhere(tmp_path: Path) -> None:
+    """Self-hosting part 5, A9: a model prompt has a `role` too."""
+    apps = HELD | {"accounts"}
+    (tmp_path / "code_api" / "accounts").mkdir(parents=True)
+    root = planted(tmp_path, {"review/_x.py": "def f():\n    return [{'role': 'system'}]\n"})
+    assert scan(root, apps).writes == []
+    (root / "accounts" / "_x.py").write_text(
+        "def f(u):\n    u.role = 'operator'\n    u.is_active = True\n"
+        "    AccessEvent.objects.create(account=u, kind='role')\n"
+    )
+    assert len(scan(root, apps).writes) == 3

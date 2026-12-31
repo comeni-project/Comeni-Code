@@ -38,11 +38,12 @@ export async function getJson<T>(
   url: string,
   signal?: AbortSignal,
   accept: readonly number[] = [],
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", ...headers },
       signal: signal ?? null,
     });
   } catch {

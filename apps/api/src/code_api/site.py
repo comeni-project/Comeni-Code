@@ -1,6 +1,8 @@
-"""Whether lessons are written on this site (self-hosting part 4, P9): the one place that decides,
-and the one refusal. A site that follows published packages has no writing, and says so before it
-asks who is calling."""
+"""What kind of site this is: the one place that says whether lessons are written here
+(self-hosting part 4, P9), who may sign up and whether mail is sent (part 5, A3 and A4).
+
+Writing has one refusal here: a site that follows published packages has no writing, and says so
+before it asks who is calling."""
 
 from collections.abc import Callable
 from functools import wraps
@@ -20,6 +22,15 @@ class WrittenElsewhere(DomainError):
 
 def authoring() -> bool:
     return settings.CODE_CONTENT_PACKAGES is None
+
+
+def sign_up_open() -> bool:
+    """Whether anyone may make an account; closed, an operator adds people."""
+    return bool(settings.CODE_SIGN_UP == "open")
+
+
+def sends_mail() -> bool:
+    return bool(settings.CODE_MAIL)
 
 
 def only_where_written(api: NinjaAPI) -> Callable[[Callable[..., Any]], Callable[..., Any]]:

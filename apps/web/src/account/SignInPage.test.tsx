@@ -26,11 +26,11 @@ describe("SignInPage", () => {
       "GET /api/me": SIGNED_OUT,
       "POST /_allauth/browser/v1/auth/login": { body: { status: 200 } },
     });
-    page("/sign-in?next=%2Fstudio%2Fteam");
+    page("/sign-in?next=%2Fstudio%2Fpeople");
     await userEvent.type(screen.getByLabelText("Email"), "ada@example.org");
     await userEvent.type(screen.getByLabelText("Password"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByTestId("where")).toHaveTextContent("/studio/team");
+    expect(await screen.findByTestId("where")).toHaveTextContent("/studio/people");
   });
 
   it("shows allauth's sentence beside its field", async () => {
@@ -50,10 +50,10 @@ describe("SignInPage", () => {
     expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("links to Create an account and the reset", () => {
-    answering({});
+  it("links to Create an account and the reset", async () => {
+    answering({ "GET /api/me": SIGNED_OUT });
     page();
-    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Create an account" })).toHaveAttribute(
       "href",
       "/sign-up",
     );

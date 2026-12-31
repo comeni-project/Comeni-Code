@@ -2,8 +2,7 @@
 import { lazy, Suspense } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { AccountPage } from "./account/AccountPage";
-import { JoinPage } from "./account/JoinPage";
-import { RequestResetPage, ResetPasswordPage } from "./account/ResetPassword";
+import { ForgotPasswordPage, SetPasswordPage } from "./account/SetPassword";
 import { SignInErrorPage } from "./account/SignInErrorPage";
 import { SignInPage } from "./account/SignInPage";
 import { SignUpPage } from "./account/SignUpPage";
@@ -66,10 +65,8 @@ export function App() {
         <Route path="/sign-in/error" element={<SignInErrorPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
         <Route path="/account" element={<AccountPage />} />
-        <Route path="/join" element={<JoinPage />} />
-        <Route path="/join/:token" element={<JoinPage />} />
-        <Route path="/reset-password" element={<RequestResetPage />} />
-        <Route path="/reset-password/:key" element={<ResetPasswordPage />} />
+        <Route path="/reset-password" element={<ForgotPasswordPage />} />
+        <Route path="/set-password" element={<SetPasswordPage />} />
         <Route
           path="/studio/*"
           element={

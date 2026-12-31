@@ -34,7 +34,15 @@ export function MoreMenu({ items }: { items: MenuItem[] }) {
                   {item.name}
                 </Link>
               ) : (
-                <button type="button" onClick={item.onPick} className={ITEM}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    button.current?.focus();
+                    item.onPick();
+                  }}
+                  className={ITEM}
+                >
                   {item.name}
                 </button>
               )}

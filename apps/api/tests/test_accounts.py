@@ -13,7 +13,7 @@ pytestmark = pytest.mark.django_db
 
 def test_a_user_is_keyed_by_email() -> None:
     user = User.objects.create_user("Ada@Example.org", password="a long passphrase")
-    assert user.email == "Ada@example.org"  # the domain is normalised, the local part kept
+    assert user.email == "ada@example.org"  # as allauth looks one up (#653)
     assert User.USERNAME_FIELD == "email"
     assert not hasattr(user, "username")
     assert user.check_password("a long passphrase")

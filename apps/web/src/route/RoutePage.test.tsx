@@ -39,7 +39,7 @@ const answering = (
   const stub = vi.fn(async (url: string) =>
     url.startsWith("/api/routes?")
       ? json(/[?&](known|forgotten)=/.test(url) ? left : whole, status)
-      : json({ user: null, authoring }),
+      : json({ user: null, site: { authoring, sign_up: true, mail: true } }),
   );
   vi.stubGlobal("fetch", stub);
   return stub;

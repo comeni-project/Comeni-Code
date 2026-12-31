@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answering, renderAt, SIGNED_OUT } from "../test-kit.fixture";
+import { answering, onClosedSite, renderAt, SIGNED_OUT } from "../test-kit.fixture";
 import { SignInErrorPage } from "./SignInErrorPage";
 import { SignInPage } from "./SignInPage";
 import { SignUpPage } from "./SignUpPage";
@@ -25,11 +25,49 @@ const page = (path = "/sign-up") =>
   renderAt(path, <Route path="/sign-up" element={<SignUpPage />} />);
 
 async function fill() {
-  await userEvent.type(screen.getByLabelText("Email"), "ada@example.org");
+  await userEvent.type(await screen.findByLabelText("Email"), "ada@example.org");
   await userEvent.type(screen.getByLabelText("Password"), "correct horse battery");
 }
 
+describe("a site whose operator adds people", () => {
+  const closed = {
+    "GET /api/me": onClosedSite(SIGNED_OUT),
+    "GET /_allauth/browser/v1/config": CONFIG,
+  };
+
+  it("says whom to ask, and offers no form and no GitHub", async () => {
+    answering(closed);
+    page();
+    expect(await screen.findByRole("heading", { name: "Ask for an account" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.queryByRole("button", { name: /GitHub/ })).toBeNull();
+  });
+
+  it("links nowhere to sign-up from Sign in", async () => {
+    answering(closed);
+    renderAt("/sign-in", <Route path="/sign-in" element={<SignInPage />} />);
+    expect(await screen.findByRole("button", { name: "Continue with GitHub" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Create an account" })).toBeNull();
+  });
+
+  it("says why an unknown GitHub account was refused", async () => {
+    answering(closed);
+    renderAt(
+      "/sign-in/error?error=signup_closed",
+      <Route path="/sign-in/error" element={<SignInErrorPage />} />,
+    );
+    expect(await screen.findByText(/Ask them for an account/)).toBeInTheDocument();
+    expect(screen.queryByText(/13 or older/)).toBeNull();
+  });
+});
+
 describe("SignUpPage", () => {
+  it("still offers the form when who is asking cannot be read", async () => {
+    answering({ "GET /api/me": { status: 502 }, "GET /_allauth/browser/v1/config": CONFIG });
+    page();
+    expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+  });
+
   it("keeps GitHub waiting until the box is ticked, then records the confirmation first", async () => {
     const fake = answering({
       "GET /_allauth/browser/v1/config": CONFIG,

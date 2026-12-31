@@ -60,13 +60,15 @@ class Env(BaseSettings):
     github_client_secret: SecretStr | None = None
     # The proxies in front of the API, so every rate limit finds the client (M8.1 D1, #611).
     trusted_proxy_count: int = 1
-    # Mail goes to the console unless an SMTP host is set.
+    # Without a host, mail goes to the console on this computer and nowhere on a real address.
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: SecretStr | None = None
     # How the relay is spoken to: port 587 is `starttls`, 465 `tls`, a plain internal one `none`.
     smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    # Who may make an account (self-hosting part 5, A4): anyone, or only those an operator adds.
+    sign_up: Literal["open", "closed"] = "open"
     email_from: str = "Comeni Code <noreply@localhost>"
     # Landing (M4.6 spec, M4L.4): the GitHub App Studio lands as. Off unless all three are set.
     github_app_id: str | None = None
@@ -146,6 +148,20 @@ class Env(BaseSettings):
             )
         if self.debug:
             raise ValueError("CODE_DEBUG=true shows settings to visitors; set it to false")
+        return self
+
+    @property
+    def mail(self) -> bool:
+        """Whether mail reaches anyone; on this computer the console is where it is read."""
+        return self.smtp_host is not None or self.web_host in THIS_COMPUTER
+
+    @model_validator(mode="after")
+    def _sign_up_can_finish(self) -> Self:
+        if self.sign_up == "open" and not self.mail:
+            raise ValueError(
+                "nobody could finish signing up by email: set CODE_SMTP_HOST, or "
+                "CODE_SIGN_UP=closed to add people yourself"
+            )
         return self
 
     @model_validator(mode="after")

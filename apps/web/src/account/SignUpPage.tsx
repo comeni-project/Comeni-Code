@@ -1,14 +1,14 @@
 // L16 · Sign up (M8.1, the SignUp board): anyone 13 or older, with GitHub or email; an email
-// account enters the mailed code. Everything in Code works without an account.
+// account enters the mailed code. Closed, an operator adds people (part 5, A4). Everything in Code works without an account.
 
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { confirmAge, FormRefused, signUp } from "../api/auth";
-import { useAuthChange } from "../api/queries";
+import { useAuthChange, useMe } from "../api/queries";
 import { LIMITS } from "../api/vocabulary";
 import { safeNext, withNext } from "../common/next";
-import { PRIMARY } from "../layout/buttons";
+import { PRIMARY, SECONDARY } from "../layout/buttons";
 import { ErrorNotice } from "../layout/ErrorNotice";
 import { usePageTitle } from "../layout/title";
 import { FormField } from "../ui/FormField";
@@ -24,6 +24,7 @@ export function SignUpPage() {
   const next = safeNext(params.get("next"));
   const navigate = useNavigate();
   const changed = useAuthChange();
+  const me = useMe();
   const [old, setOld] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,6 +44,21 @@ export function SignUpPage() {
     return (
       <AuthPage>
         <VerifyEmail email={email} onDone={finish} next={next} />
+      </AuthPage>
+    );
+  }
+  if (me.isPending) return <AuthPage>{null}</AuthPage>;
+  if (me.data?.site.sign_up === false) {
+    return (
+      <AuthPage>
+        <AuthCard
+          title="Ask for an account"
+          lead="Whoever runs this site adds its people. Everything works without an account."
+        >
+          <Link to={withNext("/sign-in", next)} className={`${SECONDARY} self-start`}>
+            Sign in
+          </Link>
+        </AuthCard>
       </AuthPage>
     );
   }

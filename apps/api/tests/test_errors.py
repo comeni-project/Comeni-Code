@@ -95,3 +95,18 @@ def test_every_refusal_has_a_declared_code_and_an_error_status() -> None:
 
 def test_a_pure_package_s_message_becomes_a_sentence() -> None:
     assert sentence(ValueError("no figure x")) == "No figure x."
+
+
+def test_no_two_answers_share_a_name() -> None:
+    """OpenAPI names a type by its class, so of two with one name the web gets one (part 5 found
+    accounts' `SiteOut` over the AI page's)."""
+    from collections import Counter
+
+    from ninja import Schema
+
+    def below(kind: type) -> list[type]:
+        return [found for sub in kind.__subclasses__() for found in (sub, *below(sub))]
+
+    ours = {found for found in below(Schema) if found.__module__.startswith("code_api.")}
+    names = Counter(found.__name__ for found in ours)
+    assert [name for name, count in names.items() if count > 1] == []

@@ -10,7 +10,7 @@ export interface StudioPage {
   /** The rail icon's path, on the boards' 16×16 grid. */
   icon: string;
   minRole: Role;
-  /** The rail's top groups, or its foot (AI, Library, Team on the boards). */
+  /** The rail's top groups, or its foot (AI, Library, People on the boards). */
   place: "top" | "foot";
   /** Only for writing lessons: a site that shows published ones does not have it (part 4, P9). */
   writing: boolean;
@@ -93,8 +93,8 @@ export const STUDIO_PAGES: readonly StudioPage[] = [
     writing: false,
   },
   {
-    path: "/studio/team",
-    label: "Team",
+    path: "/studio/people",
+    label: "People",
     icon: "M6 7a2.3 2.3 0 1 0 0-.01M1.8 13.5c.6-2.3 2.2-3.5 4.2-3.5s3.6 1.2 4.2 3.5M11 6.5a2 2 0 1 0 0-.01M11.5 9.8c1.4.2 2.4 1.3 2.8 3.2",
     minRole: "operator",
     place: "foot",

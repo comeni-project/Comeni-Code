@@ -79,6 +79,7 @@ def test_mail_goes_by_smtp_when_a_host_is_set() -> None:
         "password": "pw",
         "use_tls": True,
         "use_ssl": False,
+        "timeout": 10,
     }
 
 

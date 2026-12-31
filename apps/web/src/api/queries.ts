@@ -7,15 +7,16 @@
 import {
   keepPreviousData,
   type QueryClient,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { fetchAccount } from "./account";
-import { fetchInvite, fetchInvites, fetchMe, fetchMembers } from "./accounts";
+import { fetchMe } from "./accounts";
 import { fetchAISettings, fetchUsage, type UsageRange } from "./ai";
 import { fetchAssistantSession, fetchAssistantSessions } from "./assistant";
-import { fetchProviders } from "./auth";
+import { fetchPasswordLink, fetchProviders } from "./auth";
 import { getJson } from "./client";
 import { fetchProposal, fetchProposals } from "./drafting";
 import { type DraftState, fetchChecks, fetchDraft, fetchDrafts } from "./drafts";
@@ -24,6 +25,7 @@ import { fetchHealth } from "./health";
 import { fetchDrawn, fetchFigureKits, fetchKits, fetchQuestionKits } from "./kits";
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
 import { fetchExam, fetchNode, fetchPools } from "./nodes";
+import { fetchChanges, fetchPeople, type PeopleAsked } from "./people";
 import { fetchReceipt, fetchRequestFacets, fetchRequests, fetchRequestTargets } from "./requests";
 import { fetchQueue, fetchReview } from "./review";
 import { fetchRoute } from "./routes";
@@ -72,9 +74,10 @@ export const queryKeys = {
   // Set once the log has been brought in step with the account (M8.8 H1): never fetched.
   evidenceSynced: (owner: string | null) => ["evidence-synced", owner] as const,
   providers: ["providers"] as const,
-  invite: (token: string) => ["invite", token] as const,
-  teamMembers: ["team", "members"] as const,
-  teamInvites: ["team", "invites"] as const,
+  passwordLink: (key: string) => ["password-link", key] as const,
+  people: ["people"] as const,
+  peoplePage: (asked: PeopleAsked) => ["people", "list", asked] as const,
+  accessChanges: (account: string | null) => ["people", "changes", account] as const,
   drafts: (state: DraftState) => ["drafts", state] as const,
   draft: (id: string) => ["draft", id] as const,
   draftChecks: (id: string) => ["draft", id, "checks"] as const,
@@ -188,12 +191,16 @@ export const useHealth = (pollMs: number | false) =>
     retry: false,
   });
 
-/** Who is signed in: the one answer the bar, the menu, the gate and Team read (M4S.3). */
+/** Who is signed in: the one answer the bar, the menu, the gate and People read (M4S.3). */
 export const useMe = () =>
   useQuery({ queryKey: queryKeys.me, queryFn: ({ signal }) => fetchMe(signal), retry: false });
 
+/** What this site is: lessons written here, sign-up open, mail sent (self-hosting part 5, A5);
+ * undefined until the API says. */
+export const useSite = () => useMe().data?.site;
+
 /** Whether lessons are written on this site; false until the API says so (self-hosting part 4). */
-export const useAuthoring = () => useMe().data?.authoring === true;
+export const useAuthoring = () => useSite()?.authoring === true;
 
 export const useProviders = () =>
   useQuery({
@@ -203,24 +210,32 @@ export const useProviders = () =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-export const useInvite = (token: string) =>
+/** Whose account a password link opens; null for one that no longer works. */
+export const usePasswordLink = (key: string) =>
   useQuery({
-    queryKey: queryKeys.invite(token),
-    queryFn: ({ signal }) => fetchInvite(token, signal),
+    queryKey: queryKeys.passwordLink(key),
+    queryFn: ({ signal }) => fetchPasswordLink(key, signal),
+    enabled: key !== "",
+    retry: false,
+    gcTime: 0, // it holds the link's secret
+  });
+
+export const usePeople = (asked: PeopleAsked) =>
+  useQuery({
+    queryKey: queryKeys.peoplePage(asked),
+    queryFn: ({ signal }) => fetchPeople(asked, signal),
+    placeholderData: (before, query) =>
+      (query?.queryKey[2] as PeopleAsked | undefined)?.role === asked.role ? before : undefined,
     retry: false,
   });
 
-export const useMembers = () =>
-  useQuery({
-    queryKey: queryKeys.teamMembers,
-    queryFn: ({ signal }) => fetchMembers(signal),
-    retry: false,
-  });
-
-export const useInvites = () =>
-  useQuery({
-    queryKey: queryKeys.teamInvites,
-    queryFn: ({ signal }) => fetchInvites(signal),
+/** Who changed whose access, a page at a time. */
+export const useAccessChanges = (account: string | null) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.accessChanges(account),
+    queryFn: ({ pageParam, signal }) => fetchChanges(account, pageParam, signal),
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => (page.more ? (page.changes.at(-1)?.id ?? null) : null),
     retry: false,
   });
 
@@ -230,10 +245,15 @@ export function useAuthChange() {
   return () => client.invalidateQueries({ queryKey: queryKeys.me });
 }
 
-/** After any team change: both of the team's lists are asked again. */
-export function useTeamChange() {
+/** After any change to who has access: the lists, and who is asking, who may have changed their own
+ * role. */
+export function usePeopleChange() {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: ["team"] });
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.people }),
+      client.invalidateQueries({ queryKey: queryKeys.me }),
+    ]);
 }
 
 export const useDrafts = (state: DraftState, enabled = true) =>

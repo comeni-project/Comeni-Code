@@ -9,9 +9,9 @@ from django.apps import apps
 from django.utils.module_loading import import_string
 from ninja import NinjaAPI, Router
 
-from code_api.authoring import only_where_written
 from code_api.errors import install_refusals
 from code_api.mounts import Mount
+from code_api.site import only_where_written
 from code_api.vocabulary import OPENAPI
 
 api = NinjaAPI(title="Comeni Code API", version="0.1.0", openapi_extra=OPENAPI)

@@ -20,7 +20,7 @@ export const TRIAGED = ["requested","snoozed"] as const satisfies readonly Reque
 /** Each state's one label (states and writers spec, S4). */
 export const DRAFT_LABELS = {"approved":"Approved","discarded":"Discarded","landed":"Landed","open":"Open","submitted":"In review"} as const satisfies Record<DraftState, string>;
 export const REQUEST_LABELS = {"accepted":"accepted","declined":"declined","implementing":"implementing","merged":"merged","requested":"Needs triage","snoozed":"snoozed"} as const satisfies Record<RequestState, string>;
-export const LIMITS = {"examQuestions":4,"goals":3,"hints":3,"imageBytes":2097152,"minutes":600,"password":10,"peers":4,"steps":{"least":3,"most":8}} as const;
+export const LIMITS = {"examQuestions":4,"goals":3,"hints":3,"imageBytes":2097152,"linkDays":3,"minutes":600,"password":10,"peers":4,"steps":{"least":3,"most":8}} as const;
 /** The field each kind of block carries its text in; null for one that only places something. */
 export const BLOCK_TEXT = {"callout":"markdown","example":"markdown","figure":"caption","image":"caption","math":"tex","problem":null,"sequence":"letters","text":"markdown","try":null} as const satisfies Record<BlockKind, string | null>;
 /** Each kind of item a ref names (`block/3`): its fields, a place in a list or a name. */

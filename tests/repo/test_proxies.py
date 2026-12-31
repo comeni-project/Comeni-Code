@@ -25,8 +25,8 @@ def test_nginx_forwards_each_api_path() -> None:
     assert set(FORWARDED) <= locations
 
 
-def test_nginx_keeps_invite_links_out_of_referers() -> None:
-    # An invite's token is in the /join/ path; a Referer must not carry it to another site (#161).
+def test_nginx_keeps_addresses_out_of_referers() -> None:
+    # A route's address carries what a learner knows; a Referer must not take it elsewhere (#161).
     assert re.search(r"add_header Referrer-Policy same-origin always;", NGINX)
 
 
@@ -36,7 +36,7 @@ def test_nginx_passes_the_host_with_its_port() -> None:
     assert NGINX.count("proxy_set_header Host $http_host;") == 3
 
 
-def test_compose_points_invite_links_at_its_own_web_app() -> None:
+def test_compose_points_password_links_at_its_own_web_app() -> None:
     compose = (REPO / "compose.yaml").read_text(encoding="utf-8")
     assert "CODE_WEB_ORIGIN: &origin http://127.0.0.1:8090" in compose
     assert "CODE_WEB_ORIGIN: *origin" in compose  # nginx reads the same one
@@ -50,7 +50,7 @@ def test_nginx_takes_an_image_upload() -> None:
 
 
 def test_only_nginx_logs_requests_and_never_what_follows_the_question_mark() -> None:
-    """A route's address carries what a learner knows, and an invite's or a reset's its token.
+    """A route's address carries what a learner knows, and so no log keeps it.
     `ops/stack-check.sh` reads the running stack's logs; here, that nothing else
     writes a request down."""
     api = (REPO / "apps" / "api" / "Dockerfile").read_text(encoding="utf-8")

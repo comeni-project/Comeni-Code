@@ -3,7 +3,7 @@ import { homeFor, pageAt, pagesFor } from "./pages";
 
 describe("Studio's pages", () => {
   it("finds the page a path is on", () => {
-    expect(pageAt("/studio/team")?.label).toBe("Team");
+    expect(pageAt("/studio/people")?.label).toBe("People");
     expect(pageAt("/studio/drafts/d-1")?.label).toBe("Drafts");
     expect(pageAt("/studio")).toBeUndefined();
   });
@@ -19,7 +19,7 @@ describe("Studio's pages", () => {
       "Review",
       "Land",
       "AI",
-      "Team",
+      "People",
     ]);
     expect(pagesFor("author", true).map((page) => page.label)).toEqual([
       "Skeletons",
@@ -44,7 +44,7 @@ describe("Studio's pages", () => {
 
   it("offers a learners' site what is its own, and nothing for writing", () => {
     const labels = (role: string) => pagesFor(role, false).map((page) => page.label);
-    expect(labels("operator")).toEqual(["Tracks", "AI", "Team"]);
+    expect(labels("operator")).toEqual(["Tracks", "AI", "People"]);
     expect(labels("reviewer")).toEqual(["Tracks"]);
     expect(labels("author")).toEqual([]);
   });

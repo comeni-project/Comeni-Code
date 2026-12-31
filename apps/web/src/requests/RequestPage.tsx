@@ -17,7 +17,7 @@ export function RequestPage() {
       <TopBar />
       <main className="mx-auto flex max-w-2xl flex-col gap-5 p-8">
         <h1 className="text-2xl font-semibold">Request a topic</h1>
-        {me.isPending ? null : me.data?.authoring === false ? (
+        {me.isPending ? null : me.data?.site.authoring === false ? (
           <p>Topics cannot be requested here: lessons are written on another site.</p>
         ) : (
           <TheRequest />

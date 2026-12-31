@@ -13,9 +13,9 @@ from django.utils import timezone
 from ninja import Router, Schema, Status
 from pydantic import Field
 
-from code_api.accounts import account, team
-from code_api.accounts.access import member, signed_in
-from code_api.accounts.models import User
+from code_api.accounts import account, people
+from code_api.accounts.access import hold, member, signed_in
+from code_api.accounts.models import AccessEvent, User
 from code_api.errors import DomainError, Message
 
 router = Router(tags=["accounts"], auth=signed_in())
@@ -26,12 +26,24 @@ class SignInAgain(DomainError):
     says = "Sign in again to delete your account."
 
 
+class LastLinkOut(Schema):
+    at: datetime
+    by: str
+
+    @staticmethod
+    def of(made: AccessEvent | None) -> LastLinkOut | None:
+        return (
+            None if made is None or made.by is None else LastLinkOut(at=made.at, by=made.by.called)
+        )
+
+
 class AccountOut(Schema):
     name: str
     email: str
     role: str
     created_at: datetime
     methods: list[str]
+    last_link: LastLinkOut | None
 
     @staticmethod
     def of(user: User) -> AccountOut:
@@ -41,6 +53,7 @@ class AccountOut(Schema):
             role=user.role,
             created_at=user.date_joined,
             methods=account.methods(user),
+            last_link=LastLinkOut.of(account.last_link(user)),
         )
 
 
@@ -64,8 +77,10 @@ def read(request: HttpRequest) -> AccountOut:
 
 
 @router.patch("", response=AccountOut)
+@transaction.atomic
 def rename(request: HttpRequest, body: RenameIn) -> AccountOut:
     user = member(request)
+    hold(user)
     user.name = body.name.strip()
     user.save(update_fields=["name"])
     return AccountOut.of(user)
@@ -85,9 +100,6 @@ def delete(request: HttpRequest) -> Status[None]:
     user = member(request)
     if not _signed_in_recently(request):
         raise SignInAgain()
-    with transaction.atomic():
-        team.lock()
-        team.may_stop_operating(user)
-        account.anonymise(user)
+    people.leave(user)
     logout(request)
     return Status(204, None)

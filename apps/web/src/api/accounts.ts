@@ -1,7 +1,7 @@
-// The accounts API (M4.3 spec, M4A.1–M4A.4): who is signed in, invites, and the team.
+// Who is signed in, and what a role may do (M4.3 spec, M4A.1–M4A.4).
 
-import { getJson, sendJson } from "./client";
-import type { InviteOut, MeOut, PendingInviteOut, Role, TeamMemberOut } from "./schema";
+import { getJson } from "./client";
+import type { MeOut, Role } from "./schema";
 import { ROLES } from "./vocabulary";
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -16,31 +16,4 @@ export function canActAs(held: string, wanted: Role): boolean {
   return rank >= 0 && rank >= ROLES.indexOf(wanted);
 }
 
-const token = (value: string) => encodeURIComponent(value);
-
 export const fetchMe = (signal?: AbortSignal) => getJson<MeOut>("/api/me", signal);
-
-export const fetchInvite = (value: string, signal?: AbortSignal) =>
-  getJson<InviteOut>(`/api/invites/${token(value)}`, signal);
-
-/** The signed-in account takes the invite's role (M8.1 D3). */
-export const acceptInvite = (value: string) =>
-  sendJson<MeOut>("POST", `/api/invites/${token(value)}/accept`);
-
-export const fetchMembers = (signal?: AbortSignal) =>
-  getJson<TeamMemberOut[]>("/api/team/members", signal);
-
-export const fetchInvites = (signal?: AbortSignal) =>
-  getJson<PendingInviteOut[]>("/api/team/invites", signal);
-
-export const sendInvite = (email: string, role: Role) =>
-  sendJson<PendingInviteOut>("POST", "/api/team/invites", { email, role });
-
-export const withdrawInvite = (publicId: string) =>
-  sendJson<undefined>("DELETE", `/api/team/invites/${publicId}`);
-
-export const changeRole = (publicId: string, role: Role) =>
-  sendJson<TeamMemberOut>("PATCH", `/api/team/members/${publicId}`, { role });
-
-export const deactivate = (publicId: string) =>
-  sendJson<TeamMemberOut>("POST", `/api/team/members/${publicId}/deactivate`);

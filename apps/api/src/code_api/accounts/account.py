@@ -11,23 +11,25 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
-from code_api.accounts import invites
 from code_api.accounts._personal import personal
-from code_api.accounts.models import Invite, User
+from code_api.accounts.models import AccessEvent, AccessKind, User
+from code_api.accounts.schemas import MemberOut
 
 UNVERIFIED_FOR = timedelta(days=7)
 
 
-def unverified() -> QuerySet[User]:
-    """Learner accounts that never proved their address within UNVERIFIED_FOR (D1): a blank role,
-    no verified address, no GitHub, not already deleted."""
+def unproven() -> QuerySet[User]:
+    """Sign-ups that never proved their address (D1): a blank role, no verified address, no GitHub,
+    not already deleted. They give way to whoever proves it, or whom an operator adds."""
     verified = EmailAddress.objects.filter(user=OuterRef("pk"), verified=True)
     return User.objects.filter(
-        role="",
-        deleted_at__isnull=True,
-        socialaccount__isnull=True,
-        date_joined__lt=timezone.now() - UNVERIFIED_FOR,
+        role="", deleted_at__isnull=True, socialaccount__isnull=True
     ).exclude(Exists(verified))
+
+
+def unverified() -> QuerySet[User]:
+    """Those left so for UNVERIFIED_FOR."""
+    return unproven().filter(date_joined__lt=timezone.now() - UNVERIFIED_FOR)
 
 
 def methods(user: User) -> list[str]:
@@ -37,27 +39,37 @@ def methods(user: User) -> list[str]:
     return found + sorted(set(providers))
 
 
+def last_link(user: User) -> AccessEvent | None:
+    """The last password link an operator made for the account: it opens the account, so its owner
+    sees who made one and when (A9)."""
+    links = AccessEvent.objects.filter(account=user, by__isnull=False)
+    made = links.filter(kind__in=AccessKind.links()).select_related("by")
+    return made.order_by("-pk").first()
+
+
 def export(user: User) -> dict[str, Any]:
-    """Everything Code keeps for this person, and nothing about anyone else (D4), with the
-    evidence log under "evidence", in seq order (M8.2 D4)."""
-    accepted = Invite.objects.filter(accepted_by=user).order_by("accepted_at")
+    """Everything Code keeps for this person (D4), with the evidence log under "evidence", in seq
+    order (M8.2 D4). Of anyone else it names only the operator who changed their access."""
+    kept = AccessEvent.objects.filter(account=user).select_related("by").order_by("pk")
     return {
         "format": 1,
         "account": {
-            "public_id": str(user.public_id),
-            "email": user.email,
-            "name": user.name,
-            "role": user.role,
+            **MemberOut.of(user).model_dump(mode="json"),
             "created_at": user.date_joined.isoformat(),
             "methods": methods(user),
         },
         "age_confirmed_at": None
         if user.age_confirmed_at is None
         else user.age_confirmed_at.isoformat(),
-        "invites": [
-            {"role": invite.role, "accepted_at": invite.accepted_at.isoformat()}
-            for invite in accepted
-            if invite.accepted_at is not None
+        "access": [
+            {
+                "kind": event.kind,
+                "at": event.at.isoformat(),
+                "from": event.role_from,
+                "to": event.role_to,
+                "by": event.by.called if event.by else None,
+            }
+            for event in kept
         ],
         **{held.key: held.export(user) for held in personal()},
     }
@@ -67,9 +79,9 @@ def export(user: User) -> dict[str, Any]:
 def anonymise(user: User) -> None:
     """Delete what identifies the person and keep the row, so Studio's history (drafts,
     reviews, skeleton owners) still points at it as a former member (D4). Their other sessions
-    end: the password hash changes and the account is inactive."""
-    invites.withdraw_from(user)
-    invites.forget(user)
+    end: the password hash changes and the account is inactive. The row is locked first, so what
+    is on its way for the account waits, and then finds it gone (#652)."""
+    User.objects.select_for_update(no_key=True).get(pk=user.pk)
     EmailAddress.objects.filter(user=user).delete()
     SocialAccount.objects.filter(user=user).delete()
     for held in personal():  # the learner's record goes with them (M8.2 D4)
