@@ -12,7 +12,7 @@ from typing import Literal
 
 from django.apps import apps
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils.module_loading import import_string
 
 from code_api import secrets
@@ -31,8 +31,8 @@ __all__ = [
     "get",
     "group",
     "groups",
-    "is_set",
     "keep",
+    "lost",
     "mail_reaches_people",
     "only_here",
     "values",
@@ -77,6 +77,7 @@ class Option:
     check: Callable[[str], str] = _any  # the value as it is kept, or `NotThat`
     # A secret is entered again when one of these changes: it is theirs, and must reach no other.
     bound_to: tuple[str, ...] = ()
+    goes_with: str | None = None  # without that one, a secret is forgotten: it opens nothing
 
     @property
     def pinned_by(self) -> tuple[str, str] | None:
@@ -183,9 +184,18 @@ def get(key: str, option: str) -> str | None:
     return values(key)[option]
 
 
-def is_set(key: str, option: str) -> bool:
-    """Whether a secret has a value; the value itself goes to no page."""
-    return values(key)[option] is not None
+def lost() -> list[Option]:
+    """Kept secrets that cannot be read any more, since the key that seals them changed."""
+    found = [group for group in groups().values() if not group.locked]
+    kept = dict(Kept.objects.values_list("key", "value"))
+    return [
+        option
+        for group in found
+        for option in group.options
+        if option.kind == "secret"
+        and option.key in kept
+        and _opened(option, kept[option.key]) is None
+    ]
 
 
 def only_here() -> bool:
@@ -206,7 +216,15 @@ def keep(key: str, given: Values, *, by: int) -> None:
         raise SetInFiles(found)
     if set(given) - {option.key for option in found.options}:
         raise NoSuchOption()
-    typed = {name: value.strip() for name, value in given.items() if value and value.strip()}
+    with connection.cursor() as cursor:
+        # One at a time: a password that is left alone belongs to the server read here.
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [f"settings:{key}"])
+    hidden = {option.key for option in found.options if option.kind == "secret"}
+    typed = {
+        name: value if name in hidden else value.strip()
+        for name, value in given.items()
+        if value and value.strip()
+    }
     before = _kept(found)
     after: dict[str, str] = {}
     defaults = {option.key: option.fallback for option in found.options}
@@ -215,8 +233,13 @@ def keep(key: str, given: Values, *, by: int) -> None:
             if option.key in typed:
                 after[option.key] = option.read(typed[option.key])
     now, was = defaults | after, defaults | before
+    left_alone: set[str] = set()
     for option in found.options:
-        if after and option.kind == "secret" and option.key in before and option.key not in after:
+        if option.goes_with is not None and now[option.goes_with] is None:
+            after.pop(option.key, None)
+            now[option.key] = None
+        elif after and option.key in hidden & before.keys() - after.keys():
+            left_alone.add(option.key)
             if any(was[name] != now[name] for name in option.bound_to):
                 raise NotThat(f"Enter the {option.label.lower()} again: it was for another one.")
             now[option.key] = _opened(option, before[option.key])
@@ -230,7 +253,7 @@ def keep(key: str, given: Values, *, by: int) -> None:
             Kept.objects.update_or_create(
                 key=option.key, defaults={"value": value, "changed_by_id": by}
             )
-        elif not (after and option.kind == "secret"):
+        elif option.key not in left_alone:
             Kept.objects.filter(key=option.key).delete()
     if found.after is not None:
         transaction.on_commit(found.after, robust=True)  # beat catches up with a broker down

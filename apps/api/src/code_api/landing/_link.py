@@ -368,6 +368,8 @@ def begin(repository: str, session: SessionBase) -> NewAppOut:
 
 def made(code: str, given: str, session: SessionBase, *, by: User) -> GitHubOut:
     """Trade the code GitHub sent the person back with, once, for the App and its key."""
+    if GitHubLink.objects.exclude(installation_id="").exists():
+        raise StillConnected()  # linked meanwhile; the code can still be used after a disconnect
     kept = session.pop(SESSION_KEY, None)
     if kept is None or not random.compare_digest(kept["token"].encode(), given.encode()):
         raise NotStartedHere()

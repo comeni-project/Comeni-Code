@@ -320,7 +320,7 @@ def test_only_an_operator_runs_accounts(client: Client, who: str) -> None:
 # ── The list ─────────────────────────────────────────────────────────────────────────────────────
 
 
-@override_settings(SOCIALACCOUNT_PROVIDERS={"github": {}})
+@override_settings(SOCIALACCOUNT_PROVIDERS={"github": {"APPS": [{"client_id": "x"}]}})
 def test_the_list_says_who_there_is_and_how_they_stand(his: Client, op: User) -> None:
     person("set@example.org")
     person("none@example.org", password=None)
@@ -425,7 +425,6 @@ def test_a_sign_up_removed_while_its_code_is_awaited_stays_removed(his: Client) 
     assert add(his, "late@example.org").status_code == 201
 
 
-@override_settings(SOCIALACCOUNT_PROVIDERS={})
 def test_a_github_sign_in_is_no_way_in_where_github_is_off(op: User) -> None:
     other = person("gh@example.org", Role.OPERATOR, password=None)
     SocialAccount.objects.create(user=other, provider="github", uid="7")

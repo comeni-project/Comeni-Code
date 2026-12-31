@@ -69,7 +69,7 @@ class NotFailed(DomainError):
 
     def __init__(self, state: str) -> None:
         super().__init__(
-            f"This landing is {state}; only a failed one is closed, or an open one "
+            f"This landing is {state}; only a failed one is closed, or one "
             "whose repository is not connected."
         )
         self.was = state  # the state it was in
@@ -604,7 +604,7 @@ def _let_go(made: Landing) -> Landing:
     ever free its drafts. If its pull request merges after all, the drafts are found changed."""
     with transaction.atomic():
         locked = Landing.objects.select_for_update().get(pk=made.pk)
-        if not may(locked, Landing.State.OPEN, Landing.State.FAILED):
+        if locked.state not in Landing.LIVE or landed(locked):
             raise NotFailed(locked.state)
         where = locked.repository or "GitHub"
         reason = f"Closed here only, as {where} was not connected. Close its pull request there."

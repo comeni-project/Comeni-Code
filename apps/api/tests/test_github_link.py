@@ -249,6 +249,17 @@ def test_a_leaked_key_goes_at_once_and_its_landing_waits(
     assert not made.batch_entries.filter(live=True).exists()
 
 
+@pytest.mark.parametrize("state", ["pending", "merged"])
+def test_any_landing_can_be_closed_once_its_repository_is_gone(
+    github: Stub, operator: Client, otto: User, state: str
+) -> None:
+    """Or another repository could never be linked."""
+    made = held(otto, state, "ada/gone")
+    assert link(operator).status_code == 409
+    assert operator.post(f"/api/studio/landings/{made.public_id}/close").status_code == 200
+    assert link(operator).status_code == 200
+
+
 def test_a_landing_elsewhere_is_not_read_here(github: Stub, operator: Client, otto: User) -> None:
     """Pull request 7 of this repository is another one, and it merged."""
     link(operator)
@@ -384,6 +395,15 @@ def test_a_new_app_is_asked_for_made_and_linked(
     assert (body["status"], body["app_id"]) == ("waiting", "123")
     again = come_back(operator, action)  # a code is traded once
     assert (again.status_code, again.json()["code"]) == (409, "CA0314")
+
+
+def test_a_new_app_never_takes_the_place_of_one_linked_meanwhile(
+    github: Stub, operator: Client
+) -> None:
+    action, _ = begin(github, operator)
+    link(operator)
+    assert come_back(operator, action).json()["code"] == "CA0317"
+    assert GitHubLink.objects.get().installation_id == "456"
 
 
 def test_a_person_makes_it_in_their_own_settings(github: Stub, operator: Client) -> None:

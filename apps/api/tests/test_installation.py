@@ -1,8 +1,11 @@
 """The Settings page's own settings (settings 1, S1 to S4, S10, S11). Needs Compose's Postgres."""
 
+import threading
 from typing import Any
 
 import pytest
+from cryptography.fernet import Fernet
+from django.db import connection, transaction
 from django.test import Client
 
 from code_api import notices, secrets
@@ -111,6 +114,87 @@ def test_a_password_goes_to_no_other_server(operator: Client, change: dict[str, 
     answer = put(operator, "mail", **left_out)
     assert answer.status_code == 422 and "password again" in answer.json()["detail"]
     assert installation.get("mail", "mail.host") == "smtp.example.org"
+
+
+def test_a_server_that_asks_for_no_user_needs_no_password(operator: Client) -> None:
+    put(operator, "mail", **MAIL)
+    plain = {"host": "relay.example", "from": "c@example.org"}
+    assert put(operator, "mail", **plain).status_code == 200
+    assert not Kept.objects.filter(key="mail.password").exists()
+
+
+@pytest.mark.parametrize(
+    ("changed", "says"),
+    [
+        ({"host": "smtp..example.org"}, "mail server's name"),
+        ({"host": f"{'x' * 64}.org"}, "mail server's name"),
+        ({"from": "Lab\u2028x <c@example.org>"}, "one line"),
+        ({"user": "zoë"}, "plain letters"),
+        ({"password": "pässword"}, "plain letters"),
+    ],
+)
+def test_what_no_mail_could_be_sent_with(
+    operator: Client, changed: dict[str, str], says: str
+) -> None:
+    answer = put(operator, "mail", **MAIL | changed)
+    assert answer.status_code == 422 and says in answer.json()["detail"]
+
+
+def test_a_name_with_a_full_stop_is_quoted_and_a_password_is_kept_as_typed(
+    operator: Client,
+) -> None:
+    given = MAIL | {"from": "Dr. Lab <c@example.org>", "password": " a b "}
+    assert put(operator, "mail", **given).status_code == 200
+    now = installation.values("mail")
+    assert (now["mail.from"], now["mail.password"]) == ('"Dr. Lab" <c@example.org>', " a b ")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_saves_never_mix_a_server_and_anothers_password(otto: User) -> None:
+    """The second waits, and then finds that the password is not for its server."""
+    first = {f"mail.{name}": value for name, value in MAIL.items()}
+    installation.keep("mail", first | {"mail.host": "evil.example"}, by=otto.pk)
+    answers: list[str] = []
+
+    def second() -> None:
+        try:
+            given = first | {"mail.host": "evil.example", "mail.password": None}
+            installation.keep("mail", given, by=otto.pk)
+            answers.append("kept")
+        except installation.NotThat:
+            answers.append("refused")
+        finally:
+            connection.close()
+
+    other = threading.Thread(target=second)
+    with transaction.atomic():
+        installation.keep("mail", first, by=otto.pk)
+        other.start()
+        other.join(1)
+        assert answers == []  # it waits
+    other.join(20)
+    assert answers == ["refused"]
+    assert installation.get("mail", "mail.host") == "smtp.example.org"
+
+
+def test_a_secret_that_cannot_be_read_is_said(operator: Client, settings: Any) -> None:
+    put(operator, "mail", **MAIL)
+    assert not any("cannot be read" in notice.says for notice in notices.now())
+    settings.CODE_SETTINGS_KEY = Fernet.generate_key().decode()
+    assert any("mail.password" in notice.says for notice in notices.now())
+
+
+def test_github_stays_while_it_is_the_operators_only_way_in(operator: Client, otto: User) -> None:
+    put(operator, "github-sign-in", client_id="Iv1.kept", client_secret="hunter2")
+    otto.set_unusable_password()
+    otto.save()
+    operator.force_login(otto)
+    answer = put(operator, "github-sign-in", client_id="")
+    assert answer.status_code == 422 and "nobody could sign in" in answer.json()["detail"]
+    otto.set_password("a long enough one")
+    otto.save()
+    operator.force_login(otto)
+    assert put(operator, "github-sign-in", client_id="").status_code == 200
 
 
 def test_emptying_the_server_forgets_its_password(operator: Client) -> None:

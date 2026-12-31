@@ -3,7 +3,7 @@ and P4); and what its files say, which the page only shows."""
 
 import re
 from collections.abc import Iterator
-from email.utils import parseaddr
+from email.utils import formataddr, parseaddr
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -29,6 +29,16 @@ def _host(value: str) -> str:
         raise NotThat(
             "The mail server is a name, like smtp.example.org, with no address before it."
         )
+    try:
+        value.encode("idna")
+    except UnicodeError:
+        raise NotThat("That is not a mail server's name.") from None
+    return value.strip("[]")
+
+
+def _ascii(value: str) -> str:
+    if not value.isascii():
+        raise NotThat("Mail servers take only plain letters, digits and signs here.")
     return value
 
 
@@ -44,9 +54,10 @@ def _sender(value: str) -> str:
     except ValidationError:
         said = "The sender is an email address, or a name and one: Code <code@lab.org>."
         raise NotThat(said) from None
-    if "\n" in value or "\r" in value:
-        raise NotThat("The sender is one line.")
-    return value
+    name, address = parseaddr(value)
+    if not name.isprintable() or not address.isascii():
+        raise NotThat("The sender is one line, and its address is in plain letters.")
+    return formataddr((name, address))  # quoted where it must be, as in "Dr. Lab"
 
 
 def _mail_that_sign_up_needs(now: Values) -> None:
@@ -115,6 +126,7 @@ GROUPS = (
                 label="User",
                 help="Empty where the server asks for none.",
                 variable="CODE_SMTP_USER",
+                check=_ascii,
             ),
             Option(
                 key="mail.password",
@@ -122,7 +134,9 @@ GROUPS = (
                 help="",
                 variable="CODE_SMTP_PASSWORD",
                 kind="secret",
+                check=_ascii,
                 bound_to=("mail.host", "mail.port", "mail.security", "mail.user"),
+                goes_with="mail.user",
             ),
             Option(
                 key="mail.from",
@@ -160,6 +174,11 @@ def notices() -> Iterator[Notice]:
         yield Notice(
             says="CODE_SIGN_UP=open in .env, but without mail nobody could finish signing up, so "
             "it stays closed. Set up mail on the Settings page."
+        )
+    for option in installation.lost():
+        yield Notice(
+            says=f"A kept secret cannot be read any more: {option.label.lower()} ({option.key}). "
+            "Enter it again on the Settings page."
         )
     yield from _to_set_up()
 

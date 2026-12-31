@@ -63,7 +63,9 @@ const kept = (group: GroupOut) =>
 export function GroupSection({ group }: { group: GroupOut }) {
   const client = useQueryClient();
   const before = kept(group);
-  const [values, setValues] = useState(before);
+  // Only what was typed, so a change someone else made meanwhile is shown, and not undone.
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const values = { ...before, ...typed };
   const [said, setSaid] = useState<string | null>(null);
   const change = useChange<SettingsOut>(queryKeys.settings);
   const trying = useAsked();
@@ -73,6 +75,7 @@ export function GroupSection({ group }: { group: GroupOut }) {
 
   const save = async () => {
     setSaid(null);
+    trying.clear();
     // A secret nobody typed is left out, which keeps it.
     const given = Object.fromEntries(
       group.options
@@ -81,8 +84,7 @@ export function GroupSection({ group }: { group: GroupOut }) {
     );
     const after = await change.run(() => keepSettings(group.key, given));
     if (after === undefined) return;
-    const now = after.groups.find((each) => each.key === group.key);
-    if (now !== undefined) setValues(kept(now));
+    setTyped({});
     void client.invalidateQueries({ queryKey: queryKeys.ai });
     void client.invalidateQueries({ queryKey: queryKeys.me }); // every page reads the site's facts
   };
@@ -90,6 +92,7 @@ export function GroupSection({ group }: { group: GroupOut }) {
     const run = TESTS[group.key];
     if (run === undefined) return;
     setSaid(null);
+    change.clear();
     const answer = await trying.ask(run);
     if (answer !== undefined) setSaid(answer.says);
   };
@@ -126,7 +129,7 @@ export function GroupSection({ group }: { group: GroupOut }) {
                 option,
                 value: values[option.key] ?? "",
                 locked,
-                onChange: (value) => setValues({ ...values, [option.key]: value }),
+                onChange: (value) => setTyped({ ...typed, [option.key]: value }),
               })}
             </Field>
           ))}

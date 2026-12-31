@@ -69,6 +69,9 @@ def test(to: str) -> None:
     except smtplib.SMTPException as error:
         said = f"The mail server did not take it ({type(error).__name__}). Is its protection right?"
         raise MailNotSent(said) from error
+    except ValueError as error:  # `.env` may hold what the page would refuse
+        said = "No mail can be made with these settings. Look at the sender and the server's name."
+        raise MailNotSent(said) from error
     except OSError as error:  # no such name, refused, hangs, or its certificate is not trusted
         said = f"The mail server cannot be reached ({type(error).__name__})."
         raise MailNotSent(f"{said} Check its name, its port and its protection.") from error

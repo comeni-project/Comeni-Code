@@ -26,13 +26,13 @@ export function useAsked() {
       setBusy(false);
     }
   };
-  return { ask, trouble, busy };
+  return { ask, trouble, busy, clear: () => setTrouble(null) };
 }
 
 /** A change whose answer is the whole state kept at `key`. */
 export function useChange<State>(key: readonly string[]) {
   const client = useQueryClient();
-  const { ask, trouble, busy } = useAsked();
+  const { ask, trouble, busy, clear } = useAsked();
   const run = (change: () => Promise<State>) =>
     ask(async () => {
       const after = await change();
@@ -46,5 +46,5 @@ export function useChange<State>(key: readonly string[]) {
       }
       return after;
     });
-  return { run, trouble, busy };
+  return { run, trouble, busy, clear };
 }

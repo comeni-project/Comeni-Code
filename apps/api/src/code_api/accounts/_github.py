@@ -3,6 +3,8 @@
 from allauth.socialaccount.models import SocialApp
 from django.conf import settings
 
+from code_api.accounts.models import User
+from code_api.accounts.roles import Role
 from code_api.installation import services as installation
 from code_api.installation.services import Group, NotThat, Option, Values
 
@@ -10,6 +12,10 @@ CALLBACK = "/_allauth/accounts/github/login/callback/"
 
 
 def _both(now: Values) -> None:
+    if now["github.client_id"] is None and client() is not None:
+        operators = User.objects.filter(is_active=True, role=Role.OPERATOR)
+        if not any(each.has_usable_password() for each in operators):
+            raise NotThat("No operator has a password, so nobody could sign in. Set one first.")
     if (now["github.client_id"] is None) != (now["github.client_secret"] is None):
         raise NotThat("Signing in with GitHub needs the client ID and its secret.")
 
@@ -54,3 +60,10 @@ def client() -> SocialApp | None:
         client_id=now["github.client_id"],
         secret=now["github.client_secret"],
     )
+
+
+def offered_providers() -> set[str]:
+    """The linked sign-ins that are a way in now: those with a client."""
+    named = {name for name, held in settings.SOCIALACCOUNT_PROVIDERS.items() if held.get("APPS")}
+    ours = client()
+    return named if ours is None else named | {ours.provider}

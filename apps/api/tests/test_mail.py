@@ -183,3 +183,35 @@ def test_a_test_that_fails_says_what_the_server_said(
     answer = operator.post("/api/studio/settings/mail/test")
     assert (answer.status_code, answer.json()["code"]) == (502, "CA0126")
     assert says in answer.json()["detail"] and "hunter2" not in answer.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_server_is_given_the_user_and_the_password_and_ten_seconds(
+    otto: User, really: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: dict[str, Any] = {}
+
+    class Server:
+        def __init__(self, **asked: Any) -> None:
+            given.update(asked)
+
+        def send_messages(self, messages: list[EmailMessage]) -> int:
+            return len(messages)
+
+    monkeypatch.setattr("code_api.installation.mail.SMTP", Server)
+    values = {"host": "relay.example", "user": "ada", "password": "hunter2", "from": "c@d.org"}
+    installation.keep("mail", {f"mail.{k}": v for k, v in values.items()}, by=otto.pk)
+    EmailMessage("Your code", "123456", None, ["ada@lab.example"]).send()
+    assert (given["username"], given["password"], given["timeout"]) == ("ada", "hunter2", 10)
+    assert (given["port"], given["use_tls"], given["use_ssl"]) == (587, True, False)
+
+
+@pytest.mark.django_db
+def test_a_setting_no_mail_can_be_made_with_is_said(
+    operator: Client, really: None, settings: Any
+) -> None:
+    """`.env` is not checked as the page is."""
+    settings.CODE_SMTP_HOST, settings.CODE_EMAIL_FROM = "smtp..example", "c@d.org"
+    settings.CODE_SMTP_PORT = 587
+    answer = operator.post("/api/studio/settings/mail/test")
+    assert (answer.status_code, answer.json()["code"]) == (502, "CA0126")

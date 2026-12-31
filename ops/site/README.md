@@ -51,7 +51,7 @@ On the same server, or on a new one with this archive unpacked and the files you
 who is on the older list of people and lets you remove who should not be. If it was only a rehearsal, `./site restore --undo` goes back, or on another server,
 `docker compose down -v`.
 
-A connected model asks for its key again on a new server, under *Studio*, *AI*.
+A connected model asks for its key again on a new server, under *Studio*, *AI*, and so do the passwords and the GitHub App kept in *Settings*.
 
 ## Move to a newer release
 

@@ -176,6 +176,19 @@ describe("Settings", () => {
     expect(test.disabled).toBe(true);
   });
 
+  it("forgets what the test said once a save goes well", async () => {
+    const no = { detail: "The mail server refuses this user or password.", code: "CA0126" };
+    open(ON, {
+      [`POST ${PUT}/test`]: { status: 502, body: no },
+      [`PUT ${PUT}`]: { body: SETTINGS },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Send me a test" }));
+    await screen.findByRole("alert");
+    await userEvent.type(screen.getByLabelText("Password"), "right");
+    await userEvent.click(screen.getByRole("button", { name: "Save Mail" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
   it("shows a group set in .env as locked, and what only files hold", async () => {
     const locked = { ...SETTINGS, groups: [{ ...MAIL, locked: "CODE_SMTP_HOST" }] };
     open(ON, { "GET /api/studio/settings": { body: locked } });

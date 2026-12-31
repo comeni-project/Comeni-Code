@@ -14,6 +14,8 @@ Part 2 of #667 (#669), spec P1–P6. No plan document, as in part 1.
 
 - **A kept password belongs to the server it was given for.** If only the server's name could be changed, whoever borrowed an operator's session could have the password sent to a server of theirs. So it is typed again.
 - **Half from a file and half from a page is a third configuration that nobody wrote.** That is why a group is locked whole.
+- **Leaving a password alone is also a write.** Two saves at once could pair one server with the other's password; each group is now saved one at a time.
+- **A table that was empty meant something.** The last operator could not leave where GitHub was their only way in and was off; "off" was read from a table that is never empty any more.
 
 ## Left
 
