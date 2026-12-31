@@ -19,7 +19,7 @@ class LandingConfig(AppConfig):
     routes: ClassVar[tuple[Mount, ...]] = (
         Mount("/studio/landings", "code_api.landing.api.router", writing=True),
         Mount("/studio/index", "code_api.landing.api.index_router", writing=True),
-        Mount("/studio/github", "code_api.landing.api.github_router", writing=True),
+        Mount("/studio/github", "code_api.landing.api.github_router", writing=False),
     )
     beat: ClassVar[dict[str, dict[str, object]]] = {
         # Open and failed landings' pull requests, looked at (M4L.4).
@@ -35,5 +35,7 @@ class LandingConfig(AppConfig):
     }
     # A round when the worker starts, so an upgrade shows its content without waiting for beat.
     at_start: ClassVar[tuple[str, ...]] = ("code_api.landing._follow.follow_main",)
+    settings_groups = ("code_api.landing._lessons.GROUPS",)
+    steps = ("code_api.landing._lessons.steps",)
     notices = ("code_api.landing._packages.notices",)
     draft_parts = ("code_api.landing.services.LiveLanding",)

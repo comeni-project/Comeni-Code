@@ -10,14 +10,15 @@ newer with Compose 2.30 or newer. Debian's and Ubuntu's own packages may be olde
 cp env.example .env
 ```
 
-Open `.env` and set the address (`CODE_WEB_ORIGIN`) and who runs the site (`CODE_RUN_BY`). Then:
+Open `.env` and set the address (`CODE_WEB_ORIGIN`). Then:
 
 ```
 docker compose up -d --wait
 docker compose exec api python apps/api/manage.py createsuperuser
 ```
 
-Open the address and sign in. *Open Studio*, then *People*, adds everyone else: each person gets a link to set their password.
+Open the address and sign in. *Open Studio*, then *Settings*, is where you say who runs the site, for its privacy page, and set up mail,
+sign-up and signing in with GitHub. It lists what is left to set up, and is where you choose to write your own lessons instead of showing the published ones. *People* adds everyone else: each person gets a link to set their password.
 *Studio*, *AI*, connects a model, if you want one: the site works without.
 
 ## Back it up
@@ -50,7 +51,7 @@ On the same server, or on a new one with this archive unpacked and the files you
 who is on the older list of people and lets you remove who should not be. If it was only a rehearsal, `./site restore --undo` goes back, or on another server,
 `docker compose down -v`.
 
-A connected model asks for its key again on a new server, under *Studio*, *AI*.
+A connected model asks for its key again on a new server, under *Studio*, *AI*, and so do the passwords and the GitHub App kept in *Settings*.
 
 ## Move to a newer release
 

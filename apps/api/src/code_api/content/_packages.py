@@ -11,6 +11,7 @@ from django.db import connection, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
+from code_api.content._builds import applied
 from code_api.content.models import ContentPackage, IndexBuild
 from code_schema import Problem
 from code_schema.packages import Package, read_package
@@ -81,3 +82,9 @@ def opened(version: int) -> Iterator[Path]:
         if problems:  # it was whole when it was kept: no build may be made, and refused, from this
             raise RuntimeError(f"kept content {version} cannot be unpacked: {problems[0]}")
         yield Path(folder)
+
+
+def shows_a_package() -> bool:
+    """Whether what learners read is a published version."""
+    build = applied()
+    return build is not None and build.source == PACKAGE

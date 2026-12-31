@@ -1,26 +1,49 @@
 // The Settings page and Connect GitHub (settings 1, S5 to S11).
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GitHubOut, SettingsOut } from "../../api/schema";
+import type { GitHubOut, GroupOut, OptionOut, SettingsOut } from "../../api/schema";
 import { answering, renderAt, signedInAs } from "../../test-kit.fixture";
 import { SettingsPage } from "./SettingsPage";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const SETTINGS: SettingsOut = {
+const option = (key: string, label: string, more: Partial<OptionOut> = {}): OptionOut => ({
+  key,
+  label,
+  help: "",
+  kind: "text",
+  choices: [],
+  value: null,
+  has_secret: false,
+  ...more,
+});
+const MAIL: GroupOut = {
+  key: "mail",
+  title: "Mail",
+  help: "For sign-up codes and password links.",
+  note: null,
+  locked: null,
+  tries: "Send me a test",
   options: [
-    {
-      key: "site.run_by",
-      label: "Who runs this site",
-      help: "A name and how to reach them, as the privacy page shows it.",
-      value: null,
-      locked: null,
-    },
+    option("mail.host", "Mail server", { value: "smtp.example.org" }),
+    option("mail.security", "Protection", {
+      kind: "pick",
+      value: "starttls",
+      choices: [
+        { value: "starttls", label: "STARTTLS" },
+        { value: "tls", label: "TLS" },
+      ],
+    }),
+    option("mail.password", "Password", { kind: "secret", has_secret: true }),
   ],
+};
+const SETTINGS: SettingsOut = {
+  groups: [{ ...MAIL, key: "lessons", title: "Lessons", tries: null, options: [] }, MAIL],
   files: [{ label: "Backups", value: "Not set up", variable: "CODE_BACKUPS" }],
+  steps: [],
 };
 const OFF: GitHubOut = {
   status: "off",
@@ -85,26 +108,94 @@ const sent = (asked: ReturnType<typeof answering>, method: string, url: string) 
     .map(([, init]) => JSON.parse(String(init?.body ?? "null")));
 
 describe("Settings", () => {
-  it("keeps a setting", async () => {
-    const [option] = SETTINGS.options;
-    if (option === undefined) throw new Error("no setting");
-    const after = { ...SETTINGS, options: [{ ...option, value: "A lab" }] };
-    const asked = open(ON, { "PUT /api/studio/settings/site.run_by": { body: after } });
-    await userEvent.type(await screen.findByLabelText("Who runs this site"), "A lab");
-    await userEvent.click(screen.getByRole("button", { name: "Save Who runs this site" }));
+  const PUT = "/api/studio/settings/mail";
+
+  it("keeps a group whole, and leaves out a password nobody typed", async () => {
+    const asked = open(ON, { [`PUT ${PUT}`]: { body: SETTINGS } });
+    const save = await screen.findByRole<HTMLButtonElement>("button", { name: "Save Mail" });
+    expect(save.disabled).toBe(true);
+    await userEvent.selectOptions(screen.getByLabelText("Protection"), "TLS");
+    await userEvent.click(save);
     await waitFor(() =>
-      expect(sent(asked, "PUT", "/api/studio/settings/site.run_by")).toEqual([{ value: "A lab" }]),
+      expect(sent(asked, "PUT", PUT)).toEqual([
+        { values: { "mail.host": "smtp.example.org", "mail.security": "tls" } },
+      ]),
     );
   });
 
-  it("shows one set in .env as locked, and what only files hold", async () => {
-    const [option] = SETTINGS.options;
-    if (option === undefined) throw new Error("no setting");
-    const locked = { ...option, value: "Lab", locked: "CODE_RUN_BY" };
-    open(ON, { "GET /api/studio/settings": { body: { ...SETTINGS, options: [locked] } } });
-    const field = await screen.findByLabelText<HTMLInputElement>("Who runs this site");
-    expect(field.readOnly).toBe(true);
-    expect(screen.getByText("Set by CODE_RUN_BY in .env.")).toBeTruthy();
+  it("sends a typed password once, and shows none after", async () => {
+    const asked = open(ON, { [`PUT ${PUT}`]: { body: SETTINGS } });
+    const password = await screen.findByLabelText<HTMLInputElement>("Password");
+    expect(password.placeholder).toContain("Kept");
+    await userEvent.type(password, "hunter2");
+    await userEvent.click(screen.getByRole("button", { name: "Save Mail" }));
+    await waitFor(() => expect(password.value).toBe(""));
+    expect(sent(asked, "PUT", PUT)[0].values["mail.password"]).toBe("hunter2");
+  });
+
+  it("says why it was refused, and keeps what was typed", async () => {
+    const no = { detail: "Enter the password again: it was for another one.", code: "CA0125" };
+    open(ON, { [`PUT ${PUT}`]: { status: 422, body: no } });
+    const host = await screen.findByLabelText<HTMLInputElement>("Mail server");
+    await userEvent.type(host, ".uk");
+    await userEvent.click(screen.getByRole("button", { name: "Save Mail" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("password again");
+    expect(host.value).toBe("smtp.example.org.uk");
+  });
+
+  it("lists what is left to set up, while a needed step is left", async () => {
+    const step = (says: string, done: boolean, needed: boolean, link: string | null) => ({
+      says,
+      done,
+      needed,
+      link,
+    });
+    const steps = [
+      step("Say who runs this site", false, true, "/studio/settings#settings-site"),
+      step("Set up backups", true, true, null),
+      step("Connect a model", false, false, "/studio/ai"),
+    ];
+    open(ON, { "GET /api/studio/settings": { body: { ...SETTINGS, steps } } });
+    const link = await screen.findByRole("link", { name: "Say who runs this site" });
+    expect(link.getAttribute("href")).toBe("#settings-site");
+    expect(screen.getByText("(done)")).toBeTruthy();
+    expect(screen.getByText("if you want")).toBeTruthy();
+    cleanup();
+    const optional = { ...SETTINGS, steps: steps.slice(1) };
+    open(ON, { "GET /api/studio/settings": { body: optional } });
+    await screen.findByLabelText("Mail server");
+    expect(screen.queryByText("Set up this site")).toBeNull();
+  });
+
+  it("sends a test of what is saved, and says how it went", async () => {
+    open(ON, { [`POST ${PUT}/test`]: { body: { says: "Sent to ada@example.org." } } });
+    const test = await screen.findByRole<HTMLButtonElement>("button", { name: "Send me a test" });
+    await userEvent.click(test);
+    expect((await screen.findByRole("status")).textContent).toBe("Sent to ada@example.org.");
+    await userEvent.type(screen.getByLabelText("Mail server"), "x");
+    expect(test.disabled).toBe(true);
+  });
+
+  it("forgets what the test said once a save goes well", async () => {
+    const no = { detail: "The mail server refuses this user or password.", code: "CA0126" };
+    open(ON, {
+      [`POST ${PUT}/test`]: { status: 502, body: no },
+      [`PUT ${PUT}`]: { body: SETTINGS },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Send me a test" }));
+    await screen.findByRole("alert");
+    await userEvent.type(screen.getByLabelText("Password"), "right");
+    await userEvent.click(screen.getByRole("button", { name: "Save Mail" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("shows a group set in .env as locked, and what only files hold", async () => {
+    const locked = { ...SETTINGS, groups: [{ ...MAIL, locked: "CODE_SMTP_HOST" }] };
+    open(ON, { "GET /api/studio/settings": { body: locked } });
+    const host = await screen.findByLabelText<HTMLInputElement>("Mail server");
+    expect(host.readOnly).toBe(true);
+    expect(screen.getByText("Set by CODE_SMTP_HOST in .env.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save Mail" })).toBeNull();
     expect(screen.getByText("CODE_BACKUPS")).toBeTruthy();
   });
 });

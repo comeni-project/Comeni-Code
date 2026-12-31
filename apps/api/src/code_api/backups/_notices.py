@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from code_api.backups.models import Backups
 from code_api.notices import Notice
+from code_api.steps import Step
 
 COPY_LATE = timedelta(hours=3)
 READ_LATE = timedelta(days=2)
@@ -36,6 +37,15 @@ def notices() -> Iterator[Notice]:
         )
     if row.delete_failed:
         yield Notice(says=f"Old backups could not be deleted: {row.delete_failed}.")
+
+
+def steps() -> Iterator[Step]:
+    if settings.CODE_RELEASE:  # a development checkout has none
+        yield Step(
+            says="Set up backups, on the server: ./site backup",
+            done=settings.CODE_BACKUPS == "none"
+            or (settings.CODE_BACKUPS is not None and Backups.row().set_up),
+        )
 
 
 def _late(last: datetime, after: timedelta) -> bool:

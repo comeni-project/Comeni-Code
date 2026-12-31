@@ -332,13 +332,10 @@ def at(monkeypatch: pytest.MonkeyPatch, origin: str, **values: str) -> Env:
     return make_env(monkeypatch, **(BASE | closed | {"web_origin": origin} | values))
 
 
-def test_open_sign_up_needs_mail_off_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
-    lab = "https://lab.example"
-    with pytest.raises(ValidationError, match="CODE_SIGN_UP=closed"):
-        at(monkeypatch, lab, sign_up="open")
-    assert not at(monkeypatch, lab).mail
-    assert at(monkeypatch, "http://127.0.0.1:8090", sign_up="open").mail
-    assert at(monkeypatch, lab, sign_up="open", smtp_host="relay").mail
+def test_what_the_page_sets_is_no_ones_until_it_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    env = make_env(monkeypatch, **BASE)
+    assert (env.sign_up, env.smtp_host, env.run_by, env.github_client_id) == (None,) * 4
+    assert at(monkeypatch, "https://lab.example", sign_up="open").sign_up == "open"
 
 
 @pytest.mark.parametrize(

@@ -61,6 +61,9 @@ def named_apps(source: str) -> list[str]:
 # The root modules (code_api/*.py) name no app; vocabulary.py, the web's door to the lists,
 # reads each app only through its services (part 7, G1: every root module, not two).
 DOOR = "vocabulary.py"
+# `site.py` says what kind of site this is, which an operator sets (settings 2): it may read the one
+# app that uses no other.
+GROUND = {"site.py": "code_api.installation"}
 
 
 def test_the_root_modules_name_no_app() -> None:
@@ -70,7 +73,7 @@ def test_the_root_modules_name_no_app() -> None:
         named = named_apps(root.read_text(encoding="utf-8"))
         if root.name == DOOR:
             named = [module for module in named if not module.endswith(".services")]
-        assert named == [], root.name
+        assert [module for module in named if module != GROUND.get(root.name)] == [], root.name
 
 
 def test_the_root_check_sees_an_app_however_named() -> None:

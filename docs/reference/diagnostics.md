@@ -2284,7 +2284,7 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Write it on the site where lessons are written. To write on this one, give it the GitHub App or a content folder instead of CODE_CONTENT_PACKAGES.
+**Fix.** Write it on the site where lessons are written. To write on this one, choose that under Lessons on the Settings page.
 
 **Why.** What such a site shows comes whole, as a published version, so a lesson written there could never be landed. Its Studio keeps tracks, models and people (self-hosting part 4, P9).
 
@@ -2343,6 +2343,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 **Fix.** Enter a value like the one the message describes.
 
 **Why.** A setting is checked before it is kept, so nothing else has to (settings 1, S1).
+
+#### CA0126 — the mail server did not take a test message
+
+*Refuses.*
+
+**Fix.** Read what it answered, correct the mail settings, and send the test again.
+
+**Why.** A sign-up code or a password link that never arrives looks like the site's fault, so mail is tried where it is set (settings 2, P3).
 
 ### CA0200–CA0299 · drafts
 

@@ -3055,8 +3055,8 @@ codes:
     says: a site that shows published lessons was asked to write one
     refuses: true
     fix: |
-      Write it on the site where lessons are written. To write on this one, give it the GitHub App
-      or a content folder instead of CODE_CONTENT_PACKAGES.
+      Write it on the site where lessons are written. To write on this one, choose that under Lessons
+      on the Settings page.
     explanation: |
       What such a site shows comes whole, as a published version, so a lesson written there could
       never be landed. Its Studio keeps tracks, models and people (self-hosting part 4, P9).
@@ -3134,6 +3134,17 @@ codes:
       Enter a value like the one the message describes.
     explanation: |
       A setting is checked before it is kept, so nothing else has to (settings 1, S1).
+
+  CA0126:
+    emitted_by: api
+    concern: accounts
+    says: the mail server did not take a test message
+    refuses: true
+    fix: |
+      Read what it answered, correct the mail settings, and send the test again.
+    explanation: |
+      A sign-up code or a password link that never arrives looks like the site's fault, so mail is
+      tried where it is set (settings 2, P3).
 
   # ── CA0200–CA0299 · drafts ──────────────────────────────────────────────────────────────────
 

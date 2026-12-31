@@ -249,6 +249,17 @@ def test_a_leaked_key_goes_at_once_and_its_landing_waits(
     assert not made.batch_entries.filter(live=True).exists()
 
 
+@pytest.mark.parametrize("state", ["pending", "merged"])
+def test_any_landing_can_be_closed_once_its_repository_is_gone(
+    github: Stub, operator: Client, otto: User, state: str
+) -> None:
+    """Or another repository could never be linked."""
+    made = held(otto, state, "ada/gone")
+    assert link(operator).status_code == 409
+    assert operator.post(f"/api/studio/landings/{made.public_id}/close").status_code == 200
+    assert link(operator).status_code == 200
+
+
 def test_a_landing_elsewhere_is_not_read_here(github: Stub, operator: Client, otto: User) -> None:
     """Pull request 7 of this repository is another one, and it merged."""
     link(operator)
@@ -347,14 +358,10 @@ def test_a_link_is_kept_when_the_broker_is_down(
     assert link(operator).status_code == 200
 
 
-def test_only_operators_and_only_where_lessons_are_written(
-    github: Stub, operator: Client, grace: User, settings: Any
-) -> None:
+def test_only_operators_open_it(github: Stub, grace: User) -> None:
     client = Client()
     client.force_login(grace)
     assert client.get(BASE).status_code == 403 and link(client).status_code == 403
-    settings.CODE_CONTENT_PACKAGES = "files"
-    assert link(operator).json()["code"] == "CA0118"
 
 
 # ── A new App ──
@@ -388,6 +395,15 @@ def test_a_new_app_is_asked_for_made_and_linked(
     assert (body["status"], body["app_id"]) == ("waiting", "123")
     again = come_back(operator, action)  # a code is traded once
     assert (again.status_code, again.json()["code"]) == (409, "CA0314")
+
+
+def test_a_new_app_never_takes_the_place_of_one_linked_meanwhile(
+    github: Stub, operator: Client
+) -> None:
+    action, _ = begin(github, operator)
+    link(operator)
+    assert come_back(operator, action).json()["code"] == "CA0317"
+    assert GitHubLink.objects.get().installation_id == "456"
 
 
 def test_a_person_makes_it_in_their_own_settings(github: Stub, operator: Client) -> None:

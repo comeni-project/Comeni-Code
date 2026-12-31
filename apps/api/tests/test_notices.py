@@ -21,7 +21,8 @@ ADDRESS = "https://content.example/newest"
 
 
 @pytest.fixture(autouse=True)
-def _a_package_site(settings: Any) -> Any:
+def _a_package_site(settings: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    monkeypatch.setattr("code_api.steps.left", lambda: 0)  # said by their own tests
     settings.CODE_CONTENT_PACKAGES, settings.CODE_RELEASE = ADDRESS, 7
     settings.CODE_BACKUPS = "none"  # said by their own tests
     cache.clear()

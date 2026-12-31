@@ -16,8 +16,6 @@ x-api: &api
     <<: *dead-proxy
     CODE_SECRET_KEY: only-for-the-address-check-and-never-anywhere-else-0000000000
     CODE_WEB_ORIGIN: https://code.test
-    # It has no mail, and a real address without mail is refused with sign-up open.
-    CODE_SIGN_UP: closed
     CODE_TRUSTED_PROXY_COUNT: ${ADDRESS_PROXIES:-1}
     # Never used: only the address GitHub is told to send people back to is read.
     CODE_GITHUB_CLIENT_ID: address-check

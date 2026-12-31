@@ -1,6 +1,7 @@
 """Mail really sent, to a relay on this machine that speaks as each kind does (H8)."""
 
 import datetime
+import smtplib
 import socket
 import socketserver
 import ssl
@@ -15,10 +16,10 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from django.core.mail import EmailMessage
-from django.test import override_settings
-from test_allauth import env
+from django.test import Client
 
-from code_api.config.auth import mailers
+from code_api.accounts.models import User
+from code_api.installation import services as installation
 
 
 @pytest.fixture
@@ -99,21 +100,118 @@ def relay(request: pytest.FixtureRequest, certificate: Path) -> Iterator[Relay]:
         server.shutdown()
 
 
-@pytest.mark.parametrize("relay", ["starttls", "tls", "none"], indirect=True)
-def test_a_mail_arrives_protected_as_the_setting_says(relay: Relay) -> None:
-    given: dict[str, Any] = {
-        "smtp_host": "localhost",
-        "smtp_port": relay.server_address[1],
-        "smtp_security": relay.security,
+def set_mail(relay: Relay, by: User, **more: str) -> None:
+    given = {
+        "mail.host": "localhost",
+        "mail.port": str(relay.server_address[1]),
+        "mail.security": relay.security,
+        "mail.from": "Lab <code@lab.example>",
     }
-    with override_settings(MAILERS=mailers(env(**given))):
-        EmailMessage("Your code", "123456", "code@lab.example", ["ada@lab.example"]).send()
+    installation.keep("mail", given | more, by=by.pk)
+
+
+@pytest.fixture
+def really(settings: Any) -> None:
+    """Through our own backend, which Django's test runner replaces."""
+    settings.MAILERS = {"default": {"BACKEND": "code_api.installation.mail.Backend"}}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("relay", ["starttls", "tls", "none"], indirect=True)
+def test_a_mail_arrives_protected_as_the_page_says(relay: Relay, otto: User, really: None) -> None:
+    set_mail(relay, otto)
+    EmailMessage("Your code", "123456", None, ["ada@lab.example"]).send()
     [(protected, body)] = relay.got
-    assert "123456" in body and protected == (relay.security != "none")
+    assert "123456" in body and "Lab <code@lab.example>" in body
+    assert protected == (relay.security != "none")
 
 
-def test_a_real_address_without_a_relay_writes_no_mail_to_its_log() -> None:
+@pytest.mark.django_db
+@pytest.mark.parametrize("relay", ["starttls"], indirect=True)
+def test_files_win_over_the_page(relay: Relay, otto: User, really: None, settings: Any) -> None:
+    set_mail(relay, otto, **{"mail.host": "nowhere.invalid"})
+    settings.CODE_SMTP_HOST = "localhost"
+    settings.CODE_SMTP_PORT = relay.server_address[1]
+    EmailMessage("Your code", "123456", None, ["ada@lab.example"]).send()
+    assert len(relay.got) == 1
+
+
+@pytest.mark.django_db
+def test_a_real_address_without_a_server_writes_no_mail_to_its_log(
+    really: None, settings: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Self-hosting part 5, A3: the console backend printed codes and password links there."""
-    lab = env(web_origin="https://lab.example", sign_up="closed", secret_key="k" * 60, debug=False)
-    assert mailers(lab)["default"]["BACKEND"].endswith(".dummy.EmailBackend")
-    assert mailers(env())["default"]["BACKEND"].endswith(".console.EmailBackend")
+    for origin, printed in (("http://127.0.0.1:8090", True), ("https://lab.example", False)):
+        settings.CODE_WEB_ORIGIN = origin
+        EmailMessage("Your code", "123456", None, ["ada@lab.example"]).send()
+        assert ("123456" in capsys.readouterr().out) is printed
+
+
+@pytest.fixture
+def operator(otto: User) -> Client:
+    client = Client()
+    client.force_login(otto)
+    return client
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("relay", ["none"], indirect=True)
+def test_the_test_mails_who_asks(relay: Relay, otto: User, operator: Client, really: None) -> None:
+    set_mail(relay, otto)
+    answer = operator.post("/api/studio/settings/mail/test")
+    assert answer.json() == {"says": f"Sent to {otto.email}."} and otto.email in relay.got[0][1]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("raised", "says"),
+    [
+        (smtplib.SMTPAuthenticationError(535, b"no hunter2"), "refuses this user or password"),
+        (smtplib.SMTPSenderRefused(550, b"no", "x"), "refuses this sender"),
+        (smtplib.SMTPRecipientsRefused({}), "does not take mail for"),
+        (smtplib.SMTPServerDisconnected("gone"), "Is its protection right"),
+        (TimeoutError("slow"), "cannot be reached"),
+    ],
+)
+def test_a_test_that_fails_says_what_the_server_said(
+    operator: Client, monkeypatch: pytest.MonkeyPatch, raised: Exception, says: str
+) -> None:
+    def fail(message: EmailMessage) -> int:
+        raise raised
+
+    monkeypatch.setattr(EmailMessage, "send", fail)
+    answer = operator.post("/api/studio/settings/mail/test")
+    assert (answer.status_code, answer.json()["code"]) == (502, "CA0126")
+    assert says in answer.json()["detail"] and "hunter2" not in answer.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_server_is_given_the_user_and_the_password_and_ten_seconds(
+    otto: User, really: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: dict[str, Any] = {}
+
+    class Server:
+        def __init__(self, **asked: Any) -> None:
+            given.update(asked)
+
+        def send_messages(self, messages: list[EmailMessage]) -> int:
+            return len(messages)
+
+    monkeypatch.setattr("code_api.installation.mail.SMTP", Server)
+    values = {"host": "relay.example", "user": "ada", "password": "hunter2", "from": "c@d.org"}
+    installation.keep("mail", {f"mail.{k}": v for k, v in values.items()}, by=otto.pk)
+    EmailMessage("Your code", "123456", None, ["ada@lab.example"]).send()
+    assert (given["username"], given["password"], given["timeout"]) == ("ada", "hunter2", 10)
+    assert (given["port"], given["use_tls"], given["use_ssl"]) == (587, True, False)
+
+
+@pytest.mark.django_db
+def test_a_setting_no_mail_can_be_made_with_is_said(
+    operator: Client, really: None, settings: Any
+) -> None:
+    """`.env` is not checked as the page is."""
+    settings.CODE_SMTP_HOST, settings.CODE_EMAIL_FROM = "smtp..example", "c@d.org"
+    settings.CODE_SMTP_PORT = 587
+    answer = operator.post("/api/studio/settings/mail/test")
+    assert (answer.status_code, answer.json()["code"]) == (502, "CA0126")

@@ -18,6 +18,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet
 from django.utils import timezone
 
+from code_api.accounts._github import offered_providers
 from code_api.accounts.access import active
 from code_api.accounts.account import anonymise, unproven
 from code_api.accounts.links import link_for
@@ -25,6 +26,7 @@ from code_api.accounts.models import AccessEvent, AccessKind, User
 from code_api.accounts.roles import Role
 from code_api.config.limits import LINK_DAYS
 from code_api.errors import DomainError
+from code_api.site import sends_mail
 
 log = logging.getLogger(__name__)
 
@@ -86,7 +88,7 @@ class PersonState(StrEnum):
 def _people() -> QuerySet[User]:
     """Every account but the removed, with what `state` reads. A linked sign-in counts only where
     this site still offers it."""
-    offered = SocialAccount.objects.filter(provider__in=settings.SOCIALACCOUNT_PROVIDERS)
+    offered = SocialAccount.objects.filter(provider__in=offered_providers())
     linked = offered.filter(user=OuterRef("pk"))
     return User.objects.filter(deleted_at__isnull=True).annotate(
         linked=Exists(linked), unproven=Exists(unproven().filter(pk=OuterRef("pk")))
@@ -312,7 +314,7 @@ def _remove(person: User, by: User) -> None:
 def tell(person: User, link: str, *, added: bool) -> bool | None:
     """Mail the link, once the change is saved. False when the mail did not go, None on a site that
     sends none: the operator has the link either way."""
-    if not settings.CODE_MAIL:
+    if not sends_mail():
         return None
     site = settings.CODE_WEB_ORIGIN
     first = (
@@ -330,7 +332,7 @@ def tell(person: User, link: str, *, added: bool) -> bool | None:
             from_email=None,
             recipient_list=[person.email],
         )
-    except OSError as error:  # smtplib's errors are OSErrors, and so is a relay that hangs
+    except (OSError, ValueError) as error:  # the relay, or a setting no mail can be made with
         log.warning("a password link was not mailed: %s", type(error).__name__)
         return False
     return True

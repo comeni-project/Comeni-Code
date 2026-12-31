@@ -135,7 +135,7 @@ def test_who_reads_them_can(site: Path) -> None:
     ("name", "value", "said"),
     [
         ("CODE_WEB_ORIGIN", "code.example.org", "CODE_WEB_ORIGIN: must be like https://"),
-        ("CODE_SIGN_UP", "open", "CODE_SMTP_HOST"),
+        ("CODE_SIGN_UP", "maybe", "CODE_SIGN_UP: "),
         ("CODE_SMTP_PORT", "many", "CODE_SMTP_PORT: "),
         ("CODE_SECRET_KEY", "short-and-secret", "CODE_SECRET_KEY: this site keeps its own"),
         ("CODE_DATABASE_URL", "postgresql://a:b@c/d", "CODE_DATABASE_URL: this site keeps"),
@@ -221,8 +221,8 @@ def test_a_look_ahead_changes_nothing_the_site_reads(
     after = held(two)
     assert after.pop("code_recovery_key") and after == before
     assert (two / "data" / volume.RESERVE).exists()
-    monkeypatch.setenv("CODE_SIGN_UP", "open")
-    assert prepare.main(*folders, looking=True) == 1 and "CODE_SMTP_HOST" in capsys.readouterr().err
+    monkeypatch.setenv("CODE_SIGN_UP", "maybe")
+    assert prepare.main(*folders, looking=True) == 1 and "CODE_SIGN_UP" in capsys.readouterr().err
 
 
 def test_the_room_kept_by_a_killed_upgrade_is_given_back(two: Path) -> None:

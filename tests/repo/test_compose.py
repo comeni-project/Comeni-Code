@@ -111,6 +111,6 @@ def test_the_site_gives_each_required_setting_a_line_to_fill() -> None:
     text = (REPO / "ops/site/compose.yaml").read_text(encoding="utf-8")
     example = (REPO / "ops/site/env.example").read_text(encoding="utf-8")
     required = re.findall(r"\$\{(CODE_\w+):\?", text)
-    assert sorted(required) == ["CODE_RUN_BY", "CODE_WEB_ORIGIN"]
+    assert sorted(required) == ["CODE_WEB_ORIGIN"]
     for name in required:
         assert f"\n{name}=\n" in example, name

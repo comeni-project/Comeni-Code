@@ -37,7 +37,8 @@ class Command(BaseCommand):
     def _keep(self, file: Path) -> Package:
         if not isinstance(configured_source(), PackageSource):
             raise CommandError(
-                "CA0004 this site does not follow packages; set CODE_CONTENT_PACKAGES", returncode=2
+                "CA0004 this site shows no published lessons: an operator chooses, in Settings",
+                returncode=2,
             )
         if not file.is_file():
             raise CommandError(f"CA0005 {file} is not a file", returncode=2)

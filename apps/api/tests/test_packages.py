@@ -434,7 +434,7 @@ def test_a_package_from_disk_needs_a_site_that_follows_packages(
     settings.CODE_GITHUB_APP = settings.CODE_CONTENT_ROOT = settings.CODE_CONTENT_PACKAGES = None
     file = tmp_path / "content.tar.gz"
     file.write_bytes(published(13))
-    with pytest.raises(CommandError, match="CODE_CONTENT_PACKAGES"):
+    with pytest.raises(CommandError, match="CA0004"):
         call_command("rebuild_index", package=file)
     assert kept() == []
 

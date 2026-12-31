@@ -94,6 +94,7 @@ export interface ApiSchemas {
   CheckedOut: CheckedOut;
   ChecklistOut: ChecklistOut;
   ChoiceAnswer: ChoiceAnswer;
+  ChoiceOut: ChoiceOut;
   CommonsIn: CommonsIn;
   ConnectIn: ConnectIn;
   ConnectionChangeIn: ConnectionChangeIn;
@@ -137,6 +138,8 @@ export interface ApiSchemas {
   Given: Given;
   GivenIn: GivenIn;
   GoalSuggestIn: GoalSuggestIn;
+  GroupIn: GroupIn;
+  GroupOut: GroupOut;
   HealthOut: HealthOut;
   ImageBlock: ImageBlock;
   ImageRecord: ImageRecord;
@@ -176,7 +179,6 @@ export interface ApiSchemas {
   NumberAnswer: NumberAnswer;
   OpenIn: OpenIn;
   Option: Option;
-  OptionIn: OptionIn;
   OptionOut: OptionOut;
   OrderAnswer: OrderAnswer;
   PageOut: PageOut;
@@ -260,6 +262,7 @@ export interface ApiSchemas {
   SourceIn: SourceIn;
   SpanOut: SpanOut;
   StartWorkIn: StartWorkIn;
+  Step: Step;
   StopOut: StopOut;
   StoredOut: StoredOut;
   StubMapping: StubMapping;
@@ -274,6 +277,7 @@ export interface ApiSchemas {
   TextOrigin: TextOrigin;
   TextState: TextState;
   TopicPoolOut: TopicPoolOut;
+  TriedOut: TriedOut;
   TryBlock: TryBlock;
   TryQuestion: TryQuestion;
   UpdateBlock: UpdateBlock;
@@ -967,6 +971,10 @@ export interface QuestionChecksOut {
   id: string;
   items: ItemOut[];
 }
+export interface ChoiceOut {
+  label: string;
+  value: string;
+}
 export interface CommonsIn {
   alt: string;
   at: number;
@@ -1396,6 +1404,32 @@ export interface GivenIn {
 export interface GoalSuggestIn {
   query: string;
 }
+/**
+ * Every value of a group. A secret that is left out stays as it is.
+ */
+export interface GroupIn {
+  values: {
+    [k: string]: string | null;
+  };
+}
+export interface GroupOut {
+  help: string;
+  key: string;
+  locked: string | null;
+  note: string | null;
+  options: OptionOut[];
+  title: string;
+  tries: string | null;
+}
+export interface OptionOut {
+  choices: ChoiceOut[];
+  has_secret: boolean;
+  help: string;
+  key: string;
+  kind: "text" | "pick" | "secret";
+  label: string;
+  value: string | null;
+}
 export interface HealthOut {
   ai?: "configured" | "not configured";
   checks: CheckOut[];
@@ -1607,16 +1641,6 @@ export interface Notice {
 export interface OpenIn {
   new?: NewNodeIn | null;
   node_id: string;
-}
-export interface OptionIn {
-  value: string;
-}
-export interface OptionOut {
-  help: string;
-  key: string;
-  label: string;
-  locked: string | null;
-  value: string | null;
 }
 export interface PageOut {
   entries: {
@@ -1968,7 +1992,14 @@ export interface StubMapping {
 }
 export interface SettingsOut {
   files: InFilesOut[];
-  options: OptionOut[];
+  groups: GroupOut[];
+  steps: Step[];
+}
+export interface Step {
+  done: boolean;
+  link?: string | null;
+  needed?: boolean;
+  says: string;
 }
 export interface SignInOut {
   expires_at: number;
@@ -2308,6 +2339,9 @@ export interface TopicPoolOut {
   level: Level;
   node: string;
   questions: ExamQuestion[];
+}
+export interface TriedOut {
+  says: string;
 }
 export interface UsageOut {
   by_person: PersonUsageOut[];

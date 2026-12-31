@@ -3,7 +3,7 @@ nodes, routes, search and exam pools, and goal suggestions (N3; part 10 spec, A2
 only the names in `__all__`."""
 
 from code_api.content._builds import applied, applied_from, has_lessons, latest, refused, regions
-from code_api.content._packages import PACKAGE, Kept, asked, keep, opened, packages
+from code_api.content._packages import PACKAGE, Kept, asked, keep, opened, packages, shows_a_package
 from code_api.content.goals import MAX_QUERY_LENGTH, suggest
 from code_api.content.index import INDEX_LOCK, rebuild_index, refresh_index
 from code_api.content.live import LiveIndex, current, forget, image_files, image_shas, node
@@ -52,6 +52,7 @@ __all__ = [
     "refresh_index",
     "refused",
     "regions",
+    "shows_a_package",
     "require_built",
     "result",
     "route",

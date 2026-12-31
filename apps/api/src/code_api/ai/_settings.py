@@ -127,9 +127,10 @@ def _site_out(key: str, rows: dict[str, SiteSetting], env_locked: bool) -> SiteO
     )
 
 
-def used(declared: Site) -> bool:
-    """Whether this site can ever call it: no writing where lessons are not written."""
-    return authoring() or not declared.writing
+def used() -> list[Site]:
+    """The sites this installation can ever call: none that write where lessons are not written."""
+    writing = authoring()
+    return [declared for declared in SITES if writing or not declared.writing]
 
 
 def state() -> AISettingsOut:
@@ -139,7 +140,7 @@ def state() -> AISettingsOut:
     connections = [_connection_out(c) for c in Connection.objects.order_by("pk")]
     return AISettingsOut(
         connections=([env] if env is not None else []) + connections,
-        sites=[_site_out(s.key, rows, env is not None) for s in SITES if used(s)],
+        sites=[_site_out(s.key, rows, env is not None) for s in used()],
         chatgpt_ready=settings.CODE_AI_CHATGPT_DIR is not None,
     )
 
@@ -213,7 +214,7 @@ def test(pk: int, *, by: User) -> AISettingsOut:
 def set_site(key: str, body: SiteIn) -> AISettingsOut:
     if key not in {known.key for known in SITES}:
         raise NoSuchSite(key)
-    if not used(site(key)):
+    if site(key) not in used():
         raise WrittenElsewhere()
     if key == "default" and env_route() is not None:
         raise SetInEnv()

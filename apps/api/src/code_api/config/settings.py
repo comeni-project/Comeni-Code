@@ -3,7 +3,7 @@
 M0 part 2 spec, P2.3.
 """
 
-from code_api.config.auth import caches, mailers, social_providers
+from code_api.config.auth import caches, social_providers
 from code_api.config.env import database_from_url, export_for_libraries, load, secrets_dir
 from code_api.config.landing import github_app
 from code_api.config.limits import LINK_DAYS, MIN_PASSWORD
@@ -114,11 +114,20 @@ ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
 # secret after the `#`, which no browser sends and no log holds.
 ACCOUNT_PASSWORD_RESET_TOKEN_GENERATOR = "code_api.accounts.links.LinkTokens"
 PASSWORD_RESET_TIMEOUT = LINK_DAYS * 24 * 60 * 60
-# The site's address, who may sign up, and whether mail reaches anyone (`code_api/site.py`).
+# The site's address, and what the Settings page sets where these are None (`code_api/site.py`).
 CODE_WEB_ORIGIN = ENV.web_origin
 CODE_SIGN_UP = ENV.sign_up
-CODE_MAIL = ENV.mail
 CODE_RUN_BY = ENV.run_by
+CODE_SMTP_HOST = ENV.smtp_host
+CODE_SMTP_PORT = ENV.smtp_port
+CODE_SMTP_USER = ENV.smtp_user
+CODE_SMTP_PASSWORD = None if ENV.smtp_password is None else ENV.smtp_password.get_secret_value()
+CODE_SMTP_SECURITY = ENV.smtp_security
+CODE_EMAIL_FROM = ENV.email_from
+CODE_GITHUB_CLIENT_ID = ENV.github_client_id
+CODE_GITHUB_CLIENT_SECRET = (
+    None if ENV.github_client_secret is None else ENV.github_client_secret.get_secret_value()
+)
 CODE_CLOSED = ENV.closed
 CODE_BACKUPS = ENV.backups
 CODE_RECOVERY_KEY = None if ENV.recovery_key is None else ENV.recovery_key.get_secret_value()
@@ -154,8 +163,8 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https" if ENV.https else "http"
 # The cache is Redis, so allauth's rate limits are shared by every worker (#161).
 CACHES = caches(ENV)
 
-# Mail: SMTP, the console on this computer, or nowhere.
-MAILERS = mailers(ENV)
+# Mail, by the settings as they are at each send (`installation/mail.py`).
+MAILERS = {"default": {"BACKEND": "code_api.installation.mail.Backend"}}
 DEFAULT_FROM_EMAIL = ENV.email_from
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -179,6 +188,7 @@ STATIC_ROOT = ENV.static_root
 CODE_CONTENT_ROOT = ENV.content_root
 # Where published packages come from: an address, or `files` for by hand (self-hosting part 4, P5).
 CODE_CONTENT_PACKAGES = ENV.content_packages
+CODE_CONTENT_DEFAULT = ENV.content_default
 
 # The GitHub App Studio lands as, where `.env` gives it (M4L.4); else the Settings page may.
 CODE_GITHUB_APP = github_app(ENV)

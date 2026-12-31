@@ -31,6 +31,10 @@ REACHED = ("s3:", "azure:", "b2:", "rest:")
 _DEFAULT_PORT = {"http": "80", "https": "443"}
 
 
+# Where our own lessons are published; `ops/release/build.sh` reads this line.
+PUBLISHED = "https://github.com/comeni-project/comeni-code-packages/releases/latest/download/comeni-code-content.tar.gz"  # noqa: E501
+
+
 class Env(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="CODE_",
@@ -58,6 +62,8 @@ class Env(BaseSettings):
     # Published content (self-hosting part 4, P5): the address of the newest package, or `files`
     # for those given by hand. A site that has it shows published versions and offers no writing.
     content_packages: str | None = None
+    # What a site does until somebody chooses (settings 3, L2).
+    content_default: Literal["here", "published"] = "here"
     # The site's one address, as a browser shows it (self-hosting part 1, H1): a scheme, a host and
     # an optional port. The hosts Django answers, the scheme of a link and Secure cookies follow it.
     web_origin: str = "http://127.0.0.1:5173"
@@ -82,7 +88,8 @@ class Env(BaseSettings):
     # How the relay is spoken to: port 587 is `starttls`, 465 `tls`, a plain internal one `none`.
     smtp_security: Literal["starttls", "tls", "none"] = "starttls"
     # Who may make an account (self-hosting part 5, A4): anyone, or only those an operator adds.
-    sign_up: Literal["open", "closed"] = "open"
+    # Not set, the Settings page says; so it is for mail and GitHub sign-in (settings 2, P1).
+    sign_up: Literal["open", "closed"] | None = None
     email_from: str = "Comeni Code <noreply@localhost>"
     # Landing (M4.6 spec, M4L.4): the GitHub App Studio lands as. Off unless all three are set.
     github_app_id: str | None = None
@@ -144,7 +151,7 @@ class Env(BaseSettings):
     @property
     def web_host(self) -> str:
         """The origin's host, an IPv6 one in its brackets, as Django compares it."""
-        return re.sub(r":\d+$", "", self.web_origin.split("://", 1)[1])
+        return _host(self.web_origin)
 
     @property
     def allowed_hosts(self) -> list[str]:
@@ -153,7 +160,7 @@ class Env(BaseSettings):
 
     @model_validator(mode="after")
     def _development_stays_here(self) -> Self:
-        if self.web_host in THIS_COMPUTER:
+        if on_this_computer(self.web_origin):
             return self
         if self.secret_key.get_secret_value() == EXAMPLE_KEY:
             raise ValueError(
@@ -162,20 +169,6 @@ class Env(BaseSettings):
             )
         if self.debug:
             raise ValueError("CODE_DEBUG=true shows settings to visitors; set it to false")
-        return self
-
-    @property
-    def mail(self) -> bool:
-        """Whether mail reaches anyone; on this computer the console is where it is read."""
-        return self.smtp_host is not None or self.web_host in THIS_COMPUTER
-
-    @model_validator(mode="after")
-    def _sign_up_can_finish(self) -> Self:
-        if self.sign_up == "open" and not self.mail:
-            raise ValueError(
-                "nobody could finish signing up by email: set CODE_SMTP_HOST, or "
-                "CODE_SIGN_UP=closed to add people yourself"
-            )
         return self
 
     @model_validator(mode="after")
@@ -191,7 +184,7 @@ class Env(BaseSettings):
     @field_validator("content_packages")
     @classmethod
     def _an_address_or_files(cls, value: str | None) -> str | None:
-        if value is None or value == "files" or re.fullmatch(r"https?://[^\s/]+/\S+", value):
+        if value is None or value == "files" or is_package_address(value):
             return value
         raise ValueError("must be a package's http or https address, or `files`")
 
@@ -239,6 +232,19 @@ class Env(BaseSettings):
                 "CODE_GITHUB_APP_PRIVATE_KEY together, or none"
             )
         return self
+
+
+def _host(origin: str) -> str:
+    return re.sub(r":\d+$", "", origin.split("://", 1)[1])
+
+
+def is_package_address(value: str) -> bool:
+    return re.fullmatch(r"https?://[^\s/]+/\S+", value) is not None
+
+
+def on_this_computer(origin: str) -> bool:
+    """Whether only this computer reaches the site: then its log is where mail is read."""
+    return _host(origin) in THIS_COMPUTER
 
 
 def _either(names: tuple[str, ...]) -> str:

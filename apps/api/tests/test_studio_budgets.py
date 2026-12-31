@@ -1,5 +1,6 @@
 """What a Studio request may cost (one-representation spec, N7). Counted, not timed, so a slow
-machine fails nothing: queries, and how often a body of Markdown is read."""
+machine fails nothing: queries, and how often a body of Markdown is read.
+One of each is whether lessons are written here, which an operator may change (settings 3)."""
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -76,7 +77,7 @@ def submitted(ada: User, tpm: Draft) -> Draft:
 
 def test_opening_a_review(budget: Any, grace: User, submitted: Draft) -> None:
     client = signed_in(grace)
-    with budget(queries=13, reads=30):
+    with budget(queries=14, reads=30):
         assert client.get(url(submitted, "/review")).status_code == 200
 
 
@@ -98,7 +99,7 @@ def test_the_queue(budget: Any, grace: User, submitted: Draft) -> None:
 
 def test_the_checklist(budget: Any, ada: User, tpm: Draft) -> None:
     client = signed_in(ada)
-    with budget(queries=7, reads=32):
+    with budget(queries=8, reads=32):
         assert client.get(url(tpm, "/checklist")).status_code == 200
 
 
@@ -151,5 +152,5 @@ def test_a_drafts_page(budget: Any, ada: User, tpm: Draft) -> None:
     """Drafts, review and landing on one page (part 10 spec, A4): its latest revision read once,
     and its savers apart, so the bytes no longer grow with its saves (the second audit)."""
     client = signed_in(ada)
-    with budget(queries=9, reads=10):
+    with budget(queries=10, reads=10):
         assert client.get(url(tpm)).status_code == 200

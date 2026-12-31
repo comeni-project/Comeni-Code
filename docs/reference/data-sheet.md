@@ -41,12 +41,12 @@ sign-in methods, answers and assistant chats at once, and ends every session.
 
 | Address | Why | When |
 |---|---|---|
-| `github.com`, and the storage it redirects to | newer lessons | daily; not with `CODE_CONTENT_PACKAGES=files` |
+| `github.com`, and the storage it redirects to | newer lessons | daily, where published lessons are shown; not with `CODE_CONTENT_PACKAGES=files` |
 | `api.github.com` | whether a newer release is out | daily |
 | `acme-v02.api.letsencrypt.org` | the certificate | with `CODE_TLS=auto` |
 | where `CODE_BACKUPS` says | backups, encrypted | hourly, when it is an address |
-| your mail server | password links and codes | with `CODE_SMTP_HOST` |
-| `github.com`, `api.github.com` | signing in with GitHub | with `CODE_GITHUB_CLIENT_ID` |
+| your mail server | password links and codes | when mail is set up |
+| `github.com`, `api.github.com` | signing in with GitHub | when signing in with GitHub is set up |
 | `api.github.com` | landing lessons | only where lessons are written |
 | `commons.wikimedia.org`, `upload.wikimedia.org` | finding an image, and fetching the one chosen | only where lessons are written |
 | the model's provider | see below | only if an operator connects a model |

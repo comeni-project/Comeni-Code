@@ -21,7 +21,7 @@ MAX_PACKAGE = 200 * 1024 * 1024  # bytes
 ASKED_KEY = "content:packages:asked"  # which address, how it went, and when to ask again
 A_DAY, AN_HOUR = 24 * 3600, 3600
 LONG = timedelta(days=2)  # a day between two askings, and a day of failures
-BY_HAND = "files"  # CODE_CONTENT_PACKAGES when nothing is asked for newer ones
+BY_HAND = "files"  # the address when nothing is asked for newer ones
 TIMEOUT = (10, 60)  # seconds to connect, and between two answers
 WHOLE = 15 * 60  # seconds for all of it: other rounds wait meanwhile
 
@@ -80,9 +80,17 @@ def notices() -> Iterator[Notice]:
     live, newest = content.applied(), content.packages().first()
     shown = None if live is None else live.version
     if newest is not None and newest.version != shown and content.refused(newest.commit):
-        readers = "Readers see no lessons." if shown is None else f"Readers see content {shown}."
+        readers = "Readers see no lessons."
+        if live is not None:
+            readers = "Readers see the lessons from before."
+            if shown is not None:
+                readers = f"Readers see content {shown}."
         yield Notice(
             says=f"Content {newest.version} needs a newer release of Comeni Code. {readers}"
+        )
+    if live is not None and not content.shows_a_package() and newest is None:
+        yield Notice(
+            says="The published lessons have not come yet. Readers see the ones from before."
         )
     given_by_hand = settings.CODE_CONTENT_PACKAGES == BY_HAND
     if newest is not None and not given_by_hand and timezone.now() - newest.asked_at > LONG:

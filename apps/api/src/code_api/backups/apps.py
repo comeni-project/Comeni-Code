@@ -13,4 +13,5 @@ class BackupsConfig(AppConfig):
         "backups-hourly": {"task": "code_api.backups._copies.hourly", "schedule": 60 * 60},
     }
     at_start: ClassVar[tuple[str, ...]] = ("code_api.backups._copies.hourly",)
+    steps = ("code_api.backups._notices.steps",)
     notices = ("code_api.backups._notices.notices",)
