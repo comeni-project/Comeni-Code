@@ -10,7 +10,7 @@ from cryptography.fernet import Fernet
 from code_api.config import prepare
 from code_api.config.env import load
 
-MADE = ("code_secret_key", "code_settings_key", "postgres_password", "redis_password")
+MADE = ("code_secret_key", "code_settings_key", "postgres_password", "redis_password", "database")
 SITE = {"CODE_WEB_ORIGIN": "https://code.example.org", "CODE_SIGN_UP": "closed"}
 
 
@@ -22,6 +22,7 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)  # no `.env`
     (tmp_path / "secrets").mkdir()
     (tmp_path / "data").mkdir()
+    (tmp_path / "tls").mkdir()
     for name, value in SITE.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("CODE_SECRETS_DIR", str(tmp_path / "secrets"))
@@ -29,7 +30,7 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def run(site: Path) -> int:
-    return prepare.main(site / "secrets", site / "data")
+    return prepare.main(site / "secrets", site / "data", site / "tls")
 
 
 def held(site: Path) -> dict[str, str]:
@@ -40,7 +41,7 @@ def test_a_new_site_has_all_it_needs(site: Path) -> None:
     assert run(site) == 0
     found = held(site)
     assert set(found) == {*MADE, "code_database_url", "code_redis_url", "redis.conf"}
-    assert len({found[name] for name in MADE}) == 4 and len(found["code_secret_key"]) >= 50
+    assert len({found[name] for name in MADE}) == 5 and len(found["code_secret_key"]) >= 50
     Fernet(found["code_settings_key"])
     env = load()
     assert env.secret_key.get_secret_value() == found["code_secret_key"]
@@ -56,7 +57,7 @@ def test_a_second_run_changes_nothing(site: Path) -> None:
     assert run(site) == 0 and held(site) == before
 
 
-@pytest.mark.parametrize("stops_after", range(4))
+@pytest.mark.parametrize("stops_after", range(5))
 def test_one_that_was_stopped_is_finished_and_changes_nothing(
     site: Path, monkeypatch: pytest.MonkeyPatch, stops_after: int
 ) -> None:
@@ -117,7 +118,10 @@ def test_who_reads_them_can(site: Path) -> None:
         ("CODE_WEB_ORIGIN", "code.example.org", "CODE_WEB_ORIGIN: must be like https://"),
         ("CODE_SIGN_UP", "open", "CODE_SMTP_HOST"),
         ("CODE_SMTP_PORT", "many", "CODE_SMTP_PORT: "),
-        ("CODE_SECRET_KEY", "short-and-secret", "CODE_SECRET_KEY: "),
+        ("CODE_SECRET_KEY", "short-and-secret", "CODE_SECRET_KEY: this site keeps its own"),
+        ("CODE_DATABASE_URL", "postgresql://a:b@c/d", "CODE_DATABASE_URL: this site keeps"),
+        ("CODE_TLS", "yes", "CODE_TLS: must be auto"),
+        ("CODE_TLS", "files", "CODE_TLS: files needs tls/privkey.pem"),
     ],
 )
 def test_a_wrong_setting_is_said_plainly(
@@ -134,7 +138,19 @@ def test_a_wrong_setting_is_said_plainly(
     assert said in err and "Traceback" not in err and "short-and-secret" not in err
 
 
-def test_a_value_the_operator_typed_wins(site: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CODE_SECRET_KEY", "typed" * 12)
+def test_https_needs_an_https_address(
+    site: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CODE_WEB_ORIGIN", "http://code.example.org")
+    monkeypatch.setenv("CODE_TLS", "auto")
+    assert run(site) == 1
+    assert "must start with https://" in capsys.readouterr().err
+
+
+def test_the_live_database_is_the_one_its_file_names(site: Path) -> None:
+    """An upgrade names another; a later start must not go back (part 9)."""
     run(site)
-    assert load().secret_key.get_secret_value() == "typed" * 12
+    (site / "secrets" / "database").unlink()
+    (site / "secrets" / "database").write_text("code_2")
+    run(site)
+    assert load().database_url.get_secret_value().endswith("@postgres:5432/code_2")

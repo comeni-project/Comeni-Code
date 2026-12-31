@@ -14,6 +14,7 @@ class HealthConfig(AppConfig):
     label = "health"
     routes: ClassVar[tuple[Mount, ...]] = (
         Mount("/health", "code_api.health.api.router", writing=False),
+        Mount("/studio/notices", "code_api.health.api.notices_router", writing=False),
     )
     beat: ClassVar[dict[str, dict[str, object]]] = {
         # The worker's heartbeat, which /api/health reads (part 4).
@@ -21,4 +22,8 @@ class HealthConfig(AppConfig):
             "task": "code_api.health.heartbeat.heartbeat",
             "schedule": HEARTBEAT_INTERVAL_SECONDS,
         },
+        # Whether a newer release is out (self-hosting part 7, I8).
+        "health-releases": {"task": "code_api.health.releases.ask", "schedule": 24 * 3600},
     }
+    at_start: ClassVar[tuple[str, ...]] = ("code_api.health.releases.ask",)
+    notices = ("code_api.health.releases.notices",)

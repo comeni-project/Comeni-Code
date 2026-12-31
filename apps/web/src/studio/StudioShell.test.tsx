@@ -1,8 +1,9 @@
 import { focusManager } from "@tanstack/react-query";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Notice } from "../api/schema";
 import { leave } from "../layout/leave";
 import {
   answering,
@@ -52,6 +53,42 @@ describe("StudioShell", () => {
       "data-collapsed",
       "false",
     );
+  });
+
+  it("tells an operator what needs them, with where to read more", async () => {
+    answering({
+      "GET /api/me": signedInAs("operator"),
+      "GET /api/studio/notices": {
+        body: [
+          { says: "Release 9 is out; this site runs release 7.", link: "https://x.example/9" },
+          { says: "No newer content could be asked for since 3 January.", link: null },
+        ] satisfies Notice[],
+      },
+    });
+    studio("/studio/people");
+    const told = await screen.findByRole("list", { name: "What needs you" });
+    expect(within(told).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(told).getByRole("link", { name: "What changed" })).toHaveAttribute(
+      "href",
+      "https://x.example/9",
+    );
+  });
+
+  it("shows nothing when nothing does", async () => {
+    answering({
+      "GET /api/me": signedInAs("operator"),
+      "GET /api/studio/notices": { body: [] },
+    });
+    studio("/studio/people");
+    await screen.findByText("People page");
+    expect(screen.queryByRole("list", { name: "What needs you" })).toBeNull();
+  });
+
+  it("does not ask for a reviewer", async () => {
+    const fake = answering({ "GET /api/me": signedInAs("reviewer") });
+    studio("/studio/tracks");
+    await screen.findByText("Tracks page");
+    expect(fake.mock.calls.map(([url]) => url)).not.toContain("/api/studio/notices");
   });
 
   it("sends the signed-out to Sign in, coming back here", async () => {

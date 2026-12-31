@@ -4106,6 +4106,30 @@
         "title": "NodeProblemOut",
         "type": "object"
       },
+      "Notice": {
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "says": {
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": [
+          "says"
+        ],
+        "title": "Notice",
+        "type": "object"
+      },
       "NumberAnswer": {
         "additionalProperties": false,
         "description": "Answered with a value, right within its tolerance; none means exactly.",
@@ -13127,6 +13151,37 @@
           }
         ],
         "summary": "Close a failed landing",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/notices": {
+      "get": {
+        "operationId": "code_api_health_api_what_needs_you",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Notice"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "What needs an operator",
         "tags": [
           "studio"
         ]

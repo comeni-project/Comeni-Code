@@ -859,7 +859,9 @@ function people() {
       ${primary(c, 'Continue')}
     </div>
     <span style="font-size:12.5px;color:${c.ink3}">Only people who are 13 or older. When someone leaves, remove them, so nobody given their address later can get in.</span>`);
+  const notice = `<div style="padding:10px 14px;border-radius:10px;background:${c.openSoft};color:${c.open};font-size:14px">Release 9 is out; this site runs release 7. <span style="text-decoration:underline">What changed</span></div>`;
   return studio('People', `
+    ${notice}
     <div style="display:flex;justify-content:space-between;align-items:flex-start">${titleRow('People', 'Everyone with an account here. Only operators see this page.')}${primary(c, 'Add a person')}</div>
     ${add}
     ${passed}
@@ -3340,7 +3342,7 @@ const STUDIO = [
   ['WorkbenchProblemNew', 'S5 · Workbench — Problem, M6.8: a node with none', workbench({ tab: 'Problem', body: benchProblemNew(), preview: `<div style="font-size:13px;color:${c.ink3};padding:20px 4px">No problem to preview.</div>`, checks: 0 }), 1680, 1060, 'M6.8: a node without a problem. Each kit is shown with its sample; starting from one writes a first file from the kit\u2019s example params and adds the block at the body\u2019s end.'],
   ['ReviewProblem', 'S6 · Review, M6.8b — a problem key', reviewProblem(), 1680, 1000, 'M6.8b: the problem key drawn as the learner page draws it, with no Download or answer, then what only a reviewer judges: the rationale, which mistakes name which callout, the kit and its params, the self-test, and the file itself. Changes shows the file before and after.'],
   ['WorkbenchExamFigure', 'S3 · Workbench — Exam pool, M6.6b: a figure answer and figure options', workbench({ tab: 'Exam pool', body: benchExamFigure(), preview: benchExamFigurePreview() }), 1680, 1060, 'M6.6b: the answer kind Figure takes a figure whose file has a task, made in the composer; its right answers are computed and named. A choice option holds text or a figure. The preview answers it as a learner would, then shows the results view with the marks.'],
-  ['People', 'S14 · People — accounts, roles, password links', people(), 1680, 1060, 'Reached from: People at the bottom of the rail (operators only).\nSelf-hosting part 5: every account by name, address, role and state; never what someone learned or when they last signed in. Add a person makes the account and shows its password link once. History and All changes say who changed what. The site always keeps an operator who can sign in (CA0108).'],
+  ['People', 'S14 · People — accounts, roles, password links', people(), 1680, 1060, 'Reached from: People at the bottom of the rail (operators only).\nSelf-hosting part 5: every account by name, address, role and state; never what someone learned or when they last signed in. Add a person makes the account and shows its password link once. History and All changes say who changed what. The site always keeps an operator who can sign in (CA0108).\nPart 7: what needs an operator, one line each, is at the top of every Studio page and only for them; it goes when its reason goes.'],
 ];
 const IDENTITY = [
   ['IdentityCodeLight', 'Identity · Code light', code(T.light), 1280, 860],

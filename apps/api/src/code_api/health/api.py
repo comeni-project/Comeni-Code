@@ -5,10 +5,14 @@ from typing import Literal
 from django.http import HttpRequest, HttpResponse
 from ninja import Router, Schema, Status
 
+from code_api import notices
+from code_api.accounts.access import studio
+from code_api.accounts.services import Role
 from code_api.ai.services import ai_configured
 from code_api.health import checks
 
 router = Router(tags=["health"])
+notices_router = Router(tags=["studio"], auth=studio(Role.OPERATOR))
 
 
 class CheckOut(Schema):
@@ -35,3 +39,8 @@ def health(request: HttpRequest, response: HttpResponse) -> Status[HealthOut]:
         ai="configured" if ai_configured() else "not configured",
     )
     return Status(503 if down else 200, body)
+
+
+@notices_router.get("", response=list[notices.Notice], summary="What needs an operator")
+def what_needs_you(request: HttpRequest) -> list[notices.Notice]:
+    return notices.now()

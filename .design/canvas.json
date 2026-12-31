@@ -1183,7 +1183,7 @@
       "x": 0,
       "y": 16850,
       "w": 620,
-      "text": "Reached from: People at the bottom of the rail (operators only).\nSelf-hosting part 5: every account by name, address, role and state; never what someone learned or when they last signed in. Add a person makes the account and shows its password link once. History and All changes say who changed what. The site always keeps an operator who can sign in (CA0108).",
+      "text": "Reached from: People at the bottom of the rail (operators only).\nSelf-hosting part 5: every account by name, address, role and state; never what someone learned or when they last signed in. Add a person makes the account and shows its password link once. History and All changes say who changed what. The site always keeps an operator who can sign in (CA0108).\nPart 7: what needs an operator, one line each, is at the top of every Studio page and only for them; it goes when its reason goes.",
       "page": "studio"
     },
     {

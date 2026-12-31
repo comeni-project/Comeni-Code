@@ -441,7 +441,7 @@ def test_the_setting_chooses_the_source(settings: Any, by_hand: None) -> None:
 
 
 def test_a_round_runs_when_the_worker_starts() -> None:
-    assert at_start() == ["code_api.landing._follow.follow_main"]
+    assert "code_api.landing._follow.follow_main" in at_start()
 
 
 # ── A site's first lessons (self-hosting part 7, I6) ─────────────────────────────────────────────

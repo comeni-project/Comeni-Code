@@ -1,8 +1,11 @@
 // GET /api/health (M0 part 7 spec, P7.3). 200 and 503 both carry a HealthOut: 503 is an answer.
 import { ApiUnreachable, getJson } from "./client";
-import type { HealthOut } from "./schema";
+import type { HealthOut, Notice } from "./schema";
 
 export const HEALTH_URL = "/api/health";
+
+export const fetchNotices = (signal?: AbortSignal): Promise<Notice[]> =>
+  getJson<Notice[]>("/api/studio/notices", signal);
 
 /** Only these carry a report; any other answer is said by its status, whatever its body. */
 const REPORTED = [200, 503];

@@ -21,7 +21,7 @@ import { getJson } from "./client";
 import { fetchProposal, fetchProposals } from "./drafting";
 import { type DraftState, fetchChecks, fetchDraft, fetchDrafts } from "./drafts";
 import { suggestGoals } from "./goals";
-import { fetchHealth } from "./health";
+import { fetchHealth, fetchNotices } from "./health";
 import { fetchDrawn, fetchFigureKits, fetchKits, fetchQuestionKits } from "./kits";
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
 import { fetchExam, fetchNode, fetchPools } from "./nodes";
@@ -59,6 +59,7 @@ export const queryKeys = {
   /** A working copy's digest, for whether a proposal was asked from it (Draft AI). */
   copyDigest: (text: string) => ["copy-digest", text] as const,
   health: ["health"] as const,
+  notices: ["notices"] as const,
   node: (id: string) => ["node", id] as const,
   exam: (id: string, seed: string) => ["exam", id, seed] as const,
   pools: (ids: readonly string[], seed: string) => ["pools", [...ids], seed] as const,
@@ -189,6 +190,15 @@ export const useHealth = (pollMs: number | false) =>
     queryFn: ({ signal }) => fetchHealth(signal),
     refetchInterval: pollMs,
     retry: false,
+  });
+
+/** What needs an operator (self-hosting part 7, I8): asked once an hour, by operators alone. */
+export const useNotices = () =>
+  useQuery({
+    queryKey: queryKeys.notices,
+    queryFn: ({ signal }) => fetchNotices(signal),
+    retry: false,
+    staleTime: 3_600_000,
   });
 
 /** Who is signed in: the one answer the bar, the menu, the gate and People read (M4S.3). */

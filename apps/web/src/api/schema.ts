@@ -165,6 +165,7 @@ export interface ApiSchemas {
   NewNodeIn: NewNodeIn;
   NodeOut: NodeOut;
   NodeProblemOut: NodeProblemOut;
+  Notice: Notice;
   NumberAnswer: NumberAnswer;
   OpenIn: OpenIn;
   Option: Option;
@@ -1537,6 +1538,10 @@ export interface SideCardOut {
 export interface ProviderOut {
   id: string;
   name: string;
+}
+export interface Notice {
+  link?: string | null;
+  says: string;
 }
 /**
  * An indexed node's id; or a new node's id with its first fields.

@@ -40,7 +40,18 @@ SHELL_HELD = True
 
 # Modules any app may import: the shared ground under every app (A3).
 SHARED = frozenset(
-    {"errors", "site", "mounts", "codec", "rates", "redis", "vocabulary", "config", "celery"}
+    {
+        "errors",
+        "site",
+        "mounts",
+        "notices",
+        "codec",
+        "rates",
+        "redis",
+        "vocabulary",
+        "config",
+        "celery",
+    }
 )
 
 # An app's public modules (A3.2); `accounts.access` only for the top layer.

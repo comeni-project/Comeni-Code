@@ -21,7 +21,7 @@ const LAYERS: readonly (readonly string[])[] = [
   ["start", "explore"],
   // Studio: its pages' shared parts, then its pages, then the shell that names them.
   ["studio/WrittenElsewhere"],
-  ["studio/Rail", "studio/StudioHome"],
+  ["studio/Rail", "studio/StudioHome", "studio/Notices"],
   ["studio/StudioBar", "studio/shared", "studio/ai", "studio/land"],
   ["studio/StudioShell", "studio/editing", "studio/drafts", "studio/implementing"],
   ["studio/requests", "studio/skeletons", "studio/people"],
