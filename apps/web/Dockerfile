@@ -26,3 +26,5 @@ COPY ops/release/system-notices.sh /tmp/
 COPY LICENSE /usr/share/licenses/comeni-code/
 RUN cp /usr/share/nginx/html/licenses.txt /usr/share/licenses/comeni-code/NOTICES \
     && /tmp/system-notices.sh >> /usr/share/licenses/comeni-code/NOTICES && rm /tmp/system-notices.sh
+LABEL org.opencontainers.image.source="https://github.com/comeni-project/Comeni-Code" \
+      org.opencontainers.image.licenses="Apache-2.0"

@@ -1,0 +1,105 @@
+name: Release
+
+# A person releases main with this button (Actions, Release, Run workflow): docs/internals/releasing.md.
+# Three jobs (self-hosting part 6, L3). The one that runs our code cannot publish; the one that
+# pushes images runs no build; the one that makes the release first pulls them as a stranger would.
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What a site's operator should know, in a few lines."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release # two runs wait for each other
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' # never a branch, which nobody merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # whether CI passed on this commit
+    outputs:
+      number: ${{ steps.next.outputs.number }}
+      before: ${{ steps.next.outputs.before }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: next
+        run: |
+          python3 ops/release/next.py > next.out
+          cat next.out
+          cat next.out >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: ops/release/build.sh
+        env:
+          NUMBER: ${{ steps.next.outputs.number }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  push:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # pushes the images
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: release
+      - run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ops/release/push.sh
+        env:
+          TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.build.outputs.number }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pushed
+          # Without the images themselves, which the next job pulls.
+          path: |
+            pushed/fingerprints
+            release/contents
+            release/others
+          if-no-files-found: error
+          retention-days: 30 # as long as a job may be run again
+
+  release:
+    needs: [build, push]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # makes the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pushed
+      - run: ops/release/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.build.outputs.number }}
+          BEFORE: ${{ needs.build.outputs.before }}
+          COMMIT: ${{ github.sha }}
+          NOTES: ${{ inputs.notes }}

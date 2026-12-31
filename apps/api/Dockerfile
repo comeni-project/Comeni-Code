@@ -47,6 +47,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PSYCOPG_IMPL=c \
     PYTHONUNBUFFERED=1 \
     CODE_STATIC_ROOT=/app/staticfiles
+LABEL org.opencontainers.image.source="https://github.com/comeni-project/Comeni-Code" \
+      org.opencontainers.image.licenses="Apache-2.0"
 USER code
 EXPOSE 8000
 # No access log: nginx writes the one there is, without what a request says about a person

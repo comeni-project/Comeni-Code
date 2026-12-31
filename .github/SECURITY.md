@@ -9,7 +9,9 @@ Please do not open a public issue first.
 Expect an acknowledgement within a week. If a report is valid we will agree a disclosure timeline
 with you and credit you in the advisory, unless you would rather we did not.
 
-There is no released software yet, so there are no supported versions: report against `main`.
+Only the newest [release](https://github.com/comeni-project/Comeni-Code/releases) is supported, the one with the highest
+number. A fix comes as a new release, and its notes say when it should not wait. Before the first release, report against
+`main`.
 
 ## What counts
 

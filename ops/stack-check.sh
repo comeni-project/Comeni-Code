@@ -28,7 +28,7 @@ echo "ok   /api/health 200: $(cat /tmp/code-stack-health.json)"
 
 # Deep paths are the app's own routes: nginx must serve index.html for them too (M3P6.4).
 for path in / /health /identity "/route?goal=salmon" /node/dna-and-genes; do
-  curl -sf "$BASE$path" | grep -q '<div id="root">' || fail "$path is not the app's index.html"
+  curl -sf "$BASE$path" | grep '<div id="root">' >/dev/null || fail "$path is not the app's index.html"
   echo "ok   $path serves the app"
 done
 
@@ -38,7 +38,7 @@ case "$policy" in
   *"script-src 'self';"*) echo "ok   / sends the Content Security Policy" ;;
   *) fail "/ sends no Content Security Policy with script-src 'self': ${policy:-none}" ;;
 esac
-if curl -s -D - -o /dev/null "$BASE/api/health" | grep -qi '^content-security-policy:'; then
+if curl -s -D - -o /dev/null "$BASE/api/health" | grep -i '^content-security-policy:' >/dev/null; then
   fail "/api/health sends the app's Content Security Policy"
 fi
 echo "ok   /api/health sends none"
@@ -75,10 +75,10 @@ fi
 echo "ok   no log holds a known topic or a token"
 
 # The page is asked for every time, its hashed files are kept, and a missing one is a 404 (#617).
-curl -s -D - -o /dev/null "$BASE/route" | grep -qi '^cache-control: no-cache' || fail "/route may be cached"
+curl -s -D - -o /dev/null "$BASE/route" | grep -i '^cache-control: no-cache' >/dev/null || fail "/route may be cached"
 script=$(curl -sf "$BASE/" | grep -o '/assets/[^"]*\.js' | head -n 1)
 [ -n "$script" ] || fail "/ names no script"
-curl -s -D - -o /dev/null "$BASE$script" | grep -qi '^cache-control: .*immutable' || fail "$script is not kept"
+curl -s -D - -o /dev/null "$BASE$script" | grep -i '^cache-control: .*immutable' >/dev/null || fail "$script is not kept"
 status=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/assets/gone-00000000.js" || true)
 [ "$status" = "404" ] || fail "a missing script answered $status, not 404"
 echo "ok   the page is never stale, and a missing script is a 404"

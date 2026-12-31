@@ -119,6 +119,7 @@ services:
 
   web:
     logging: *logging
+    image: comeni-code-web
     environment:
       # nginx writes its servers from the same address; HTTPS is `CODE_TLS` (ops/nginx/servers.sh).
       CODE_WEB_ORIGIN: *origin

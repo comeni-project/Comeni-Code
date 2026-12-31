@@ -136,6 +136,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Lint the scripts
+        run: shellcheck -x ops/*.sh ops/release/*.sh
+
       # Development values only; CI has no secrets to give the stack.
       - name: Settings
         run: cp .env.example .env
