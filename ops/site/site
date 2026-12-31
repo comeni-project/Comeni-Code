@@ -6,6 +6,10 @@ cd "$(dirname "$0")"
 terminal=-T
 if [ -t 0 ]; then terminal=; fi
 
+# Stopped between a step and the start after it, the old containers would go on with what was live
+# before; so it is finished first, even with nobody there to read what it says.
+trap 'again >/dev/null 2>&1; exit 1' HUP INT TERM
+
 again() { # with what the last step wrote, which a running container does not read
   docker compose stop api worker beat
   docker compose up -d --wait

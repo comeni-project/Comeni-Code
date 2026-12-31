@@ -85,3 +85,13 @@ recovery key; it is closed; a restore is killed before its last write and the ol
 ## What it does not promise
 
 Up to an hour is lost, but for answers still in browsers, which come back once their person signs in again (part 2). Without the recovery key nobody can open a copy, and we cannot help. It copies one site; it does not keep two in step.
+
+## Settled while building
+
+- **The lock of a run that was killed is taken away before each copy**, not only before the daily reading: restic never does it by itself, and every later copy would fail. restic takes one
+  for dead after half an hour, so at most one or two hourly copies are missed. Reading back takes no lock.
+- **Another site is one whose copy is under three hours old.** A rehearsal that made a single copy must not stop deletion for ever.
+- **An empty place is begun by a person**, at first or later: `./site backup` asks, the hourly run only says that the copies are not there.
+- **The list shows the last six copies, then one a day**, and with copies of two sites it assumes nothing.
+- **`open` and `--undo` asked twice are no failure:** the script then still starts the site again, which a dropped connection may have prevented.
+- **Models' keys and lessons need nothing on a restore:** an unreadable key is said on the AI page, and `content` shows the archive's lessons when a copy has none.

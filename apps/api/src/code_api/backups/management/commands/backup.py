@@ -1,6 +1,7 @@
 """manage.py backup: set backups up, then make one and read it back (self-hosting part 8, B4). Asked
 for again, it does the last part. Exit 0 only when the copy was read back."""
 
+import time
 from typing import Any
 
 from django.conf import settings
@@ -26,8 +27,12 @@ class Command(BaseCommand):
         row = Backups.row()
         if not row.set_up:
             self._set_up(row)
+        else:
+            self._still_there()
         self.stdout.write("Making a copy, and reading it back …")
-        row = _copies.make(whole=True)
+        while (made := _copies.make(whole=True)) is None:
+            time.sleep(5)  # the hourly one is at it; this one follows
+        row = made
         for failed in (row.copy_failed, row.read_failed, row.delete_failed):
             if failed:
                 raise CommandError(failed)
@@ -47,14 +52,33 @@ class Command(BaseCommand):
         )
         if input("Its last four characters, once you have kept it: ").strip() != key[-4:]:
             raise CommandError("Those are not its last four characters. Nothing was set up.")
+        if self._empty():
+            self._begin()
+        row.set_up = True
+        row.save(update_fields=["set_up"])
+
+    def _still_there(self) -> None:
+        """A new disk, or a new address, is begun only when a person says it is one."""
+        if not self._empty():
+            return
+        self.stdout.write(
+            "There are no copies there. If a disk or share should be mounted, mount it first."
+        )
+        if input("To begin again in this empty place, type new: ").strip() != "new":
+            raise CommandError("Nothing was begun: the disk or share may not be mounted.")
+        self._begin()
+
+    def _empty(self) -> bool:
         try:
             _restic.copies()
         except _restic.Failed as why:
-            if why.code != _restic.NO_REPOSITORY:
-                raise CommandError(str(why)) from None
-            try:
-                _restic.make_repository()
-            except _restic.Failed as refused:
-                raise CommandError(str(refused)) from None
-        row.set_up = True
-        row.save(update_fields=["set_up"])
+            if why.code == _restic.NO_REPOSITORY:
+                return True
+            raise CommandError(str(why)) from None
+        return False
+
+    def _begin(self) -> None:
+        try:
+            _restic.make_repository()
+        except _restic.Failed as why:
+            raise CommandError(str(why)) from None

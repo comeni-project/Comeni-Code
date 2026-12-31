@@ -2,8 +2,8 @@
 
 import logging
 from collections.abc import Iterator
-from contextlib import contextmanager
-from datetime import timedelta
+from contextlib import contextmanager, suppress
+from datetime import datetime, timedelta
 
 from celery import shared_task
 from django.conf import settings
@@ -19,6 +19,7 @@ log = logging.getLogger(__name__)
 _LOCK = 0xBAC0
 AN_HOUR = timedelta(minutes=50)  # an hour, and a start a little early
 A_DAY = timedelta(hours=23)
+STILL_WRITES = timedelta(hours=3)  # another site whose newest copy is no older
 PARTS = 30  # of all that is kept, one is read each day
 
 
@@ -36,6 +37,11 @@ def alone() -> Iterator[bool]:
                 cursor.execute("SELECT pg_advisory_unlock(%s)", [_LOCK])
 
 
+def _due(last: datetime | None, every: timedelta) -> bool:
+    """Also when the last is in the future: the clock was wrong then."""
+    return last is None or not timedelta(0) <= timezone.now() - last <= every
+
+
 @shared_task(name="code_api.backups._copies.hourly")
 def hourly() -> None:
     """A copy if the last is an hour old, and each day the reading back. It never makes the place
@@ -43,28 +49,27 @@ def hourly() -> None:
     row = Backups.row()
     if _restic.where() is None or not row.set_up:
         return
-    if row.copied_at is None or timezone.now() - row.copied_at > AN_HOUR:
+    if _due(row.copied_at, AN_HOUR):
         make()
 
 
-def make(*, whole: bool = False) -> Backups:
+def make(*, whole: bool = False) -> Backups | None:
     """One copy; then, once a day or when `whole`, the newest read back and old ones deleted.
-    Returns how it went, which the notices say."""
+    Returns how it went, which the notices say; None when another run is at it."""
     row = Backups.row()
     with alone() as mine:
         if not mine:
             log.info("backups: a run is still going")
-            return row
+            return None
+        started = timezone.now()
         try:
             _copy(row)
-            row.copied_at, row.copy_failed = timezone.now(), ""
+            row.copied_at, row.copy_failed = started, ""
         except Failed as why:
             log.warning("backups: no copy: %s", why)
             row.copy_failed = str(why)
         row.save()
-        if not row.copy_failed and (
-            whole or row.read_at is None or timezone.now() - row.read_at > A_DAY
-        ):
+        if not row.copy_failed and (whole or _due(row.read_at, A_DAY)):
             _read_back(row)
             _delete(row)
             row.save()
@@ -72,6 +77,12 @@ def make(*, whole: bool = False) -> Backups:
 
 
 def _copy(row: Backups) -> None:
+    # First, and soon: an address that does not answer must not hold a worker for the long limit.
+    others = [each.at for each in _restic.copies() if each.tags.get("site") != str(row.site)]
+    lately = max(row.since, timezone.now() - STILL_WRITES)
+    row.another_at = next((at for at in others if at > lately), None)
+    with suppress(Failed):  # a place that lets nothing be deleted; `_delete` says so
+        _restic.unlock()
     name = settings.DATABASES["default"]["NAME"]
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_database_size(%s)", [name])
@@ -80,15 +91,14 @@ def _copy(row: Backups) -> None:
     # Read later from the copy itself: which release can restore it, and how much room it needs.
     tags = {"site": str(row.site), "release": str(settings.CODE_RELEASE), "size": str(found[0])}
     _restic.copy(name, tags)
-    others = [each for each in _restic.copies() if each.tags.get("site") != str(row.site)]
-    row.another_at = next((each.at for each in others if each.at > row.since), None)
 
 
 def _read_back(row: Backups) -> None:
     try:
-        _restic.unlock()
+        now = timezone.now()
         ours = [each for each in _restic.copies() if each.tags.get("site") == str(row.site)]
-        _restic.pour(ours[0].id, ["-f", "/dev/null"])
+        newest = min(ours, key=lambda each: abs(now - each.at))  # whatever a wrong clock dated
+        _restic.pour(newest.id, ["-f", "/dev/null"])
         _restic.check(timezone.now().toordinal() % PARTS + 1, PARTS)
         row.read_at, row.read_failed = timezone.now(), ""
     except Failed as why:
@@ -100,6 +110,7 @@ def _delete(row: Backups) -> None:
     if row.another_at is not None or row.read_failed:
         return  # old copies are all there is until this is looked at
     try:
+        _restic.unlock()
         _restic.forget()
         row.delete_failed = ""
     except Failed as why:

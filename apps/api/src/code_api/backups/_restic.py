@@ -2,6 +2,8 @@
 Every call has a time limit: restic asks an address that does not answer again for minutes."""
 
 import json
+import os
+import re
 import signal
 import subprocess
 from collections.abc import Sequence
@@ -17,6 +19,7 @@ FOLDER = "/var/lib/code/backups"  # `./backups` beside the Compose file
 HOST = "comeni-code"  # not the container's name, which changes: copies are found and deleted by it
 FILE = "database.dump"
 SHORT, LONG = 5 * 60, 50 * 60
+WORKER = 10001  # the user the worker is, and so whose the copies are
 NO_REPOSITORY, LOCKED, WRONG_KEY = 10, 11, 12
 
 
@@ -25,17 +28,28 @@ class Failed(Exception):
 
     def __init__(self, code: int, said: str) -> None:
         self.code = code
-        lines = [line for line in said.splitlines() if line.strip()]
-        last = lines[-1].removeprefix("Fatal: ")[:300] if lines else f"restic ended with {code}"
+        why = _why(said) or f"restic ended with {code}"
         if "permission denied" in said and settings.CODE_BACKUPS == "folder":
-            last = "the folder `backups` cannot be written to: sudo chown -R 10001 backups"
+            why = "the folder `backups` cannot be written to: sudo chown -R 10001 backups"
         super().__init__(
             {
                 NO_REPOSITORY: "there are no copies there. A disk or share may not be mounted",
-                LOCKED: "another run holds it",
+                LOCKED: "a run that was stopped still holds it, for up to half an hour",
                 WRONG_KEY: "the recovery key does not open the copies there",
-            }.get(code, last)
+            }.get(code, why)
         )
+
+
+def _why(said: str) -> str:
+    """The line that gives the reason: restic writes more after it, and as JSON when asked for that.
+    An address may hold a password, which restic hides only where it can read the address."""
+    lines = [line.strip() for line in said.splitlines() if line.strip()]
+    for number, line in enumerate(lines):
+        if line.startswith("{"):
+            lines[number] = str(json.loads(line).get("message", line))
+    reasons = [line for line in lines if re.search(r"^Fatal: |pg_\w+: error: ", line)]
+    chosen = (reasons or lines[-1:] or [""])[0].removeprefix("Fatal: ")
+    return re.sub(r"//\S*@", "//…@", chosen)[:300]
 
 
 @dataclass(frozen=True)
@@ -43,6 +57,11 @@ class Copy:
     id: str
     at: datetime
     tags: dict[str, str]
+
+    @property
+    def site(self) -> str:
+        """Enough of its mark to tell two apart."""
+        return self.tags.get("site", "")[:4]
 
     @property
     def release(self) -> int:
@@ -73,16 +92,33 @@ def _env(key: str | None = None) -> dict[str, str]:
     )
 
 
+def _user() -> int | None:
+    """A restore runs as root, whom a network share may refuse what the worker wrote there."""
+    return WORKER if os.geteuid() == 0 else None
+
+
 def run(*asked: str, key: str | None = None, limit: int = SHORT) -> str:
+    pipe = subprocess.PIPE
+    with subprocess.Popen(
+        ["restic", *asked], env=_env(key), stdout=pipe, stderr=pipe, text=True, user=_user()
+    ) as restic:
+        try:
+            out, said = restic.communicate(timeout=limit)
+        except subprocess.TimeoutExpired:
+            _stop(restic)
+            raise Failed(-1, f"it did not answer in {limit // 60} minutes") from None
+    if restic.returncode:
+        raise Failed(restic.returncode, said)
+    return out
+
+
+def _stop(program: subprocess.Popen[Any]) -> None:
+    """Asked first, so that restic takes its lock away."""
+    program.terminate()
     try:
-        done = subprocess.run(
-            ["restic", *asked], env=_env(key), capture_output=True, text=True, timeout=limit
-        )
+        program.communicate(timeout=20)
     except subprocess.TimeoutExpired:
-        raise Failed(-1, f"it did not answer in {limit // 60} minutes") from None
-    if done.returncode:
-        raise Failed(done.returncode, done.stderr)
-    return done.stdout
+        program.kill()
 
 
 def make_repository() -> None:
@@ -112,12 +148,16 @@ def copy(name: str, tags: dict[str, str]) -> None:
     run("backup", "--quiet", "--host", HOST, *marked, *from_dump, limit=LONG)
 
 
-def pour(copy_id: str, into: Sequence[str], *, key: str | None = None) -> None:
+def pour(
+    copy_id: str, into: Sequence[str], *, key: str | None = None, limit: int | None = LONG
+) -> None:
     """A copy, whole, through `pg_restore` with `into`: every byte is read from where it is kept."""
     dump = ["restic", "dump", "--no-lock", copy_id, FILE]
     env = _env(key)
     with (
-        subprocess.Popen(dump, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as source,
+        subprocess.Popen(
+            dump, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, user=_user()
+        ) as source,
         subprocess.Popen(
             ["pg_restore", *into], env=env, stdin=source.stdout, stderr=subprocess.PIPE
         ) as target,
@@ -125,13 +165,13 @@ def pour(copy_id: str, into: Sequence[str], *, key: str | None = None) -> None:
         assert source.stdout is not None and source.stderr is not None
         source.stdout.close()  # so that restic hears when pg_restore stops
         try:
-            _, said = target.communicate(timeout=LONG)
+            _, said = target.communicate(timeout=limit)
             why = source.stderr.read()
             source.wait(SHORT)
         except subprocess.TimeoutExpired:
             source.kill()
             target.kill()
-            raise Failed(-1, f"it took more than {LONG // 60} minutes") from None
+            raise Failed(-1, "it took too long") from None
     # Both are asked. A dump cut short ends pg_restore too, and then restic alone says why; the
     # other way round, restic only finds nobody listening.
     unheard = source.returncode == -signal.SIGPIPE or b"roken pipe" in why
@@ -142,12 +182,13 @@ def pour(copy_id: str, into: Sequence[str], *, key: str | None = None) -> None:
 
 
 def check(part: int, of: int) -> None:
-    """Read one part of everything that is kept: a damaged file shows only when it is read."""
-    run("check", "--quiet", f"--read-data-subset={part}/{of}", limit=LONG)
+    """Read one part of everything that is kept: a damaged file shows only when it is read. Without
+    a lock, which a place that lets nothing be deleted would keep."""
+    run("check", "--quiet", "--no-lock", f"--read-data-subset={part}/{of}", limit=LONG)
 
 
 def unlock() -> None:
-    """Take away the lock of a run that was killed; a live one's stays."""
+    """Take away the lock of a run that was killed, once it is half an hour old."""
     run("unlock", "--quiet")
 
 

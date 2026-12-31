@@ -196,7 +196,12 @@ class Env(BaseSettings):
     @field_validator("backups")
     @classmethod
     def _a_place_we_can_reach(cls, value: str | None) -> str | None:
-        if value is None or value in ("folder", "none") or value.startswith(REACHED):
+        if value is None or value in ("folder", "none"):
+            return value
+        # restic would read a note after it as part of the address, and repeat a password it cannot.
+        if re.search(r"\s|%(?![0-9A-Fa-f]{2})", value):
+            raise ValueError("must hold no space, and a % in its password written as %25")
+        if value.startswith(REACHED):
             return value
         raise ValueError(f"must be folder, none, or an address that starts with {_either(REACHED)}")
 

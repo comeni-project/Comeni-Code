@@ -120,6 +120,7 @@ fi
 people() { docker compose exec -T api python - "$1" "${2:--}" <"$walk"; }
 key=$(docker compose exec -T worker cat /var/lib/code/secrets/code_recovery_key)
 backup() { echo "${key: -4}" | ./site backup >backup.log 2>&1; }
+run() { docker compose exec -T worker python apps/api/manage.py shell -c "$1" >run.log 2>&1 || fail "$(cat run.log)"; }
 as_root() { docker compose run --rm --no-deps -T --entrypoint sh restore -c "$1"; }
 
 [[ "$(people told "$password")" == *"has no backups"* ]] || fail "nobody is told there are no backups"
@@ -129,24 +130,43 @@ backup && fail "it wrote to a folder it may not write to"
 grep -q "chown -R 10001 backups" backup.log || fail "it does not say what to do: $(cat backup.log)"
 as_root "chown 10001 /var/lib/code/backups"
 backup || fail "no backup: $(cat backup.log)"
-[ -z "$(people told "$password")" ] || fail "a good backup is a notice: $(people told "$password")"
+told=$(people told "$password") || fail "the operator cannot be asked"
+[ -z "$told" ] || fail "a good backup is a notice: $told"
 ok "a backup is set up, made and read back"
 
 as_root "cd /var/lib/code/backups && mkdir away && mv config data index keys snapshots away/"
 backup && fail "it made a backup though its disk is gone"
 grep -q "may not be mounted" backup.log || fail "it does not say the disk is gone: $(cat backup.log)"
 grep -qx config <<<"$(as_root "ls /var/lib/code/backups")" && fail "it made a new, empty place for backups"
+run "from code_api.backups import _copies
+from code_api.backups.models import Backups
+from datetime import timedelta
+Backups.objects.update(copied_at=Backups.row().copied_at - timedelta(hours=4))
+_copies.hourly()"
+[[ "$(people told "$password")" == *"No backup was made"*"may not be mounted"* ]] || fail "nobody is told the disk is gone"
 as_root "cd /var/lib/code/backups && mv away/* . && rmdir away && cp -a data /var/lib/code/secrets/whole
   find data -type f -size +20k -exec dd if=/dev/zero of={} bs=1024 count=8 seek=8 conv=notrunc \\; 2>/dev/null"
+run "from code_api.backups import _copies
+from code_api.backups.models import Backups
+row = Backups.row(); _copies._read_back(row); row.save()"
+[[ "$(people told "$password")" == *"could not be read back"* ]] || fail "nobody is told of a damaged backup"
 restore() { printf '1\nrestore\n' | ./site restore >restore.log 2>&1; }
 restore && fail "it restored from a damaged backup"
 grep -q "Nothing has changed" restore.log || fail "it does not say the site is as it was: $(cat restore.log)"
 later || fail "a restore that failed reached the live site"
 as_root "cd /var/lib/code/secrets && cp -a whole/. /var/lib/code/backups/data/ && rm -r whole"
+backup || fail "no backup once the disk is whole: $(cat backup.log)"
 ok "a disk that is gone is said, and a damaged backup never reaches the live site"
 
 # ── A restore on the same server ────────────────────────────────────────────────────────────────
 people leaves
+beside() { docker compose exec -T postgres psql -U code -d postgres -XAtc "select count(*) from pg_database where datname = 'code_2'"; }
+(restore || true) &
+for _ in $(seq 600); do [ "$(beside)" = 1 ] && break; sleep 0.1; done
+[ "$(beside)" = 1 ] || fail "the restore never began"
+docker kill "$(docker ps -q --filter "name=${COMPOSE_PROJECT_NAME}-restore-run")" >/dev/null
+wait
+later || fail "a restore that was killed reached the live site"
 restore || fail "no restore: $(cat restore.log)"
 [ "$(answers /api/me)" = 503 ] || fail "a restored site answers before it is opened"
 [ "$(answers /api/health)" = 200 ] || fail "a closed site is not healthy: $(answers /api/health)"
@@ -157,7 +177,8 @@ printf '\nanother.example\n' | ./site open >open.log 2>&1 && fail "it opened wit
 grep -q "Deleted again, as they had asked: 1" open.log || fail "it does not say who had left: $(cat open.log)"
 [ "$(answers /api/me)" = 503 ] || fail "it opened though its address was wrong"
 printf '\ncode.test\n' | ./site open >open.log 2>&1 || fail "it did not open: $(cat open.log)"
-later 2>/dev/null && fail "a sign-in from before the restore still works"
+later 2>later.log && fail "a sign-in from before the restore still works"
+grep -q "Ada is not signed in" later.log || fail "her old sign-in failed otherwise: $(cat later.log)"
 people restored
 ok "restored, closed, undone, restored, opened: Ada is back, and Bob, who had left, is not"
 

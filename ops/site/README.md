@@ -29,22 +29,24 @@ docker compose up -d --wait
 ./site backup
 ```
 
-It prints **the recovery key. Keep it, and a copy of `.env`, somewhere that is not this server**: nobody can open the backups without
-it, we cannot either. From then on a copy is made each hour, and the newest is read back each day. Operators see a notice in Studio when that fails.
+It prints **the recovery key. Keep it somewhere that is not this server, with a copy of `.env`** (and of `tls/` and `compose.override.yaml`, if you use them):
+nobody can open the backups without the key, we cannot either. From then on a copy is made each hour, and the newest is read back each day. Operators see a notice in Studio when that fails.
 Copies are kept for 30 days. Whoever takes over this server can delete them too, so if your storage can keep old versions, turn that on.
+
+A new disk, or another address in `CODE_BACKUPS`: `./site backup` asks before it begins there.
 
 With `folder`, the site must be allowed to write there: `sudo chown -R 10001 backups`.
 
 ## Bring it back
 
-On the same server, or on a new one with this archive unpacked, your `.env` in it, and before anything is started there:
+On the same server, or on a new one with this archive unpacked and the files you kept in it, before anything is started there:
 
 ```
 ./site restore
 ./site open
 ```
 
-`restore` lists the copies and asks for the recovery key where it needs it. The site is then **closed**: it answers nobody and sends nothing. `open` shows
+`restore` lists the copies, the last hours and one of each day before, and asks for the recovery key where it needs it. The site is then **closed**: it answers nobody and sends nothing. `open` shows
 who is on the older list of people and lets you remove who should not be. If it was only a rehearsal, `./site restore --undo` goes back, or on another server,
 `docker compose down -v`.
 

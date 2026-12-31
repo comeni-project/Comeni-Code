@@ -105,6 +105,11 @@ def aged(**ago: timedelta) -> None:
 # ── Setting up ───────────────────────────────────────────────────────────────────────────────────
 
 
+def foreign(**ago: float) -> dict[str, Any]:
+    at = timezone.now() - timedelta(**ago)
+    return {"id": "y", "time": at.isoformat(), "tags": ["site=other"]}
+
+
 def backup(answer: str, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setattr("builtins.input", lambda _: answer)
     out = StringIO()
@@ -220,11 +225,88 @@ def test_another_site_in_the_same_place(running: Place) -> None:
     (running.folder / "copies").write_text(json.dumps([before]))
     _copies.hourly()  # what this site was restored from is no other site
     assert said() == [] and "forget" in running.asked
-    now = {"id": "y", "time": timezone.now().isoformat(), "tags": ["site=other"]}
-    (running.folder / "copies").write_text(json.dumps([before, now]))
-    aged(copied_at=timedelta(hours=1), read_at=timedelta(hours=24))
+    aged(since=timedelta(days=90), copied_at=timedelta(hours=1), read_at=timedelta(hours=24))
+    (running.folder / "copies").write_text(json.dumps([foreign(minutes=30)]))
     _copies.hourly()
     assert running.asked.count("forget") == 1 and "Another site writes" in said()[0]
+    # A rehearsal that made one copy, long ago: it writes no more, and what it left goes in time.
+    aged(copied_at=timedelta(hours=1), read_at=timedelta(hours=24))
+    (running.folder / "copies").write_text(json.dumps([foreign(days=60)]))
+    _copies.hourly()
+    assert running.asked.count("forget") == 2 and said() == []
+
+
+def test_the_lock_of_a_run_that_was_killed_is_taken_away_first(running: Place) -> None:
+    _copies.hourly()
+    assert running.asked.index("unlock") < running.asked.index("backup")
+
+
+def test_a_place_that_refuses_to_delete_is_read_all_the_same(running: Place) -> None:
+    running.fails(unlock=(1, "Fatal: 403 Forbidden"), forget=(11, "Fatal: locked"))
+    _copies.hourly()
+    row = Backups.row()
+    assert row.copied_at and row.read_at and (row.copy_failed, row.read_failed) == ("", "")
+    assert said() == ["Old backups could not be deleted: 403 Forbidden."]
+    assert all("--no-lock" in call for call in running.calls if call[0] in ("check", "dump"))
+
+
+def test_a_new_disk_is_begun_only_when_a_person_says_so(
+    running: Place, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (running.folder / "copies").unlink()
+    with pytest.raises(CommandError, match="may not be mounted"):
+        backup("", monkeypatch)
+    assert running.asked.count("init") == 1  # the fixture's
+    assert "Done." in backup("new", monkeypatch)
+    assert running.asked.count("init") == 2
+
+
+def test_the_command_waits_for_a_run_that_is_going(
+    running: Place, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = connections.create_connection("default")
+    other.ensure_connection()
+    with other.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_lock(%s)", [_copies._LOCK])
+    waited: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waited.append(seconds)
+        other.close()  # it ends
+
+    monkeypatch.setattr("time.sleep", sleep)
+    assert "Done." in backup("", monkeypatch)
+    assert waited and running.asked.count("backup") == 1
+
+
+def test_a_clock_that_was_far_ahead_stops_nothing(running: Place) -> None:
+    aged(copied_at=-timedelta(days=400), read_at=-timedelta(days=400))
+    assert len(said()) == 2
+    _copies.hourly()
+    assert running.asked.count("backup") == running.asked.count("dump") == 1 and said() == []
+
+
+@pytest.mark.parametrize(
+    ("printed", "why"),
+    [
+        (
+            "Fatal: unable to open: 401\nIs there a repository?\nrest:http://h/\n",
+            "unable to open: 401",
+        ),
+        ('{"message_type":"exit_error","code":1,"message":"Fatal: no bucket"}', "no bucket"),
+        (
+            "subprocess pg_dump: pg_dump: error: no server\nFatal: not saved",
+            "pg_dump: error: no server",
+        ),
+        ('Fatal: parse "https://user:S3%C@h/": invalid', 'parse "https://…@h/": invalid'),
+    ],
+)
+def test_the_reason_is_what_is_said_and_never_a_password(
+    settings: Any, printed: str, why: str
+) -> None:
+    settings.CODE_BACKUPS = "rest:https://h/"
+    assert why in str(Failed(1, printed)) and "S3" not in str(Failed(1, printed))
+    assert "Is there" not in str(Failed(1, printed))
 
 
 def test_what_an_operator_is_told(place: Place, settings: Any) -> None:

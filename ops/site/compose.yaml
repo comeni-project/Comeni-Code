@@ -151,6 +151,7 @@ services:
         bind:
           create_host_path: false
           propagation: rslave
+          selinux: z
 
   beat:
     <<: *api

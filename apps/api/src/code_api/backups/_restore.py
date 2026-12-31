@@ -118,7 +118,7 @@ def fill(copy: Copy, key: str | None) -> str:
     _postgres(f'CREATE DATABASE "{name}"')
     try:
         whole = ["--no-owner", "--single-transaction", "--exit-on-error", "-d", name]
-        _restic.pour(copy.id, whole, key=key)
+        _restic.pour(copy.id, whole, key=key, limit=None)
         _migrate(name)
     except BaseException:
         drop(name)

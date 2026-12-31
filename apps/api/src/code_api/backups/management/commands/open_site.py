@@ -25,7 +25,9 @@ class Command(BaseCommand):
         except CannotRestore as why:
             raise CommandError(str(why)) from None
         if closed is None:
-            raise CommandError("This site is open.")
+            # Said and no failure: asked for twice, it may still have to be started again.
+            self.stdout.write("This site is open.")
+            return
         made = datetime.fromisoformat(closed.copied_at)
         self.stdout.write(
             f"The copy was made on {made:%-d %B %Y, %H:%M} UTC. What was done to accounts after "

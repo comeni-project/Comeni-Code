@@ -14,7 +14,7 @@ from code_api.backups._restic import Copy, Failed
 from code_api.backups._restore import CannotRestore
 from code_api.config import volume
 
-SHOWN = 10
+LATEST = 6  # hourly ones shown; before them, the last of each day
 
 
 class Command(BaseCommand):
@@ -34,10 +34,11 @@ class Command(BaseCommand):
             raise CommandError(f"{why}\nNothing has changed.") from None
 
     def _undo(self) -> None:
-        was = volume.undo(_restore.folder())
-        if was is None:
-            raise CannotRestore("There is no restored site waiting to be opened.")
-        _restore.drop(was.database)
+        # Said and no failure: asked for twice, the site may still have to be started again.
+        if volume.undo(_restore.folder()) is None:
+            self.stdout.write("There is no restored site waiting to be opened.")
+            return
+        _restore.drop_leftovers()
         self.stdout.write("The site is as it was before the restore.")
 
     def _restore(self, data: Path) -> None:
@@ -47,9 +48,7 @@ class Command(BaseCommand):
         key, copies = self._copies()
         if not copies:
             raise CannotRestore("There are no copies there.")
-        for number, copy in enumerate(copies[:SHOWN], 1):
-            self.stdout.write(f"  {number:2}  {copy.at:%-d %B %Y, %H:%M} UTC")
-        copy = self._chosen(copies)
+        copy = self._chosen(_offered(copies))
         _restore.refuse_early(copy, data)
         self.stdout.write(
             f"\nLive now at {settings.CODE_WEB_ORIGIN}: {_restore.stands() or 'nobody'}."
@@ -81,7 +80,21 @@ class Command(BaseCommand):
         return given.strip(), _restic.copies(given.strip())
 
     def _chosen(self, copies: list[Copy]) -> Copy:
-        given = input("Which one? Enter for the newest: ").strip() or "1"
-        if not given.isdigit() or not 1 <= int(given) <= min(SHOWN, len(copies)):
+        sites = {copy.site for copy in copies}
+        for number, copy in enumerate(copies, 1):
+            whose = f"  site {copy.site}" if len(sites) > 1 else ""
+            self.stdout.write(f"  {number:2}  {copy.at:%-d %B %Y, %H:%M} UTC{whose}")
+        if len(sites) > 1:
+            self.stdout.write("More than one site wrote these. Choose one by its number.")
+            given = input("Which one? ").strip()
+        else:
+            given = input("Which one? Enter for the newest: ").strip() or "1"
+        if not given.isdigit() or not 1 <= int(given) <= len(copies):
             raise CannotRestore("That is not a number in the list.")
         return copies[int(given) - 1]
+
+
+def _offered(copies: list[Copy]) -> list[Copy]:
+    """Of the newest first: the latest hours, then the last of each day before them."""
+    days = {copy.at.date(): copy for copy in reversed(copies[LATEST:])}
+    return copies[:LATEST] + sorted(days.values(), key=lambda copy: copy.at, reverse=True)

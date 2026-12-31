@@ -2,7 +2,7 @@
 a worker that is dead shows too."""
 
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.utils import timezone
@@ -21,13 +21,12 @@ def notices() -> Iterator[Notice]:
     if settings.CODE_BACKUPS is None or not row.set_up:
         yield Notice(says="This site has no backups. Set them up on the server: ./site backup")
         return
-    now = timezone.now()
-    if now - (row.copied_at or row.since) > COPY_LATE:
+    if _late(row.copied_at or row.since, COPY_LATE):
         yield Notice(
             says=f"No backup was made since {_when(row.copied_at or row.since)}"
             + (f": {row.copy_failed}." if row.copy_failed else ". Is the worker running?")
         )
-    if now - (row.read_at or row.since) > READ_LATE or row.read_failed:
+    if _late(row.read_at or row.since, READ_LATE) or row.read_failed:
         why = f": {row.read_failed}" if row.read_failed else ""
         yield Notice(says=f"The newest backup could not be read back{why}.")
     if row.another_at is not None:
@@ -37,6 +36,11 @@ def notices() -> Iterator[Notice]:
         )
     if row.delete_failed:
         yield Notice(says=f"Old backups could not be deleted: {row.delete_failed}.")
+
+
+def _late(last: datetime, after: timedelta) -> bool:
+    """Or in the future: the clock was wrong then."""
+    return not -after <= timezone.now() - last <= after
 
 
 def _when(at: object) -> str:

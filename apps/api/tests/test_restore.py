@@ -2,7 +2,7 @@
 restic and two servers, is in `ops/site/check.sh`."""
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from typing import Any
@@ -85,9 +85,33 @@ def test_a_restore_ends_live_and_closed_and_can_be_undone(
     closed = volume.closed(folder)
     assert closed is not None and (closed.database, closed.before) == ("code_2", "code")
     restore(folder, "--undo")
-    assert volume.closed(folder) is None and filled[-1] == "drop code_2"
-    with pytest.raises(CommandError, match="no restored site"):
-        restore(folder, "--undo")
+    assert volume.closed(folder) is None and filled[-1] == "leftovers"
+    assert "no restored site" in restore(folder, "--undo")  # and `./site` starts it again
+
+
+def test_a_copy_of_weeks_ago_can_be_chosen(
+    folder: Path, filled: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    newest = datetime(2026, 12, 31, 10, tzinfo=UTC)
+    kept = [Copy(f"h{n}", newest - timedelta(hours=n), {"site": "aaaa1"}) for n in range(48)]
+    kept += [Copy(f"d{n}", newest - timedelta(days=n), {"site": "aaaa1"}) for n in range(2, 30)]
+    monkeypatch.setattr(_restic, "copies", lambda key=None: kept)
+    Typed(monkeypatch, "36", "restore")
+    said = restore(folder)
+    assert "2 December 2026, 10:00" in said and "  site " not in said
+    closed = volume.closed(folder)
+    assert closed is not None and closed.copied_at.startswith("2026-12-02")
+
+
+def test_with_two_sites_copies_the_newest_is_not_assumed(
+    folder: Path, filled: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    at = datetime(2026, 12, 31, 10, tzinfo=UTC)
+    kept = [Copy("a", at, {"site": "aaaa1"}), Copy("b", at, {"site": "bbbb1"})]
+    monkeypatch.setattr(_restic, "copies", lambda key=None: kept)
+    Typed(monkeypatch, "")
+    with pytest.raises(CommandError, match="not a number"):
+        restore(folder)
 
 
 @pytest.mark.parametrize("answers", [("", "yes"), ("9",), ("x",)])
@@ -208,8 +232,7 @@ def test_an_opened_site_begins_its_own_backups_and_ends_every_session(
     assert (row.set_up, row.copied_at, row.copy_failed) == (True, None, "") and row.site != old.site
     assert not Session.objects.exists()
     assert volume.read(closed, "code_recovery_key") == "given"
-    with pytest.raises(CommandError, match="This site is open"):
-        open_site()
+    assert "This site is open" in open_site()  # and `./site` starts it again
 
 
 def test_what_was_done_since_the_copy(monkeypatch: pytest.MonkeyPatch) -> None:
