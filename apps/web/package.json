@@ -13,6 +13,7 @@
     "test": "vitest run",
     "lint": "biome ci .",
     "tokens": "node scripts/generate-tokens.ts",
+    "notices": "node scripts/notices.ts",
     "api-types": "node scripts/generate-api-types.ts",
     "figure-types": "node scripts/generate-figure-types.ts"
   },

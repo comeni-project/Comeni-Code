@@ -12,8 +12,13 @@ const proxy = {
   "/_allauth": { target: apiOrigin },
 };
 
+// The release the page says it is (index.html); its image sets it.
+process.env.VITE_CODE_RELEASE ??= "0";
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // What is in the bundle and under which licence; `npm run notices` makes the page of it.
+  build: { license: { fileName: "licenses.json" } },
   server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy },
   preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy },
   test: {

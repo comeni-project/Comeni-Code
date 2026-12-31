@@ -6,7 +6,8 @@ requires-python = ">=3.14"
 license = "Apache-2.0"
 dependencies = [
     "django>=6.1,<6.2",
-    "psycopg[binary]>=3.3,<3.4",
+    # Which build of it is chosen elsewhere: `image` below, and the workspace's `dev`.
+    "psycopg>=3.3,<3.4",
     "pydantic-settings>=2.15,<3",
     "django-ninja>=1.7,<1.8",
     "whitenoise>=6.12,<7",
@@ -24,6 +25,11 @@ dependencies = [
     # drives private methods a release may change (M5G.4).
     "litellm==1.105.1",
 ]
+
+# The image compiles its driver against Debian's own libpq and OpenSSL, so their fixes and notices are
+# Debian's; the ready-made one bundles fifteen libraries with neither (self-hosting part 6, L8).
+[dependency-groups]
+image = ["psycopg[c]>=3.3,<3.4"]
 
 # The node format and the weaver, from this workspace: the index reads content as CI does, and
 # /api/routes weaves from the index. Both must be installed in the image, not only in the dev sync.

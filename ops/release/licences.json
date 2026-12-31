@@ -1,0 +1,40 @@
+{
+  "about": "Every licence we send on, read by a person (self-hosting part 6, L8). `accepted`: as a package states it. `said`: what an unclear statement means. `packages`: one whose statement needs its own reading. `byHand`: notices no tool finds, each saying why; an entry nothing needs any more fails the build.",
+  "accepted": [
+    "0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MIT-0", "MPL-2.0", "OFL-1.1", "PSF-2.0", "Unlicense",
+    "LGPL-3.0-only",
+    "Apache-2.0 AND CNRI-Python", "Apache-2.0 AND MIT", "Apache-2.0 OR BSD-2-Clause", "Apache-2.0 OR BSD-3-Clause",
+    "MIT OR Apache-2.0", "MPL-2.0 AND MIT"
+  ],
+  "said": {
+    "Apache 2.0": "Apache-2.0",
+    "Apache License 2.0": "Apache-2.0",
+    "Apache License, Version 2.0": "Apache-2.0",
+    "Apache Software License": "Apache-2.0",
+    "BSD": "BSD-3-Clause",
+    "BSD License": "BSD-3-Clause",
+    "New BSD": "BSD-3-Clause",
+    "MIT License": "MIT",
+    "The MIT License (MIT)": "MIT"
+  },
+  "packages": {
+    "python-dateutil": "Apache-2.0 OR BSD-3-Clause"
+  },
+  "byHand": {
+    "python": [
+      { "package": "tokenizers", "why": "it ships no text", "text": "LICENSE" }
+    ],
+    "pythonBeside": [
+      { "package": "django-ninja", "what": "Swagger UI, in the API's docs page", "licence": "Apache-2.0", "text": "texts/swagger-ui.txt" },
+      { "package": "django-ninja", "what": "ReDoc, in the API's docs page", "licence": "MIT", "text": "texts/redoc.txt" }
+    ],
+    "web": [
+      { "package": "remark-math", "why": "it ships no text", "text": "texts/remark-math.txt" }
+    ],
+    "webStyles": [
+      { "package": "@fontsource-variable/lexend", "why": "the styles bring it, which the bundler's report leaves out" },
+      { "package": "@fontsource-variable/geist-mono", "why": "the styles bring it" },
+      { "package": "tailwindcss", "why": "its base styles are in ours" }
+    ]
+  }
+}

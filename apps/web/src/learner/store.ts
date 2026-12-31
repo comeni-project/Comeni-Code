@@ -23,6 +23,8 @@ export interface Store {
   /** The last seq fetched for `owner`; 0 before any. */
   seen(owner: string): Promise<number>;
   setSeen(owner: string, seq: number): Promise<void>;
+  /** Whether what was added outlives the page; answers once all of it is written. */
+  lasting(): Promise<boolean>;
 }
 
 const NAME = "code-learner";
@@ -70,6 +72,9 @@ export function memoryStore(): Store {
     },
     async setSeen(owner, seq) {
       seen.set(owner, seq);
+    },
+    async lasting() {
+      return false;
     },
   };
 }
@@ -170,6 +175,11 @@ function indexedStore(db: IDBDatabase): Store {
       const transaction = db.transaction(META, "readwrite");
       transaction.objectStore(META).put(seq, `seen:${owner}`);
       await finished(transaction);
+    },
+    async lasting() {
+      // A transaction over both waits for every write asked for before it.
+      await finished(db.transaction([ENTRIES, META], "readwrite"));
+      return true;
     },
   };
 }

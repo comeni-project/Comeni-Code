@@ -10,6 +10,7 @@ import { ExplorePage } from "./explore/ExplorePage";
 import { HealthPage } from "./health/HealthPage";
 import { Specimen } from "./identity/Specimen";
 import { KnowledgePage } from "./knowledge/KnowledgePage";
+import { loadStudio, MoveToNewRelease, StudioFailed } from "./layout/NewRelease";
 import { TopBar } from "./layout/TopBar";
 import { FocusOnNavigate, usePageTitle } from "./layout/title";
 import { EvidenceSync } from "./learner/useEvidence";
@@ -22,7 +23,7 @@ import { Home } from "./start/Home";
 import { StartPage } from "./start/StartPage";
 
 /** Studio is a bundle of its own: only its pages load it. */
-const StudioRoutes = lazy(() => import("./studio/StudioRoutes"));
+const StudioRoutes = lazy(() => loadStudio(() => import("./studio/StudioRoutes")));
 
 function NotFound() {
   usePageTitle("Not found");
@@ -50,6 +51,7 @@ export function App() {
       {/* The evidence log kept in step with the account, on every page (M8.2 D5). */}
       <EvidenceSync />
       <FocusOnNavigate />
+      <MoveToNewRelease />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/start" element={<StartPage />} />
@@ -70,9 +72,11 @@ export function App() {
         <Route
           path="/studio/*"
           element={
-            <Suspense fallback={null}>
-              <StudioRoutes />
-            </Suspense>
+            <StudioFailed>
+              <Suspense fallback={null}>
+                <StudioRoutes />
+              </Suspense>
+            </StudioFailed>
           }
         />
         <Route path="/health" element={<HealthPage />} />

@@ -4,7 +4,7 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-30** (self-hosting part 5); its parts list stays in the journal, being the plan.
+**Compacted through: 2026-12-31** (self-hosting part 6); its parts list stays in the journal, being the plan.
 
 ## Where the work is
 
@@ -12,7 +12,7 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. Parts 1–5 (#625–#629) are done; **next** the first landing (#324) and published version, then part 6. (12-30)
+  for one online lab. Parts 1–6 are built; **next** part 7 (#631). The first landing (#324) and release 1 wait for the operator. (12-31)
 
 ## How work is done now
 
@@ -204,15 +204,15 @@ form is in [the archive](journal/archive/).
 - **`CODE_WEB_ORIGIN` is the address**; hosts, cookies and nginx follow it, and off this computer the example key is
   refused. nginx ends HTTPS by `CODE_TLS` (`auto`, `files`, unset behind a proxy); `ops/address/check.sh` tries all
   three. It alone logs visits: no query, no token. Limits count a signed-in person as themselves. (12-30)
-- **Every guard has a planted case**; rules written in both languages share a fixture in `tests/fixtures/` (needs,
-  math, grading, rng, resolution, image names, evidence entries). (12-29)
+- **Every guard has a planted case**; a rule written in both languages shares a fixture in `tests/fixtures/`. (12-29)
 
 ## Decided, and not to reopen
 
-- **Khan Academy is linked, never embedded** (#76); skeletons come from open outlines. (09-17, 09-29)
+- **Khan Academy is linked, never embedded** (#76); skeletons use open outlines. (09-17, 09-29)
 - **Five content levels** describe nodes, never learners; accounts 13+ until a consent spec; First
   steps is in the MVP. **Self-tests** from exam pools are v1's mastery system, per node. (09-17)
 - **A stale invariant may change when the product is better without it** (operator); 8 was, 9 stands. (12-03)
+- **A release is a whole number**, [made by a button](../internals/releasing.md); its migrations never change. (12-31)
 
 ## Open
 

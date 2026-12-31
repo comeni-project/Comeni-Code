@@ -35,12 +35,18 @@ def test_the_worker_runs_two_processes() -> None:
 
 def test_the_webs_check_leaves_no_container() -> None:
     # Neither a redirect to HTTPS nor an outbound proxy can fail it.
-    assert SERVICES["web"]["healthcheck"]["test"] == ["CMD", "nc", "-z", "127.0.0.1", "80"]
+    assert SERVICES["web"]["healthcheck"]["test"] == [
+        "CMD",
+        "bash",
+        "-c",
+        "exec 3<>/dev/tcp/127.0.0.1/80",
+    ]
 
 
 def test_the_address_is_said_once() -> None:
     files = ["compose.yaml", ".env.example", ".github/workflows/ci.yml", "CLAUDE.md"]
-    files += [str(path.relative_to(REPO)) for path in (REPO / "ops").rglob("*") if path.is_file()]
+    ops = [path for path in (REPO / "ops").rglob("*") if "__pycache__" not in path.parts]
+    files += [str(path.relative_to(REPO)) for path in ops if path.is_file()]
     for name in files:
         text = (REPO / name).read_text(encoding="utf-8")
         assert not re.search(OLD, text), name
