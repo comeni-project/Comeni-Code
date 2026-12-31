@@ -83,6 +83,7 @@ export function GroupSection({ group }: { group: GroupOut }) {
     if (after === undefined) return;
     const now = after.groups.find((each) => each.key === group.key);
     if (now !== undefined) setValues(kept(now));
+    void client.invalidateQueries({ queryKey: queryKeys.ai });
     void client.invalidateQueries({ queryKey: queryKeys.me }); // every page reads the site's facts
   };
   const test = async () => {

@@ -8,12 +8,12 @@ from collections.abc import Iterator
 from datetime import timedelta
 
 import requests
+from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
 from code_api import site
 from code_api.content import services as content
-from code_api.installation import services as installation
 from code_api.notices import Notice
 
 log = logging.getLogger(__name__)
@@ -80,10 +80,18 @@ def notices() -> Iterator[Notice]:
     live, newest = content.applied(), content.packages().first()
     shown = None if live is None else live.version
     if newest is not None and newest.version != shown and content.refused(newest.commit):
-        readers = "Readers see no lessons." if shown is None else f"Readers see content {shown}."
+        readers = "Readers see no lessons."
+        if live is not None:
+            readers = "Readers see the lessons from before."
+            if shown is not None:
+                readers = f"Readers see content {shown}."
         yield Notice(
             says=f"Content {newest.version} needs a newer release of Comeni Code. {readers}"
         )
-    given_by_hand = installation.get("lessons", "lessons.address") == BY_HAND
+    if live is not None and not content.shows_a_package() and newest is None:
+        yield Notice(
+            says="The published lessons have not come yet. Readers see the ones from before."
+        )
+    given_by_hand = settings.CODE_CONTENT_PACKAGES == BY_HAND
     if newest is not None and not given_by_hand and timezone.now() - newest.asked_at > LONG:
         yield Notice(says=f"No newer content could be asked for since {newest.asked_at:%-d %B}.")

@@ -39,6 +39,7 @@ export function useChange<State>(key: readonly string[]) {
       // A read still on its way is older than this answer, and must not take its place.
       await client.cancelQueries({ queryKey: key, exact: true });
       client.setQueryData(key, after);
+      void client.invalidateQueries({ queryKey: queryKeys.notices });
       // What is left to set up is on the settings' own answer.
       if (key !== queryKeys.settings) {
         void client.invalidateQueries({ queryKey: queryKeys.settings, exact: true });

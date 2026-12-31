@@ -35,7 +35,8 @@ function sendToGitHub({ action, manifest }: NewAppOut) {
   form.submit();
 }
 
-export function GitHubSection() {
+/** Where published lessons are shown it is there only for a kept App, whose key can always go. */
+export function GitHubSection({ writing }: { writing: boolean }) {
   const github = useGitHub(true);
   const [params, setParams] = useSearchParams();
   const change = useChange<GitHubOut>(queryKeys.github);
@@ -61,6 +62,7 @@ export function GitHubSection() {
   }, [code, state, installed, run, setParams]);
 
   const now = github.data;
+  if (!writing && (now === undefined || now.status === "off")) return null;
   return (
     <section className={PANEL} aria-labelledby="settings-github">
       <div className="flex flex-wrap items-start justify-between gap-3">

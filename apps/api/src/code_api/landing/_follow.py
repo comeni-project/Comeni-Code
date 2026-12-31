@@ -21,10 +21,10 @@ from django.core.cache import cache
 from django.db import connection, transaction
 from django.utils import timezone
 
+from code_api.config.env import PUBLISHED
 from code_api.content import services as content
 from code_api.content.services import IndexBuild, rebuild_index, refresh_index
 from code_api.drafts import services as drafts
-from code_api.installation import services as installation
 from code_api.landing import _github
 from code_api.landing._github import GitHub, GitHubError
 from code_api.landing._packages import BY_HAND, ask
@@ -137,7 +137,7 @@ def configured_source() -> Source | None:
     if client is not None:
         return GitHubSource(client)
     if not authoring():
-        address = installation.get("lessons", "lessons.address")
+        address = settings.CODE_CONTENT_PACKAGES or PUBLISHED
         return PackageSource(None if address == BY_HAND else address)
     root: Path | None = settings.CODE_CONTENT_ROOT
     return None if root is None else FolderSource(root)

@@ -347,14 +347,10 @@ def test_a_link_is_kept_when_the_broker_is_down(
     assert link(operator).status_code == 200
 
 
-def test_only_operators_and_only_where_lessons_are_written(
-    github: Stub, operator: Client, grace: User, settings: Any
-) -> None:
+def test_only_operators_open_it(github: Stub, grace: User) -> None:
     client = Client()
     client.force_login(grace)
     assert client.get(BASE).status_code == 403 and link(client).status_code == 403
-    settings.CODE_CONTENT_PACKAGES = "files"
-    assert link(operator).json()["code"] == "CA0118"
 
 
 # ── A new App ──

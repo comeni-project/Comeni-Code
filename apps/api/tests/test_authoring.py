@@ -21,7 +21,6 @@ WRITING = (
     "/api/studio/assistant",
     "/api/studio/drafts",
     "/api/studio/figure-kits",
-    "/api/studio/github",
     "/api/studio/implementing",
     "/api/studio/index",
     "/api/studio/landings",

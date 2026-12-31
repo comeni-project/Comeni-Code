@@ -6,12 +6,11 @@ import requests
 from django.conf import settings
 
 from code_api import site
-from code_api.config.env import PUBLISHED, is_package_address
+from code_api.config.env import PUBLISHED
 from code_api.content import services as content
 from code_api.installation.services import Group, NotThat, Option, Values
 from code_api.landing import _github
 from code_api.landing._follow import follow_main
-from code_api.landing._packages import BY_HAND
 from code_api.steps import Step
 
 SECONDS = 10  # an operator waits for it
@@ -28,23 +27,17 @@ def _pinned() -> tuple[str, str] | None:
     return None
 
 
-def _address(value: str) -> str:
-    if value != BY_HAND and not is_package_address(value):
-        raise NotThat("The address begins with https:// and leads to a file.")
-    return value
-
-
 def _something_there(now: Values) -> None:
-    address = now["lessons.address"]
-    if now["lessons.from"] != "published" or address is None or address == BY_HAND:
+    """Or the site would be left with nothing to read (L3)."""
+    if now["lessons.from"] != "published" or content.packages().exists():
         return
     try:
-        with requests.get(address, stream=True, timeout=SECONDS) as answer:
+        with requests.get(PUBLISHED, stream=True, timeout=SECONDS) as answer:
             answer.raise_for_status()
     except requests.RequestException as error:
-        response = error.response
-        why = type(error).__name__ if response is None else f"it answers {response.status_code}"
-        raise NotThat(f"No published lessons could be found at that address ({why}).") from error
+        raise NotThat(
+            "No published lessons can be found now, so there is nothing to show."
+        ) from error
 
 
 GROUPS = (
@@ -63,14 +56,6 @@ GROUPS = (
                 default=lambda: str(settings.CODE_CONTENT_DEFAULT),
                 pins=_pinned,
             ),
-            Option(
-                key="lessons.address",
-                label="Address of the published ones",
-                help="Asked for new ones once a day.",
-                variable="CODE_CONTENT_PACKAGES",
-                default=PUBLISHED,
-                check=_address,
-            ),
         ),
         check=_something_there,
         after=lambda: follow_main.delay(),
@@ -82,12 +67,12 @@ def steps() -> Iterator[Step]:
     if site.authoring():
         yield Step(
             says="Connect GitHub, where lessons land",
-            done=_github.configured() or settings.CODE_CONTENT_ROOT is not None,
+            done=_github.configured(),
             link="/studio/settings#settings-github",
         )
     else:
         yield Step(
             says="Have lessons to show",
-            done=content.has_lessons(),
+            done=content.shows_a_package(),
             link="/studio/settings#settings-lessons",
         )

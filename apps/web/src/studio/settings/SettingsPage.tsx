@@ -34,7 +34,7 @@ export function SettingsPage() {
           {settings.data.groups.map((group) => (
             <Fragment key={group.key}>
               <GroupSection group={group} />
-              {group.key === "lessons" && authoring && <GitHubSection />}
+              {group.key === "lessons" && <GitHubSection writing={authoring} />}
             </Fragment>
           ))}
           <InFiles files={settings.data.files} />

@@ -28,6 +28,10 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         if site.authoring():
             self.stdout.write("Lessons are written on this site: it may open empty.")
+            if not has_lessons() and configured_source() is None:
+                # It showed published ones and has no repository yet: a new release reads what is
+                # kept again, or an upgrade would take the lessons away.
+                follow(PackageSource(None), wait=True)
             return
         # The release's own is shown before a newer one is asked for: only the newest and the one in
         # use are kept, and a newer one may be unreadable. Also where there are lessons already: a

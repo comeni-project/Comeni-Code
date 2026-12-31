@@ -27,6 +27,7 @@ from code_api.landing import _github
 from code_api.landing._follow import GitHubSource, follow, follow_main
 from code_api.landing._github import GitHub, GitHubError, Pull
 from code_api.landing.models import Landing, LandingDraft
+from code_api.site import authoring
 from code_schema import Problem
 from code_schema.files import IMAGE_FOLDER, NODE_FILE, PROVENANCE_FILE, TEXTS
 
@@ -654,6 +655,8 @@ def land(public_id: str) -> None:
     found = Landing.objects.filter(public_id=public_id).first()
     if found is None:
         return
+    if not authoring():
+        return  # it waits, as open ones do, until lessons are written here again (settings 3, L4)
     client = _github.from_settings()
     if client is None or not _github.reaches(found.repository, _github.repository()):
         refuse_unconfigured(found)
