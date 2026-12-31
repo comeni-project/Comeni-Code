@@ -1,6 +1,7 @@
-"""The GitHub App Studio lands as (M4.6 spec, M4L.4), read from the environment once."""
+"""The GitHub App Studio lands as (M4.6 spec, M4L.4), as `.env` gives it; an operator may link one
+on the Settings page instead (settings 1, S5)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from code_api.config.env import Env
 
@@ -9,7 +10,7 @@ from code_api.config.env import Env
 class GitHubApp:
     app_id: str
     installation_id: str
-    private_key: str
+    private_key: str = field(repr=False)  # a traceback never prints it
     repository: str
     api_url: str
 

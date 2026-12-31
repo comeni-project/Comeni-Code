@@ -6,8 +6,9 @@ import pytest
 from cryptography.fernet import Fernet
 from django.test import Client
 
+from code_api import secrets
 from code_api.accounts.models import User
-from code_api.ai import gateway, secrets
+from code_api.ai import gateway
 from code_api.ai.connections import ConnectionKind
 from code_api.ai.gateway import Completion
 from code_api.ai.models import AICall, Connection, SiteSetting

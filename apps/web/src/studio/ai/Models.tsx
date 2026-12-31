@@ -166,12 +166,7 @@ function Connections({ state, run }: { state: AISettingsOut; run: Run }) {
               editing === c.id && (
                 <tr key={`${c.id}:edit`} className="border-t border-border">
                   <td colSpan={5} className="p-0">
-                    <EditConnection
-                      connection={c}
-                      state={state}
-                      run={run}
-                      onDone={() => setEditing(null)}
-                    />
+                    <EditConnection connection={c} run={run} onDone={() => setEditing(null)} />
                   </td>
                 </tr>
               ),
@@ -187,12 +182,10 @@ function Connections({ state, run }: { state: AISettingsOut; run: Run }) {
  * again here, and the sites that use the connection keep it. An empty key keeps the old one. */
 function EditConnection({
   connection,
-  state,
   run,
   onDone,
 }: {
   connection: ConnectionOut;
-  state: AISettingsOut;
   run: Run;
   onDone: () => void;
 }) {
@@ -238,7 +231,6 @@ function EditConnection({
             autoComplete="off"
             value={key}
             onChange={(e) => setKey(e.target.value)}
-            disabled={!state.settings_key_ready}
             className={`${INPUT} font-mono`}
           />
         </Field>
@@ -311,12 +303,6 @@ function AddConnection({
           ) : (
             <Field
               label="Key"
-              hint={
-                state.settings_key_ready
-                  ? undefined
-                  : "Keeping a key needs CODE_SETTINGS_KEY in .env."
-              }
-              hintClassName="text-[12px] font-normal text-ink-3"
               className="flex min-w-[280px] flex-1 flex-col gap-1 text-[13px] font-medium"
             >
               <TextInput
@@ -324,7 +310,6 @@ function AddConnection({
                 autoComplete="off"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
-                disabled={!state.settings_key_ready}
                 className={`${INPUT} font-mono`}
               />
             </Field>

@@ -50,7 +50,6 @@ def test_settings_list_every_site_and_say_what_is_ready(operator: Client) -> Non
     body = operator.get(f"{BASE}/settings").json()
     assert [s["key"] for s in body["sites"]][:3] == ["default", "goal-suggestions", "page-drafting"]
     assert body["connections"] == []
-    assert body["settings_key_ready"] is True
 
 
 def test_a_hosted_key_is_kept_and_never_sent_back(operator: Client) -> None:
@@ -64,10 +63,10 @@ def test_a_hosted_key_is_kept_and_never_sent_back(operator: Client) -> None:
     assert Connection.objects.get().key_sealed is not None
 
 
-def test_a_key_without_the_settings_key_is_refused(operator: Client, settings: Any) -> None:
+def test_a_key_is_kept_without_a_settings_key(operator: Client, settings: Any) -> None:
     settings.CODE_SETTINGS_KEY = None
-    answer = post(operator, "connections", {"name": "A", "kind": "hosted", "key": "sk-1"})
-    assert (answer.status_code, answer.json()["code"]) == (422, "CA0402")
+    answer = post(operator, "connections", {"name": "A", "kind": "hosted", "key": "sk-12345678"})
+    assert answer.status_code == 200, answer.content
 
 
 def test_env_is_a_locked_connection_and_its_default_cannot_change(

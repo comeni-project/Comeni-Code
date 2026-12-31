@@ -1,6 +1,7 @@
 """What the API sends of a landing, and of the index main holds (M4.6 spec, M4L.5; M4.7, M4F.5)."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from ninja import Schema
@@ -87,3 +88,49 @@ class IndexOut(Schema):
     follow_seconds: int  # how often the worker follows main (FOLLOW_SECONDS)
     # The regions a node can be in, in regions.yaml's order, for the workbench (M4K.6).
     regions: list[RegionChoiceOut]
+
+
+# ── The GitHub App, on the Settings page (settings 1, S5 to S10) ────────────────────────────────
+
+
+class GitHubProblemOut(Schema):
+    says: str
+    fix: str
+    link: str
+    stops: bool  # false: it lands, but something is not as it should be
+
+
+class GitHubOut(Schema):
+    """The App, never its key: only the fingerprint GitHub lists it by."""
+
+    status: Literal["off", "waiting", "on"]  # waiting: linked, and something still stops it
+    locked: bool  # set in `.env`, which wins
+    app_id: str | None = None
+    name: str | None = None
+    page: str | None = None
+    fingerprint: str | None = None
+    repository: str  # where lessons land; with no App, the one offered
+    problems: list[GitHubProblemOut]
+    checked_at: datetime | None = None
+
+
+class GitHubIn(Schema):
+    app_id: str
+    key: str  # the key file's text
+    repository: str
+
+
+class NewAppIn(Schema):
+    repository: str
+
+
+class NewAppOut(Schema):
+    """What the browser posts to GitHub to make the App."""
+
+    action: str
+    manifest: str
+
+
+class MadeAppIn(Schema):
+    code: str
+    state: str

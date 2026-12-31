@@ -265,7 +265,7 @@ def test_a_worker_without_the_app_refuses_the_landing(
     landing.land(str(made.public_id))
     refused = Landing.objects.get(pk=made.pk)
     assert refused.state == "refused"
-    assert "not configured on the worker" in refused.reason
+    assert "not connected" in refused.reason
 
 
 # ── The final review: a slow worker and the poller's recovery never both act ────────────────────

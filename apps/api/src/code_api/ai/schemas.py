@@ -43,7 +43,6 @@ class AISettingsOut(Schema):
     connections: list[ConnectionOut]
     sites: list[SiteOut]
     chatgpt_ready: bool  # CODE_AI_CHATGPT_DIR is set
-    settings_key_ready: bool  # CODE_SETTINGS_KEY is set
 
 
 class ConnectionIn(Schema):

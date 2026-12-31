@@ -19,6 +19,7 @@ describe("Studio's pages", () => {
       "Review",
       "Land",
       "AI",
+      "Settings",
       "People",
     ]);
     expect(pagesFor("author", true).map((page) => page.label)).toEqual([
@@ -44,7 +45,7 @@ describe("Studio's pages", () => {
 
   it("offers a learners' site what is its own, and nothing for writing", () => {
     const labels = (role: string) => pagesFor(role, false).map((page) => page.label);
-    expect(labels("operator")).toEqual(["Tracks", "AI", "People"]);
+    expect(labels("operator")).toEqual(["Tracks", "AI", "Settings", "People"]);
     expect(labels("reviewer")).toEqual(["Tracks"]);
     expect(labels("author")).toEqual([]);
   });

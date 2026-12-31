@@ -15,6 +15,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from code_api.config import volume
+from code_api.config.limits import RUN_BY
 from code_api.config.providers import PROVIDERS
 
 # `.env.example`'s key, which anyone can read: refused wherever anyone else can reach the site.
@@ -61,7 +62,7 @@ class Env(BaseSettings):
     # an optional port. The hosts Django answers, the scheme of a link and Secure cookies follow it.
     web_origin: str = "http://127.0.0.1:5173"
     # Who runs this site and how to reach them, in the operator's words (self-hosting part 7, I9).
-    run_by: str | None = Field(None, max_length=300)
+    run_by: str | None = Field(None, max_length=RUN_BY)
     # A restored site that nobody has opened yet (part 8, B8): it answers nothing, sends nothing.
     closed: bool = False
     # Where backups are kept (part 8, B3): `folder` for ./backups, `none`, or restic's own address,

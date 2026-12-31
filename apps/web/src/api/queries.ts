@@ -42,6 +42,7 @@ import type {
   WeaveReviewOut,
 } from "./schema";
 import { fetchSearch, fetchTopics } from "./search";
+import { fetchGitHub, fetchSettings } from "./settings";
 import { fetchSkeleton, fetchSkeletons } from "./skeletons";
 import {
   askRouteText,
@@ -100,6 +101,8 @@ export const queryKeys = {
   proposals: (draft: string, target: string) => ["draft", draft, "proposals", target] as const,
   proposal: (draft: string, identity: string) => ["draft", draft, "proposal", identity] as const,
   ai: ["ai", "settings"] as const,
+  settings: ["settings"] as const,
+  github: ["settings", "github"] as const,
   aiUsage: (range: UsageRange) => ["ai", "usage", range] as const,
   account: ["account"] as const,
   requestReceipt: (receipt: string) => ["request-receipt", receipt] as const,
@@ -536,6 +539,17 @@ export const useDrawnQuestion = (draftId: string, id: string, revision: number, 
 /** The AI page's state; writes answer it whole, so they set it rather than refetch (M5G.7). */
 export const useAISettings = () =>
   useQuery({ queryKey: queryKeys.ai, queryFn: ({ signal }) => fetchAISettings(signal) });
+
+/** The Settings page's two states; a change answers its own whole, as the AI page's do. */
+export const useSettings = () =>
+  useQuery({ queryKey: queryKeys.settings, queryFn: ({ signal }) => fetchSettings(signal) });
+
+export const useGitHub = (enabled: boolean) =>
+  useQuery({
+    queryKey: queryKeys.github,
+    queryFn: ({ signal }) => fetchGitHub(signal),
+    enabled,
+  });
 
 export const useAIUsage = (range: UsageRange) =>
   useQuery({

@@ -2320,6 +2320,30 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** A backup brings back an older list of people, so a restored site answers nobody and sends nothing until someone has looked at the list (self-hosting part 8, B8, B9).
 
+#### CA0123 — no setting has this name
+
+*Refuses.*
+
+**Fix.** Reload the Settings page and change it there.
+
+**Why.** Each setting is declared once, and the page draws only those (settings 1, S1).
+
+#### CA0124 — a setting that .env sets
+
+*Refuses.*
+
+**Fix.** Change the variable the message names, or remove it to use the page.
+
+**Why.** A variable wins over the page, so a site set up by files stays as its files say (settings 1, S3).
+
+#### CA0125 — a value a setting cannot hold
+
+*Refuses.*
+
+**Fix.** Enter a value like the one the message describes.
+
+**Why.** A setting is checked before it is kept, so nothing else has to (settings 1, S1).
+
 ### CA0200–CA0299 · drafts
 
 #### CA0201 — no draft, or no open draft, has this id
@@ -2664,6 +2688,38 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** A new node a batch links to must land with it, or the content repository's check refuses the pull request; Studio says which draft to add and never adds it for you (M6.1 spec, M6LD.3).
 
+#### CA0313 — GitHub does not know this App, key or repository
+
+*Refuses.*
+
+**Fix.** Take the App ID and a private key from the same App's page on GitHub.
+
+**Why.** A key GitHub refuses is not kept (settings 1, S7).
+
+#### CA0314 — a new GitHub App this session did not ask for
+
+*Refuses.*
+
+**Fix.** Press Create on the Settings page again, and finish on GitHub within an hour.
+
+**Why.** The answer from GitHub is taken only by who asked, or a link could plant another's App (settings 1, S8).
+
+#### CA0315 — the GitHub App is set in .env
+
+*Refuses.*
+
+**Fix.** Change it there, or remove its three variables to use the page.
+
+**Why.** A variable wins over the page (settings 1, S3).
+
+#### CA0316 — the GitHub App cannot change under a landing
+
+*Refuses.*
+
+**Fix.** Wait until the landing has merged, or close it on the Land page.
+
+**Why.** A landing's branch and pull request are in the repository it began in (settings 1, S9).
+
 ### CA0400–CA0499 · ai
 
 #### CA0400 — no model for this call site
@@ -2685,6 +2741,8 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 #### CA0402 — a key without CODE_SETTINGS_KEY
 
 *Refuses.*
+
+**Retired** 2026-12-31 — a site without one makes it from its secret key (settings 1, S4)
 
 **Fix.** Set CODE_SETTINGS_KEY in .env (a Fernet key), restart, and add the key again; or set the key in .env directly.
 

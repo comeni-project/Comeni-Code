@@ -18,7 +18,8 @@ ROOT = REPO / "apps/api/src/code_api"
 
 # Each app and the apps its models, services and schemas may use (A3.1). `api.py` may use any.
 NEEDS: Mapping[str, frozenset[str]] = {
-    "accounts": frozenset(),
+    "installation": frozenset(),
+    "accounts": frozenset({"installation"}),
     "jobs": frozenset({"accounts"}),
     "ai": frozenset({"accounts", "jobs"}),
     "content": frozenset({"accounts", "ai"}),
@@ -49,6 +50,7 @@ SHARED = frozenset(
         "codec",
         "rates",
         "sorting",
+        "secrets",
         "redis",
         "vocabulary",
         "config",

@@ -35,7 +35,7 @@ class NotConfigured(DomainError):
     """The GitHub App's settings are not set (M4L.4)."""
 
     code, status = "CA0301", 503
-    says = "Landing is not configured: the GitHub App's settings are not set."
+    says = "GitHub is not connected: an operator connects it on the Settings page."
 
 
 class NotApproved(DomainError):
@@ -133,7 +133,7 @@ def _missing(seen: list[drafts.Look]) -> list[Problem]:
 
 def start(batch: list[Draft], *, by: User) -> Landing:
     """A landing of `batch`, the drafts once each in order (the route resolves their ids)."""
-    if settings.CODE_GITHUB_APP is None:
+    if not _github.configured():
         raise NotConfigured()
     if not batch:
         raise EmptyBatch()
@@ -451,7 +451,7 @@ def refuse_unconfigured(made: Landing) -> Landing:
         locked = Landing.objects.select_for_update().get(pk=made.pk)
         if locked.state != Landing.State.PENDING:
             return locked
-        reason = "Landing is not configured on the worker: the GitHub App's settings are not set."
+        reason = "GitHub is not connected: an operator connects it on the Settings page."
         return _end(locked, Landing.State.REFUSED, reason)
 
 

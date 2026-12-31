@@ -16,14 +16,20 @@ from code_api.content import services as live
 from code_api.content.services import IndexBuild
 from code_api.drafts import services as drafts
 from code_api.errors import Message
+from code_api.landing import _link
 from code_api.landing import services as landing
 from code_api.landing.schemas import (
     BuildOut,
     FileChangeOut,
+    GitHubIn,
+    GitHubOut,
     IndexOut,
     LandingEntryOut,
     LandingOut,
     LinkTargetOut,
+    MadeAppIn,
+    NewAppIn,
+    NewAppOut,
     ReadyDraftOut,
     RegionChoiceOut,
 )
@@ -161,3 +167,45 @@ def link_targets(request: HttpRequest) -> list[LinkTargetOut]:
         if node_id not in found:
             found[node_id] = LinkTargetOut(id=node_id, title=node.title, draft=True)
     return [found[node_id] for node_id in sorted(found)]
+
+
+# ── The GitHub App, on the Settings page (settings 1, S5 to S10) ──
+
+github_router = Router(tags=["studio"], auth=studio(Role.OPERATOR))
+REFUSED = {200: GitHubOut, 409: Message, 422: Message, 502: Message}
+
+
+@github_router.get("", response=GitHubOut, summary="The GitHub App Studio lands as")
+def read_github(request: HttpRequest) -> GitHubOut:
+    return _link.state()
+
+
+@github_router.put("", response=REFUSED, summary="Link a GitHub App by its id and key")
+def link_github(request: HttpRequest, body: GitHubIn) -> GitHubOut:
+    return _link.link(body.app_id, body.key, body.repository, by=member(request))
+
+
+@github_router.delete(
+    "", response={200: GitHubOut, 409: Message}, summary="Forget the linked GitHub App"
+)
+def unlink_github(request: HttpRequest) -> GitHubOut:
+    return _link.unlink()
+
+
+@github_router.post("/check", response=REFUSED, summary="Ask GitHub about the App again")
+def check_github(request: HttpRequest) -> GitHubOut:
+    return _link.check()
+
+
+@github_router.post(
+    "/new",
+    response={200: NewAppOut, 409: Message, 422: Message, 502: Message},
+    summary="What to send GitHub to make a new App",
+)
+def new_github(request: HttpRequest, body: NewAppIn) -> NewAppOut:
+    return _link.begin(body.repository, request.session)
+
+
+@github_router.post("/made", response=REFUSED, summary="Link the App just made on GitHub")
+def made_github(request: HttpRequest, body: MadeAppIn) -> GitHubOut:
+    return _link.made(body.code, body.state, request.session, by=member(request))

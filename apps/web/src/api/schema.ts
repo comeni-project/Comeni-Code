@@ -131,12 +131,16 @@ export interface ApiSchemas {
   FigureTaskOut: FigureTaskOut;
   FileChangeOut: FileChangeOut;
   FilesOut: FilesOut;
+  GitHubIn: GitHubIn;
+  GitHubOut: GitHubOut;
+  GitHubProblemOut: GitHubProblemOut;
   Given: Given;
   GivenIn: GivenIn;
   GoalSuggestIn: GoalSuggestIn;
   HealthOut: HealthOut;
   ImageBlock: ImageBlock;
   ImageRecord: ImageRecord;
+  InFilesOut: InFilesOut;
   IndexOut: IndexOut;
   InsertBlock: InsertBlock;
   ItemOut: ItemOut;
@@ -153,6 +157,7 @@ export interface ApiSchemas {
   Link: Link;
   LinkKind: LinkKind;
   LinkTargetOut: LinkTargetOut;
+  MadeAppIn: MadeAppIn;
   MappedMistakeOut: MappedMistakeOut;
   MathBlock: MathBlock;
   MeOut: MeOut;
@@ -162,6 +167,8 @@ export interface ApiSchemas {
   NamedTrackOut: NamedTrackOut;
   NeedProposal: NeedProposal;
   NeighbourOut: NeighbourOut;
+  NewAppIn: NewAppIn;
+  NewAppOut: NewAppOut;
   NewNodeIn: NewNodeIn;
   NodeOut: NodeOut;
   NodeProblemOut: NodeProblemOut;
@@ -169,6 +176,8 @@ export interface ApiSchemas {
   NumberAnswer: NumberAnswer;
   OpenIn: OpenIn;
   Option: Option;
+  OptionIn: OptionIn;
+  OptionOut: OptionOut;
   OrderAnswer: OrderAnswer;
   PageOut: PageOut;
   PartScore: PartScore;
@@ -234,6 +243,7 @@ export interface ApiSchemas {
   SetLinks: SetLinks;
   SetProblem: SetProblem;
   SetResources: SetResources;
+  SettingsOut: SettingsOut;
   SideCardOut: SideCardOut;
   SignInOut: SignInOut;
   SignInStateOut: SignInStateOut;
@@ -280,7 +290,6 @@ export interface ApiSchemas {
 export interface AISettingsOut {
   chatgpt_ready: boolean;
   connections: ConnectionOut[];
-  settings_key_ready: boolean;
   sites: SiteOut[];
 }
 export interface ConnectionOut {
@@ -1352,6 +1361,31 @@ export interface FilesOut {
     [k: string]: string;
   };
 }
+export interface GitHubIn {
+  app_id: string;
+  key: string;
+  repository: string;
+}
+/**
+ * The App, never its key: only the fingerprint GitHub lists it by.
+ */
+export interface GitHubOut {
+  app_id?: string | null;
+  checked_at?: string | null;
+  fingerprint?: string | null;
+  locked: boolean;
+  name?: string | null;
+  page?: string | null;
+  problems: GitHubProblemOut[];
+  repository: string;
+  status: "off" | "waiting" | "on";
+}
+export interface GitHubProblemOut {
+  fix: string;
+  link: string;
+  says: string;
+  stops: boolean;
+}
 /**
  * An option's index for a choice, a number for a number. Taken as any JSON value, so that
  * `true` or "1" reach the grader and are refused as CA0218, not coerced.
@@ -1366,6 +1400,14 @@ export interface HealthOut {
   ai?: "configured" | "not configured";
   checks: CheckOut[];
   status: "ok" | "down";
+}
+/**
+ * What only a file can change, shown so that nobody looks for it in vain.
+ */
+export interface InFilesOut {
+  label: string;
+  value: string;
+  variable: string;
 }
 export interface IndexOut {
   behind: boolean;
@@ -1445,6 +1487,10 @@ export interface LinkTargetOut {
   id: string;
   title: string;
 }
+export interface MadeAppIn {
+  code: string;
+  state: string;
+}
 export interface MeOut {
   evidence?: string | null;
   site: SiteFactsOut;
@@ -1481,6 +1527,16 @@ export interface NeighbourOut {
   level: Level;
   reason: string;
   title: string;
+}
+export interface NewAppIn {
+  repository: string;
+}
+/**
+ * What the browser posts to GitHub to make the App.
+ */
+export interface NewAppOut {
+  action: string;
+  manifest: string;
 }
 /**
  * A new node's first fields.
@@ -1550,6 +1606,16 @@ export interface Notice {
 export interface OpenIn {
   new?: NewNodeIn | null;
   node_id: string;
+}
+export interface OptionIn {
+  value: string;
+}
+export interface OptionOut {
+  help: string;
+  key: string;
+  label: string;
+  locked: string | null;
+  value: string | null;
 }
 export interface PageOut {
   entries: {
@@ -1898,6 +1964,10 @@ export interface SendSkeletonIn {
 export interface StubMapping {
   action: "new" | "existing" | "merge";
   target?: string;
+}
+export interface SettingsOut {
+  files: InFilesOut[];
+  options: OptionOut[];
 }
 export interface SignInOut {
   expires_at: number;

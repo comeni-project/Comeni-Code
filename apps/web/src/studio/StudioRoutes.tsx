@@ -11,6 +11,7 @@ import { RequestsPage } from "./requests/RequestsPage";
 import { ReviewPage } from "./review/ReviewPage";
 import { StudioHome } from "./StudioHome";
 import { StudioShell } from "./StudioShell";
+import { SettingsPage } from "./settings/SettingsPage";
 import { SkeletonsPage } from "./skeletons/SkeletonsPage";
 import { TracksPage } from "./tracks/TracksPage";
 import { PreviewPage } from "./workbench/PreviewPage";
@@ -33,6 +34,7 @@ export default function StudioRoutes() {
         <Route path="review" element={<ReviewPage />} />
         <Route path="land" element={<LandPage />} />
         <Route path="ai" element={<AIPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="people" element={<PeoplePage />} />
         <Route path="*" element={<p className="text-[15px] text-ink-2">Nothing lives here.</p>} />
       </Route>

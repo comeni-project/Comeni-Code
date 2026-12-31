@@ -73,7 +73,6 @@ const SETTINGS: AISettingsOut = {
     site("connecting-text", "Connecting text"),
   ],
   chatgpt_ready: true,
-  settings_key_ready: true,
 };
 
 const USAGE: UsageOut = {
