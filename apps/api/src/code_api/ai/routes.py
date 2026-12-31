@@ -3,7 +3,7 @@ the connections and the gateway, which both speak in them."""
 
 from dataclasses import dataclass
 
-from code_api.ai import secrets
+from code_api import secrets
 
 CHATGPT_PREFIX = "chatgpt/"
 ENV_NAME = "From .env"

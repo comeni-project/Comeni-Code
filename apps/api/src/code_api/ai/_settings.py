@@ -6,8 +6,9 @@ import httpx
 from django.conf import settings
 from django.utils import timezone
 
+from code_api import secrets
 from code_api.accounts.services import User
-from code_api.ai import gateway, secrets
+from code_api.ai import gateway
 from code_api.ai.connections import ConnectionKind
 from code_api.ai.models import Connection, SiteSetting
 from code_api.ai.resolve import ENV_NAME, Refused, Route, env_route, resolve, route_for
@@ -140,7 +141,6 @@ def state() -> AISettingsOut:
         connections=([env] if env is not None else []) + connections,
         sites=[_site_out(s.key, rows, env is not None) for s in SITES if used(s)],
         chatgpt_ready=settings.CODE_AI_CHATGPT_DIR is not None,
-        settings_key_ready=settings.CODE_SETTINGS_KEY is not None,
     )
 
 

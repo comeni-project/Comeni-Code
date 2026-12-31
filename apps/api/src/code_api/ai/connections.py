@@ -10,7 +10,8 @@ from typing import Any, ClassVar
 
 import httpx
 
-from code_api.ai import chatgpt, secrets
+from code_api import secrets
+from code_api.ai import chatgpt
 from code_api.ai.models import Connection
 from code_api.ai.routes import CHATGPT_PREFIX, Refused, Route
 

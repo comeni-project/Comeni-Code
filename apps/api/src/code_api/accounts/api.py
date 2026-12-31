@@ -1,6 +1,5 @@
 """Who is asking, and of what site; and the age a GitHub sign-up needs (M4A.3, M8.1 D2)."""
 
-from django.conf import settings
 from django.http import HttpRequest
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -12,6 +11,7 @@ from code_api.accounts.adapter import AGE_KEY
 from code_api.accounts.models import User
 from code_api.accounts.schemas import MemberOut
 from code_api.errors import DomainError, Message
+from code_api.installation import services as installation
 from code_api.learning import services as evidence
 
 router = Router(tags=["accounts"])
@@ -36,7 +36,7 @@ class SiteFactsOut(Schema):
             authoring=site.authoring(),
             sign_up=site.sign_up_open(),
             mail=site.sends_mail(),
-            run_by=settings.CODE_RUN_BY,
+            run_by=installation.get("site.run_by"),
         )
 
 

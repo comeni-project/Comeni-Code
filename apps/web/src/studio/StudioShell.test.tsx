@@ -115,7 +115,7 @@ describe("StudioShell", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Workbench")).toBeNull();
     const rail = screen.getByRole("navigation", { name: "Studio" });
-    expect(rail).toHaveTextContent(/^TracksAIPeople$/);
+    expect(rail).toHaveTextContent(/^TracksAISettingsPeople$/);
   });
 
   it("opens a learners' site's Studio on Tracks, and tells an author there is nothing", async () => {

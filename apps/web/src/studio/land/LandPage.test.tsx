@@ -289,6 +289,16 @@ describe("LandPage — the failed card and the index", () => {
     await vi.waitFor(() => expect(asked()).toBe(2));
   });
 
+  it("closes an open landing whose repository is not connected any more", async () => {
+    const lost = landingOf({ public_id: "l-5", connected: false });
+    renderLand({ "GET /api/studio/landings": { body: [lost] } });
+    const card = await screen.findByRole("region", {
+      name: "A landing GitHub is not connected to",
+    });
+    expect(card).toHaveTextContent("closes it here, not on GitHub; its drafts stay approved");
+    expect(screen.queryByRole("region", { name: "The landing" })).toBeNull();
+  });
+
   it("says main, the live build and how often main is followed", async () => {
     renderLand();
     const card = await screen.findByRole("region", { name: "Main and the index" });

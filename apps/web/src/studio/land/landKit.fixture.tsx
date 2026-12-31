@@ -45,6 +45,7 @@ export const landingOf = (overrides: Partial<LandingOut> = {}): LandingOut => ({
   pull_number: 42,
   pull_url: "https://github.com/comeni-project/comeni-code-content/pull/42",
   reason: "",
+  connected: true,
   landed: false,
   entries: [
     {

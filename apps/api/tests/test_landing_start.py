@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from changed import Changed
 from django.test import Client
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 
@@ -24,13 +25,11 @@ from code_schema.node import NodeFields
 
 pytestmark = pytest.mark.django_db
 
-APP_ON = object()  # any non-None value: start() only asks whether landing is configured
-
 
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any) -> None:
     rebuild_index(SALMON, commit="base-1")
-    settings.CODE_GITHUB_APP = APP_ON
+    settings.CODE_GITHUB_APP = APP
 
 
 def approved(node_id: str, by: User, edit: Callable[..., Any] | None = None) -> Draft:

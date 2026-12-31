@@ -35,3 +35,7 @@ export function stepsOf(landing: LandingOut): Step[] {
     landing.state === "pending" ? 0 : landing.state === "merged" ? (landing.landed ? 5 : 4) : 2;
   return STEPS.map((_, i) => (i < at ? "done" : i === at ? "on" : "todo"));
 }
+
+/** What an operator can close: a failed landing, and one GitHub is not connected to any more. */
+export const closable = (landing: LandingOut) =>
+  landing.state === "failed" || (landing.state === "open" && !landing.connected);

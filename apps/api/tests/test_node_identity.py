@@ -13,6 +13,7 @@ from changed import NOTHING, Changed
 from django.apps import apps
 from django.test import Client
 from fake_github import FakeGitHub
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 from runs import ran
@@ -203,7 +204,7 @@ def test_a_draft_open_through_the_upgrade_gets_its_nodes_digest(otto: User) -> N
 @pytest.fixture
 def waiting(settings: Any, monkeypatch: pytest.MonkeyPatch, otto: User) -> Landing:
     """tpm's draft approved and its landing asked for, begun before main moved on."""
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     rebuild_index(SALMON, commit="base-1")
     return landing.start([approved("tpm", otto)], by=otto)
@@ -340,7 +341,7 @@ def test_a_main_that_moves_while_it_is_read_is_read_again(
 def test_a_new_node_whose_name_was_taken_since_is_left_out(
     settings: Any, monkeypatch: pytest.MonkeyPatch, otto: User, renamed: Path
 ) -> None:
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     rebuild_index(SALMON, commit="base-1")
     salmon = live.current().nodes["salmon"]

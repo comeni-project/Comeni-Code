@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount",
     "allauth.socialaccount.providers.github",
     "allauth.headless",
+    "code_api.installation",
     "code_api.accounts",
     "code_api.learning",
     "code_api.health",
@@ -179,8 +180,10 @@ CODE_CONTENT_ROOT = ENV.content_root
 # Where published packages come from: an address, or `files` for by hand (self-hosting part 4, P5).
 CODE_CONTENT_PACKAGES = ENV.content_packages
 
-# The GitHub App Studio lands as (M4L.4); None while landing is off.
+# The GitHub App Studio lands as, where `.env` gives it (M4L.4); else the Settings page may.
 CODE_GITHUB_APP = github_app(ENV)
+CODE_CONTENT_REPOSITORY = ENV.content_repository
+CODE_GITHUB_API_URL = ENV.github_api_url
 
 # Celery (M0 part 4 spec, P4.2). No result backend: nothing reads task results yet.
 CELERY_BROKER_URL = ENV.redis_url.get_secret_value()

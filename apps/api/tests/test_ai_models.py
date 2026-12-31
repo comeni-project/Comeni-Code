@@ -6,7 +6,7 @@ import pytest
 from cryptography.fernet import Fernet
 from django.db import IntegrityError
 
-from code_api.ai import secrets
+from code_api import secrets
 from code_api.ai.models import AICall, Connection, SiteSetting
 from code_api.ai.sites import SITES, site
 
@@ -37,12 +37,6 @@ def test_a_key_is_sealed_and_opened(settings: Any) -> None:
     sealed = secrets.seal("sk-abcdef1234")
     assert b"sk-abcdef" not in sealed
     assert secrets.open_(sealed) == "sk-abcdef1234"
-
-
-def test_no_settings_key_refuses_a_key(settings: Any) -> None:
-    settings.CODE_SETTINGS_KEY = None
-    with pytest.raises(secrets.NoSettingsKey):
-        secrets.seal("sk-1")
 
 
 def test_a_changed_settings_key_opens_to_none(settings: Any) -> None:

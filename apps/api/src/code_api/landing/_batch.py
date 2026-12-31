@@ -35,7 +35,7 @@ class NotConfigured(DomainError):
     """The GitHub App's settings are not set (M4L.4)."""
 
     code, status = "CA0301", 503
-    says = "Landing is not configured: the GitHub App's settings are not set."
+    says = "GitHub is not connected: an operator connects it on the Settings page."
 
 
 class NotApproved(DomainError):
@@ -67,7 +67,10 @@ class NotFailed(DomainError):
     code = "CA0309"
 
     def __init__(self, state: str) -> None:
-        super().__init__(f"This landing is {state}; only a failed landing is closed.")
+        super().__init__(
+            f"This landing is {state}; only a failed one is closed, or an open one "
+            "whose repository is not connected."
+        )
         self.was = state  # the state it was in
 
 
@@ -133,7 +136,8 @@ def _missing(seen: list[drafts.Look]) -> list[Problem]:
 
 def start(batch: list[Draft], *, by: User) -> Landing:
     """A landing of `batch`, the drafts once each in order (the route resolves their ids)."""
-    if settings.CODE_GITHUB_APP is None:
+    where = _github.repository()
+    if where is None:
         raise NotConfigured()
     if not batch:
         raise EmptyBatch()
@@ -151,7 +155,7 @@ def start(batch: list[Draft], *, by: User) -> Landing:
         raise BatchFails(problems=errors)
     try:
         with transaction.atomic():
-            made = Landing.objects.create(started_by=by)
+            made = Landing.objects.create(started_by=by, repository=where)
             for draft in batch:
                 locked = drafts.lock(draft)
                 if locked.state != Draft.State.APPROVED:  # sent back since it was read
@@ -451,7 +455,7 @@ def refuse_unconfigured(made: Landing) -> Landing:
         locked = Landing.objects.select_for_update().get(pk=made.pk)
         if locked.state != Landing.State.PENDING:
             return locked
-        reason = "Landing is not configured on the worker: the GitHub App's settings are not set."
+        reason = "GitHub is not connected: an operator connects it on the Settings page."
         return _end(locked, Landing.State.REFUSED, reason)
 
 
@@ -594,7 +598,27 @@ def watch(made: Landing, client: GitHub) -> Landing:
         return locked
 
 
-def close(made: Landing, client: GitHub) -> Landing:
+def _let_go(made: Landing) -> Landing:
+    """Close a landing whose repository GitHub is not connected to: here only, or nothing could
+    ever free its drafts. If its pull request merges after all, the drafts are found changed."""
+    with transaction.atomic():
+        locked = Landing.objects.select_for_update().get(pk=made.pk)
+        if not may(locked, Landing.State.OPEN, Landing.State.FAILED):
+            raise NotFailed(locked.state)
+        where = locked.repository or "GitHub"
+        reason = f"Closed here only, as {where} was not connected. Close its pull request there."
+        return _end(locked, Landing.State.CLOSED, reason)
+
+
+def close(made: Landing) -> Landing:
+    """An operator closes a landing: on GitHub too, where it is connected."""
+    client = _github.from_settings()
+    if client is None or not _github.reaches(made.repository, _github.repository()):
+        return _let_go(made)
+    return close_there(made, client)
+
+
+def close_there(made: Landing, client: GitHub) -> Landing:
     """An operator closes a failed landing: its pull request and branch go, its drafts are free.
     Its pull request is read first: one that merged since the last poll is recorded as merged and
     keeps its drafts (the final review)."""
@@ -631,7 +655,7 @@ def land(public_id: str) -> None:
     if found is None:
         return
     client = _github.from_settings()
-    if client is None:
+    if client is None or not _github.reaches(found.repository, _github.repository()):
         refuse_unconfigured(found)
         return
     run(found, client)
@@ -642,7 +666,10 @@ def watch_landings() -> None:
     client = _github.from_settings()
     if client is None:
         return
+    now = _github.repository()
     for each in Landing.objects.filter(state__in=[Landing.State.OPEN, Landing.State.FAILED]):
+        if not _github.reaches(each.repository, now):
+            continue  # its number is another pull request here
         try:
             watch(each, client)
         except Exception:  # one landing's trouble never stops the round (the final review)
@@ -650,6 +677,9 @@ def watch_landings() -> None:
     # A landing lost in the queue (Celery acknowledges on delivery), or interrupted mid-run (#203).
     stuck = timezone.now() - STUCK_AFTER
     for each in Landing.objects.filter(state=Landing.State.PENDING, started_at__lt=stuck):
+        if not _github.reaches(each.repository, now):
+            refuse_unconfigured(each)
+            continue
         try:
             run(each, client)
         except Exception:

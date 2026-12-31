@@ -21,6 +21,8 @@ from django.conf import settings
 
 from code_api.config.landing import GitHubApp
 from code_api.errors import DomainError
+from code_api.landing.models import GitHubLink
+from code_api.site import authoring
 from code_schema.packages import BadArchive, unpack
 
 TIMEOUT: float = 10
@@ -71,6 +73,20 @@ class PullState:
     merge_commit: str = ""  # GitHub's merge commit, once merged (M4F.3)
 
 
+@dataclass(frozen=True)
+class Me:
+    slug: str  # its bot is `<slug>[bot]`
+    page: str  # where it is seen and installed
+    settings: str  # where its owner changes its permissions
+
+
+@dataclass(frozen=True)
+class Installed:
+    id: str
+    permissions: dict[str, str]
+    suspended: bool
+
+
 class GitHub(Protocol):
     def head(self) -> str: ...
     def commit(self, *, parent: str, files: dict[str, str | bytes | None], message: str) -> str: ...
@@ -85,7 +101,7 @@ class GitHub(Protocol):
     def contains(self, ancestor: str, commit: str) -> bool: ...
 
 
-_tokens: dict[str, tuple[str, float]] = {}
+_tokens: dict[GitHubApp, tuple[str, float]] = {}  # by the whole App: a new key asks anew
 _tokens_lock = threading.Lock()
 
 
@@ -99,8 +115,9 @@ FAILED = {"failure", "timed_out", "cancelled", "action_required", "startup_failu
 
 
 class Client:
-    def __init__(self, app: GitHubApp) -> None:
+    def __init__(self, app: GitHubApp, *, timeout: float | None = None) -> None:
         self.app = app
+        self.timeout = TIMEOUT if timeout is None else timeout
         self.repo = f"{app.api_url}/repos/{app.repository}"
 
     # ── transport ──────────────────────────────────────────────────────────────────────────────
@@ -111,7 +128,7 @@ class Client:
                 method,
                 url,
                 json=body,
-                timeout=TIMEOUT,
+                timeout=self.timeout,
                 headers={
                     "Authorization": f"Bearer {token}",
                     "Accept": "application/vnd.github+json",
@@ -119,7 +136,7 @@ class Client:
                 },
             )
         except requests.Timeout as error:
-            raise GitHubError(f"GitHub did not answer within {TIMEOUT} seconds.") from error
+            raise GitHubError(f"GitHub did not answer within {self.timeout} seconds.") from error
         except requests.RequestException as error:
             raise GitHubError(f"GitHub could not be reached: {error}.") from error
         if answer.status_code == 204:
@@ -152,23 +169,60 @@ class Client:
 
     def _signed_in(self) -> str:
         with _tokens_lock:
-            kept = _tokens.get(self.app.installation_id)
+            kept = _tokens.get(self.app)
             if kept is not None and kept[1] - _EARLY > time.time():
                 return kept[0]
-            now = int(time.time())
-            signed = jwt.encode(
-                {"iat": now - 60, "exp": now + 540, "iss": self.app.app_id},
-                self.app.private_key,
-                algorithm="RS256",
-            )
             url = f"{self.app.api_url}/app/installations/{self.app.installation_id}/access_tokens"
-            data = self._send("POST", url, signed)
+            data = self._send("POST", url, self._signed())
             expires = datetime.fromisoformat(data["expires_at"]).timestamp()
-            _tokens[self.app.installation_id] = (data["token"], expires)
+            _tokens[self.app] = (data["token"], expires)
             return str(data["token"])
+
+    def _signed(self) -> str:
+        """As the App itself, before it is anyone's installation."""
+        now = int(time.time())
+        claims = {"iat": now - 60, "exp": now + 540, "iss": self.app.app_id}
+        return jwt.encode(claims, self.app.private_key, algorithm="RS256")
 
     def _call(self, method: str, path: str, body: object = None) -> Any:
         return self._send(method, f"{self.repo}{path}", self._token(), body)
+
+    # ── what an App can say of itself (settings 1, S6) ──────────────────────────────────────────
+
+    @_expected
+    def me(self) -> Me:
+        data = self._send("GET", f"{self.app.api_url}/app", self._signed())
+        slug, page = str(data["slug"]), str(data["html_url"])
+        owner = data.get("owner") or {}
+        of = f"/organizations/{owner['login']}" if owner.get("type") == "Organization" else ""
+        root = page.removesuffix(f"/apps/{slug}")
+        return Me(slug, page, f"{root}{of}/settings/apps/{slug}/permissions")
+
+    @_expected
+    def installed(self) -> Installed | None:
+        """Its installation on the repository, or None: not installed there, or no such one."""
+        try:
+            data = self._send("GET", f"{self.repo}/installation", self._signed())
+        except GitHubError as error:
+            if error.answered == 404:
+                return None
+            raise
+        return Installed(
+            id=str(data["id"]),
+            permissions=dict(data["permissions"]),
+            suspended=data.get("suspended_at") is not None,
+        )
+
+    @_expected
+    def text(self, path: str) -> str | None:
+        """A file of `main`, or None when there is none."""
+        try:
+            data = self._call("GET", f"/contents/{path}?ref=main")
+        except GitHubError as error:
+            if error.answered == 404:
+                return None
+            raise
+        return base64.b64decode(data["content"]).decode()
 
     # ── the calls a landing makes ───────────────────────────────────────────────────────────────
 
@@ -319,6 +373,33 @@ class Client:
         return status in ("identical", "ahead")
 
 
+def the_app() -> GitHubApp | None:
+    """`.env`'s App, else the one an operator linked, once it is installed (settings 1, S5)."""
+    if not authoring():  # published packages: a link kept from before is not used
+        return None
+    given: GitHubApp | None = settings.CODE_GITHUB_APP
+    if given is not None:
+        return given
+    row = GitHubLink.objects.exclude(installation_id="").first()
+    return None if row is None else row.app()
+
+
+def configured() -> bool:
+    return the_app() is not None
+
+
+def repository() -> str | None:
+    """Where lessons land now; None while GitHub is not connected."""
+    app = the_app()
+    return None if app is None else app.repository
+
+
+def reaches(where: str, now: str | None) -> bool:
+    """Whether `now`, what `repository()` said, is the repository a landing began in. GitHub reads
+    a name in any case. A landing from before they were kept (blank) is where the App is."""
+    return now is not None and where.lower() in ("", now.lower())
+
+
 def from_settings() -> GitHub | None:
-    app: GitHubApp | None = settings.CODE_GITHUB_APP
+    app = the_app()
     return None if app is None else Client(app)

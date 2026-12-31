@@ -8,6 +8,7 @@ import pytest
 from changed import Changed
 from django.test import Client
 from fake_github import FakeGitHub
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 
@@ -35,7 +36,7 @@ def landed_figures(node_id: str) -> dict[str, str]:
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any) -> None:
     rebuild_index(SALMON, commit="base-1")
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
 
 
 def test_the_index_keeps_each_figure_with_its_text() -> None:

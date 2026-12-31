@@ -19,6 +19,7 @@ class LandingConfig(AppConfig):
     routes: ClassVar[tuple[Mount, ...]] = (
         Mount("/studio/landings", "code_api.landing.api.router", writing=True),
         Mount("/studio/index", "code_api.landing.api.index_router", writing=True),
+        Mount("/studio/github", "code_api.landing.api.github_router", writing=True),
     )
     beat: ClassVar[dict[str, dict[str, object]]] = {
         # Open and failed landings' pull requests, looked at (M4L.4).

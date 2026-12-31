@@ -14,10 +14,6 @@
             "title": "Connections",
             "type": "array"
           },
-          "settings_key_ready": {
-            "title": "Settings Key Ready",
-            "type": "boolean"
-          },
           "sites": {
             "items": {
               "$ref": "#/components/schemas/SiteOut"
@@ -29,8 +25,7 @@
         "required": [
           "connections",
           "sites",
-          "chatgpt_ready",
-          "settings_key_ready"
+          "chatgpt_ready"
         ],
         "title": "AISettingsOut",
         "type": "object"
@@ -2900,6 +2895,150 @@
         "title": "FilesOut",
         "type": "object"
       },
+      "GitHubIn": {
+        "properties": {
+          "app_id": {
+            "title": "App Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_id",
+          "key",
+          "repository"
+        ],
+        "title": "GitHubIn",
+        "type": "object"
+      },
+      "GitHubOut": {
+        "description": "The App, never its key: only the fingerprint GitHub lists it by.",
+        "properties": {
+          "app_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/GitHubProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "off",
+              "waiting",
+              "on"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "locked",
+          "repository",
+          "problems"
+        ],
+        "title": "GitHubOut",
+        "type": "object"
+      },
+      "GitHubProblemOut": {
+        "properties": {
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "says": {
+            "title": "Says",
+            "type": "string"
+          },
+          "stops": {
+            "title": "Stops",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "says",
+          "fix",
+          "link",
+          "stops"
+        ],
+        "title": "GitHubProblemOut",
+        "type": "object"
+      },
       "Given": {
         "enum": [
           "approved",
@@ -3033,6 +3172,30 @@
           "licence"
         ],
         "title": "ImageRecord",
+        "type": "object"
+      },
+      "InFilesOut": {
+        "description": "What only a file can change, shown so that nobody looks for it in vain.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "variable": {
+            "title": "Variable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "variable"
+        ],
+        "title": "InFilesOut",
         "type": "object"
       },
       "IndexOut": {
@@ -3325,6 +3488,10 @@
             "title": "Branch",
             "type": "string"
           },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/LandingEntryOut"
@@ -3393,6 +3560,7 @@
           "pull_number",
           "pull_url",
           "reason",
+          "connected",
           "landed",
           "entries"
         ],
@@ -3566,6 +3734,24 @@
           "draft"
         ],
         "title": "LinkTargetOut",
+        "type": "object"
+      },
+      "MadeAppIn": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "MadeAppIn",
         "type": "object"
       },
       "MappedMistakeOut": {
@@ -3814,6 +4000,38 @@
           "reason"
         ],
         "title": "NeighbourOut",
+        "type": "object"
+      },
+      "NewAppIn": {
+        "properties": {
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository"
+        ],
+        "title": "NewAppIn",
+        "type": "object"
+      },
+      "NewAppOut": {
+        "description": "What the browser posts to GitHub to make the App.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "manifest": {
+            "title": "Manifest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "manifest"
+        ],
+        "title": "NewAppOut",
         "type": "object"
       },
       "NewNodeIn": {
@@ -4239,6 +4457,66 @@
           "text"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "OptionIn": {
+        "properties": {
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "OptionIn",
+        "type": "object"
+      },
+      "OptionOut": {
+        "properties": {
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "help",
+          "value",
+          "locked"
+        ],
+        "title": "OptionOut",
         "type": "object"
       },
       "OrderAnswer": {
@@ -6663,6 +6941,30 @@
           "resources"
         ],
         "title": "SetResources",
+        "type": "object"
+      },
+      "SettingsOut": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/InFilesOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options",
+          "files"
+        ],
+        "title": "SettingsOut",
         "type": "object"
       },
       "SideCardOut": {
@@ -12664,6 +12966,324 @@
         ]
       }
     },
+    "/api/studio/github": {
+      "delete": {
+        "operationId": "code_api_landing_api_unlink_github",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Forget the linked GitHub App",
+        "tags": [
+          "studio"
+        ]
+      },
+      "get": {
+        "operationId": "code_api_landing_api_read_github",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "The GitHub App Studio lands as",
+        "tags": [
+          "studio"
+        ]
+      },
+      "put": {
+        "operationId": "code_api_landing_api_link_github",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Link a GitHub App by its id and key",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/github/check": {
+      "post": {
+        "operationId": "code_api_landing_api_check_github",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Ask GitHub about the App again",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/github/made": {
+      "post": {
+        "operationId": "code_api_landing_api_made_github",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MadeAppIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Link the App just made on GitHub",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/github/new": {
+      "post": {
+        "operationId": "code_api_landing_api_new_github",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAppIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewAppOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "What to send GitHub to make a new App",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
     "/api/studio/implementing": {
       "get": {
         "operationId": "code_api_requests_api_work_queue",
@@ -13145,16 +13765,6 @@
               }
             },
             "description": "Bad Gateway"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Service Unavailable"
           }
         },
         "security": [
@@ -13591,6 +14201,110 @@
           }
         ],
         "summary": "The drafts to review, and their keys",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/settings": {
+      "get": {
+        "operationId": "code_api_installation_api_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "The Settings page",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/settings/{key}": {
+      "put": {
+        "operationId": "code_api_installation_api_change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Change a setting",
         "tags": [
           "studio"
         ]

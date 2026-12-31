@@ -6,7 +6,7 @@ from collections.abc import Mapping
 
 from django.conf import settings
 
-from code_api.ai import secrets
+from code_api import secrets
 from code_api.ai.connections import ConnectionKind
 from code_api.ai.models import Connection, SiteSetting
 from code_api.ai.routes import CHATGPT_PREFIX, ENV_NAME, NO_MODEL, Refused, Route
