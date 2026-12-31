@@ -21,6 +21,8 @@ PEM = KEY.private_bytes(
     serialization.NoEncryption(),
 ).decode()
 REPO = "/repos/comeni-project/comeni-code-content"
+# For what only asks whether GitHub is connected; nothing listens there.
+APP = GitHubApp("1", "2", "k", "o/r", "http://127.0.0.1:9")
 
 
 class Stub:

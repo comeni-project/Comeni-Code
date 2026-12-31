@@ -13,6 +13,9 @@ class GitHubApp:
     private_key: str = field(repr=False)  # a traceback never prints it
     repository: str
     api_url: str
+    # When a linked App was last checked. A token carries the permissions of when it was traded, so
+    # a check that finds new ones makes every process trade again.
+    checked: str = ""
 
 
 def github_app(env: Env) -> GitHubApp | None:

@@ -11,6 +11,7 @@ from allauth.socialaccount.models import SocialAccount
 from changed import NOTHING, Changed
 from django.utils import timezone
 from fake_github import FakeGitHub
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 
@@ -29,7 +30,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any) -> None:
     rebuild_index(SALMON, commit="base-1")
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
 
 
 @pytest.fixture

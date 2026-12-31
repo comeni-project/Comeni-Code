@@ -3597,6 +3597,10 @@
             "title": "Branch",
             "type": "string"
           },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/LandingEntryOut"
@@ -3665,6 +3669,7 @@
           "pull_number",
           "pull_url",
           "reason",
+          "connected",
           "landed",
           "entries"
         ],
@@ -13880,16 +13885,6 @@
               }
             },
             "description": "Bad Gateway"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Message"
-                }
-              }
-            },
-            "description": "Service Unavailable"
           }
         },
         "security": [

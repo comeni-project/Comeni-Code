@@ -42,7 +42,8 @@ class LandingIn(Schema):
     drafts: list[UUID]
 
 
-def landing_out(made: Landing) -> LandingOut:
+def landing_out(made: Landing, now: str | None) -> LandingOut:
+    """`now` is the repository GitHub is connected to, read once for a list."""
     return LandingOut(
         public_id=made.public_id,
         state=LandingState(made.state),
@@ -53,6 +54,7 @@ def landing_out(made: Landing) -> LandingOut:
         pull_number=made.pull_number,
         pull_url=made.pull_url,
         reason=made.reason,
+        connected=landing.reaches(made.repository, now),
         landed=landing.landed(made),
         entries=[
             LandingEntryOut(
@@ -75,12 +77,13 @@ def landing_out(made: Landing) -> LandingOut:
 )
 def start(request: HttpRequest, body: LandingIn) -> Status[LandingOut]:
     batch = [drafts.get(public_id) for public_id in dict.fromkeys(body.drafts)]  # once, in order
-    return Status(202, landing_out(landing.start(batch, by=member(request))))
+    return Status(202, landing_out(landing.start(batch, by=member(request)), landing.repository()))
 
 
 @router.get("", response=list[LandingOut], summary="The landings, newest first")
 def landings(request: HttpRequest) -> list[LandingOut]:
-    return [landing_out(made) for made in landing.listed()]
+    now = landing.repository()
+    return [landing_out(made, now) for made in landing.listed()]
 
 
 # Before `/{public_id}`, so `ready` is never read as a landing's id.
@@ -104,20 +107,17 @@ def ready_drafts(request: HttpRequest) -> list[ReadyDraftOut]:
 
 @router.get("/{public_id}", response={200: LandingOut, 404: Message}, summary="A landing")
 def read(request: HttpRequest, public_id: UUID) -> LandingOut:
-    return landing_out(landing.get(public_id))
+    return landing_out(landing.get(public_id), landing.repository())
 
 
 @router.post(
     "/{public_id}/close",
-    response={200: LandingOut, 404: Message, 409: Message, 502: Message, 503: Message},
+    response={200: LandingOut, 404: Message, 409: Message, 502: Message},
     summary="Close a failed landing",
 )
 def close(request: HttpRequest, public_id: UUID) -> LandingOut:
-    made = landing.get(public_id)
-    client = landing.from_settings()
-    if client is None:
-        raise landing.NotConfigured()
-    return landing_out(landing.close(made, client))
+    made = landing.close(landing.get(public_id))
+    return landing_out(made, landing.repository())
 
 
 # ── The index main holds (M4.7 spec, M4F.5) ──

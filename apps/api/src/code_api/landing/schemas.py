@@ -31,6 +31,7 @@ class LandingOut(Schema):
     pull_number: int | None
     pull_url: str
     reason: str
+    connected: bool  # GitHub is connected to the repository it began in
     landed: bool  # merged, and every draft it kept is in the index (M4.9c, M4LS.1)
     entries: list[LandingEntryOut]
 

@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from fake_github import FakeGitHub
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 
@@ -15,6 +16,7 @@ from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent, history
 from code_api.landing import services as follow
 from code_api.landing import services as landing
+from code_api.landing._batch import close_there
 from code_api.landing.services import GitHubSource, Landing
 
 pytestmark = pytest.mark.django_db
@@ -30,7 +32,7 @@ def merged(
     monkeypatch.setattr(
         "code_api.landing._follow.follow_main.delay", lambda: queued.append("follow")
     )
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     fake = FakeGitHub(main="c0", trees={"c0": SALMON})
     follow.follow(GitHubSource(fake))
     draft = drafts.open_existing("salmon", by=otto)
@@ -54,7 +56,7 @@ def test_a_merge_queues_a_follow(
     monkeypatch.setattr(
         "code_api.landing._follow.follow_main.delay", lambda: queued.append("follow")
     )
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     rebuild_index(SALMON, commit="c0")
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
@@ -107,7 +109,7 @@ def test_a_landing_merged_through_close_records_its_merge(
 ) -> None:
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     monkeypatch.setattr("code_api.landing._follow.follow_main.delay", lambda: None)
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     rebuild_index(SALMON, commit="c0")
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
@@ -119,7 +121,7 @@ def test_a_landing_merged_through_close_records_its_merge(
     fake.checks.clear()
     fake.merged.add(made.pull_number or 0)
     with pytest.raises(landing.NotFailed):
-        landing.close(Landing.objects.get(pk=made.pk), fake)
+        close_there(Landing.objects.get(pk=made.pk), fake)
     assert Landing.objects.get(pk=made.pk).merge_commit == "merge-1"
 
 
@@ -164,7 +166,7 @@ def test_a_merge_seen_while_the_broker_is_down_still_answers(
 
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     monkeypatch.setattr("code_api.landing._follow.follow_main.delay", down)
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     rebuild_index(SALMON, commit="c0")
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)

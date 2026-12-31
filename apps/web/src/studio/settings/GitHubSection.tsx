@@ -91,33 +91,36 @@ export function GitHubSection() {
       {github.isError && <ErrorNotice error={github.error} />}
       {now !== undefined && now.status !== "off" && (
         <Linked now={now}>
-          {!now.locked && (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={SECONDARY}
-                disabled={busy}
-                onClick={() => run(checkGitHub)}
-              >
-                {busy ? "Asking GitHub…" : "Check again"}
-              </button>
-              <button
-                type="button"
-                className={SECONDARY}
-                aria-expanded={changing}
-                onClick={() => setChanging(!changing)}
-              >
-                {changing ? "Cancel" : "Change"}
-              </button>
-              <button type="button" className={SECONDARY} onClick={() => setLeaving(true)}>
-                Disconnect
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={SECONDARY}
+              disabled={busy}
+              onClick={() => run(checkGitHub)}
+            >
+              {busy ? "Asking GitHub…" : "Check again"}
+            </button>
+            {!now.locked && (
+              <>
+                <button
+                  type="button"
+                  className={SECONDARY}
+                  aria-expanded={changing}
+                  onClick={() => setChanging(!changing)}
+                >
+                  {changing ? "Cancel" : "Change"}
+                </button>
+                <button type="button" className={SECONDARY} onClick={() => setLeaving(true)}>
+                  Disconnect
+                </button>
+              </>
+            )}
+          </div>
           {leaving && (
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <span>
                 This forgets the App and its key here. It stays on GitHub, where you can delete it.
+                Landings under way wait until you connect again.
               </span>
               <button type="button" className={SECONDARY} disabled={busy} onClick={leave}>
                 Disconnect it
@@ -219,15 +222,17 @@ function Connect({
         void submit();
       }}
     >
-      <Segmented<How>
-        label="How to connect"
-        value={how}
-        onChange={setHow}
-        options={[
-          { key: "have", label: "Use an App I have" },
-          { key: "new", label: "Create one" },
-        ]}
-      />
+      {now.status !== "on" && ( // a new App is not installed yet, so it never takes a working one's place
+        <Segmented<How>
+          label="How to connect"
+          value={how}
+          onChange={setHow}
+          options={[
+            { key: "have", label: "Use an App I have" },
+            { key: "new", label: "Create one" },
+          ]}
+        />
+      )}
       <Field label="Repository" className={FIELD} labelClassName={LABEL}>
         <TextInput
           value={repository}

@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from changed import Changed
 from edit_body import edit_body
+from github_stub import APP
 from places import SALMON
 
 from code_api.accounts.models import User
@@ -369,7 +370,7 @@ def test_private_source_evidence_is_not_in_landing_files_or_pr_text(
     ai_drafting.accept(proposal, by=ada, based_on=1, resolutions={})
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
     record(draft, DraftEvent.Kind.APPROVED, by=grace, revision=2, answered=0, wrong=0)
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda identity: None)
     fake = FakeGitHub()
     made = landing.start(fresh(draft), by=otto)

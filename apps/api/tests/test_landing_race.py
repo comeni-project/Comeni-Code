@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from django.db import connection
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 
@@ -18,7 +19,7 @@ from code_api.landing.services import LandingDraft
 
 @pytest.mark.django_db(transaction=True)
 def test_two_landings_racing_for_one_draft_leave_one(otto: User, settings: Any) -> None:
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     rebuild_index(SALMON, commit="base-1")
     draft = drafts.open_existing("tpm", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)

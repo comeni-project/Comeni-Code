@@ -45,7 +45,7 @@ from code_api.landing._follow import (
     follow_main,
     mark_landed,
 )
-from code_api.landing._github import GitHub, GitHubError, Pull, PullState, forget_tokens
+from code_api.landing._github import GitHub, GitHubError, Pull, PullState, forget_tokens, reaches
 from code_api.landing._packages import ASKED_KEY
 from code_api.landing.apps import FOLLOW_SECONDS
 from code_api.landing.models import Landing, LandingDraft, LandingState
@@ -92,7 +92,9 @@ __all__ = [
     "may",
     "provenance",
     "ready",
+    "reaches",
     "refuse_unconfigured",
+    "repository",
     "run",
     "start",
     "watch",
@@ -107,6 +109,11 @@ class LiveLanding(DraftPart):
 
     def fill(self, drafts: Sequence[Draft]) -> Mapping[int, object]:
         return {key: made.public_id for key, made in live(list(drafts)).items()}
+
+
+def repository() -> str | None:
+    """Where lessons land now; None while GitHub is not connected (read at call time)."""
+    return _github.repository()
 
 
 def from_settings() -> GitHub | None:

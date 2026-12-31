@@ -37,6 +37,8 @@ class Landing(models.Model):
     )
     started_at = models.DateTimeField(default=timezone.now)
     state = models.CharField(max_length=16, choices=State.choices, default=State.PENDING)
+    # Where its branch and pull request are: another repository, linked since, has other numbers.
+    repository = models.TextField(blank=True)
     main_head = models.TextField(blank=True)  # the commit the landing was built on
     branch = models.TextField(blank=True)
     pull_number = models.PositiveIntegerField(null=True, blank=True)
@@ -111,4 +113,5 @@ class GitHubLink(models.Model):
             private_key=key,
             repository=self.repository,
             api_url=settings.CODE_GITHUB_API_URL,
+            checked=self.checked_at.isoformat(),
         )

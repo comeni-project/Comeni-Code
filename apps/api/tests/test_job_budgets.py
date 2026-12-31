@@ -9,6 +9,7 @@ import pytest
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
+from github_stub import APP
 from places import SALMON
 
 from code_api.assist.services import DraftProposal
@@ -125,7 +126,7 @@ def test_the_landings_list(
     from code_api.landing import services as landing
 
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     rebuild_index(SALMON, commit="budgets")
     client.force_login(otto)
     ids = iter(["tpm", "salmon", "gene-expression", "dna-and-genes"])

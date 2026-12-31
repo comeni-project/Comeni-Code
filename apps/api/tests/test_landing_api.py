@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from fake_github import FakeGitHub
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 
@@ -24,7 +25,7 @@ BASE = "/api/studio/landings"
 @pytest.fixture(autouse=True)
 def _ready(settings: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     rebuild_index(SALMON, commit="base-1")
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
 
 
