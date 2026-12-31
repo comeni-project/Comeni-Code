@@ -27,9 +27,10 @@ def status(url: str = URL, timeout: float = 5) -> int | None:
         connection.close()
 
 
-def main(url: str = URL) -> int:
-    return 0 if status(url) in SERVING else 1
+def main(url: str = URL, *, whole: bool = False) -> int:
+    """`whole`: nothing may be down, as before an upgrade is confirmed (self-hosting part 9, U3)."""
+    return 0 if status(url) in ({200} if whole else SERVING) else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(whole="--whole" in sys.argv))

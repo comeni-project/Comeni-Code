@@ -24,11 +24,11 @@ class WrittenElsewhere(DomainError):
 
 class Closed(DomainError):
     code, status = "CA0122", 503
-    says = "This site is being restored. Come back soon."
+    says = "This site is being restored or upgraded. Come back soon."
 
 
 def closed() -> bool:
-    """Restored, and not yet opened by whoever runs it (part 8, B8)."""
+    """Restored and not yet opened (part 8, B8), or upgraded and not yet confirmed (part 9, U2)."""
     return bool(settings.CODE_CLOSED)
 
 

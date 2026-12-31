@@ -4,6 +4,9 @@ here touches the live database, so the site runs until the last step, and whole 
 import os
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +23,8 @@ from code_api.config.env import for_a_program
 
 # Postgres' own log may grow by 1 GB while a copy is poured in, and a full disk stops the live site.
 SPARE = 2 * 1000**3
+KEPT = 512 * 1024**2  # of that, held until the copy is ready
+ANSWERS = 120  # seconds Postgres may take to recover
 
 
 class CannotRestore(Exception):
@@ -44,6 +49,11 @@ def folder() -> Path:
     if found is None:
         raise CannotRestore("this is not a site installed from a release")
     return found
+
+
+def refuse_while_upgrading() -> None:
+    if volume.upgrading(folder(), settings.CODE_RELEASE):
+        raise CannotRestore("An upgrade is not finished. Run ./site upgrade again first.")
 
 
 def beside(name: str) -> str:
@@ -71,7 +81,7 @@ def stands(name: str | None = None) -> Stands | None:
     return Stands(people[0], newest[0])
 
 
-def _postgres(sql: str) -> list[tuple[Any, ...]]:
+def postgres(sql: str) -> list[tuple[Any, ...]]:
     """Asked from the database every Postgres has: one cannot be dropped from within itself."""
     with connections[beside("postgres")].cursor() as cursor:
         cursor.execute(sql)
@@ -79,19 +89,17 @@ def _postgres(sql: str) -> list[tuple[Any, ...]]:
 
 
 def _databases() -> set[str]:
-    named = _postgres("SELECT datname FROM pg_database WHERE datname ~ '^code(_[0-9]+)?$'")
+    named = postgres("SELECT datname FROM pg_database WHERE datname ~ '^code(_[0-9]+)?$'")
     return {name for (name,) in named}
 
 
 def drop(name: str) -> None:
-    _postgres(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    postgres(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
 def drop_leftovers() -> None:
-    """Those neither live nor gone back to: of a restore that failed or was killed."""
-    closed = volume.closed(folder())
-    keep = {volume.read(folder(), "database"), closed.before if closed else ""}
-    for name in _databases() - keep:
+    """Those no file names: of a restore or an upgrade that failed or was killed."""
+    for name in _databases() - volume.named(folder()):
         drop(name)
 
 
@@ -102,36 +110,72 @@ def refuse_early(copy: Copy, data: Path) -> None:
             f"The copy was made by release {copy.release} and this is release "
             f"{settings.CODE_RELEASE}: install release {copy.release} or newer first."
         )
+    refuse_without_room(copy.size, data)
+
+
+def refuse_without_room(size: int, data: Path) -> None:
     disk = os.statvfs(data)
-    free, needed = disk.f_bavail * disk.f_frsize, copy.size + SPARE
+    free, needed = disk.f_bavail * disk.f_frsize, size + SPARE
     if free < needed:
         raise CannotRestore(
             f"The disk has {free / 1e9:.1f} GB free, and this needs {needed / 1e9:.1f} GB."
         )
 
 
-def fill(copy: Copy, key: str | None) -> str:
-    """The copy in a database of its own, brought to this release; its name. None is left behind
-    when that fails."""
-    taken = _databases()
-    name = next(f"code_{n}" for n in range(2, 10_000) if f"code_{n}" not in taken)
-    _postgres(f'CREATE DATABASE "{name}"')
+@contextmanager
+def _room_kept(data: Path) -> Iterator[None]:
+    """A file that is deleted first when anything fails: on a full disk Postgres opens no database,
+    the live one neither, until there is room (part 9, U6)."""
+    reserve = data / volume.RESERVE
     try:
+        with reserve.open("wb") as file:
+            os.posix_fallocate(file.fileno(), 0, KEPT)
+        yield
+    finally:
+        reserve.unlink(missing_ok=True)
+
+
+@contextmanager
+def filled(data: Path, start: str) -> Iterator[str]:
+    """A new database, made by `start`, for the caller to fill; its name. None is left behind when
+    that fails."""
+    # Never a name that was used: a file or a run that was killed may still mean the one before.
+    name = f"code_{time.time_ns()}"
+    try:
+        with _room_kept(data):
+            postgres(start.format(name=name))
+            yield name
+    except BaseException:
+        _drop_once_it_answers(name)
+        raise
+
+
+def _drop_once_it_answers(name: str) -> None:
+    for _ in range(ANSWERS):
+        try:
+            return drop(name)
+        except DatabaseError:  # it recovers, now that there is room
+            connections[beside("postgres")].close()
+            time.sleep(1)
+    drop(name)
+
+
+def fill(copy: Copy, key: str | None, data: Path) -> str:
+    """The copy in a database of its own, brought to this release; its name."""
+    with filled(data, 'CREATE DATABASE "{name}"') as name:
         whole = ["--no-owner", "--single-transaction", "--exit-on-error", "-d", name]
         _restic.pour(copy.id, whole, key=key, limit=None)
-        _migrate(name)
-    except BaseException:
-        drop(name)
-        raise
+        manage(name, "migrate", "--noinput")
     return name
 
 
-def _migrate(name: str) -> None:
+def manage(name: str, *command: str) -> str:
+    """One of our commands on the database `name`, by this release; what it said."""
     held = settings.DATABASES["default"]
     who = f"{quote(held['USER'], safe='')}:{quote(held['PASSWORD'], safe='')}"
     url = f"postgresql://{who}@{held['HOST']}:{held['PORT'] or 5432}/{name}"
     done = subprocess.run(
-        [sys.executable, "-m", "django", "migrate", "--noinput"],
+        [sys.executable, "-m", "django", *command],
         env=for_a_program(CODE_DATABASE_URL=url),
         capture_output=True,
         text=True,
@@ -140,3 +184,4 @@ def _migrate(name: str) -> None:
         raise CannotRestore(
             f"The copy could not be brought to this release:\n{done.stderr[-2000:]}"
         )
+    return done.stdout

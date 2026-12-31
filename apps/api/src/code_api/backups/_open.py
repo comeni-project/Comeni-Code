@@ -1,5 +1,6 @@
 """The site opened after a restore (self-hosting part 8, B9)."""
 
+from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.utils import timezone
 
@@ -14,5 +15,5 @@ def open_now() -> None:
     Session.objects.all().delete()
     Backups.objects.all().delete()
     Backups.objects.create(pk=1, since=timezone.now(), set_up=_restic.where() is not None)
-    volume.reopen(_restore.folder())
+    volume.reopen(_restore.folder(), settings.CODE_RELEASE)
     _restore.drop_leftovers()

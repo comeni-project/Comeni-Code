@@ -86,7 +86,7 @@ def test_nothing_serves_before_there_are_lessons() -> None:
         needs = services[name]["depends_on"]["content"]
         assert needs == {"condition": "service_completed_successfully"}, name
     assert services["web"]["depends_on"] == {"api": {"condition": "service_healthy"}}
-    assert "postgres-data:/var/lib/code/database:ro" in services["prepare"]["volumes"]
+    assert "postgres-data:/var/lib/code/database" in services["prepare"]["volumes"]
 
 
 def test_a_restore_needs_nothing_that_may_be_broken() -> None:

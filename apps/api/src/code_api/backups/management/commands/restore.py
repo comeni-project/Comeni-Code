@@ -26,6 +26,7 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         try:
+            _restore.refuse_while_upgrading()
             if options["undo"]:
                 self._undo()
             else:
@@ -35,7 +36,7 @@ class Command(BaseCommand):
 
     def _undo(self) -> None:
         # Said and no failure: asked for twice, the site may still have to be started again.
-        if volume.undo(_restore.folder()) is None:
+        if volume.undo(_restore.folder(), settings.CODE_RELEASE) is None:
             self.stdout.write("There is no restored site waiting to be opened.")
             return
         _restore.drop_leftovers()
@@ -57,9 +58,11 @@ class Command(BaseCommand):
         if input("Type restore to go on: ").strip() != "restore":
             raise CannotRestore("You did not type restore.")
         _restore.drop_leftovers()
-        name = _restore.fill(copy, key)
+        name = _restore.fill(copy, key, data)
         self.stdout.write(f"The copy holds {_restore.stands(name)}.")
-        volume.switch(folder, name, copied_at=copy.at.isoformat(), recovery_key=key)
+        volume.switch(
+            folder, settings.CODE_RELEASE, name, copied_at=copy.at.isoformat(), recovery_key=key
+        )
         self.stdout.write(
             "It is in place, and closed: nobody can use it and it sends nothing.\n"
             "  ./site open            look at its people, and open it\n"

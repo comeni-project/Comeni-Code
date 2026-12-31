@@ -21,7 +21,8 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         try:
-            closed = volume.closed(_restore.folder())
+            _restore.refuse_while_upgrading()
+            closed = volume.closed(_restore.folder(), settings.CODE_RELEASE)
         except CannotRestore as why:
             raise CommandError(str(why)) from None
         if closed is None:

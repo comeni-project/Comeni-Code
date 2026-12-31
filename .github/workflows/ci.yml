@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-latest
     # A job that hangs while running fails here, not at GitHub's six-hour default. Time waiting
     # for a runner does not count.
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -182,3 +182,8 @@ jobs:
           python3 ops/site/pack.py --api comeni-code-api --web comeni-code-web \
             --content content.tar.gz site.tar.gz
           SITE_RESTARTS_DOCKER=1 ops/site/check.sh site.tar.gz
+
+      # To a next release made of the same images, made to fail in every way we know, then well
+      # (self-hosting part 9).
+      - name: Upgrade a site
+        run: ops/site/upgrade.sh site.tar.gz

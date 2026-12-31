@@ -13,3 +13,8 @@ done < pushed/fingerprints
 python3 ops/site/pack.py --api "$api" --web "$web" --content release/content.tar.gz \
   comeni-code-site.tar.gz
 ops/site/check.sh comeni-code-site.tar.gz
+# From what institutions run today to this one (self-hosting part 9); the first has nothing before it.
+if [ -n "${BEFORE:-}" ]; then
+  gh release download "$BEFORE" --repo "$GITHUB_REPOSITORY" --pattern comeni-code-site.tar.gz --dir before
+  ops/site/upgrade.sh before/comeni-code-site.tar.gz comeni-code-site.tar.gz
+fi

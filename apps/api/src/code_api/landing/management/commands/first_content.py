@@ -30,12 +30,12 @@ class Command(BaseCommand):
             self.stdout.write("Lessons are written on this site: it may open empty.")
             return
         # The release's own is shown before a newer one is asked for: only the newest and the one in
-        # use are kept, and a newer one may be unreadable.
-        if not has_lessons():
-            file: Path = options["package"]
-            for problem in keep(file.read_bytes()).problems if file.is_file() else ["not there"]:
-                self.stderr.write(f"{file.name}: {problem}")
-            self._refused(follow(PackageSource(None), wait=True).refused)
+        # use are kept, and a newer one may be unreadable. Also where there are lessons already: a
+        # new release reads what is kept again, by its own rules (part 9, U8).
+        file: Path = options["package"]
+        for problem in keep(file.read_bytes()).problems if file.is_file() else ["not there"]:
+            self.stderr.write(f"{file.name}: {problem}")
+        self._refused(follow(PackageSource(None), wait=True).refused)
         if not site.closed():  # a restored one asks nobody until it is opened
             source = configured_source()
             assert source is not None
