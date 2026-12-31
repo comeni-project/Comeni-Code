@@ -217,6 +217,12 @@ class Env(BaseSettings):
         return self
 
 
+def load() -> Env:
+    """The settings, with those a site's `prepare` keeps as files (self-hosting part 7, I4) where
+    `CODE_SECRETS_DIR` names their folder. A variable wins over a file."""
+    return Env(_secrets_dir=os.environ.get("CODE_SECRETS_DIR") or None)
+
+
 def database_from_url(url: str) -> dict[str, Any]:
     """Django's `DATABASES["default"]` for a `postgresql://user:pass@host:port/name` URL."""
     parts = urlsplit(url)

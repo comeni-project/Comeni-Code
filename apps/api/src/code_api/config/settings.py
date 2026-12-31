@@ -4,11 +4,11 @@ M0 part 2 spec, P2.3.
 """
 
 from code_api.config.auth import caches, mailers, social_providers
-from code_api.config.env import Env, database_from_url, export_for_libraries
+from code_api.config.env import database_from_url, export_for_libraries, load
 from code_api.config.landing import github_app
 from code_api.config.limits import LINK_DAYS, MIN_PASSWORD
 
-ENV = Env()
+ENV = load()
 export_for_libraries(ENV)
 
 # AI (M5.1 spec, M5G.3): `.env`'s locked connection, and the key that seals the page's keys.
