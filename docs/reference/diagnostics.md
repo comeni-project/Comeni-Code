@@ -2594,7 +2594,7 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 *Refuses.*
 
-**Fix.** Set CODE_GITHUB_APP_ID, CODE_GITHUB_APP_INSTALLATION_ID and CODE_GITHUB_APP_PRIVATE_KEY.
+**Fix.** Connect GitHub on the Settings page, or in .env with the three CODE_GITHUB_APP variables.
 
 **Why.** Studio lands as a GitHub App; without its settings nothing can be written to the content repository, and the rest of Studio works as before (M4L.4).
 
@@ -2656,13 +2656,13 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Without the commit a draft started from, a change on main since then cannot be found, so the draft is left out rather than guessed (M4L.3).
 
-#### CA0309 — only a failed landing can be closed
+#### CA0309 — this landing cannot be closed
 
 *Refuses.*
 
 **Fix.** Leave an open landing: it merges or fails by itself.
 
-**Why.** Closing gives up a landing's pull request and frees its drafts; a pending or open one is still on its way (M4L.3).
+**Why.** Closing gives up a landing's pull request and frees its drafts; a pending or open one is still on its way (M4L.3), unless its repository is not connected any more (settings 1, S9).
 
 #### CA0310 — no landing has this id
 
@@ -2720,6 +2720,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** A landing's branch and pull request are in the repository it began in (settings 1, S9).
 
+#### CA0317 — a new GitHub App while one works
+
+*Refuses.*
+
+**Fix.** Disconnect the App on the Settings page first.
+
+**Why.** A new App is not installed yet, so landing would stop as soon as it was made (settings 1, S8).
+
 ### CA0400–CA0499 · ai
 
 #### CA0400 — no model for this call site
@@ -2738,15 +2746,13 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** Any other provider would be sent with no key, and LiteLLM fills one from the host (#453); a model not written as provider/model is CA0414 (the second audit).
 
-#### CA0402 — a key without CODE_SETTINGS_KEY
+#### CA0402 — a kept key that cannot be read
 
 *Refuses.*
 
-**Retired** 2026-12-31 — a site without one makes it from its secret key (settings 1, S4)
+**Fix.** Enter the connection's key again on the AI page.
 
-**Fix.** Set CODE_SETTINGS_KEY in .env (a Fernet key), restart, and add the key again; or set the key in .env directly.
-
-**Why.** Keys are kept encrypted with CODE_SETTINGS_KEY (M5G.3); without it Code cannot keep one.
+**Why.** Keys are kept encrypted with a key of the site's own (M5G.3; settings 1, S4). When that one changes, as after a restore on another server, what it sealed is lost.
 
 #### CA0403 — no ChatGPT sign-in
 

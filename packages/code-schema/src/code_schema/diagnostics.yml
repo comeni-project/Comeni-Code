@@ -3475,7 +3475,7 @@ codes:
     says: landing is not configured
     refuses: true
     fix: |
-      Set CODE_GITHUB_APP_ID, CODE_GITHUB_APP_INSTALLATION_ID and CODE_GITHUB_APP_PRIVATE_KEY.
+      Connect GitHub on the Settings page, or in .env with the three CODE_GITHUB_APP variables.
     explanation: |
       Studio lands as a GitHub App; without its settings nothing can be written to the content
       repository, and the rest of Studio works as before (M4L.4).
@@ -3559,13 +3559,13 @@ codes:
   CA0309:
     emitted_by: api
     concern: landing
-    says: only a failed landing can be closed
+    says: this landing cannot be closed
     refuses: true
     fix: |
       Leave an open landing: it merges or fails by itself.
     explanation: |
       Closing gives up a landing's pull request and frees its drafts; a pending or open one is
-      still on its way (M4L.3).
+      still on its way (M4L.3), unless its repository is not connected any more (settings 1, S9).
 
   CA0310:
     emitted_by: api
@@ -3641,6 +3641,16 @@ codes:
     explanation: |
       A landing's branch and pull request are in the repository it began in (settings 1, S9).
 
+  CA0317:
+    emitted_by: api
+    concern: landing
+    says: a new GitHub App while one works
+    refuses: true
+    fix: |
+      Disconnect the App on the Settings page first.
+    explanation: |
+      A new App is not installed yet, so landing would stop as soon as it was made (settings 1, S8).
+
   # ── CA0400–CA0499 · AI ──────────────────────────────────────────────────────────────────────
 
   CA0400:
@@ -3667,13 +3677,12 @@ codes:
   CA0402:
     emitted_by: api
     concern: ai
-    says: a key without CODE_SETTINGS_KEY
-    retired: "2026-12-31 — a site without one makes it from its secret key (settings 1, S4)"
+    says: a kept key that cannot be read
     refuses: true
     fix: |
-      Set CODE_SETTINGS_KEY in .env (a Fernet key), restart, and add the key again; or set the key in .env directly.
+      Enter the connection's key again on the AI page.
     explanation: |
-      Keys are kept encrypted with CODE_SETTINGS_KEY (M5G.3); without it Code cannot keep one.
+      Keys are kept encrypted with a key of the site's own (M5G.3; settings 1, S4). When that one changes, as after a restore on another server, what it sealed is lost.
 
   CA0403:
     emitted_by: api

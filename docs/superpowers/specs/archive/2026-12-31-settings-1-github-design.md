@@ -30,7 +30,11 @@ name me. Each miss is a sentence with the link that mends it. The last is a warn
 session and compared. The App is private to the repository's owner, has no webhook and asks only for S6's permissions. Then it has to be installed: the page gives the link, and checks again on return. The
 `installation_id` GitHub adds to the address is ignored, as anyone can write one; S6 asks GitHub.
 
-**S9. Removing the link** forgets the key here. The App itself stays on GitHub, and the page says so. Refused while a landing is under way.
+**S9. Removing the link** forgets the key here, at any time: a key that leaked cannot wait. The App itself stays on GitHub, and the page says so. **Each landing keeps the repository it began in**: one that is not connected is
+neither read nor recorded, and an operator can close it here. Another repository cannot be linked while a landing holds drafts for the first.
+
+**S12. What works is replaced only by what works.** An App that is not installed yet, or a repository typed wrong, leaves the working one in place; a new App is made only when none works. A new App's key is kept before anything
+else is asked, since GitHub gives it once. A check that finds the App gone or its key revoked says so, and it is not used.
 
 **S10. Operators only,** and only where lessons are written. No answer ever holds the key: only that one is kept, and its fingerprint as GitHub shows it, to tell two keys apart.
 

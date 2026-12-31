@@ -4,7 +4,7 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-31** (self-hosting part 9); its parts list stays in the journal, being the plan.
+**Compacted through: 2026-12-31** (settings part 1); its parts list stays in the journal, being the plan.
 
 ## Where the work is
 
@@ -12,7 +12,7 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. The nine parts are built; **next** our own signature (#634). The first landing (#324) and release 1 wait for the operator. (12-31)
+  for one online lab. The nine parts are built. **Next is settings in the app (#667)**: Settings and GitHub (#668) are in; then mail and sign-up (#669), where lessons come from (#670). Then the operator tries it all on localhost, with the first landing (#324), before release 1; our own signature (#634) is after. (12-31)
 
 ## How work is done now
 
@@ -130,7 +130,7 @@ form is in [the archive](journal/archive/).
 - **An operator lands approved drafts as one commit and one PR** by the App's Git Data API (`comeni-code-studio`,
   login *studio-app* in the content repository): no checkout, auto-merge on, off unless `CODE_GITHUB_APP_*`, no
   email in provenance. It first brings the index to `main`'s head: a rename is followed, a changed or removed node's
-  draft dropped (CA0306–7). **A draft is in one live landing** (a failed one holds its drafts until closed); a batch carries every draft its links need (CA0312); Ready rows name their `needs`. (to 10-21)
+  draft dropped (CA0306–7). **A draft is in one live landing** (a failed one holds its drafts until closed), which keeps the repository it began in; the GitHub App is linked in Settings (`_link.py`), and `.env` wins; a batch carries every draft its links need (CA0312); Ready rows name their `needs`. (to 10-21)
 
 ## Following content (`code_api/landing/_follow.py`)
 

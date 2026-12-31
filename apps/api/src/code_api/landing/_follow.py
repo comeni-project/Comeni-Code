@@ -202,7 +202,10 @@ def mark_landed(commit: str, contains: Callable[[str, str], bool]) -> int:
     held = Landing.objects.filter(state=Landing.State.MERGED, batch_entries__live=True).exclude(
         merge_commit=""
     )
+    now = _github.repository()
     for made in held.distinct().order_by("id"):
+        if made.repository and not _github.reaches(made.repository, now):
+            continue  # merged in another repository, whose commits are not in this one
         try:
             if not contains(made.merge_commit, commit):
                 continue

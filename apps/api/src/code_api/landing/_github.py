@@ -22,6 +22,7 @@ from django.conf import settings
 from code_api.config.landing import GitHubApp
 from code_api.errors import DomainError
 from code_api.landing.models import GitHubLink
+from code_api.site import authoring
 from code_schema.packages import BadArchive, unpack
 
 TIMEOUT: float = 10
@@ -76,6 +77,7 @@ class PullState:
 class Me:
     slug: str  # its bot is `<slug>[bot]`
     page: str  # where it is seen and installed
+    settings: str  # where its owner changes its permissions
 
 
 @dataclass(frozen=True)
@@ -113,8 +115,9 @@ FAILED = {"failure", "timed_out", "cancelled", "action_required", "startup_failu
 
 
 class Client:
-    def __init__(self, app: GitHubApp) -> None:
+    def __init__(self, app: GitHubApp, *, timeout: float | None = None) -> None:
         self.app = app
+        self.timeout = TIMEOUT if timeout is None else timeout
         self.repo = f"{app.api_url}/repos/{app.repository}"
 
     # ── transport ──────────────────────────────────────────────────────────────────────────────
@@ -125,7 +128,7 @@ class Client:
                 method,
                 url,
                 json=body,
-                timeout=TIMEOUT,
+                timeout=self.timeout,
                 headers={
                     "Authorization": f"Bearer {token}",
                     "Accept": "application/vnd.github+json",
@@ -133,7 +136,7 @@ class Client:
                 },
             )
         except requests.Timeout as error:
-            raise GitHubError(f"GitHub did not answer within {TIMEOUT} seconds.") from error
+            raise GitHubError(f"GitHub did not answer within {self.timeout} seconds.") from error
         except requests.RequestException as error:
             raise GitHubError(f"GitHub could not be reached: {error}.") from error
         if answer.status_code == 204:
@@ -189,7 +192,11 @@ class Client:
     @_expected
     def me(self) -> Me:
         data = self._send("GET", f"{self.app.api_url}/app", self._signed())
-        return Me(slug=str(data["slug"]), page=str(data["html_url"]))
+        slug, page = str(data["slug"]), str(data["html_url"])
+        owner = data.get("owner") or {}
+        of = f"/organizations/{owner['login']}" if owner.get("type") == "Organization" else ""
+        root = page.removesuffix(f"/apps/{slug}")
+        return Me(slug, page, f"{root}{of}/settings/apps/{slug}/permissions")
 
     @_expected
     def installed(self) -> Installed | None:
@@ -368,6 +375,8 @@ class Client:
 
 def the_app() -> GitHubApp | None:
     """`.env`'s App, else the one an operator linked, once it is installed (settings 1, S5)."""
+    if not authoring():  # published packages: a link kept from before is not used
+        return None
     given: GitHubApp | None = settings.CODE_GITHUB_APP
     if given is not None:
         return given
@@ -377,6 +386,18 @@ def the_app() -> GitHubApp | None:
 
 def configured() -> bool:
     return the_app() is not None
+
+
+def repository() -> str | None:
+    """Where lessons land now; None while GitHub is not connected."""
+    app = the_app()
+    return None if app is None else app.repository
+
+
+def reaches(where: str, now: str | None) -> bool:
+    """Whether `now`, what `repository()` said, is the repository a landing began in. GitHub reads
+    a name in any case. A landing from before they were kept (blank) is where the App is."""
+    return now is not None and where.lower() in ("", now.lower())
 
 
 def from_settings() -> GitHub | None:

@@ -11,7 +11,7 @@ import { IndexCard } from "./IndexCard";
 import { LandingCard } from "./LandingCard";
 import { LandingRows } from "./LandingRows";
 import { ReadyTable } from "./ReadyTable";
-import { landingsIn, VIEWS, type View } from "./views";
+import { closable, landingsIn, VIEWS, type View } from "./views";
 
 export function LandPage() {
   const ready = useReadyDrafts();
@@ -76,14 +76,12 @@ export function LandPage() {
             )}
           </section>
           <aside className="flex flex-col gap-4">
-            {shown !== undefined && shown.state !== "failed" && (
+            {shown !== undefined && !closable(shown) && (
               <LandingCard key={shown.public_id} landing={shown} />
             )}
-            {all
-              .filter((l) => l.state === "failed")
-              .map((l) => (
-                <FailedCard key={l.public_id} landing={l} />
-              ))}
+            {all.filter(closable).map((l) => (
+              <FailedCard key={l.public_id} landing={l} />
+            ))}
             <IndexCard />
             {all
               .filter((l) => moving(l) && l.public_id !== shown?.public_id)

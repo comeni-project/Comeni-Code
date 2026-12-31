@@ -13,11 +13,17 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from django.test import Client
 from github_stub import PEM, REPO, Stub, serving
+from places import SALMON
 
 from code_api.accounts.models import User
+from code_api.content.index import rebuild_index
+from code_api.drafts import services as drafts
+from code_api.drafts.services import Draft
 from code_api.landing import services as landing
+from code_api.landing._batch import watch_landings
+from code_api.landing._github import Client as landing_client
 from code_api.landing._github import from_settings
-from code_api.landing.models import GitHubLink, Landing
+from code_api.landing.models import GitHubLink, Landing, LandingDraft
 
 pytestmark = pytest.mark.django_db(transaction=True)
 BASE = "/api/studio/github"
@@ -34,6 +40,7 @@ def github(settings: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Stub]:
         page = f"{app.api_url}/apps/studio"
         stub.routes[("GET", "/app")] = (200, {"slug": "studio", "html_url": page})
         installed(stub, ALL)
+        stub.routes[("GET", f"{REPO}/git/ref/heads/main")] = (200, {"object": {"sha": "c0ffee"}})
         trusts(stub, "# Studio\nStudio[bot]\n")
         followed: list[int] = []
         monkeypatch.setattr("code_api.landing._link.follow_main.delay", lambda: followed.append(1))
@@ -76,7 +83,6 @@ def test_a_linked_app_is_the_one_that_lands(github: Stub, operator: Client) -> N
     assert answer.status_code == 200, answer.content
     body = answer.json()
     assert (body["status"], body["name"], body["problems"]) == ("on", "studio", [])
-    github.routes[("GET", f"{REPO}/git/ref/heads/main")] = (200, {"object": {"sha": "c0ffee"}})
     client = landing.from_settings()
     assert client is not None and client.head() == "c0ffee"
     assert isinstance(landing.configured_source(), landing.GitHubSource)
@@ -116,6 +122,7 @@ def test_a_key_github_refuses_is_not_kept(github: Stub, operator: Client) -> Non
         {"app_id": "12/../3"},
         {"repository": "content"},
         {"repository": "a/b/../../c"},
+        *({"repository": name} for name in ("../..", "../app", "o/..", "./x", "é/x")),
     ],
 )
 def test_what_is_not_an_app_is_said_without_asking_github(
@@ -197,18 +204,147 @@ def test_the_files_app_wins(github: Stub, operator: Client, settings: Any) -> No
         settings.CODE_GITHUB_APP = app
         body = operator.get(BASE).json()
         assert (body["locked"], body["app_id"]) == (True, "123")
+        assert send(operator, "post", "/check").status_code == 422  # it is asked about as well
         for answer in (link(operator), send(operator, "delete")):
             assert (answer.status_code, answer.json()["code"]) == (409, "CA0315")
 
 
-def test_it_stays_while_a_landing_is_under_way(github: Stub, operator: Client) -> None:
+def held(otto: User, state: str, where: str = WHERE, **more: Any) -> Landing:
+    """A landing that holds a draft."""
+    rebuild_index(SALMON, commit="c0")
+    draft = drafts.open_existing("salmon", by=otto)
+    Draft.objects.filter(pk=draft.pk).update(state="landing")
+    made = Landing.objects.create(state=state, repository=where, pull_number=7, **more)
+    LandingDraft.objects.create(landing=made, draft=draft, revision=1)
+    return made
+
+
+@pytest.mark.parametrize("state", ["pending", "open", "failed", "merged"])
+def test_another_repository_waits_for_what_is_landing(
+    github: Stub, operator: Client, otto: User, state: str
+) -> None:
+    """Also when the App that began it was `.env`'s, and is gone: there is no row to compare."""
+    made = held(otto, state, merge_commit="abc")
+    answer = link(operator, repository="ada/other")
+    assert (answer.status_code, answer.json()["code"]) == (409, "CA0316")
+    assert link(operator, repository=WHERE.upper()).status_code == 200  # the same one
+    made.batch_entries.update(live=False)
+    Landing.objects.update(state="closed" if state != "merged" else state)
+    assert link(operator, repository="ada/other").status_code == 200
+
+
+def test_a_leaked_key_goes_at_once_and_its_landing_waits(
+    github: Stub, operator: Client, otto: User
+) -> None:
     link(operator)
-    made = Landing.objects.create(state=Landing.State.OPEN)
-    for answer in (send(operator, "delete"), link(operator, repository="ada/other")):
-        assert (answer.status_code, answer.json()["code"]) == (409, "CA0316")
-    assert link(operator).status_code == 200  # a new key for the same place
-    Landing.objects.filter(pk=made.pk).delete()
+    made = held(otto, "open")
+    where = f"/api/studio/landings/{made.public_id}"
+    assert operator.get(where).json()["connected"] is True
     assert send(operator, "delete").json()["status"] == "off"
+    watch_landings()
+    assert operator.get(where).json()["connected"] is False
+    assert Landing.objects.get().state == "open"
+    closed = operator.post(f"{where}/close").json()  # or nothing could free its drafts
+    assert closed["state"] == "closed" and "Closed here only" in closed["reason"]
+    assert not made.batch_entries.filter(live=True).exists()
+
+
+def test_a_landing_elsewhere_is_not_read_here(github: Stub, operator: Client, otto: User) -> None:
+    """Pull request 7 of this repository is another one, and it merged."""
+    link(operator)
+    made = held(otto, "open", "ada/other")
+    github.seen.clear()
+    watch_landings()
+    assert github.seen == [] and Landing.objects.get(pk=made.pk).state == "open"
+    Landing.objects.update(state="merged", merge_commit="abc")
+    assert landing.mark_landed("c0ffee", lambda ancestor, commit: True) == 0
+
+
+def test_a_check_brings_no_link_back(
+    github: Stub, operator: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The App is disconnected, or replaced, while GitHub is asked about it."""
+    real = landing_client.installed
+    then: list[Any] = [
+        lambda: send(operator, "delete"),
+        lambda: link(operator, app_id="999"),
+    ]
+    for meanwhile, left in zip(then, ([], ["999"]), strict=True):
+        link(operator)
+
+        def slow(self: landing_client, meanwhile: Any = meanwhile) -> Any:
+            monkeypatch.setattr(landing_client, "installed", real)
+            meanwhile()
+            return real(self)
+
+        monkeypatch.setattr(landing_client, "installed", slow)
+        send(operator, "post", "/check")
+        assert list(GitHubLink.objects.values_list("app_id", flat=True)) == left
+
+
+def test_a_revoked_key_is_said_and_not_used(github: Stub, operator: Client) -> None:
+    link(operator)
+    github.routes[("GET", "/app")] = (401, {"message": "Bad credentials"})
+    body = send(operator, "post", "/check").json()
+    assert body["status"] == "waiting" and "revoked" in body["problems"][0]["says"]
+    assert operator.get(BASE).json() == body and from_settings() is None
+
+
+def test_an_app_that_works_is_not_replaced_by_a_typing_mistake(
+    github: Stub, operator: Client
+) -> None:
+    link(operator)
+    answer = link(operator, repository="comeni-project/comeni-code-contnt")
+    assert answer.status_code == 422 and "still is" in answer.json()["detail"]
+    assert from_settings() is not None
+    refused = send(operator, "post", "/new", {"repository": WHERE})
+    assert (refused.status_code, refused.json()["code"]) == (409, "CA0317")
+
+
+def test_a_repository_without_main_is_said(github: Stub, operator: Client) -> None:
+    github.routes[("GET", f"{REPO}/git/ref/heads/main")] = (409, {"message": "Git is empty"})
+    body = link(operator).json()
+    assert body["status"] == "waiting" and "no branch main" in body["problems"][0]["says"]
+
+
+def test_a_missing_permission_ends_the_look(github: Stub, operator: Client) -> None:
+    """GitHub answers 403 to what the App may not read, in a private repository."""
+    installed(github, {name: level for name, level in ALL.items() if name != "contents"})
+    no = (403, {"message": "Resource not accessible by integration"})
+    github.routes[("GET", f"{REPO}/git/ref/heads/main")] = no
+    github.routes[("GET", f"{REPO}/contents/.github/studio-app?ref=main")] = no
+    body = link(operator).json()
+    assert body["status"] == "waiting" and len(body["problems"]) == 1
+    assert body["problems"][0]["link"].endswith("/settings/apps/studio/permissions")
+
+
+def test_a_check_trades_for_a_token_with_the_permissions_of_now(
+    github: Stub, operator: Client
+) -> None:
+    link(operator)
+    traded = [each for each in github.seen if each[1].endswith("/access_tokens")]
+    send(operator, "post", "/check")
+    after = [each for each in github.seen if each[1].endswith("/access_tokens")]
+    assert len(after) == len(traded) + 1
+
+
+def test_a_link_kept_from_before_is_not_used_where_packages_are_followed(
+    github: Stub, operator: Client, settings: Any
+) -> None:
+    link(operator)
+    settings.CODE_CONTENT_PACKAGES = "files"
+    assert from_settings() is None
+    assert isinstance(landing.configured_source(), landing.PackageSource)
+
+
+def test_a_link_is_kept_when_the_broker_is_down(
+    github: Stub, operator: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def down() -> None:
+        raise ConnectionError("no broker")
+
+    monkeypatch.setattr("code_api.landing._link.follow_main.delay", down)
+    assert link(operator).status_code == 200
 
 
 def test_only_operators_and_only_where_lessons_are_written(
@@ -244,8 +380,10 @@ def test_a_new_app_is_asked_for_made_and_linked(
     assert urlsplit(action).path == "/organizations/comeni-project/settings/apps/new"
     assert manifest["redirect_url"] == "http://127.0.0.1:8090/studio/settings"
     assert (manifest["public"], manifest["default_permissions"]) == (False, ALL)
-    github.routes[("POST", "/app-manifests/abc/conversions")] = (201, {"id": 123, "pem": PEM})
-    github.routes[("GET", f"{REPO}/installation")] = (404, {"message": "Not Found"})
+    new = {"id": 123, "slug": "studio", "html_url": "https://github.com/apps/studio", "pem": PEM}
+    github.routes[("POST", "/app-manifests/abc/conversions")] = (201, new)
+    for path in ("/app", f"{REPO}/installation"):  # GitHub gives the key once: it is kept first
+        github.routes[("GET", path)] = (503, {"message": "Down"})
     body = come_back(operator, action).json()
     assert (body["status"], body["app_id"]) == ("waiting", "123")
     again = come_back(operator, action)  # a code is traded once

@@ -9,6 +9,8 @@ import json
 import re
 import secrets as random
 from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from datetime import datetime
 
 import requests
 from cryptography.hazmat.primitives import hashes, serialization
@@ -16,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
 from django.conf import settings
 from django.contrib.sessions.backends.base import SessionBase
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from code_api import secrets
@@ -33,7 +36,8 @@ NAMES = {"pull_requests": "Pull requests", "statuses": "Commit statuses"}
 WRITERS_FILE = ".github/studio-app"  # the App our content repository trusts, where there is one
 SESSION_KEY = "code_github_new"
 _CODE = re.compile(r"[A-Za-z0-9_-]{1,200}")
-_REPOSITORY = re.compile(r"[\w.-]+/[\w.-]+")
+_REPOSITORY = re.compile(r"(?!\.{1,2}/)[\w.-]+/(?!\.{1,2}$)[\w.-]+", re.ASCII)
+_SECONDS = 5  # each question of a check, which asks several while an operator waits
 
 
 class NotTheApp(DomainError):
@@ -54,7 +58,12 @@ class LinkedInFiles(DomainError):
 
 class StillLanding(DomainError):
     code = "CA0316"
-    says = "A landing is under way in this repository. Wait for it, or close it, first."
+    says = "A landing in another repository is under way. Wait for it, or close it, first."
+
+
+class StillConnected(DomainError):
+    code = "CA0317"
+    says = "This site is connected already. Disconnect it to create another App."
 
 
 def _html() -> str:
@@ -87,31 +96,37 @@ def _key(given: str) -> tuple[str, str]:
     return text, f"SHA256:{base64.b64encode(digest.finalize()).decode()}"
 
 
-def _free_to_change(repository: str | None) -> None:
-    """Not under a landing: its branch and pull request are in the repository it began in."""
+def _free_to_change(repository: str) -> None:
+    """Not while a landing holds drafts for another repository: its branch, its pull request and
+    its commit are there. A merged one holds them until the index has it."""
     if settings.CODE_GITHUB_APP is not None:
         raise LinkedInFiles()
-    row = GitHubLink.objects.first()
-    if row is None or row.repository == repository:
-        return
-    under_way = [Landing.State.PENDING, Landing.State.OPEN, Landing.State.FAILED]
-    if Landing.objects.filter(state__in=under_way).exists():
+    under_way = Q(state__in=[Landing.State.PENDING, Landing.State.OPEN, Landing.State.FAILED])
+    holding = Landing.objects.filter(
+        under_way | Q(state=Landing.State.MERGED, batch_entries__live=True)
+    ).exclude(repository="")
+    if holding.exclude(repository__iexact=repository).exists():
         raise StillLanding()
 
 
 # ── The check ──
 
 
-def _problems(client: Client, me: Me, there: Installed | None) -> Iterator[GitHubProblemOut]:
-    """What is wrong, each with where it is mended. The first that stops it ends the look."""
-    repository = client.app.repository
+def _not_installed(slug: str, page: str, repository: str) -> GitHubProblemOut:
+    return GitHubProblemOut(
+        says=f"{slug} is not installed on {repository}, or there is no such repository.",
+        fix="Install it on GitHub",
+        link=f"{page}/installations/new",
+        stops=True,
+    )
+
+
+def _problems(app: GitHubApp, me: Me, there: Installed | None) -> Iterator[GitHubProblemOut]:
+    """What is wrong, each with where it is mended. What stops it ends the look: with a permission
+    missing, GitHub refuses the questions after."""
+    repository = app.repository
     if there is None:
-        yield GitHubProblemOut(
-            says=f"{me.slug} is not installed on {repository} yet.",
-            fix="Install it on GitHub",
-            link=f"{me.page}/installations/new",
-            stops=True,
-        )
+        yield _not_installed(me.slug, me.page, repository)
         return
     if there.suspended:
         yield GitHubProblemOut(
@@ -121,21 +136,33 @@ def _problems(client: Client, me: Me, there: Installed | None) -> Iterator[GitHu
             stops=True,
         )
         return
+    stopped = False
     for name, level in NEEDS.items():
         given = there.permissions.get(name)
         if given != "write" and given != level:
             called = NAMES.get(name, name.capitalize())
+            stopped |= level == "write"
             yield GitHubProblemOut(
                 says=f"{me.slug} needs the repository permission {called}: {level}.",
                 fix="Change it in the App's settings, then accept it where it is installed",
-                link=me.page,
+                link=me.settings,
                 stops=level == "write",
             )
-    client = Client(
-        GitHubApp(
-            client.app.app_id, there.id, client.app.private_key, repository, client.app.api_url
+    if stopped:
+        return
+    client = Client(replace(app, installation_id=there.id), timeout=_SECONDS)
+    try:
+        client.head()
+    except GitHubError as error:
+        if error.answered not in (404, 409):  # no such branch, or nothing in it at all
+            raise
+        yield GitHubProblemOut(
+            says=f"{repository} has no branch main yet.",
+            fix="Add a first file there",
+            link=f"{_html()}/{repository}",
+            stops=True,
         )
-    )
+        return
     trusted = client.text(WRITERS_FILE)
     bot = f"{me.slug}[bot]"
     if trusted is not None and bot.lower() not in trusted.lower().split():
@@ -147,36 +174,45 @@ def _problems(client: Client, me: Me, there: Installed | None) -> Iterator[GitHu
         )
 
 
-def _judged(app_id: str, key: str, fingerprint: str, repository: str, by: User | None) -> None:
-    """Ask GitHub about this App, and keep it with what was found."""
-    client = Client(GitHubApp(app_id, "", key, repository, settings.CODE_GITHUB_API_URL))
+def _refused(app_id: str) -> str:
+    return (
+        f"GitHub does not accept this key for App {app_id}: it was revoked, the App is gone, or "
+        "this server's clock is wrong."
+    )
+
+
+@dataclass(frozen=True)
+class Found:
+    """What GitHub says of an App."""
+
+    me: Me
+    installation: str  # empty while something stops it, so that nothing uses it
+    problems: list[GitHubProblemOut]
+
+
+def _look(app: GitHubApp) -> Found:
+    """Ask GitHub about an App; `NotTheApp` when it does not know it."""
+    client = Client(app, timeout=_SECONDS)
     try:
         me = client.me()
     except GitHubError as error:
         if error.answered in (401, 404):
-            raise NotTheApp(f"GitHub does not accept this key for App {app_id}.") from error
+            raise NotTheApp(_refused(app.app_id)) from error
         raise
     there = client.installed()
-    found = list(_problems(client, me, there))
-    works = there is not None and not any(problem.stops for problem in found)
-    kept = {
-        "app_id": app_id,
-        "slug": me.slug,
-        "page": me.page,
-        "key_sealed": secrets.seal(key),
-        "fingerprint": fingerprint,
-        "repository": repository,
-        "installation_id": there.id if there is not None and works else "",
-        "found": [problem.model_dump() for problem in found],
-        "checked_at": timezone.now(),
-    }
-    with transaction.atomic():
-        _free_to_change(repository)
-        GitHubLink.objects.update_or_create(
-            id=GitHubLink.ONLY, defaults=kept if by is None else kept | {"linked_by": by}
-        )
-        if works:  # lessons come from there now, without waiting for beat
-            transaction.on_commit(follow_main.delay)
+    problems = list(_problems(app, me, there))
+    works = there is not None and not any(problem.stops for problem in problems)
+    return Found(me, there.id if there is not None and works else "", problems)
+
+
+def _asked(app_id: str, key: str, repository: str, at: datetime) -> GitHubApp:
+    """The App as it is asked about, before its installation is known."""
+    return GitHubApp(app_id, "", key, repository, settings.CODE_GITHUB_API_URL, at.isoformat())
+
+
+def _follow_now() -> None:
+    """Lessons come from there now, without waiting for beat; which catches up a broker down."""
+    transaction.on_commit(lambda: follow_main.delay(), robust=True)
 
 
 def state() -> GitHubOut:
@@ -215,24 +251,76 @@ def link(app_id: str, key: str, repository: str, *, by: User) -> GitHubOut:
         raise NotTheApp("The App ID is the number on the App's page on GitHub.")
     _free_to_change(where)
     text, fingerprint = _key(key)
-    _judged(app_id, text, fingerprint, where, by)
+    now = timezone.now()
+    found = _look(_asked(app_id, text, where, now))
+    with transaction.atomic():
+        _free_to_change(where)
+        before = GitHubLink.objects.select_for_update().first()
+        if found.installation == "" and before is not None and before.installation_id != "":
+            # A name typed wrong must not take the place of an App that works.
+            raise NotTheApp(f"{found.problems[0].says} The App that was connected still is.")
+        kept = {
+            "app_id": app_id,
+            "slug": found.me.slug,
+            "page": found.me.page,
+            "installation_id": found.installation,
+            "found": [problem.model_dump() for problem in found.problems],
+            "key_sealed": secrets.seal(text),
+            "fingerprint": fingerprint,
+            "repository": where,
+            "checked_at": now,
+            "linked_by": by,
+        }
+        GitHubLink.objects.update_or_create(id=GitHubLink.ONLY, defaults=kept)
+        if found.installation:
+            _follow_now()
     return state()
 
 
 def check() -> GitHubOut:
-    """Ask GitHub again about the App that is linked."""
+    """Ask GitHub again about the App in use, and keep what it says of a linked one."""
+    given: GitHubApp | None = settings.CODE_GITHUB_APP
+    if given is not None:
+        found = _look(given)
+        return GitHubOut(
+            status="on" if found.installation else "waiting",
+            locked=True,
+            app_id=given.app_id,
+            name=found.me.slug,
+            page=found.me.page,
+            repository=given.repository,
+            problems=found.problems,
+        )
     row = GitHubLink.objects.first()
-    app = None if row is None or settings.CODE_GITHUB_APP is not None else row.app()
-    if row is not None and app is not None:
-        _judged(app.app_id, app.private_key, row.fingerprint, app.repository, None)
+    app = None if row is None else row.app()
+    if row is None or app is None:
+        return state()
+    now = timezone.now()
+    try:
+        look = _look(_asked(app.app_id, app.private_key, app.repository, now))
+        works, problems = look.installation, look.problems
+    except NotTheApp as gone:
+        lost = GitHubProblemOut(
+            says=gone.detail, fix="See the App on GitHub", link=row.page, stops=True
+        )
+        works, problems = "", [lost]
+    with transaction.atomic():
+        # Only the link that was asked about: it may be gone, or another, since.
+        same = GitHubLink.objects.filter(
+            app_id=row.app_id, fingerprint=row.fingerprint, repository=row.repository
+        )
+        said = [problem.model_dump() for problem in problems]
+        if same.update(installation_id=works, found=said, checked_at=now) and works:
+            _follow_now()
     return state()
 
 
 def unlink() -> GitHubOut:
-    """Forget the App and its key here. On GitHub it stays."""
-    with transaction.atomic():
-        _free_to_change(None)
-        GitHubLink.objects.all().delete()
+    """Forget the App and its key here, at any time: a key that leaked cannot wait for a landing.
+    A landing under way waits until its repository is connected again, or is closed."""
+    if settings.CODE_GITHUB_APP is not None:
+        raise LinkedInFiles()
+    GitHubLink.objects.all().delete()
     return state()
 
 
@@ -258,6 +346,8 @@ def begin(repository: str, session: SessionBase) -> NewAppOut:
     """The form the browser sends to GitHub, with everything filled in."""
     where = _repository(repository)
     _free_to_change(where)
+    if GitHubLink.objects.exclude(installation_id="").exists():
+        raise StillConnected()  # a new App is not installed yet, and would take its place
     owner = where.split("/")[0]
     at = f"organizations/{owner}/settings" if _is_organization(owner) else "settings"
     token = random.token_urlsafe(32)
@@ -292,10 +382,27 @@ def made(code: str, given: str, session: SessionBase, *, by: User) -> GitHubOut:
         answer.raise_for_status()
         said = answer.json()
         app_id, pem = str(said["id"]), str(said["pem"])
+        slug, page = str(said["slug"]), str(said["html_url"])
     except (requests.RequestException, ValueError, KeyError, TypeError) as error:
         raise GitHubError(
             f"GitHub did not hand over the new App ({type(error).__name__})."
         ) from error
     text, fingerprint = _key(pem)
-    _judged(app_id, text, fingerprint, kept["repository"], by)
+    # Kept before anything else is asked: GitHub gives this key once. Nobody has installed it yet.
+    where = kept["repository"]
+    GitHubLink.objects.update_or_create(
+        id=GitHubLink.ONLY,
+        defaults={
+            "app_id": app_id,
+            "slug": slug,
+            "page": page,
+            "key_sealed": secrets.seal(text),
+            "fingerprint": fingerprint,
+            "repository": where,
+            "installation_id": "",
+            "found": [_not_installed(slug, page, where).model_dump()],
+            "checked_at": timezone.now(),
+            "linked_by": by,
+        },
+    )
     return state()

@@ -7,6 +7,7 @@ import pytest
 from changed import NOTHING, Changed
 from django.test import Client
 from fake_github import FakeGitHub
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 
@@ -15,7 +16,6 @@ from code_api.content.index import rebuild_index
 from code_api.content.models import Region
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent
-from code_api.landing import services as github
 from code_api.landing import services as landing
 from code_api.landing.services import Landing
 from code_schema import Level, TextBlock
@@ -30,7 +30,7 @@ READY = "/api/studio/landings/ready"
 @pytest.fixture(autouse=True)
 def _indexed(settings: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     rebuild_index(SALMON, commit="base-1")
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
 
 
@@ -230,7 +230,7 @@ def test_a_closed_landing_gives_its_drafts_back(
     ada: User, grace: User, otto: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake = FakeGitHub()
-    monkeypatch.setattr(github, "from_settings", lambda: fake)
+    monkeypatch.setattr("code_api.landing._github.from_settings", lambda: fake)
     salmon = approve(
         edited("salmon", lambda n: SetFields(minutes=n.minutes + 1).run(n), ada), grace
     )

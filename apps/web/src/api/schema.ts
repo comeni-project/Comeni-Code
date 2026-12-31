@@ -1451,6 +1451,7 @@ export interface LandingIn {
 }
 export interface LandingOut {
   branch: string;
+  connected: boolean;
   entries: LandingEntryOut[];
   landed: boolean;
   main_head: string;

@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 from fake_github import FakeGitHub
+from github_stub import APP
 from logged import fresh, record
 from places import SALMON
 
@@ -12,6 +13,7 @@ from code_api.content.index import rebuild_index
 from code_api.drafts import services as drafts
 from code_api.drafts.services import Draft, DraftEvent
 from code_api.landing import services as landing
+from code_api.landing._batch import close_there
 from code_api.landing.services import Landing
 
 pytestmark = pytest.mark.django_db
@@ -22,7 +24,7 @@ def opened(
     otto: User, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Landing, FakeGitHub]:
     rebuild_index(SALMON, commit="base-1")
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
@@ -68,7 +70,7 @@ def test_closing_a_failed_landing_frees_its_drafts(opened: tuple[Landing, FakeGi
     made, fake = opened
     fake.checks[made.pull_number or 0] = (("validate", "https://ci.test/run/9"),)
     landing.watch(made, fake)
-    closed = landing.close(made, fake)
+    closed = close_there(made, fake)
     assert closed.state == "closed"
     assert fake.closed == {made.pull_number} and made.branch not in fake.branches
     assert not closed.batch_entries.filter(live=True).exists()
@@ -77,7 +79,7 @@ def test_closing_a_failed_landing_frees_its_drafts(opened: tuple[Landing, FakeGi
 def test_only_a_failed_landing_is_closed(opened: tuple[Landing, FakeGitHub]) -> None:
     made, fake = opened
     with pytest.raises(landing.NotFailed) as raised:
-        landing.close(made, fake)
+        close_there(made, fake)
     assert raised.value.was == "open"
 
 
@@ -105,7 +107,7 @@ def test_the_landing_task_runs_a_pending_landing(
     otto: User, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     rebuild_index(SALMON, commit="base-1")
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
@@ -122,7 +124,7 @@ def test_a_landing_without_auto_merge_stays_failed_when_checks_go_green(
 ) -> None:
     # #203: its pull request would sit open forever if the poller called it open again.
     rebuild_index(SALMON, commit="base-1")
-    settings.CODE_GITHUB_APP = object()
+    settings.CODE_GITHUB_APP = APP
     monkeypatch.setattr("code_api.landing._batch.land.delay", lambda public_id: None)
     draft = drafts.open_existing("salmon", by=otto)
     Draft.objects.filter(pk=draft.pk).update(state=Draft.State.APPROVED)
@@ -166,7 +168,7 @@ def test_an_open_landing_without_auto_merge_becomes_failed(
         "failed",
         "Auto-merge is not on for this pull request.",
     )
-    assert landing.close(watched, fake).state == "closed"
+    assert close_there(watched, fake).state == "closed"
 
 
 def test_closing_a_landing_that_merged_meanwhile_records_the_merge(
@@ -178,7 +180,7 @@ def test_closing_a_landing_that_merged_meanwhile_records_the_merge(
     fake.checks.clear()
     fake.merged.add(made.pull_number or 0)  # merged after a re-run, before the next poll
     with pytest.raises(landing.NotFailed) as raised:
-        landing.close(Landing.objects.get(pk=made.pk), fake)
+        close_there(Landing.objects.get(pk=made.pk), fake)
     assert raised.value.was == "merged"
     again = Landing.objects.get(pk=made.pk)
     assert again.state == "merged" and again.batch_entries.get().live is True
