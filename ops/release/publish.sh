@@ -23,7 +23,7 @@ while read -r image fingerprint; do
   held=$(contents pulled.tar)
   rm pulled.tar
   [ "$held" = "$checked" ] || refuse "$fingerprint holds $held, and what was checked is $checked"
-  grep -qxF "  image: $fingerprint" <<<"$compose" || grep -qxF "    image: $fingerprint" <<<"$compose" \
+  grep -qE "^ +image: ${fingerprint//./\\.}\$" <<<"$compose" \
     || refuse "the archive that was tried does not name $fingerprint"
   echo "  ${image#comeni-code-}: $fingerprint" >> release.yaml
 done < pushed/fingerprints

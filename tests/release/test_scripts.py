@@ -3,6 +3,7 @@ to L5). The rehearsal runs the real ones."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -153,6 +154,32 @@ def archive(where: Path, api: str, web: str) -> None:
         f"ghcr.io/x/comeni-code-{n}@sha256:{d * 64}" for n, d in (("api", api), ("web", web))
     )
     (where / "comeni-code-site.tar.gz").write_bytes(pack(one, two, b"lessons"))
+
+
+def test_a_release_installs_the_archive_it_publishes(built: Path) -> None:
+    (built / "ops").unlink()
+    shutil.copytree(REPO / "ops", built / "ops")
+    check = built / "ops/site/check.sh"
+    check.write_text('#!/bin/sh\ncp "$1" tried.tar.gz\nexit ${CHECK:-0}\n')
+    (built / "release/content.tar.gz").write_bytes(b"lessons")
+    (built / "comeni-code-site.tar.gz").unlink()
+    path = f"{built / 'bin'}:{os.environ['PATH']}"
+    code, out = run(["ops/release/install.sh"], built, NUMBER="7", PATH=path)
+    assert code == 0, out
+    with tarfile.open(built / "tried.tar.gz") as tried:
+        compose = tried.extractfile("comeni-code-site/compose.yaml")
+        assert compose is not None and compose.read().count(b"image: ghcr.io/x/") == 2
+    assert run(["ops/release/install.sh"], built, NUMBER="7", PATH=path, CHECK="1")[0] == 1
+
+
+def test_nothing_is_built_without_published_lessons(built: Path) -> None:
+    (built / "bin/curl").write_text('#!/bin/sh\necho "$@" > curl.log\nexit 22\n')
+    (built / "bin/curl").chmod(0o755)
+    path = f"{built / 'bin'}:{os.environ['PATH']}"
+    code, out = run(["ops/release/build.sh"], built, NUMBER="7", PATH=path)
+    assert code == 1 and "No published lessons at https://github.com/" in out
+    assert "comeni-code-content.tar.gz" in (built / "curl.log").read_text()
+    assert not (built / "docker.log").exists()
 
 
 def publish(built: Path, **env: str) -> tuple[int, str]:

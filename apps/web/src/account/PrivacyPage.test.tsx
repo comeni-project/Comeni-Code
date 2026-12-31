@@ -30,7 +30,7 @@ describe("the privacy page", () => {
     });
     open();
     expect(await screen.findByText(/run by Genomics Lab \(a@b.org\)/)).toBeInTheDocument();
-    expect(await screen.findByText(/goes to an AI model/)).toBeInTheDocument();
+    expect(await screen.findByText(/go to an AI model/)).toBeInTheDocument();
     expect(await screen.findByText(/sign in with GitHub/)).toBeInTheDocument();
     expect(screen.queryByText("Asking for a topic")).toBeNull();
   });
@@ -45,6 +45,17 @@ describe("the privacy page", () => {
     expect(await screen.findByText("Asking for a topic")).toBeInTheDocument();
     expect(screen.queryByText(/AI model/)).toBeNull();
     expect(screen.queryByText(/GitHub/)).toBeNull();
+  });
+
+  it("does not leave out what it could not ask", async () => {
+    answering({
+      "GET /api/me": SIGNED_OUT,
+      [CONFIG]: { status: 503, body: {} },
+      "GET /api/health": { status: 500, body: {} },
+    });
+    open();
+    expect(await screen.findByText(/go to an AI model/)).toBeInTheDocument();
+    expect(await screen.findByText(/sign in with GitHub/)).toBeInTheDocument();
   });
 
   it("is one link from every page that asks for an address", async () => {

@@ -39,7 +39,8 @@ class Command(BaseCommand):
         source = configured_source()
         assert source is not None
         self._refused(follow(source, wait=True).refused)
-        live = applied()
-        if live is None or not has_lessons():
+        if not has_lessons():
             raise CommandError("There are no lessons to show, so the site does not open.")
+        live = applied()
+        assert live is not None
         self.stdout.write(f"Content {live.version}: {live.node_count} lessons.")

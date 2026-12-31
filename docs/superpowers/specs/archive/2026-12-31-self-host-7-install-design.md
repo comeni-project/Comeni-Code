@@ -1,7 +1,7 @@
 # Self-hosting part 7: install
 
 Part 7 of #624 (#631). It takes what part 6 releases and makes it a running site. The gaps, by number, are in
-[the research](../../notes/research/2026-12-30-self-hosting.md): 2, 8, 10, 42, 69, 72, 73. Built under the operator's standing
+[the research](../../../notes/research/2026-12-30-self-hosting.md): 2, 8, 10, 42, 69, 72, 73. Built under the operator's standing
 approval of 2026-12-31 ("you can merge plan and build until you finish"); what is decided here is listed for them to read. A fresh
 review tried it in throwaways first: four things would have failed on a real server, and the text below is after it.
 
@@ -35,8 +35,8 @@ two pieces. What must stay equal (each service's command, health check and log l
 
 **I4. A container makes the secrets** (gap 8). `prepare`, our API image, runs first and everything waits for it. In a volume
 only our containers mount, it makes what is missing: the secret key, the settings key, and Postgres' and Redis' passwords. Each is
-written whole to a new file and then linked to its name, which fails if the name is taken: so a second run, two at once, or one
-that was killed, can never change a secret. From those it writes, every time, the files other programs read (the two addresses
+written whole to a new file and then given its name, by one run at a time, and one that is there is never written again: so a second
+run, two at once, or one that was killed, can never change a secret. From those it writes, every time, the files other programs read (the two addresses
 with their passwords, Redis' configuration). A file `database` beside them says which database is live, for part 9 to change. **If
 the database is there and its password is not, it stops**, since a new one would open nothing.
 
@@ -48,7 +48,8 @@ the database is there and its password is not, it stops**, since a new one would
 
 **I5. `prepare` also reads the settings**, once, and says in plain words what is wrong with them, the certificate it was promised
 included; today a bad setting is a stack trace in four containers. Compose shows only that `prepare` failed, so the README says where
-to read why. Compose itself refuses to begin without the address or `CODE_RUN_BY` (I9).
+to read why. On a site that runs, Compose has already stopped the old containers when `prepare` refuses, so a change is checked first with
+`docker compose run --rm prepare`. Compose itself refuses to begin without the address or `CODE_RUN_BY` (I9).
 
 **I6. A site never opens without content** (gaps 69, 73's first half). After `migrate`, `content` runs `manage.py first_content`: it shows
 the archive's package, then asks the address for a newer one and shows the newest this release can read. In that order: only the
@@ -103,7 +104,7 @@ such visitor arrives as Docker's own address, and all share one limit.
 | `CODE_HTTP_PORT`, `CODE_HTTPS_PORT` | `80` and `443`; behind a proxy on the same host `127.0.0.1:8090` and `127.0.0.1:8443`, since it holds 443 |
 | `CODE_TRUSTED_PROXY_COUNT` | 1; 2 behind another proxy |
 | `CODE_SIGN_UP` | `closed` as shipped |
-| `CODE_SMTP_*`, `CODE_EMAIL_FROM`, GitHub sign-in, `CODE_AI_*` | as today, off |
+| `CODE_SMTP_*`, `CODE_EMAIL_FROM`, GitHub sign-in | as today, off. A model is connected in Studio, on the AI page |
 
 A value with a `$` goes in single quotes, or Compose reads it as a variable. `env.example` says so.
 

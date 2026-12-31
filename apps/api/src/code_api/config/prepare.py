@@ -6,6 +6,7 @@ word on its settings. Everything else waits for it.
 SECRETS is the volume the other containers read; DATA is Postgres', looked at and never
 written; TLS is the folder of a certificate the institution brings."""
 
+import fcntl
 import os
 import secrets
 import sys
@@ -38,7 +39,7 @@ class Lost(Exception):
 
 def _whole(folder: Path, name: str, text: str) -> Path:
     """`text` in a file beside its name, on the disk, for whoever reads the volume."""
-    path = folder / f".{name}.{os.getpid()}"
+    path = folder / f".{name}"
     with path.open("w", encoding="utf-8") as file:
         file.write(text)
         file.flush()
@@ -48,19 +49,12 @@ def _whole(folder: Path, name: str, text: str) -> Path:
 
 
 def make(folder: Path) -> None:
-    """Each secret that is missing. A name that is taken is never written: linking to it fails."""
-    for left in folder.glob(".*"):
-        left.unlink(missing_ok=True)
+    """Each secret that is missing. One that is there is never written again."""
+    for left in folder.glob(".*"):  # by a run that was killed
+        left.unlink()
     for name, new in MADE.items():
-        if (folder / name).exists():
-            continue
-        path = _whole(folder, name, new())
-        try:
-            os.link(path, folder / name)
-        except FileExistsError:
-            pass  # another run made it first
-        finally:
-            path.unlink(missing_ok=True)
+        if not (folder / name).exists():
+            _whole(folder, name, new()).replace(folder / name)
 
 
 def derive(folder: Path) -> None:
@@ -83,8 +77,8 @@ def look(folder: Path, data: Path) -> None:
     if missing and any(data.iterdir()):
         raise Lost(
             f"There is a database, and its secrets are gone: {', '.join(missing)}. New ones would "
-            "not open it. Restore this site from a backup, or remove the database's volume to "
-            "begin again without its people and their answers."
+            "not open it. To begin again without its people and their answers: docker compose "
+            "down, docker volume rm comeni-code-site_postgres-data, docker compose up -d --wait."
         )
 
 
@@ -114,13 +108,17 @@ def wrong_settings(tls: Path) -> list[str]:
 
 
 def main(folder: Path, data: Path, tls: Path) -> int:
+    held = os.open(folder, os.O_RDONLY)
     try:
+        fcntl.flock(held, fcntl.LOCK_EX)  # two at once would each make their own
         look(folder, data)
+        make(folder)
+        derive(folder)
     except Lost as why:
         print(why, file=sys.stderr)
         return 1
-    make(folder)
-    derive(folder)
+    finally:
+        os.close(held)
     if wrong := wrong_settings(tls):
         print("Settings in .env that need you:", file=sys.stderr)
         for line in wrong:

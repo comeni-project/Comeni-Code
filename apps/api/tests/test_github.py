@@ -31,6 +31,8 @@ GITHUB_USER = {
     "login": "ada-l",
     "name": "Ada Lovelace",
     "email": "ada@personal.example",
+    "company": "Analytical Engines",
+    "bio": "Enchantress of numbers",
 }
 GITHUB_EMAILS = [{"email": "ada@personal.example", "primary": True, "verified": True}]
 
@@ -108,6 +110,14 @@ def test_a_deactivated_members_github_signs_nobody_in(client: Client) -> None:
     sign_in_with_github(again)
     assert again.get("/api/me").json()["user"] is None
     assert User.objects.count() == 1
+
+
+def test_only_what_is_used_of_a_github_profile_is_kept(client: Client) -> None:
+    confirmed(client)
+    for browser in (client, Client()):  # GitHub sends it again at every sign-in
+        sign_in_with_github(browser)
+        kept = SocialAccount.objects.get().extra_data
+        assert kept == {"name": "Ada Lovelace", "login": "ada-l"}
 
 
 # M8.1: learners sign up with GitHub after confirming 13 or older; GitHub's verified address is

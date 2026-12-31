@@ -5,6 +5,7 @@ import shutil
 import threading
 import time
 from collections.abc import Iterator
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import StringIO
 from pathlib import Path
@@ -13,15 +14,19 @@ from typing import Any
 import pytest
 from django.core.cache import cache
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 from fake_github import FakeGitHub
 from places import SALMON
 
 from code_api.accounts.models import User
 from code_api.celery import at_start
 from code_api.content import live
+from code_api.content import services as content
+from code_api.content._builds import FORMAT
 from code_api.content.models import ContentPackage, IndexBuild
 from code_api.drafts import services as drafts
 from code_api.landing import services as landing
+from code_api.landing.management.commands import first_content
 from code_api.landing.services import GitHubSource, PackageSource
 from code_schema.packages import Package, write_package
 
@@ -494,6 +499,40 @@ def test_a_site_without_lessons_does_not_open(
     site.status = 503
     with pytest.raises(CommandError, match="no lessons"):
         first(tmp_path, given)
+
+
+def test_content_with_no_lessons_in_it_opens_nothing(site: Server, tmp_path: Path) -> None:
+    site.status = 503
+    IndexBuild.objects.create(
+        commit="c", version=1, outcome="applied", source="package", format=FORMAT, node_count=0
+    )
+    with pytest.raises(CommandError, match="no lessons"):
+        first(tmp_path, None)
+
+
+def test_a_first_start_waits_for_the_workers_round(
+    site: Server, published: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits = []
+    follow = landing.follow
+
+    def seen(source: Any, *, wait: bool = False) -> Any:
+        waits.append(wait)
+        return follow(source, wait=wait)
+
+    monkeypatch.setattr(first_content, "follow", seen)
+    first(tmp_path, published(13))
+    assert waits == [True, True]
+
+
+def test_only_the_newest_kept_counts_as_asked_for(site: Server, published: Any) -> None:
+    for version in (13, 14):
+        content.keep(published(version))
+    long_ago = timezone.now() - timedelta(days=9)
+    ContentPackage.objects.update(asked_at=long_ago)
+    content.asked()
+    dated = ContentPackage.objects.filter(asked_at__gt=long_ago)
+    assert list(dated.values_list("version", flat=True)) == [14]
 
 
 def test_the_next_start_builds_nothing(site: Server, published: Any, tmp_path: Path) -> None:

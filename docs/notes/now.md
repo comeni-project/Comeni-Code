@@ -4,7 +4,7 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-31** (self-hosting part 6); its parts list stays in the journal, being the plan.
+**Compacted through: 2026-12-31** (self-hosting part 7); its parts list stays in the journal, being the plan.
 
 ## Where the work is
 
@@ -12,7 +12,7 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. Parts 1–6 are built; **next** part 7 (#631). The first landing (#324) and release 1 wait for the operator. (12-31)
+  for one online lab. Parts 1–7 are built; **next** part 8 (#632). The first landing (#324) and release 1 wait for the operator. (12-31)
 
 ## How work is done now
 
@@ -209,10 +209,10 @@ form is in [the archive](journal/archive/).
 ## Decided, and not to reopen
 
 - **Khan Academy is linked, never embedded** (#76); skeletons use open outlines. (09-17, 09-29)
-- **Five content levels** describe nodes, never learners; accounts 13+ until a consent spec; First
-  steps is in the MVP. **Self-tests** from exam pools are v1's mastery system, per node. (09-17)
-- **A stale invariant may change when the product is better without it** (operator); 8 was, 9 stands. (12-03)
-- **A release is a whole number**, [made by a button](../internals/releasing.md); its migrations never change. (12-31)
+- **Five content levels** describe nodes, never learners; accounts 13+ until a consent spec. **Self-tests** from exam pools
+  are v1's mastery system. **A stale invariant may change** when the product is better for it (8 was, 9 stands). (09-17, 12-03)
+- **A release is a whole number**, [made by a button](../internals/releasing.md); its migrations never change. **A site installs
+  from its one archive** (`ops/site/`); `prepare` makes its secrets, never kept in `.env`. (12-31)
 
 ## Open
 
@@ -228,8 +228,8 @@ form is in [the archive](journal/archive/).
 
 ## Known traps
 
-- **Trust a check's exit code**, not a pipe's; use CI's env; run tests/repo and the guards before a commit. Links
-  are checked in tracked files only. Concurrent pytest runs need a database each. (to 12-30)
+- **Trust a check's exit code**, not a pipe's; use CI's env; run tests/repo and the guards before a commit (links:
+  tracked files only). Concurrent pytest runs need a database each. (to 12-30)
 - **Compose rebuilds nothing by itself**: `rebuild_index` after a fixture change (and migrations 0007, 0009),
   `--build` after code, reload the browser; restart Postgres/Redis after reboot. A rebuild breaks `vite preview`.
 - **An app declares every workspace package it imports**. **Stop a server by its PID**, never `pkill -f`; ports

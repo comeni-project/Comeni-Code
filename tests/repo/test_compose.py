@@ -77,6 +77,15 @@ def test_a_site_comes_back_after_a_reboot() -> None:
         assert "restart" not in SITE["services"][name], name
 
 
+def test_nothing_serves_before_there_are_lessons() -> None:
+    services = SITE["services"]
+    for name in ("api", "worker", "beat"):
+        needs = services[name]["depends_on"]["content"]
+        assert needs == {"condition": "service_completed_successfully"}, name
+    assert services["web"]["depends_on"] == {"api": {"condition": "service_healthy"}}
+    assert "postgres-data:/var/lib/code/database:ro" in services["prepare"]["volumes"]
+
+
 def test_only_prepare_writes_a_sites_secrets() -> None:
     for name, service in SITE["services"].items():
         mounted = [each for each in service.get("volumes", []) if str(each).startswith("secrets:")]

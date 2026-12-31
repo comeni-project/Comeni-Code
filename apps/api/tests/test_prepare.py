@@ -1,7 +1,10 @@
 """What a site's first container makes before anything else starts (self-hosting part 7, I4, I5)."""
 
+import fcntl
 import os
 import stat
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -58,39 +61,40 @@ def test_a_second_run_changes_nothing(site: Path) -> None:
 
 
 @pytest.mark.parametrize("stops_after", range(5))
-def test_one_that_was_stopped_is_finished_and_changes_nothing(
+def test_one_that_was_killed_is_finished_and_changes_nothing(
     site: Path, monkeypatch: pytest.MonkeyPatch, stops_after: int
 ) -> None:
-    link, calls = os.link, 0
+    replace, calls = Path.replace, 0
 
-    def dies(source: Path, target: Path) -> None:
+    def dies(source: Path, target: Path) -> Path:
         nonlocal calls
         if calls == stops_after:
             raise KeyboardInterrupt
         calls += 1
-        link(source, target)
+        return replace(source, target)
 
     with monkeypatch.context() as patched, pytest.raises(KeyboardInterrupt):
-        patched.setattr(os, "link", dies)
+        patched.setattr(Path, "replace", dies)
         run(site)
     before = {name: text for name, text in held(site).items() if name in MADE}
     assert len(before) == stops_after
+    assert [name for name in held(site) if name.startswith(".")]  # as a killed one leaves it
     assert run(site) == 0
     after = held(site)
     assert before.items() <= after.items() and set(MADE) <= set(after)
-    assert not [name for name in after if name.startswith(".")]  # nothing half written is left
+    assert not [name for name in after if name.startswith(".")]
 
 
-def test_the_first_of_two_at_once_wins(site: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    link = os.link
-
-    def late(source: Path, target: Path) -> None:
-        Path(target).write_text(f"the other's {Path(target).name}" + "x" * 50)
-        link(source, target)
-
-    monkeypatch.setattr(os, "link", late)
-    prepare.make(site / "secrets")
-    assert held(site)["postgres_password"].startswith("the other's")
+def test_a_second_run_at_once_waits_for_the_first(site: Path) -> None:
+    folders = [str(site / name) for name in ("secrets", "data", "tls")]
+    first = os.open(site / "secrets", os.O_RDONLY)
+    fcntl.flock(first, fcntl.LOCK_EX)
+    second = subprocess.Popen([sys.executable, "-m", "code_api.config.prepare", *folders])
+    with pytest.raises(subprocess.TimeoutExpired):
+        second.wait(3)
+    assert held(site) == {}
+    os.close(first)
+    assert second.wait(30) == 0 and set(MADE) <= set(held(site))
 
 
 @pytest.mark.parametrize("lost", ["postgres_password", "code_settings_key"])

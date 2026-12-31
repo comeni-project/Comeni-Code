@@ -18,10 +18,12 @@ docker compose exec api python apps/api/manage.py createsuperuser
 ```
 
 Open the address and sign in. *Open Studio*, then *People*, adds everyone else: each person gets a link to set their password.
+*Studio*, *AI*, connects a model, if you want one: the site works without.
 
 ## When something is wrong
 
-- **`service "prepare" didn't complete successfully`**: a setting is wrong. `docker compose logs prepare` says which.
+- **`service "prepare" didn't complete successfully`**: a setting is wrong, and the site is down until it is right.
+  `docker compose logs prepare` says which. After any change, `docker compose run --rm prepare` says so while the site still runs.
 - **`service "content" didn't complete successfully`**: `docker compose logs content`.
 - **The browser says the connection is not secure**: the certificate did not come. `docker compose logs web` says why; most
   often the name does not lead here yet, or ports 80 and 443 are closed.

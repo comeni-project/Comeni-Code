@@ -91,7 +91,7 @@ later || fail "Ada's answers were not found"
 ok "an added learner sets a password and finishes a lesson"
 
 seen=$(docker inspect "$(docker compose ps -q postgres)" "$(docker compose ps -q api)" "$(docker compose ps -q redis)")
-if grep -qF "$(docker compose exec -T postgres cat /run/code/postgres_password)" <<<"$seen"; then
+if grep -qF -- "$(docker compose exec -T postgres cat /run/code/postgres_password)" <<<"$seen"; then
   fail "docker inspect shows the database's password"
 fi
 
