@@ -109,7 +109,7 @@ def reopen(folder: Path) -> Closed | None:
         was = closed(folder)
         if was is not None:
             write(folder, "code_secret_key", secrets.token_urlsafe(50))
-            write(folder, "recovery_key", was.recovery_key)
+            write(folder, "code_recovery_key", was.recovery_key)
             (folder / "closed").unlink()
             derive(folder)
         return was

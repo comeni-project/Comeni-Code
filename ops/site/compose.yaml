@@ -125,6 +125,7 @@ services:
       timeout: 6s
       retries: 3
       start_period: 20s
+      start_interval: 2s
 
   worker:
     <<: *api
@@ -137,6 +138,19 @@ services:
       timeout: 15s
       retries: 3
       start_period: 30s
+      start_interval: 2s
+
+    volumes:
+      - secrets:/var/lib/code/secrets:ro
+      - ai-chatgpt:/var/lib/code/chatgpt
+      # Where backups go with CODE_BACKUPS=folder. A disk mounted there later is seen too.
+      - &backups
+        type: bind
+        source: ./backups
+        target: /var/lib/code/backups
+        bind:
+          create_host_path: false
+          propagation: rslave
 
   beat:
     <<: *api
@@ -166,6 +180,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # `./site restore` and `./site open`: they need Postgres only, so they work when the site does not.
+  restore:
+    <<: *api
+    profiles: ["restore"]
+    entrypoint: ["python", "apps/api/manage.py"]
+    command: ["restore"]
+    user: "0" # it names the live database, in the volume everyone else only reads
+    volumes:
+      - secrets:/var/lib/code/secrets
+      - postgres-data:/var/lib/code/database:ro
+      - *backups
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 networks:
   default:

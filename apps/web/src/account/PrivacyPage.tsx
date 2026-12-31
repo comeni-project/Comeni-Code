@@ -87,8 +87,9 @@ export function PrivacyPage() {
             <Link to="/account" className="text-sel underline">
               Account
             </Link>{" "}
-            gives you a copy of your account, answers and assistant chats, and deletes them at once.
-            What someone wrote in Studio stays, by a “former member”.
+            gives you a copy of your account, answers and assistant chats, and deletes them at once;
+            backups may hold them for some weeks more. What someone wrote in Studio stays, by a
+            “former member”.
           </p>
         </Part>
       </main>

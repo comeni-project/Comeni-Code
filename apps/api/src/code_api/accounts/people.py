@@ -257,6 +257,19 @@ def deactivate(public_id: UUID, *, by: User) -> User:
 
 
 @transaction.atomic
+def deactivate_from_the_server(account: User) -> User:
+    """By whoever runs the server, before a restored site opens (self-hosting part 8, B9): the only
+    operator on its older list may be the one who has left. Someone else must be able to run it."""
+    _lock()
+    person = _found(account.public_id)
+    if person.is_active:
+        _stop(person)
+        _change(person, is_active=False, sessions_ended=person.sessions_ended + 1)
+        _keep(person, AccessKind.DEACTIVATED, None)
+    return person
+
+
+@transaction.atomic
 def reactivate(public_id: UUID, *, by: User) -> User:
     by = _operator(by)
     person = _found(public_id)

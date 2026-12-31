@@ -6,15 +6,20 @@ runs when a worker starts (`at_start`). This module names no app (part 10 spec, 
 """
 
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from celery import Celery, Task
 from celery.signals import worker_ready
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "code_api.config.settings")
 
+if TYPE_CHECKING:
+    _Task = Task[Any, Any]
+else:
+    _Task = Task  # it takes no parameters when it runs
 
-class SiteTask(Task[Any, Any]):
+
+class SiteTask(_Task):
     """A closed site sends nothing (self-hosting part 8, B8): its tasks end before they begin, those
     left in the queue too. An app's `while_closed` names one that only says the worker is alive."""
 

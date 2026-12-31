@@ -25,7 +25,7 @@ MADE: dict[str, Callable[[], str]] = {
     "postgres_password": lambda: secrets.token_urlsafe(32),
     "redis_password": lambda: secrets.token_urlsafe(32),
     "database": lambda: volume.FIRST,  # which one is live: no secret
-    "recovery_key": lambda: secrets.token_urlsafe(32),  # opens this site's backups
+    "code_recovery_key": lambda: secrets.token_urlsafe(32),  # opens this site's backups
 }
 # Those a database already there was made with. The rest can be made anew beside it: a release may
 # bring another, and a site from before it must still start.
@@ -40,6 +40,7 @@ OURS = (
     "CODE_DATABASE_URL",
     "CODE_REDIS_URL",
     "CODE_CLOSED",
+    "CODE_RECOVERY_KEY",
 )
 
 

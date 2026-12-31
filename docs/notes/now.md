@@ -4,7 +4,7 @@ The consolidated state of the project. **Read this first**; then any entry still
 [the journal](journal/). [How this page is kept](compaction.md); each line cites its entry, whose long
 form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-12-31** (self-hosting part 7); its parts list stays in the journal, being the plan.
+**Compacted through: 2026-12-31** (self-hosting part 8); its parts list stays in the journal, being the plan.
 
 ## Where the work is
 
@@ -12,7 +12,7 @@ form is in [the archive](journal/archive/).
   loop (#523)**, walked end to end. Step backs (#527) and review (#528) are skipped for v1. (to 12-19)
 - **The refactor (#577–#590) and the second audit (#598) are merged.** **M9 is dropped.** (12-20 to 12-29)
 - **The big plan is self-hosting, one institution, one install: the issue tree #624**, nine parts to a first release
-  for one online lab. Parts 1–7 are built; **next** part 8 (#632). The first landing (#324) and release 1 wait for the operator. (12-31)
+  for one online lab. Parts 1–8 are built; **next** part 9 (#633). The first landing (#324) and release 1 wait for the operator. (12-31)
 
 ## How work is done now
 
@@ -212,7 +212,7 @@ form is in [the archive](journal/archive/).
 - **Five content levels** describe nodes, never learners; accounts 13+ until a consent spec. **Self-tests** from exam pools
   are v1's mastery system. **A stale invariant may change** when the product is better for it (8 was, 9 stands). (09-17, 12-03)
 - **A release is a whole number**, [made by a button](../internals/releasing.md); its migrations never change. **A site installs
-  from its one archive** (`ops/site/`); `prepare` makes its secrets, never kept in `.env`. (12-31)
+  from its one archive** (`ops/site/`), whose `site` script backs up, restores and opens it; its secrets are never in `.env`. (12-31)
 
 ## Open
 

@@ -61,7 +61,10 @@ ONCE = ("prepare", "migrate", "content")
 
 def test_a_site_runs_as_this_stack_does() -> None:
     """Two files, since nearly every line of theirs differs; what must be equal is held here."""
-    assert set(SITE["services"]) == {*STAYS, *ONCE} and set(SERVICES) == {*STAYS, "migrate"}
+    assert set(SITE["services"]) == {*STAYS, *ONCE, "restore"} and set(SERVICES) == {
+        *STAYS,
+        "migrate",
+    }
     for name, ours in SERVICES.items():
         theirs = SITE["services"][name]
         for key in ("logging", "healthcheck", "command", "image"):
@@ -86,11 +89,22 @@ def test_nothing_serves_before_there_are_lessons() -> None:
     assert "postgres-data:/var/lib/code/database:ro" in services["prepare"]["volumes"]
 
 
-def test_only_prepare_writes_a_sites_secrets() -> None:
+def test_a_restore_needs_nothing_that_may_be_broken() -> None:
+    restore = SITE["services"]["restore"]
+    assert restore["profiles"] == ["restore"]  # never started with the site
+    assert restore["depends_on"] == {"postgres": {"condition": "service_healthy"}}
+
+
+def test_the_tools_that_copy_a_database_are_of_its_version() -> None:
+    dockerfile = (REPO / "apps/api/Dockerfile").read_text(encoding="utf-8")
+    assert f"FROM {SERVICES['postgres']['image']} AS postgres\n" in dockerfile
+
+
+def test_only_prepare_and_a_restore_write_a_sites_secrets() -> None:
     for name, service in SITE["services"].items():
         mounted = [each for each in service.get("volumes", []) if str(each).startswith("secrets:")]
         assert len(mounted) == (0 if name == "web" else 1), name
-        assert all(each.endswith(":ro") for each in mounted) or name == "prepare", name
+        assert all(each.endswith(":ro") for each in mounted) or name in ("prepare", "restore"), name
 
 
 def test_the_site_gives_each_required_setting_a_line_to_fill() -> None:

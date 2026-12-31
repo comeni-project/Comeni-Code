@@ -76,5 +76,5 @@ def test_opening_ends_every_link_and_keeps_the_key_it_was_given(folder: Path) ->
     assert volume.reopen(folder) is not None
     assert stands(folder) == ("code_2", "code_2", "false")
     assert volume.read(folder, "code_secret_key") != key
-    assert volume.read(folder, "recovery_key") == "key of code_2"
+    assert volume.read(folder, "code_recovery_key") == "key of code_2"
     assert volume.reopen(folder) is None and volume.closed(folder) is None

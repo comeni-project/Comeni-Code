@@ -8,6 +8,8 @@ from code_api.accounts._personal import Personal, personal
 from code_api.accounts.access import RoleTooLow, active, hold
 from code_api.accounts.account import anonymise, export, prune_unverified
 from code_api.accounts.models import User
+from code_api.accounts.people import deactivate_from_the_server
+from code_api.accounts.restored import Since, delete_again, learners, named, since, team
 from code_api.accounts.roles import Role, can_act_as
 
 __all__ = [
@@ -16,6 +18,12 @@ __all__ = [
     "Role",
     "RoleTooLow",
     "User",
+    "Since",
+    "delete_again",
+    "learners",
+    "named",
+    "since",
+    "team",
     "active",
     "anonymise",
     "export",
@@ -23,6 +31,7 @@ __all__ = [
     "active_member",
     "active_members",
     "can_act_as",
+    "deactivate_from_the_server",
     "hold",
     "judging",
     "personal",

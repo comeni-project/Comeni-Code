@@ -23,7 +23,7 @@ cache folder; one task; one row that says how it went; the notices; the commands
 
 **B2. A copy is the database**, by `pg_dump` straight into restic, uncompressed so that restic stores only what changed. The published lessons are in it.
 Left out: **sessions** (gap 56); the site's secrets, so nothing in a stolen copy signs anyone in; certificates and a ChatGPT plan's sign-in, which are asked for again; and `.env`, which says
-where the copies are and so must be kept elsewhere anyway. A model's key is in it, sealed with a key that is not: an operator types it again. Each copy is tagged with its release and the database's size.
+where the copies are and so must be kept elsewhere anyway. A model's key is in it, sealed with a key that is not: on a new server an operator types it again, and the AI page says so. Each copy is tagged with its release and the database's size.
 
 **B3. Where to is one setting**, `CODE_BACKUPS`:
 - `folder`: `./backups` beside the Compose file, which is a disk or share of the institution's. It must exist, and one mounted later is seen (`rslave`).
@@ -49,7 +49,8 @@ copies there. One sentence each, with why and what to do.
 works when the site is broken, and on a new server before its first start.
 1. It lists the copies and takes the newest unless told. It shows what is live (address, people, newest answer) beside the copy's date, and asks.
 2. It refuses a copy of a newer release, and a disk without room for the copy's size and 2 GB.
-3. It makes a new database, fills it in one transaction, migrates it, checks it has lessons, and forgets the models' keys. **The site runs all this time.**
+3. It makes a new database, fills it in one transaction, migrates it and says whom it holds. **The site runs all this time.** (Lessons need no check: `content` shows the
+   archive's when a copy has none.)
 4. It writes `closed`, which names the new database and the one before it, and last `database`, which names it as live. **A site is closed only when both name the same database, so one write decides**: a power cut on
    either side leaves the old site as it was, or the new one, closed. Both are written under `prepare`'s lock, and what programs read is worked out from them by the one function `prepare` uses.
 5. The script restarts the site. If anything failed, it was never stopped.

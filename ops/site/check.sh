@@ -18,6 +18,9 @@ finish() {
     docker compose ps -a >&2 || true
     docker compose logs --no-color --tail 40 >&2 || true
   fi
+  # The backups are the site's own user's: only a container may remove them.
+  docker compose run --rm --no-deps -T --entrypoint find restore \
+    /var/lib/code/backups -mindepth 1 -delete >/dev/null 2>&1 || true
   docker compose down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$place"
   exit "$status"
@@ -112,6 +115,61 @@ if [ "${SITE_RESTARTS_DOCKER:-}" = 1 ]; then
   later || fail "Ada's answers or her sign-in were lost by Docker's restart"
   ok "it came back by itself after Docker restarted"
 fi
+
+# ── Backups, and what is said when they fail ────────────────────────────────────────────────────
+people() { docker compose exec -T api python - "$1" "${2:--}" <"$walk"; }
+key=$(docker compose exec -T worker cat /var/lib/code/secrets/code_recovery_key)
+backup() { echo "${key: -4}" | ./site backup >backup.log 2>&1; }
+as_root() { docker compose run --rm --no-deps -T --entrypoint sh restore -c "$1"; }
+
+[[ "$(people told "$password")" == *"has no backups"* ]] || fail "nobody is told there are no backups"
+echo CODE_BACKUPS=folder >>.env
+up || fail "it did not start with backups: $(tail -5 up.log)"
+backup && fail "it wrote to a folder it may not write to"
+grep -q "chown -R 10001 backups" backup.log || fail "it does not say what to do: $(cat backup.log)"
+as_root "chown 10001 /var/lib/code/backups"
+backup || fail "no backup: $(cat backup.log)"
+[ -z "$(people told "$password")" ] || fail "a good backup is a notice: $(people told "$password")"
+ok "a backup is set up, made and read back"
+
+as_root "cd /var/lib/code/backups && mkdir away && mv config data index keys snapshots away/"
+backup && fail "it made a backup though its disk is gone"
+grep -q "may not be mounted" backup.log || fail "it does not say the disk is gone: $(cat backup.log)"
+grep -qx config <<<"$(as_root "ls /var/lib/code/backups")" && fail "it made a new, empty place for backups"
+as_root "cd /var/lib/code/backups && mv away/* . && rmdir away && cp -a data /var/lib/code/secrets/whole
+  find data -type f -size +20k -exec dd if=/dev/zero of={} bs=1024 count=8 seek=8 conv=notrunc \\; 2>/dev/null"
+restore() { printf '1\nrestore\n' | ./site restore >restore.log 2>&1; }
+restore && fail "it restored from a damaged backup"
+grep -q "Nothing has changed" restore.log || fail "it does not say the site is as it was: $(cat restore.log)"
+later || fail "a restore that failed reached the live site"
+as_root "cd /var/lib/code/secrets && cp -a whole/. /var/lib/code/backups/data/ && rm -r whole"
+ok "a disk that is gone is said, and a damaged backup never reaches the live site"
+
+# ── A restore on the same server ────────────────────────────────────────────────────────────────
+people leaves
+restore || fail "no restore: $(cat restore.log)"
+[ "$(answers /api/me)" = 503 ] || fail "a restored site answers before it is opened"
+[ "$(answers /api/health)" = 200 ] || fail "a closed site is not healthy: $(answers /api/health)"
+./site restore --undo >restore.log 2>&1 || fail "no way back: $(cat restore.log)"
+later || fail "going back lost Ada's answers or her sign-in"
+restore || fail "no second restore: $(cat restore.log)"
+printf '\nanother.example\n' | ./site open >open.log 2>&1 && fail "it opened without its address"
+grep -q "Deleted again, as they had asked: 1" open.log || fail "it does not say who had left: $(cat open.log)"
+[ "$(answers /api/me)" = 503 ] || fail "it opened though its address was wrong"
+printf '\ncode.test\n' | ./site open >open.log 2>&1 || fail "it did not open: $(cat open.log)"
+later 2>/dev/null && fail "a sign-in from before the restore still works"
+people restored
+ok "restored, closed, undone, restored, opened: Ada is back, and Bob, who had left, is not"
+
+# ── A new server, from the archive, .env and the recovery key ───────────────────────────────────
+backup || fail "no backup after the restore: $(cat backup.log)"
+docker compose down -v >/dev/null 2>&1
+printf '%s\n1\nrestore\n' "$key" | ./site restore >restore.log 2>&1 || fail "no restore on a new server: $(cat restore.log)"
+[ "$(answers /api/me)" = 503 ] || fail "the new server answers before it is opened"
+printf '\ncode.test\n' | ./site open >open.log 2>&1 || fail "the new server did not open: $(cat open.log)"
+people restored
+backup || fail "the new server makes no backups: $(cat backup.log)"
+ok "a new server, from the archive, its settings and the recovery key alone"
 
 # ── A database whose secrets are gone ───────────────────────────────────────────────────────────
 docker compose down >/dev/null 2>&1

@@ -113,8 +113,8 @@ def test_a_database_without_its_secrets_stops(
 def test_a_site_from_before_a_secret_was_added_starts(site: Path) -> None:
     run(site)
     (site / "data" / "18").mkdir()
-    (site / "secrets" / "recovery_key").unlink()
-    assert run(site) == 0 and held(site)["recovery_key"]
+    (site / "secrets" / "code_recovery_key").unlink()
+    assert run(site) == 0 and held(site)["code_recovery_key"]
 
 
 def test_a_new_database_volume_begins_with_the_first_database(site: Path) -> None:

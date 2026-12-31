@@ -3,6 +3,9 @@ the API's container, which has `requests` and can reach `web`:
 
     python - first PASSWORD    # an operator adds Ada, who sets a password and finishes a node
     python - later COOKIES     # Ada, still signed in, finds her answers; prints nothing
+    python - leaves -          # Bob deletes his account
+    python - restored -        # Ada signs in again and finds her answers; Bob is still gone
+    python - told PASSWORD     # prints what the operator is told
 
 `first` prints Ada's cookies, for `later`."""
 
@@ -55,14 +58,42 @@ def answers(ada: Person) -> list[Any]:
     return found
 
 
+def joins(op: Person, who: str) -> Person:
+    email, own = f"{who}@example.org", f"{who}'s own password"
+    link = op.ask("POST", "/api/people", {"email": email, "role": "", "name": ""}, 201)
+    key = link["link"].split("#", 1)[1]
+    person = Person()
+    person.ask("POST", f"{AUTH}/password/reset", {"key": key, "password": own}, 401)
+    person.signs_in(email, own)
+    return person
+
+
+def leaves(_: str) -> None:
+    bob = Person()
+    bob.signs_in("bob@example.org", "bob's own password")
+    bob.ask("POST", "/api/account/delete", None, 204)
+
+
+def restored(_: str) -> None:
+    ada = Person()
+    ada.signs_in("ada@example.org", "ada's own password")
+    if len(answers(ada)) != 1:
+        sys.exit("what Ada finished is not in the copy")
+    body = {"email": "bob@example.org", "password": "bob's own password"}
+    Person().ask("POST", f"{AUTH}/login", body, 400)
+
+
+def told(password: str) -> None:
+    op = Person()
+    op.signs_in("op@example.org", password)
+    print("\n".join(each["says"] for each in op.ask("GET", "/api/studio/notices")))
+
+
 def first(password: str) -> None:
     op = Person()
     op.signs_in("op@example.org", password)
-    link = op.ask("POST", "/api/people", {"email": "ada@example.org", "role": "", "name": ""}, 201)
-    key = link["link"].split("#", 1)[1]
-    ada = Person()
-    ada.ask("POST", f"{AUTH}/password/reset", {"key": key, "password": "ada's own password"}, 401)
-    ada.signs_in("ada@example.org", "ada's own password")
+    ada = joins(op, "ada")
+    joins(op, "bob")
     lessons = ada.ask("GET", "/api/explore")["topics"]
     node = ada.ask("GET", f"/api/nodes/{lessons[0]['id']}")
     me = ada.ask("GET", "/api/me")["user"]
@@ -88,4 +119,5 @@ def later(cookies: str) -> None:
 
 
 if __name__ == "__main__":
-    {"first": first, "later": later}[sys.argv[1]](sys.argv[2])
+    walks = {"first": first, "later": later, "leaves": leaves, "restored": restored, "told": told}
+    walks[sys.argv[1]](sys.argv[2])

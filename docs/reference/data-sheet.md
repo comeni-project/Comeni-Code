@@ -44,13 +44,14 @@ sign-in methods, answers and assistant chats at once, and ends every session.
 | `github.com`, and the storage it redirects to | newer lessons | daily; not with `CODE_CONTENT_PACKAGES=files` |
 | `api.github.com` | whether a newer release is out | daily |
 | `acme-v02.api.letsencrypt.org` | the certificate | with `CODE_TLS=auto` |
+| where `CODE_BACKUPS` says | backups, encrypted | hourly, when it is an address |
 | your mail server | password links and codes | with `CODE_SMTP_HOST` |
 | `github.com`, `api.github.com` | signing in with GitHub | with `CODE_GITHUB_CLIENT_ID` |
 | `api.github.com` | landing lessons | only where lessons are written |
 | `commons.wikimedia.org`, `upload.wikimedia.org` | finding an image, and fetching the one chosen | only where lessons are written |
 | the model's provider | see below | only if an operator connects a model |
 
-They learn the server's address, and nothing about its people, but for your mail server, GitHub sign-in and a model. `ghcr.io` and `docker.io` are asked for
+They learn the server's address, and nothing about its people, but for your mail server, GitHub sign-in and a model. Backups say nothing without the recovery key. `ghcr.io` and `docker.io` are asked for
 images when you install or upgrade.
 
 **A model**, where there is one, is sent, without who it came from: the words a visitor types to find a goal; a route's goals and stops, to write the
@@ -66,4 +67,7 @@ to Wikimedia Commons when choosing an image.
 - The site makes its own passwords and keys, in a volume only its containers mount.
 - **The database is not encrypted on disk.** Use an encrypted disk if your rules ask for one.
 - Volumes: `postgres-data` (everything above), `secrets`, `acme` (certificates), `ai-chatgpt` (only if a ChatGPT plan is connected).
-- Backups: none are made by this version. A copy of the server's disk holds all of the above.
+- **Backups** hold the database, so everything above but sessions, encrypted before it leaves the server. They go each hour where `CODE_BACKUPS` says, and
+  stay 30 days: **a deleted account is gone from them within 31 days**, or later by whatever old versions your storage keeps. Only the recovery key opens them.
+- **After a restore**, people who deleted their account since the copy are back. On the same server `./site open` deletes them again by itself. On a new one it cannot
+  know: keep a record of the deletions you are asked for, and repeat them before you open the site.
