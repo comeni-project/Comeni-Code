@@ -2,7 +2,7 @@
 
 **Status:** built under the operator's standing approval of 2026-12-31 ("you can merge plan and build until you finish"); what is decided here is
 listed for them to read. A fresh review tried the first draft in throwaways and changed most of it. **Issue:** #632, of #624. **Gaps:** 24, 38, 56, 58.
-The approved design is in [the parts list](../../notes/journal/2026-12-30-self-hosting-parts.md): restic; hourly; a restored site is closed until an operator has checked
+The approved design is in [the parts list](../../../notes/journal/2026-12-30-self-hosting-parts.md): restic; hourly; a restored site is closed until an operator has checked
 its people; a restore fills a new database beside the live one, and one file then names it.
 
 ## What was tried, in throwaways
