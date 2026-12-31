@@ -57,6 +57,8 @@ class Env(BaseSettings):
     # The site's one address, as a browser shows it (self-hosting part 1, H1): a scheme, a host and
     # an optional port. The hosts Django answers, the scheme of a link and Secure cookies follow it.
     web_origin: str = "http://127.0.0.1:5173"
+    # Who runs this site and how to reach them, in the operator's words (self-hosting part 7, I9).
+    run_by: str | None = Field(None, max_length=300)
     # GitHub sign-in is off unless both halves of an OAuth client are set.
     github_client_id: str | None = None
     github_client_secret: SecretStr | None = None

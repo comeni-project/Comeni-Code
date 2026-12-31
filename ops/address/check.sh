@@ -61,7 +61,7 @@ right_address() {
     -H "Cookie: csrftoken=$token" -d "csrfmiddlewaretoken=$token&provider=github&process=login" \
     --data-urlencode callback_url=https://code.test/ \
     https://code.test/_allauth/browser/v1/auth/provider/redirect | tr -d '\r')
-  printf '%s' "$back" | grep -qi '^location: https://github.com/.*redirect_uri=https%3A%2F%2Fcode.test%2F' \
+  grep -qi '^location: https://github.com/.*redirect_uri=https%3A%2F%2Fcode.test%2F' <<<"$back" \
     || fail "$where: GitHub would not send people back to https://code.test: $back"
   # The limit is counted by the clock's hour, so none of this may cross one.
   while [ $((3600 - $(date +%s) % 3600)) -lt 30 ]; do sleep 1; done

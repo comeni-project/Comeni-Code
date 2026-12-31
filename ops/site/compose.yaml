@@ -1,0 +1,179 @@
+# A Comeni Code site (self-hosting part 7). An upgrade replaces this file, so change nothing here:
+# settings go in `.env`, anything unusual in a `compose.override.yaml` beside it, which Compose reads
+# by itself. The database, the certificates and the site's own secrets are in Docker's volumes.
+name: comeni-code-site
+
+# A log is kept to 50 MB a container; Docker's own default has no limit.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+x-api: &api
+  logging: *logging
+  image: comeni-code-api
+  env_file: .env
+  environment:
+    # The secret key, the passwords and which database is live: files `prepare` makes.
+    CODE_SECRETS_DIR: /var/lib/code/secrets
+    CODE_AI_CHATGPT_DIR: /var/lib/code/chatgpt
+    CODE_STATIC_ROOT: /app/staticfiles
+    CODE_DEBUG: "false"
+    CODE_WEB_ORIGIN: &origin ${CODE_WEB_ORIGIN:?Set CODE_WEB_ORIGIN in .env, the address of this site}
+    CODE_RUN_BY: ${CODE_RUN_BY:?Set CODE_RUN_BY in .env, who runs this site}
+    CODE_TLS: &tls ${CODE_TLS-auto}
+    CODE_SIGN_UP: ${CODE_SIGN_UP:-closed}
+    # The published lessons, asked for once a day. Blank on a site where they are written.
+    CODE_CONTENT_PACKAGES: ${CODE_CONTENT_PACKAGES-https://github.com/comeni-project/comeni-code-packages/releases/latest/download/comeni-code-content.tar.gz}
+  volumes:
+    - secrets:/var/lib/code/secrets:ro
+    - ai-chatgpt:/var/lib/code/chatgpt
+
+x-after-content: &after-content
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  content:
+    condition: service_completed_successfully
+
+services:
+  # Makes the secrets that are missing and reads the settings. `docker compose logs prepare` says
+  # what is wrong with them.
+  prepare:
+    <<: *api
+    command: ["python", "-m", "code_api.config.prepare", "/var/lib/code/secrets", "/var/lib/code/database", "/var/lib/code/tls"]
+    # It writes the volume everyone else only reads, and an institution's key may be closed to others.
+    user: "0"
+    volumes:
+      - secrets:/var/lib/code/secrets
+      - postgres-data:/var/lib/code/database:ro
+      - ./tls:/var/lib/code/tls:ro,z
+
+  postgres:
+    logging: *logging
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: code
+      POSTGRES_PASSWORD_FILE: /run/code/postgres_password
+      POSTGRES_DB: code
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - secrets:/run/code:ro
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U code -d code"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    logging: *logging
+    image: redis:8@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    restart: unless-stopped
+    command: ["redis-server", "/run/code/redis.conf"]
+    volumes:
+      - secrets:/run/code:ro
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *api
+    command: ["python", "apps/api/manage.py", "migrate", "--noinput"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Shows the lessons this release came with, then newer ones. Without any, nothing after it starts.
+  content:
+    <<: *api
+    command: ["python", "apps/api/manage.py", "first_content", "/site/content.tar.gz"]
+    # Whoever unpacked the archive may have kept its files to themselves.
+    user: "0"
+    volumes:
+      - secrets:/var/lib/code/secrets:ro
+      - type: bind
+        source: ./content.tar.gz
+        target: /site/content.tar.gz
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    depends_on: *after-content
+    healthcheck:
+      test: ["CMD", "python", "-m", "code_api.health.probe"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    <<: *api
+    restart: unless-stopped
+    command: ["celery", "-A", "code_api", "worker", "-l", "info", "--concurrency", "2"]
+    depends_on: *after-content
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A code_api inspect ping -d celery@$$HOSTNAME --timeout 5"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+
+  beat:
+    <<: *api
+    restart: unless-stopped
+    command: ["celery", "-A", "code_api", "beat", "-l", "info", "-s", "/tmp/celerybeat-schedule"]
+    depends_on: *after-content
+
+  web:
+    logging: *logging
+    image: comeni-code-web
+    restart: unless-stopped
+    environment:
+      CODE_WEB_ORIGIN: *origin
+      CODE_TLS: *tls
+    ports:
+      - "${CODE_HTTP_PORT:-80}:80"
+      - "${CODE_HTTPS_PORT:-443}:443"
+    volumes:
+      # The certificates nginx gets for itself: without them every start would ask for new ones.
+      - acme:/var/lib/acme
+      - ./tls:/etc/nginx/tls:ro,z
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  default:
+    # So that a visitor on IPv6 is seen as themselves (#659).
+    enable_ipv6: true
+
+volumes:
+  postgres-data:
+  secrets:
+  acme:
+  ai-chatgpt:

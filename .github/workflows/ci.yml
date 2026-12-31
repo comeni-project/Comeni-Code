@@ -136,8 +136,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
       - name: Lint the scripts
-        run: shellcheck -x ops/*.sh ops/release/*.sh
+        run: shellcheck -x ops/*.sh ops/*/*.sh
 
       # Development values only; CI has no secrets to give the stack.
       - name: Settings
@@ -164,3 +169,13 @@ jobs:
       # project, which it removes; inside this job, so the ruleset's check names stay.
       - name: Check at a real address
         run: ops/address/check.sh
+
+      # As an institution installs it (self-hosting part 7), from an archive around the images just
+      # built, with Salmon's lessons. Docker itself is restarted, as a reboot would.
+      - name: Install a site
+        run: |
+          uv run --locked --all-packages code-schema package tests/fixtures/salmon --version 1 \
+            --commit "$GITHUB_SHA" --output content.tar.gz
+          python3 ops/site/pack.py --api comeni-code-api --web comeni-code-web \
+            --content content.tar.gz site.tar.gz
+          SITE_RESTARTS_DOCKER=1 ops/site/check.sh site.tar.gz

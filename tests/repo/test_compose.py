@@ -50,3 +50,44 @@ def test_the_address_is_said_once() -> None:
     for name in files:
         text = (REPO / name).read_text(encoding="utf-8")
         assert not re.search(OLD, text), name
+
+
+# ── The stack an institution runs (self-hosting part 7) ──────────────────────────────────────────
+
+SITE: dict[str, Any] = yaml.safe_load((REPO / "ops/site/compose.yaml").read_text(encoding="utf-8"))
+STAYS = ("postgres", "redis", "api", "worker", "beat", "web")
+ONCE = ("prepare", "migrate", "content")
+
+
+def test_a_site_runs_as_this_stack_does() -> None:
+    """Two files, since nearly every line of theirs differs; what must be equal is held here."""
+    assert set(SITE["services"]) == {*STAYS, *ONCE} and set(SERVICES) == {*STAYS, "migrate"}
+    for name, ours in SERVICES.items():
+        theirs = SITE["services"][name]
+        for key in ("logging", "healthcheck", "command", "image"):
+            if (name, key) != ("redis", "command"):  # its password is in a file there
+                assert theirs.get(key) == ours.get(key), (name, key)
+    assert SITE["name"] != STACK["name"]  # else they would share a database
+
+
+def test_a_site_comes_back_after_a_reboot() -> None:
+    for name in STAYS:
+        assert SITE["services"][name]["restart"] == "unless-stopped", name
+    for name in ONCE:
+        assert "restart" not in SITE["services"][name], name
+
+
+def test_only_prepare_writes_a_sites_secrets() -> None:
+    for name, service in SITE["services"].items():
+        mounted = [each for each in service.get("volumes", []) if str(each).startswith("secrets:")]
+        assert len(mounted) == (0 if name == "web" else 1), name
+        assert all(each.endswith(":ro") for each in mounted) or name == "prepare", name
+
+
+def test_the_site_gives_each_required_setting_a_line_to_fill() -> None:
+    text = (REPO / "ops/site/compose.yaml").read_text(encoding="utf-8")
+    example = (REPO / "ops/site/env.example").read_text(encoding="utf-8")
+    required = re.findall(r"\$\{(CODE_\w+):\?", text)
+    assert sorted(required) == ["CODE_RUN_BY", "CODE_WEB_ORIGIN"]
+    for name in required:
+        assert f"\n{name}=\n" in example, name
