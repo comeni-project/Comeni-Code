@@ -1,7 +1,7 @@
 # Self-hosting, part 6: releases
 
 Part 6 of nine (#630, under #624). It closes gaps 1, 11, 12, 25, 43, 44, 48 and 70 in
-[the research](../../notes/research/2026-12-30-self-hosting.md). **Approved by the operator, 2026-12-31.**
+[the research](../../../notes/research/2026-12-30-self-hosting.md). **Approved by the operator, 2026-12-31.**
 
 ## Why
 

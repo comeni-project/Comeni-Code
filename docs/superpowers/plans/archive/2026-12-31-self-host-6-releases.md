@@ -7,7 +7,7 @@
 **Architecture:** the workflow only calls scripts in `ops/release/`, which a test can run. The number reaches the page in a
 header; one component moves an old page on.
 
-**Spec:** [releases](../specs/2026-12-30-self-host-6-releases-design.md) (L1–L9). Issue #630.
+**Spec:** [releases](../../specs/archive/2026-12-30-self-host-6-releases-design.md) (L1–L9). Issue #630.
 
 ## Global constraints
 

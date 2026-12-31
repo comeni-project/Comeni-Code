@@ -11,6 +11,7 @@ from typing import Any
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponseBase
+from django.utils.deprecation import MiddlewareMixin
 from ninja import NinjaAPI
 
 from code_api.errors import DomainError
@@ -34,17 +35,17 @@ def sends_mail() -> bool:
     return bool(settings.CODE_MAIL)
 
 
-def release_header(answer: Callable[[HttpRequest], HttpResponseBase]) -> Callable[..., Any]:
-    """Middleware: every answer says which release gave it, so an open page learns of a new one
-    (self-hosting part 6, L7). Development says nothing."""
+class ReleaseHeader(MiddlewareMixin):
+    """Every answer says which release gave it, so an open page learns of a new one (self-hosting
+    part 6, L7). Development says nothing. A hook on the way out only: around the whole request, it
+    would be what `tests/writes.py` finds behind every library's write."""
 
-    def answered(request: HttpRequest) -> HttpResponseBase:
-        response = answer(request)
+    def process_response(
+        self, request: HttpRequest, response: HttpResponseBase
+    ) -> HttpResponseBase:
         if settings.CODE_RELEASE:
             response["Comeni-Code-Release"] = str(settings.CODE_RELEASE)
         return response
-
-    return answered
 
 
 def only_where_written(api: NinjaAPI) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
