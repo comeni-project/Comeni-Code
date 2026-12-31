@@ -3,7 +3,7 @@
 # Build from the repository root: docker build -f apps/api/Dockerfile .
 # Base images are pinned by digest; Dependabot bumps them (.github/dependabot.yml).
 
-FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:768543c09cfe47d3d08c3cbfffadead2029a96d19c3c05285c8b6c6f637aa3a8 AS build
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:e77ac878fd4efce2e1def4c187ce5c96b81ad57ef7a744adb29e668650479e02 AS build
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 # The database driver is compiled here (apps/api/pyproject.toml, `image`).
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libpq-dev \
@@ -30,9 +30,9 @@ RUN CODE_SECRET_KEY=build-time-placeholder-only-never-used-at-run-time-000000000
     .venv/bin/python apps/api/manage.py collectstatic --noinput
 
 # Postgres' own tools, of the version compose.yaml runs: an older one refuses to copy it.
-FROM postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 AS postgres
+FROM postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8 AS postgres
 
-FROM python:3.14-slim-trixie@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6
+FROM python:3.15-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 RUN apt-get update && apt-get install -y --no-install-recommends libpq5 libxxhash0 restic \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home code \
