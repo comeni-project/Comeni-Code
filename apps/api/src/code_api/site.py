@@ -1,5 +1,6 @@
 """What kind of site this is: the one place that says whether lessons are written here
-(self-hosting part 4, P9), who may sign up and whether mail is sent (part 5, A3 and A4).
+(self-hosting part 4, P9), who may sign up whether mail is sent (part 5, A3 and A4), and which
+release it runs (part 6, L2).
 
 Writing has one refusal here: a site that follows published packages has no writing, and says so
 before it asks who is calling."""
@@ -31,6 +32,19 @@ def sign_up_open() -> bool:
 
 def sends_mail() -> bool:
     return bool(settings.CODE_MAIL)
+
+
+def release_header(answer: Callable[[HttpRequest], HttpResponseBase]) -> Callable[..., Any]:
+    """Middleware: every answer says which release gave it, so an open page learns of a new one
+    (self-hosting part 6, L7). Development says nothing."""
+
+    def answered(request: HttpRequest) -> HttpResponseBase:
+        response = answer(request)
+        if settings.CODE_RELEASE:
+            response["Comeni-Code-Release"] = str(settings.CODE_RELEASE)
+        return response
+
+    return answered
 
 
 def only_where_written(api: NinjaAPI) -> Callable[[Callable[..., Any]], Callable[..., Any]]:

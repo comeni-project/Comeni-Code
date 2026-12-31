@@ -31,6 +31,9 @@ export interface Sitting {
 const PREFIX = "comeni.test:";
 const tab = new Map<string, string>();
 
+/** Whether a test's place is held only in this tab. */
+export const heldInTab = (): boolean => tab.size > 0;
+
 const accountKey = (owner: string | null) => `${PREFIX}${owner ?? ""}:`;
 const keyOf = (owner: string | null, goals: readonly string[]) =>
   `${accountKey(owner)}${[...goals].sort().join(",")}`;

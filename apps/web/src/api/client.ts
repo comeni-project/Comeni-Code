@@ -3,6 +3,7 @@
 // The API words its own failures — "The index has not been built yet.", "No topic with id 'x'." —
 // so an error carries that sentence out to the page rather than a second vocabulary of ours.
 // `health.ts` keeps its own fetch: 503 is an answer there, which is true nowhere else.
+import { heard } from "./release";
 
 /**
  * No usable answer from the API; `reason` is a sentence a page can print, and `body` the error's
@@ -30,6 +31,15 @@ function detailOf(body: unknown): string | undefined {
   return undefined;
 }
 
+/** The one place that speaks to the API. */
+async function ask(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return heard(await fetch(url, init));
+  } catch {
+    throw new ApiUnreachable("network error");
+  }
+}
+
 /**
  * The JSON body of `url`. A status outside 2xx rejects with the API's own sentence, unless it is
  * one of `accept`: health answers 503 with a report worth reading.
@@ -40,15 +50,10 @@ export async function getJson<T>(
   accept: readonly number[] = [],
   headers: Readonly<Record<string, string>> = {},
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      headers: { Accept: "application/json", ...headers },
-      signal: signal ?? null,
-    });
-  } catch {
-    throw new ApiUnreachable("network error");
-  }
+  const response = await ask(url, {
+    headers: { Accept: "application/json", ...headers },
+    signal: signal ?? null,
+  });
   return readAnswer<T>(response, accept);
 }
 
@@ -57,12 +62,7 @@ export async function getJson<T>(
  * does, with the API's sentence and the status.
  */
 export async function getText(url: string): Promise<string> {
-  let response: Response;
-  try {
-    response = await fetch(url, { headers: { Accept: "text/plain, application/json" } });
-  } catch {
-    throw new ApiUnreachable("network error");
-  }
+  const response = await ask(url, { headers: { Accept: "text/plain, application/json" } });
   if (response.ok) return response.text();
   return readAnswer<never>(response, []);
 }
@@ -108,21 +108,16 @@ export async function sendJson<T>(
   // Outlives the page: a write sent as the tab is hidden or closed (M8.2 D5).
   keepalive = false,
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method,
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "X-CSRFToken": csrfToken(),
-      },
-      body: body === undefined ? null : JSON.stringify(body),
-      ...(keepalive ? { keepalive } : {}),
-    });
-  } catch {
-    throw new ApiUnreachable("network error");
-  }
+  const response = await ask(url, {
+    method,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken(),
+    },
+    body: body === undefined ? null : JSON.stringify(body),
+    ...(keepalive ? { keepalive } : {}),
+  });
   // A write may answer 204, nothing; a read never should (health says "HTTP 204" for one).
   if (response.status === 204) return undefined as T;
   return readAnswer<T>(response, accept);
@@ -131,16 +126,11 @@ export async function sendJson<T>(
 /** A multipart write (an image's file, M6IM.4): the browser sets the boundary, so no
  * Content-Type is named here; the CSRF header goes as on every write. */
 export async function sendForm<T>(url: string, form: FormData): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { Accept: "application/json", "X-CSRFToken": csrfToken() },
-      body: form,
-    });
-  } catch {
-    throw new ApiUnreachable("network error");
-  }
+  const response = await ask(url, {
+    method: "POST",
+    headers: { Accept: "application/json", "X-CSRFToken": csrfToken() },
+    body: form,
+  });
   return readAnswer<T>(response, []);
 }
 

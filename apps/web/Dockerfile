@@ -9,7 +9,9 @@ WORKDIR /web
 COPY apps/web/package.json apps/web/package-lock.json apps/web/.npmrc ./
 RUN npm ci
 COPY apps/web/ ./
-RUN npm run build
+# The release's number, or 0 for development (self-hosting part 6, L2).
+ARG CODE_RELEASE=0
+RUN VITE_CODE_RELEASE=$CODE_RELEASE npm run build
 
 FROM nginx:1.31-alpine@sha256:62ff2089abf5a9ed33bd232895bef5e22f7bb4b200675cec49a5ebc48e3d4ac8
 COPY ops/nginx/nginx.conf ops/nginx/app.conf /etc/nginx/

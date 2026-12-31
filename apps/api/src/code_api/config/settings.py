@@ -50,7 +50,10 @@ INSTALLED_APPS = [
     "code_api.jobs",
 ]
 
+CODE_RELEASE = ENV.release
+
 MIDDLEWARE = [
+    "code_api.site.release_header",
     "django.middleware.security.SecurityMiddleware",
     # Serves /static/ with DEBUG off, so the API docs page loads in every environment.
     "whitenoise.middleware.WhiteNoiseMiddleware",

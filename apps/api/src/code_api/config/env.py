@@ -44,6 +44,8 @@ class Env(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
     debug: bool = False
+    # Which release this is, set in its image (self-hosting part 6, L2); 0 is development.
+    release: int = Field(0, ge=0)
     # Where collectstatic writes; relative paths are from the working directory (the repo root).
     static_root: Path = Path(".run/static")
     # The content folder `manage.py rebuild_index` reads (M1 part 6 spec, M1P6.2). Optional: only

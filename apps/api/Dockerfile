@@ -26,7 +26,10 @@ RUN useradd --system --uid 10001 --no-create-home code \
     && mkdir -p /var/lib/code/chatgpt && chown code /var/lib/code/chatgpt
 WORKDIR /app
 COPY --from=build /app /app
+# The release's number, or 0 for development (self-hosting part 6, L2).
+ARG CODE_RELEASE=0
 ENV PATH="/app/.venv/bin:$PATH" \
+    CODE_RELEASE=$CODE_RELEASE \
     PYTHONUNBUFFERED=1 \
     CODE_STATIC_ROOT=/app/staticfiles
 USER code
