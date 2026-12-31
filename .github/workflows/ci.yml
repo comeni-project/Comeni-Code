@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-latest
     # A job that hangs while running fails here, not at GitHub's six-hour default. Time waiting
     # for a runner does not count.
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -142,7 +142,7 @@ jobs:
           enable-cache: true
 
       - name: Lint the scripts
-        run: shellcheck -x ops/*.sh ops/*/*.sh
+        run: shellcheck -x ops/*.sh ops/*/*.sh ops/site/site
 
       # Development values only; CI has no secrets to give the stack.
       - name: Settings
@@ -171,9 +171,12 @@ jobs:
         run: ops/address/check.sh
 
       # As an institution installs it (self-hosting part 7), from an archive around the images just
-      # built, with Salmon's lessons. Docker itself is restarted, as a reboot would.
+      # built, with Salmon's lessons. Docker itself is restarted, as a reboot would. They are built
+      # again under a release's number, without which a site is a development one and tells its
+      # operators nothing: a high one, so that no real release is newer.
       - name: Install a site
         run: |
+          docker compose build --build-arg CODE_RELEASE=999999
           uv run --locked --all-packages code-schema package tests/fixtures/salmon --version 1 \
             --commit "$GITHUB_SHA" --output content.tar.gz
           python3 ops/site/pack.py --api comeni-code-api --web comeni-code-web \

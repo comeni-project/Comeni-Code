@@ -29,6 +29,7 @@ NEEDS: Mapping[str, frozenset[str]] = {
     "review": frozenset({"accounts", "content", "drafts", "landing", "assist"}),
     "requests": frozenset({"accounts", "ai", "jobs", "content", "drafts"}),
     "tracks": frozenset({"accounts", "ai", "jobs", "content"}),
+    "backups": frozenset({"accounts"}),
     "health": frozenset({"accounts", "ai", "content", "jobs", "landing"}),
 }
 

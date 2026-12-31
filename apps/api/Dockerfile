@@ -29,17 +29,31 @@ RUN CODE_SECRET_KEY=build-time-placeholder-only-never-used-at-run-time-000000000
     CODE_STATIC_ROOT=/app/staticfiles \
     .venv/bin/python apps/api/manage.py collectstatic --noinput
 
+# Postgres' own tools, of the version compose.yaml runs: an older one refuses to copy it.
+FROM postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 AS postgres
+
 FROM python:3.14-slim-trixie@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6
-RUN apt-get update && apt-get install -y --no-install-recommends libpq5 \
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 libxxhash0 restic \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home code \
     # The ChatGPT token's folder (M5.1 spec, M5G.4), owned by the user so a new volume is too.
     && mkdir -p /var/lib/code/chatgpt && chown code /var/lib/code/chatgpt
 WORKDIR /app
 COPY --from=build /app /app
+COPY --from=postgres /usr/lib/postgresql/18/bin/pg_dump /usr/lib/postgresql/18/bin/pg_restore \
+    /usr/lib/x86_64-linux-gnu/libpq.so.5 /usr/local/lib/postgresql18/
+COPY --from=postgres /usr/share/doc/postgresql-client-18/copyright /usr/share/doc/postgresql-client-18/copyright
+# With the library they came with; everything else keeps the system's.
+RUN for tool in pg_dump pg_restore; do \
+      printf '#!/bin/sh\nLD_LIBRARY_PATH=/usr/local/lib/postgresql18 exec /usr/local/lib/postgresql18/%s "$@"\n' $tool > /usr/local/bin/$tool; \
+      chmod +x /usr/local/bin/$tool; $tool --version; \
+    done
 COPY ops/release/system-notices.sh /tmp/
 RUN mkdir -p /usr/share/licenses && mv /app/notices /usr/share/licenses/comeni-code \
-    && /tmp/system-notices.sh >> /usr/share/licenses/comeni-code/NOTICES && rm /tmp/system-notices.sh
+    && /tmp/system-notices.sh >> /usr/share/licenses/comeni-code/NOTICES && rm /tmp/system-notices.sh \
+    && printf '\n== PostgreSQL 18: pg_dump, pg_restore, libpq ==\n\n  %s\n  %s\n' \
+       /usr/share/doc/postgresql-client-18/copyright https://www.postgresql.org/ftp/source/ \
+       >> /usr/share/licenses/comeni-code/NOTICES
 # The release's number, or 0 for development (self-hosting part 6, L2).
 ARG CODE_RELEASE=0
 ENV PATH="/app/.venv/bin:$PATH" \

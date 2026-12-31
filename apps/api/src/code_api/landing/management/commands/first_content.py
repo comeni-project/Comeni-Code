@@ -36,9 +36,10 @@ class Command(BaseCommand):
             for problem in keep(file.read_bytes()).problems if file.is_file() else ["not there"]:
                 self.stderr.write(f"{file.name}: {problem}")
             self._refused(follow(PackageSource(None), wait=True).refused)
-        source = configured_source()
-        assert source is not None
-        self._refused(follow(source, wait=True).refused)
+        if not site.closed():  # a restored one asks nobody until it is opened
+            source = configured_source()
+            assert source is not None
+            self._refused(follow(source, wait=True).refused)
         if not has_lessons():
             raise CommandError("There are no lessons to show, so the site does not open.")
         live = applied()

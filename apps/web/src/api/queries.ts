@@ -26,6 +26,7 @@ import { fetchDrawn, fetchFigureKits, fetchKits, fetchQuestionKits } from "./kit
 import { fetchLanding, fetchLandings, fetchReady, moving } from "./landing";
 import { fetchExam, fetchNode, fetchPools } from "./nodes";
 import { fetchChanges, fetchPeople, type PeopleAsked } from "./people";
+import { refusalOf } from "./refusal";
 import { fetchReceipt, fetchRequestFacets, fetchRequests, fetchRequestTargets } from "./requests";
 import { fetchQueue, fetchReview } from "./review";
 import { fetchRoute } from "./routes";
@@ -206,7 +207,18 @@ export const useNotices = () => {
 
 /** Who is signed in: the one answer the bar, the menu, the gate and People read (M4S.3). */
 export const useMe = () =>
-  useQuery({ queryKey: queryKeys.me, queryFn: ({ signal }) => fetchMe(signal), retry: false });
+  useQuery({
+    queryKey: queryKeys.me,
+    queryFn: ({ signal }) => fetchMe(signal),
+    retry: false,
+    refetchInterval: ({ state }) => (closedSays(state) ? 30_000 : false),
+  });
+
+/** A page loaded while the site is being restored; one already open keeps what is on it. */
+const closedSays = ({ data, error }: { data: unknown; error: Error | null }) =>
+  data === undefined && refusalOf(error)?.code === "CA0122";
+
+export const useClosed = () => closedSays(useMe());
 
 /** What this site is: lessons written here, sign-up open, mail sent (self-hosting part 5, A5);
  * undefined until the API says. */

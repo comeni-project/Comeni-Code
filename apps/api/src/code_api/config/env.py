@@ -24,6 +24,8 @@ THIS_COMPUTER = ("localhost", "127.0.0.1", "[::1]")
 _ORIGIN = re.compile(
     r"(https?)://([a-z0-9_-]+(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])(?::([1-9][0-9]{0,4}))?/?"
 )
+# Those restic reaches with nothing but variables: no key file, no program beside it.
+REACHED = ("s3:", "azure:", "b2:", "rest:")
 _DEFAULT_PORT = {"http": "80", "https": "443"}
 
 
@@ -59,6 +61,12 @@ class Env(BaseSettings):
     web_origin: str = "http://127.0.0.1:5173"
     # Who runs this site and how to reach them, in the operator's words (self-hosting part 7, I9).
     run_by: str | None = Field(None, max_length=300)
+    # A restored site that nobody has opened yet (part 8, B8): it answers nothing, sends nothing.
+    closed: bool = False
+    # Where backups are kept (part 8, B3): `folder` for ./backups, `none`, or restic's own address,
+    # whose credentials are restic's own variables. The recovery key opens them.
+    backups: str | None = None
+    recovery_key: SecretStr | None = None
     # GitHub sign-in is off unless both halves of an OAuth client are set.
     github_client_id: str | None = None
     github_client_secret: SecretStr | None = None
@@ -185,6 +193,18 @@ class Env(BaseSettings):
             return value
         raise ValueError("must be a package's http or https address, or `files`")
 
+    @field_validator("backups")
+    @classmethod
+    def _a_place_we_can_reach(cls, value: str | None) -> str | None:
+        if value is None or value in ("folder", "none"):
+            return value
+        # restic would read a note after it as part of the address, and repeat a password it cannot.
+        if re.search(r"\s|%(?![0-9A-Fa-f]{2})", value):
+            raise ValueError("must hold no space, and a % in its password written as %25")
+        if value.startswith(REACHED):
+            return value
+        raise ValueError(f"must be folder, none, or an address that starts with {_either(REACHED)}")
+
     @model_validator(mode="after")
     def _one_source_of_content(self) -> Self:
         if self.content_packages is not None:
@@ -219,10 +239,26 @@ class Env(BaseSettings):
         return self
 
 
+def _either(names: tuple[str, ...]) -> str:
+    return ", ".join(names[:-1]) + f" or {names[-1]}"
+
+
 def load() -> Env:
     """The settings, with those a site's `prepare` keeps as files (self-hosting part 7, I4) where
     `CODE_SECRETS_DIR` names their folder. A variable wins over a file."""
-    return Env(_secrets_dir=os.environ.get("CODE_SECRETS_DIR") or None)
+    return Env(_secrets_dir=secrets_dir())
+
+
+def secrets_dir() -> Path | None:
+    """The volume a site's containers share; None where the settings are typed."""
+    given = os.environ.get("CODE_SECRETS_DIR")
+    return Path(given) if given else None
+
+
+def for_a_program(**more: str) -> dict[str, str]:
+    """The environment of a program we start, which may read its own from `.env` (restic's
+    credentials are its own variables)."""
+    return dict(os.environ) | more
 
 
 def database_from_url(url: str) -> dict[str, Any]:

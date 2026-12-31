@@ -27,17 +27,18 @@ def pack(api: str, web: str, content: bytes) -> bytes:
         "compose.yaml": compose(api, web).encode(),
         "env.example": (HERE / "env.example").read_bytes(),
         "README.md": (HERE / "README.md").read_bytes(),
+        "site": (HERE / "site").read_bytes(),
         "content.tar.gz": content,
     }
     out = io.BytesIO()
     with tarfile.open(fileobj=out, mode="w:gz") as archive:
-        for name in ("", "/tls"):
+        for name in ("", "/tls", "/backups"):
             folder = tarfile.TarInfo(f"{FOLDER}{name}")
             folder.type, folder.mode = tarfile.DIRTYPE, 0o755
             archive.addfile(folder)
         for name, data in files.items():
             entry = tarfile.TarInfo(f"{FOLDER}/{name}")
-            entry.size, entry.mode = len(data), 0o644
+            entry.size, entry.mode = len(data), 0o755 if name == "site" else 0o644
             archive.addfile(entry, io.BytesIO(data))
     return out.getvalue()
 

@@ -3094,6 +3094,17 @@ codes:
       Stopping yourself by a slip would be hard to undo; deleting your own account asks you to
       sign in again first (self-hosting part 5, A8).
 
+  CA0122:
+    emitted_by: api
+    concern: accounts
+    says: the site was restored from a backup and is not open yet
+    refuses: true
+    fix: |
+      Whoever runs the site checks its people and opens it, on the server: `./site open`.
+    explanation: |
+      A backup brings back an older list of people, so a restored site answers nobody and sends
+      nothing until someone has looked at the list (self-hosting part 8, B8, B9).
+
   # ── CA0200–CA0299 · drafts ──────────────────────────────────────────────────────────────────
 
   CA0201:

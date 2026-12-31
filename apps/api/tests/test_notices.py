@@ -23,6 +23,7 @@ ADDRESS = "https://content.example/newest"
 @pytest.fixture(autouse=True)
 def _a_package_site(settings: Any) -> Any:
     settings.CODE_CONTENT_PACKAGES, settings.CODE_RELEASE = ADDRESS, 7
+    settings.CODE_BACKUPS = "none"  # said by their own tests
     cache.clear()
     yield
     cache.clear()

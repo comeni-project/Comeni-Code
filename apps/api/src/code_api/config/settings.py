@@ -4,7 +4,7 @@ M0 part 2 spec, P2.3.
 """
 
 from code_api.config.auth import caches, mailers, social_providers
-from code_api.config.env import database_from_url, export_for_libraries, load
+from code_api.config.env import database_from_url, export_for_libraries, load, secrets_dir
 from code_api.config.landing import github_app
 from code_api.config.limits import LINK_DAYS, MIN_PASSWORD
 
@@ -48,12 +48,14 @@ INSTALLED_APPS = [
     "code_api.requests",
     "code_api.tracks",
     "code_api.jobs",
+    "code_api.backups",
 ]
 
 CODE_RELEASE = ENV.release
 
 MIDDLEWARE = [
     "code_api.site.ReleaseHeader",
+    "code_api.site.ClosedGate",
     "django.middleware.security.SecurityMiddleware",
     # Serves /static/ with DEBUG off, so the API docs page loads in every environment.
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -116,6 +118,10 @@ CODE_WEB_ORIGIN = ENV.web_origin
 CODE_SIGN_UP = ENV.sign_up
 CODE_MAIL = ENV.mail
 CODE_RUN_BY = ENV.run_by
+CODE_CLOSED = ENV.closed
+CODE_BACKUPS = ENV.backups
+CODE_RECOVERY_KEY = None if ENV.recovery_key is None else ENV.recovery_key.get_secret_value()
+CODE_SECRETS_DIR = secrets_dir()
 ACCOUNT_ADAPTER = "code_api.accounts.adapter.AccountAdapter"
 SOCIALACCOUNT_ADAPTER = "code_api.accounts.adapter.SocialAccountAdapter"
 # GitHub never signs a person into an existing account by matching its email: only a linked

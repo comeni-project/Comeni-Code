@@ -6,14 +6,32 @@ runs when a worker starts (`at_start`). This module names no app (part 10 spec, 
 """
 
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from celery import Celery
+from celery import Celery, Task
 from celery.signals import worker_ready
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "code_api.config.settings")
 
-app = Celery("code_api")
+if TYPE_CHECKING:
+    _Task = Task[Any, Any]
+else:
+    _Task = Task  # it takes no parameters when it runs
+
+
+class SiteTask(_Task):
+    """A closed site sends nothing (self-hosting part 8, B8): its tasks end before they begin, those
+    left in the queue too. An app's `while_closed` names one that only says the worker is alive."""
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        from code_api import site  # settings are read once Celery has its own
+
+        if site.closed() and self.name not in named("while_closed"):
+            return None
+        return super().__call__(*args, **kwargs)
+
+
+app: Celery[Any] = Celery("code_api", task_cls=SiteTask)
 app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks(related_name="services")
 
@@ -29,11 +47,16 @@ def beat() -> dict[str, dict[str, object]]:
     }
 
 
-def at_start() -> list[str]:
-    """Every installed app's tasks for a worker that has just started."""
+def named(kind: str) -> list[str]:
+    """The tasks every installed app names under `kind`."""
     from django.apps import apps
 
-    return [name for config in apps.get_app_configs() for name in getattr(config, "at_start", ())]
+    return [name for config in apps.get_app_configs() for name in getattr(config, kind, ())]
+
+
+def at_start() -> list[str]:
+    """Those a worker runs when it has just started."""
+    return named("at_start")
 
 
 @worker_ready.connect

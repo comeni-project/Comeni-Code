@@ -430,3 +430,10 @@ import code_api.config.settings
 import litellm
 print(asked)
 """
+
+
+@pytest.mark.parametrize("value", ["b2:bucket  with B2_ACCOUNT_ID", "rest:https://u:S3%RET@h/"])
+def test_an_address_restic_would_misread_is_refused_unrepeated(value: str) -> None:
+    with pytest.raises(ValueError, match="CODE_BACKUPS|backups") as refused:
+        Env(backups=value)
+    assert "S3" not in str(refused.value)

@@ -1,0 +1,41 @@
+#!/bin/sh
+# What takes more than one command (self-hosting part 8, B10). It only calls Compose and the site's
+# own containers, and decides nothing: anything here can be typed by hand.
+set -eu
+cd "$(dirname "$0")"
+terminal=-T
+if [ -t 0 ]; then terminal=; fi
+
+# Stopped between a step and the start after it, the old containers would go on with what was live
+# before; so it is finished first, even with nobody there to read what it says.
+trap 'again >/dev/null 2>&1; exit 1' HUP INT TERM
+
+again() { # with what the last step wrote, which a running container does not read
+  docker compose stop api worker beat
+  docker compose up -d --wait
+}
+
+case "${1:-}" in
+  backup)
+    # shellcheck disable=SC2086 # no word when there is a terminal
+    exec docker compose exec $terminal worker python apps/api/manage.py backup
+    ;;
+  restore)
+    shift
+    # shellcheck disable=SC2086
+    docker compose run --rm $terminal restore restore "$@"
+    again
+    ;;
+  open)
+    # shellcheck disable=SC2086
+    docker compose run --rm $terminal restore open_site
+    again
+    ;;
+  *)
+    echo "./site backup          set up backups, make one now and read it back"
+    echo "./site restore         put a backup in the place of this site, closed"
+    echo "./site restore --undo  go back to the site as it was"
+    echo "./site open            check a restored site's people, and open it"
+    exit 2
+    ;;
+esac

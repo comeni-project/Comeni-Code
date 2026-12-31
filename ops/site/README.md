@@ -20,6 +20,38 @@ docker compose exec api python apps/api/manage.py createsuperuser
 Open the address and sign in. *Open Studio*, then *People*, adds everyone else: each person gets a link to set their password.
 *Studio*, *AI*, connects a model, if you want one: the site works without.
 
+## Back it up
+
+Set `CODE_BACKUPS` in `.env` (what it can be is written there), then:
+
+```
+docker compose up -d --wait
+./site backup
+```
+
+It prints **the recovery key. Keep it somewhere that is not this server, with a copy of `.env`** (and of `tls/` and `compose.override.yaml`, if you use them):
+nobody can open the backups without the key, we cannot either. From then on a copy is made each hour, and the newest is read back each day. Operators see a notice in Studio when that fails.
+Copies are kept for 30 days. Whoever takes over this server can delete them too, so if your storage can keep old versions, turn that on.
+
+A new disk, or another address in `CODE_BACKUPS`: `./site backup` asks before it begins there.
+
+With `folder`, the site must be allowed to write there: `sudo chown -R 10001 backups`.
+
+## Bring it back
+
+On the same server, or on a new one with this archive unpacked and the files you kept in it, before anything is started there:
+
+```
+./site restore
+./site open
+```
+
+`restore` lists the copies, the last hours and one of each day before, and asks for the recovery key where it needs it. The site is then **closed**: it answers nobody and sends nothing. `open` shows
+who is on the older list of people and lets you remove who should not be. If it was only a rehearsal, `./site restore --undo` goes back, or on another server,
+`docker compose down -v`.
+
+A connected model asks for its key again on a new server, under *Studio*, *AI*.
+
 ## When something is wrong
 
 - **`service "prepare" didn't complete successfully`**: a setting is wrong, and the site is down until it is right.
@@ -42,7 +74,6 @@ Open the address and sign in. *Open Studio*, then *People*, adds everyone else: 
 
 - It starts again by itself after a reboot. `docker compose down` stops it and keeps everything.
 - **`docker compose down -v` deletes it all**: people, answers, certificates and the keys that open them.
-- **There is no upgrade or backup yet that we have tested.** Until a release brings them, do not unpack a newer release over this
-  one, and copy the server's disk if what is here matters.
+- **There is no upgrade yet that we have tested.** Until a release brings one, do not unpack a newer release over this one.
 - Lessons update by themselves, once a day. What is kept about people, and which addresses the server speaks to:
   [the data sheet](https://github.com/comeni-project/Comeni-Code/blob/main/docs/reference/data-sheet.md).
