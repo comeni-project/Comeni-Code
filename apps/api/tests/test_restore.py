@@ -28,9 +28,9 @@ GIB = 1024**3
 
 
 @pytest.fixture
-def folder(tmp_path: Path, settings: Any) -> Path:
+def folder(tmp_path: Path, settings: Any, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("CODE_RELEASE", "8")
     make(tmp_path)
-    volume.derive(tmp_path)
     settings.CODE_SECRETS_DIR, settings.CODE_BACKUPS = tmp_path, "folder"
     settings.CODE_RECOVERY_KEY = volume.read(tmp_path, "code_recovery_key")
     settings.CODE_RELEASE = 8
@@ -59,7 +59,7 @@ def filled(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(_restore, "drop_leftovers", lambda: done.append("leftovers"))
     monkeypatch.setattr(_restore, "drop", lambda name: done.append(f"drop {name}"))
 
-    def fill(copy: Copy, key: str) -> str:
+    def fill(copy: Copy, key: str, data: Path) -> str:
         done.append("fill")
         return "code_2"
 
@@ -82,10 +82,10 @@ def test_a_restore_ends_live_and_closed_and_can_be_undone(
     said = restore(folder)
     assert "Live now at https://code.example.org: 0 people, no answers." in said
     assert "It is in place, and closed" in said
-    closed = volume.closed(folder)
+    closed = volume.closed(folder, 8)
     assert closed is not None and (closed.database, closed.before) == ("code_2", "code")
     restore(folder, "--undo")
-    assert volume.closed(folder) is None and filled[-1] == "leftovers"
+    assert volume.closed(folder, 8) is None and filled[-1] == "leftovers"
     assert "no restored site" in restore(folder, "--undo")  # and `./site` starts it again
 
 
@@ -99,7 +99,7 @@ def test_a_copy_of_weeks_ago_can_be_chosen(
     Typed(monkeypatch, "36", "restore")
     said = restore(folder)
     assert "2 December 2026, 10:00" in said and "  site " not in said
-    closed = volume.closed(folder)
+    closed = volume.closed(folder, 8)
     assert closed is not None and closed.copied_at.startswith("2026-12-02")
 
 
@@ -121,7 +121,7 @@ def test_nothing_is_written_until_it_is_asked_for(
     Typed(monkeypatch, *answers)
     with pytest.raises(CommandError, match="Nothing has changed"):
         restore(folder)
-    assert filled == [] and volume.closed(folder) is None
+    assert filled == [] and volume.closed(folder, 8) is None
 
 
 def test_a_new_server_is_given_the_key(
@@ -136,7 +136,7 @@ def test_a_new_server_is_given_the_key(
     monkeypatch.setattr("sys.stdin", StringIO())  # no terminal
     Typed(monkeypatch, "the old key", "", "restore")
     restore(folder)
-    closed = volume.closed(folder)
+    closed = volume.closed(folder, 8)
     assert closed is not None and closed.recovery_key == "the old key"
 
 
@@ -163,7 +163,7 @@ def test_a_copy_that_cannot_be_used_leaves_no_database(
 
     monkeypatch.setattr(_restic, "pour", cut_short)
     with pytest.raises(Failed):
-        _restore.fill(copy(), None)
+        _restore.fill(copy(), None, folder)
     assert _restore._databases() == before
 
 
@@ -176,7 +176,7 @@ def person(email: str, role: str = "", **more: Any) -> User:
 
 @pytest.fixture
 def closed(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    volume.switch(folder, "code_2", copied_at="2026-12-31T10:00:00+00:00", recovery_key="given")
+    volume.switch(folder, 8, "code_2", copied_at="2026-12-31T10:00:00+00:00", recovery_key="given")
     monkeypatch.setattr(_restore, "drop_leftovers", lambda: None)
     monkeypatch.setattr("code_api.accounts.services.since", lambda before: None)
     return folder
@@ -202,7 +202,7 @@ def test_whoever_left_can_be_removed_though_they_are_the_only_operator(
     said = open_site()
     assert "Type `new` to add one" in said  # the first time, nobody else could run the site
     bob.refresh_from_db()
-    assert not bob.is_active and volume.closed(closed) is None
+    assert not bob.is_active and volume.closed(closed, 8) is None
     event = AccessEvent.objects.filter(account=bob).latest("pk")
     assert (event.kind, event.by) == ("deactivated", None)
 
@@ -217,7 +217,7 @@ def test_it_does_not_open_without_an_operator_or_its_address(
     Typed(monkeypatch, "", "another.example.org")
     with pytest.raises(CommandError, match="stays closed"):
         open_site()
-    assert volume.closed(closed) is not None
+    assert volume.closed(closed, 8) is not None
 
 
 def test_an_opened_site_begins_its_own_backups_and_ends_every_session(

@@ -11,6 +11,7 @@ from code_api.accounts.models import User
 from code_api.accounts.people import deactivate_from_the_server
 from code_api.accounts.restored import Since, delete_again, learners, named, since, team
 from code_api.accounts.roles import Role, can_act_as
+from code_api.sorting import by_name
 
 __all__ = [
     "Judging",
@@ -72,4 +73,4 @@ def active_member(public_id: UUID) -> User | None:
 
 def active_members() -> list[User]:
     """Every active member, by name."""
-    return list(User.objects.filter(is_active=True).order_by("name", "pk"))
+    return list(User.objects.filter(is_active=True).order_by(by_name(), "pk"))

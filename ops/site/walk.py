@@ -3,6 +3,7 @@ the API's container, which has `requests` and can reach `web`:
 
     python - first PASSWORD    # an operator adds Ada, who sets a password and finishes a node
     python - later COOKIES     # Ada, still signed in, finds her answers; prints nothing
+    python - more COOKIES N    # she finds her N answers, and finishes one lesson more
     python - leaves -          # Bob deletes his account
     python - restored -        # Ada signs in again and finds her answers; Bob is still gone
     python - told PASSWORD     # prints what the operator is told
@@ -94,8 +95,15 @@ def first(password: str) -> None:
     op.signs_in("op@example.org", password)
     ada = joins(op, "ada")
     joins(op, "bob")
+    finishes(ada, 0)
+    if len(answers(ada)) != 1:
+        sys.exit("what Ada finished was not kept")
+    print(json.dumps({"sessionid": ada.session.cookies["sessionid"]}))
+
+
+def finishes(ada: Person, lesson: int) -> None:
     lessons = ada.ask("GET", "/api/explore")["topics"]
-    node = ada.ask("GET", f"/api/nodes/{lessons[0]['id']}")
+    node = ada.ask("GET", f"/api/nodes/{lessons[lesson]['id']}")
     me = ada.ask("GET", "/api/me")["user"]
     done = [
         {
@@ -108,9 +116,14 @@ def first(password: str) -> None:
         }
     ]
     ada.ask("POST", "/api/account/evidence", {"account": me["public_id"], "entries": done})
-    if len(answers(ada)) != 1:
-        sys.exit("what Ada finished was not kept")
-    print(json.dumps({"sessionid": ada.session.cookies["sessionid"]}))
+
+
+def more(cookies: str) -> None:
+    ada = Person(json.loads(cookies))
+    held, expected = len(answers(ada)), int(sys.argv[3])
+    if held != expected:
+        sys.exit(f"Ada finished {expected} lessons and {held} are there")
+    finishes(ada, held)
 
 
 def later(cookies: str) -> None:
@@ -120,4 +133,5 @@ def later(cookies: str) -> None:
 
 if __name__ == "__main__":
     walks = {"first": first, "later": later, "leaves": leaves, "restored": restored, "told": told}
+    walks["more"] = more
     walks[sys.argv[1]](sys.argv[2])

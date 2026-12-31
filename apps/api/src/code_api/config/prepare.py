@@ -1,10 +1,12 @@
 """A site's first container (self-hosting part 7, I4, I5): the secrets it is missing, then a plain
 word on its settings. Everything else waits for it.
 
-    python -m code_api.config.prepare SECRETS DATA TLS
+    python -m code_api.config.prepare [--look] SECRETS DATA TLS
 
-SECRETS is the volume the other containers read; DATA is Postgres', looked at and never
-written; TLS is the folder of a certificate the institution brings."""
+SECRETS is the volume the other containers read; DATA is Postgres', where only our own reserve is
+ever deleted; TLS is the folder of a certificate the institution brings. With `--look` it is a
+release that is not installed yet (part 9, U3): it says what is wrong and changes nothing that the
+site in use reads."""
 
 import os
 import secrets
@@ -16,7 +18,7 @@ from cryptography.fernet import Fernet
 from pydantic import ValidationError
 
 from code_api.config import volume
-from code_api.config.env import load
+from code_api.config.env import load, release
 
 # Letters, digits, `-` and `_` only: they go into addresses and Redis' configuration as they are.
 MADE: dict[str, Callable[[], str]] = {
@@ -24,12 +26,12 @@ MADE: dict[str, Callable[[], str]] = {
     "code_settings_key": lambda: Fernet.generate_key().decode(),
     "postgres_password": lambda: secrets.token_urlsafe(32),
     "redis_password": lambda: secrets.token_urlsafe(32),
-    "database": lambda: volume.FIRST,  # which one is live: no secret
+    volume.DATABASES: lambda: volume.first(release()),  # which is whose: no secret
     "code_recovery_key": lambda: secrets.token_urlsafe(32),  # opens this site's backups
 }
 # Those a database already there was made with. The rest can be made anew beside it: a release may
 # bring another, and a site from before it must still start.
-OPENS = ("code_secret_key", "code_settings_key", "postgres_password", "database")
+OPENS = ("code_secret_key", "code_settings_key", "postgres_password", volume.DATABASES)
 
 
 # Each has one home, the volume. Typed in `.env`, one would outlive a restore that must change it,
@@ -61,8 +63,7 @@ def look(folder: Path, data: Path) -> None:
     """A database already there opens with its own secrets only: new ones would hide the loss. An
     empty volume holds only the database Postgres is about to make, whatever was live before."""
     if not any(data.iterdir()):
-        if (folder / "database").exists():
-            volume.write(folder, "database", volume.FIRST)
+        (folder / volume.DATABASES).unlink(missing_ok=True)
         return
     missing = [name for name in OPENS if not (folder / name).exists()]
     if missing:
@@ -73,11 +74,11 @@ def look(folder: Path, data: Path) -> None:
         )
 
 
-def wrong_settings(tls: Path) -> list[str]:
+def wrong_settings(tls: Path, database: str | None = None) -> list[str]:
     typed = [name for name in OURS if os.environ.get(name)]
     wrong = [f"{name}: this site keeps its own; take it out of .env" for name in typed]
     try:
-        env = load()
+        env = load(database=database)
     except ValidationError as error:
         return wrong + [
             f"CODE_{str(one['loc'][0]).upper()}: {one['msg']}" if one["loc"] else one["msg"]
@@ -98,16 +99,22 @@ def wrong_settings(tls: Path) -> list[str]:
     return wrong
 
 
-def main(folder: Path, data: Path, tls: Path) -> int:
+def main(folder: Path, data: Path, tls: Path, *, looking: bool = False) -> int:
     try:
         with volume.locked(folder):
+            if not looking:
+                # Of an upgrade that was killed: on a full disk Postgres cannot start until it goes.
+                (data / volume.RESERVE).unlink(missing_ok=True)
             look(folder, data)
             make(folder)
-            volume.derive(folder)
-    except Lost as why:
+            if not looking:
+                volume.live(folder, release())
+                volume.forget_newer(folder, release())
+                volume.write_redis(folder)
+    except (Lost, volume.NotOurs) as why:
         print(why, file=sys.stderr)
         return 1
-    if wrong := wrong_settings(tls):
+    if wrong := wrong_settings(tls, volume.FIRST if looking else None):
         print("Settings in .env that need you:", file=sys.stderr)
         for line in wrong:
             print(f"  {line.replace('Value error, ', '')}", file=sys.stderr)
@@ -117,4 +124,5 @@ def main(folder: Path, data: Path, tls: Path) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(*map(Path, sys.argv[1:])))
+    given = [each for each in sys.argv[1:] if each != "--look"]
+    sys.exit(main(*map(Path, given), looking="--look" in sys.argv))

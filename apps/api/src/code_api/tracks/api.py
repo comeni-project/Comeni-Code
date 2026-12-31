@@ -18,6 +18,7 @@ from code_api.content import services as reads
 from code_api.content.schemas import ExploreTopicOut, RouteOut
 from code_api.errors import Message
 from code_api.jobs.services import JobWord
+from code_api.sorting import by_name
 from code_api.tracks import services as connecting
 from code_api.tracks import services as tracks
 from code_api.tracks.services import (
@@ -206,7 +207,7 @@ def catalogue() -> list[NamedTrackOut]:
     shelf = list(
         NamedTrack.objects.select_related("bundle__job")
         .prefetch_related("bundle__connecting_texts")
-        .order_by("name")[:CATALOGUE]
+        .order_by(by_name())[:CATALOGUE]
     )
     if not shelf:
         return []  # weaving none would still load the index

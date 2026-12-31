@@ -52,6 +52,21 @@ who is on the older list of people and lets you remove who should not be. If it 
 
 A connected model asks for its key again on a new server, under *Studio*, *AI*.
 
+## Move to a newer release
+
+Studio tells operators when one is out. Download its `comeni-code-site.tar.gz`, look for new settings in its notes, then:
+
+```
+./site upgrade comeni-code-site.tar.gz
+```
+
+The site stops for some minutes. **The new release gets a copy of the database, and serves nobody until it is well.** If anything fails, the old release starts again with all it held, and
+the message says why. If the server or your connection fails half way, run the same command again.
+
+- It needs room for twice the database and 2 GB, besides the new images.
+- Your `.env`, `tls/`, `backups/` and `compose.override.yaml` stay as they are. Do not unpack a newer archive over the site yourself: it will refuse to start.
+- **Keep the archive you installed.** Once the new release is confirmed, going back means installing the old archive on an empty server and restoring a backup the old release made, without what was done since.
+
 ## When something is wrong
 
 - **`service "prepare" didn't complete successfully`**: a setting is wrong, and the site is down until it is right.
@@ -74,6 +89,5 @@ A connected model asks for its key again on a new server, under *Studio*, *AI*.
 
 - It starts again by itself after a reboot. `docker compose down` stops it and keeps everything.
 - **`docker compose down -v` deletes it all**: people, answers, certificates and the keys that open them.
-- **There is no upgrade yet that we have tested.** Until a release brings one, do not unpack a newer release over this one.
 - Lessons update by themselves, once a day. What is kept about people, and which addresses the server speaks to:
   [the data sheet](https://github.com/comeni-project/Comeni-Code/blob/main/docs/reference/data-sheet.md).

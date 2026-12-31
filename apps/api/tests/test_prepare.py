@@ -43,8 +43,7 @@ def held(site: Path) -> dict[str, str]:
 def test_a_new_site_has_all_it_needs(site: Path) -> None:
     assert run(site) == 0
     found = held(site)
-    derived = {"code_database_url", "code_redis_url", "code_closed", "redis.conf"}
-    assert set(found) == {*MADE, *derived} and found["code_closed"] == "false"
+    assert set(found) == {*MADE, "redis.conf"} and load().closed is False
     assert len({found[name] for name in MADE}) == len(MADE) and len(found["code_secret_key"]) >= 50
     Fernet(found["code_settings_key"])
     env = load()
@@ -119,9 +118,10 @@ def test_a_site_from_before_a_secret_was_added_starts(site: Path) -> None:
 
 def test_a_new_database_volume_begins_with_the_first_database(site: Path) -> None:
     run(site)
-    volume.switch(site / "secrets", "code_2", copied_at="", recovery_key="k")
+    volume.switch(site / "secrets", 0, "code_2", copied_at="", recovery_key="k")
+    assert load().closed
     assert run(site) == 0
-    assert (held(site)["database"], held(site)["code_closed"]) == ("code", "false")
+    assert volume.databases(site / "secrets") == {0: "code"} and not load().closed
 
 
 def test_who_reads_them_can(site: Path) -> None:
@@ -166,11 +166,70 @@ def test_https_needs_an_https_address(
     assert "must start with https://" in capsys.readouterr().err
 
 
-def test_the_live_database_is_the_one_its_file_names(site: Path) -> None:
-    """An upgrade names another; a later start must not go back (part 9)."""
+# ── An upgrade (part 9, U1 to U3) ────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def two(site: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Release 8's site, and release 9 with a copy, waiting to be confirmed."""
+    monkeypatch.setenv("CODE_RELEASE", "8")
     run(site)
     (site / "data" / "18").mkdir()
-    (site / "secrets" / "database").unlink()
-    (site / "secrets" / "database").write_text("code_2")
-    run(site)
-    assert load().database_url.get_secret_value().endswith("@postgres:5432/code_2")
+    volume.arm(site / "secrets", 9, "code_2")
+    return site
+
+
+def opens(monkeypatch: pytest.MonkeyPatch, release: int) -> tuple[str, bool]:
+    """The database a program of that release opens, however it is started, and whether closed."""
+    monkeypatch.setenv("CODE_RELEASE", str(release))
+    env = load()
+    return env.database_url.get_secret_value().rsplit("/", 1)[1], env.closed
+
+
+def test_each_release_opens_its_own_database(two: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert opens(monkeypatch, 8) == ("code", False)
+    assert opens(monkeypatch, 9) == ("code_2", True)  # nobody is served until it is confirmed
+    with pytest.raises(volume.NotOurs):
+        opens(monkeypatch, 10)
+    assert run(two) == 1  # 10
+    monkeypatch.setenv("CODE_RELEASE", "9")
+    assert run(two) == 0 and set(volume.databases(two / "secrets")) == {8, 9}
+    volume.confirm(two / "secrets", 9)
+    assert opens(monkeypatch, 9) == ("code_2", False)
+    with pytest.raises(volume.NotOurs, match="of release 9, and this is release 8"):
+        opens(monkeypatch, 8)
+
+
+def test_an_old_release_that_runs_again_makes_the_copy_void(
+    two: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(two) == 0  # 8
+    monkeypatch.setenv("CODE_RELEASE", "9")
+    assert run(two) == 1 and "./site upgrade ARCHIVE" in capsys.readouterr().err
+    assert volume.databases(two / "secrets") == {8: "code"}
+
+
+def test_a_look_ahead_changes_nothing_the_site_reads(
+    two: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (two / "data" / volume.RESERVE).touch()
+    (two / "secrets" / "code_recovery_key").unlink()  # as one this release does not know
+    before = held(two)
+    monkeypatch.setenv("CODE_RELEASE", "10")
+    folders = (two / "secrets", two / "data", two / "tls")
+    assert prepare.main(*folders, looking=True) == 0
+    after = held(two)
+    assert after.pop("code_recovery_key") and after == before
+    assert (two / "data" / volume.RESERVE).exists()
+    monkeypatch.setenv("CODE_SIGN_UP", "open")
+    assert prepare.main(*folders, looking=True) == 1 and "CODE_SMTP_HOST" in capsys.readouterr().err
+
+
+def test_the_room_kept_by_a_killed_upgrade_is_given_back(two: Path) -> None:
+    (two / "data" / volume.RESERVE).touch()
+    assert run(two) == 0 and not (two / "data" / volume.RESERVE).exists()
+
+
+def test_the_program_that_copies_opens_no_data(two: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CODE_UPGRADING", "1")
+    assert opens(monkeypatch, 10) == ("postgres", True)

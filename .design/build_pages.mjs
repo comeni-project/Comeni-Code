@@ -719,7 +719,7 @@ function miniLine(stops, name, w = 560) {
 function closedSite() {
   return page(1440, 620, `<main style="flex:1;width:420px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:8px">
     ${h1('Back soon', 30)}
-    <span style="font-size:15px;line-height:1.65;color:${c.ink2}">This site is being restored from a backup. This page opens by itself when it is ready.</span>
+    <span style="font-size:15px;line-height:1.65;color:${c.ink2}">This site is being restored or upgraded. This page opens by itself when it is ready.</span>
   </main>`);
 }
 function privacy() {

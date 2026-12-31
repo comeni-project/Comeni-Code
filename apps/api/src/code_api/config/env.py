@@ -14,6 +14,7 @@ from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from code_api.config import volume
 from code_api.config.providers import PROVIDERS
 
 # `.env.example`'s key, which anyone can read: refused wherever anyone else can reach the site.
@@ -243,10 +244,31 @@ def _either(names: tuple[str, ...]) -> str:
     return ", ".join(names[:-1]) + f" or {names[-1]}"
 
 
-def load() -> Env:
+def load(*, database: str | None = None) -> Env:
     """The settings, with those a site's `prepare` keeps as files (self-hosting part 7, I4) where
-    `CODE_SECRETS_DIR` names their folder. A variable wins over a file."""
-    return Env(_secrets_dir=secrets_dir())
+    `CODE_SECRETS_DIR` names their folder. A variable wins over a file. The database is the one of
+    this very release, or `database` (part 9, U1); without one there are no settings."""
+    folder = secrets_dir()
+    if folder is None:
+        return Env(_secrets_dir=None)
+    kept: dict[str, Any] = {}
+    if not os.environ.get("CODE_DATABASE_URL"):
+        # Beside a site of another release, a program that makes the copy opens none of its data.
+        copying = "postgres" if os.environ.get("CODE_UPGRADING") else None
+        name = database or copying or volume.live(folder, release())
+        kept["database_url"] = volume.database_url(folder, name)
+    if not os.environ.get("CODE_REDIS_URL"):
+        kept["redis_url"] = volume.redis_url(folder)
+    if not os.environ.get("CODE_CLOSED"):
+        kept["closed"] = volume.upgrading(folder, release()) or (
+            release() in volume.databases(folder) and volume.closed(folder, release()) is not None
+        )
+    return Env(_secrets_dir=folder, **kept)
+
+
+def release() -> int:
+    """This image's own number, which says whose database a program opens."""
+    return int(os.environ.get("CODE_RELEASE") or 0)
 
 
 def secrets_dir() -> Path | None:

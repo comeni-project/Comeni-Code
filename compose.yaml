@@ -47,6 +47,9 @@ services:
       POSTGRES_USER: code
       POSTGRES_PASSWORD: code
       POSTGRES_DB: code
+      # Sorting that comes with Postgres, not with the system in its image: when that changes, no
+      # database could be made or copied any more (self-hosting part 9, U7).
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8
     ports:
       # 5433 on the host: 5432 is often taken by another project's database.
       - "127.0.0.1:5433:5432"
