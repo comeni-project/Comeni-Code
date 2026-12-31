@@ -7,7 +7,7 @@ from django.conf import settings
 from django.test import Client, override_settings
 
 from code_api.config import auth
-from code_api.config.auth import mailers, social_providers
+from code_api.config.auth import social_providers
 from code_api.config.env import Env
 
 pytestmark = pytest.mark.django_db
@@ -38,8 +38,8 @@ def test_allauths_own_pages_are_off(client: Client) -> None:
     assert client.get("/_allauth/accounts/login/").status_code == 404
 
 
-def test_github_is_off_without_a_client() -> None:
-    assert social_providers(env()) == {}
+def test_github_has_no_client_unless_files_set_one() -> None:
+    assert "APPS" not in social_providers(env())["github"]
 
 
 def test_github_is_on_with_a_client() -> None:
@@ -63,34 +63,6 @@ def test_the_config_lists_github_when_it_is_set(client: Client) -> None:
     with override_settings(SOCIALACCOUNT_PROVIDERS=providers):
         body = client.get("/_allauth/browser/v1/config").json()
     assert [provider["id"] for provider in body["data"]["socialaccount"]["providers"]] == ["github"]
-
-
-def test_mail_goes_to_the_console_without_smtp() -> None:
-    assert mailers(env())["default"]["BACKEND"] == "django.core.mail.backends.console.EmailBackend"
-
-
-def test_mail_goes_by_smtp_when_a_host_is_set() -> None:
-    mail = mailers(env(smtp_host="smtp.example", smtp_user="code", smtp_password="pw"))["default"]
-    assert mail["BACKEND"] == "django.core.mail.backends.smtp.EmailBackend"
-    assert mail["OPTIONS"] == {
-        "host": "smtp.example",
-        "port": 587,
-        "username": "code",
-        "password": "pw",
-        "use_tls": True,
-        "use_ssl": False,
-        "timeout": 10,
-    }
-
-
-@pytest.mark.parametrize(
-    ("security", "tls", "ssl"),
-    [("starttls", True, False), ("tls", False, True), ("none", False, False)],
-)
-def test_mail_is_protected_as_the_relay_asks(security: str, tls: bool, ssl: bool) -> None:
-    """H8: port 465 speaks TLS from the start, and a plain internal relay speaks none."""
-    options = mailers(env(smtp_host="smtp.example", smtp_security=security))["default"]["OPTIONS"]
-    assert (options["use_tls"], options["use_ssl"]) == (tls, ssl)
 
 
 def test_the_session_cookie_is_httponly_lax_and_two_weeks() -> None:

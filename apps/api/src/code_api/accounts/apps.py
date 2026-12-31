@@ -16,6 +16,7 @@ class AccountsConfig(AppConfig):
         Mount("/account", "code_api.accounts.account_api.router", writing=False),
         Mount("/people", "code_api.accounts.people_api.router", writing=False),
     )
+    settings_groups = ("code_api.accounts._github.GROUPS",)
     beat: ClassVar[dict[str, dict[str, object]]] = {
         # Accounts unverified for seven days are deleted, once a day (M8.1 D1).
         "accounts-prune-unverified": {

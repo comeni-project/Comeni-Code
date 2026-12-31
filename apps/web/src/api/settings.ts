@@ -1,13 +1,15 @@
 // The Settings page's API (settings 1): operators only. Every change answers its whole state.
 import { getJson, sendJson } from "./client";
-import type { GitHubIn, GitHubOut, NewAppOut, SettingsOut } from "./schema";
+import type { GitHubIn, GitHubOut, NewAppOut, SettingsOut, TriedOut } from "./schema";
 
 const SETTINGS = "/api/studio/settings";
 const GITHUB = "/api/studio/github";
 
 export const fetchSettings = (signal?: AbortSignal) => getJson<SettingsOut>(SETTINGS, signal);
-export const keepSetting = (key: string, value: string) =>
-  sendJson<SettingsOut>("PUT", `${SETTINGS}/${encodeURIComponent(key)}`, { value });
+/** A group is kept whole; a secret that is left out stays as it is. */
+export const keepSettings = (group: string, values: Record<string, string>) =>
+  sendJson<SettingsOut>("PUT", `${SETTINGS}/${encodeURIComponent(group)}`, { values });
+export const tryMail = () => sendJson<TriedOut>("POST", `${SETTINGS}/mail/test`, {});
 
 export const fetchGitHub = (signal?: AbortSignal) => getJson<GitHubOut>(GITHUB, signal);
 export const linkGitHub = (body: GitHubIn) => sendJson<GitHubOut>("PUT", GITHUB, body);

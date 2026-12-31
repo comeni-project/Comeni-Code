@@ -1,14 +1,33 @@
-"""The Settings page, as the API sends it (settings 1, S11)."""
+"""The Settings page, as the API sends it (settings 1, S11; settings 2, P1)."""
+
+from typing import Literal
 
 from ninja import Schema
+
+
+class ChoiceOut(Schema):
+    value: str
+    label: str
 
 
 class OptionOut(Schema):
     key: str
     label: str
     help: str
-    value: str | None
-    locked: str | None  # the variable in `.env` that sets it, which wins; else None
+    kind: Literal["text", "pick", "secret"]
+    choices: list[ChoiceOut]
+    value: str | None  # null for a secret, always
+    has_secret: bool  # a secret is kept
+
+
+class GroupOut(Schema):
+    key: str
+    title: str
+    help: str
+    note: str | None
+    locked: str | None  # the variable in `.env` that sets the whole group, which wins; else None
+    tries: str | None  # its test's label
+    options: list[OptionOut]
 
 
 class InFilesOut(Schema):
@@ -20,9 +39,15 @@ class InFilesOut(Schema):
 
 
 class SettingsOut(Schema):
-    options: list[OptionOut]
+    groups: list[GroupOut]
     files: list[InFilesOut]
 
 
-class OptionIn(Schema):
-    value: str  # empty: none
+class GroupIn(Schema):
+    """Every value of a group. A secret that is left out stays as it is."""
+
+    values: dict[str, str | None]
+
+
+class TriedOut(Schema):
+    says: str

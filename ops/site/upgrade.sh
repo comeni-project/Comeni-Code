@@ -99,7 +99,7 @@ archive() {
 upgrade() { ./site upgrade "$place/new.tar.gz" >"$place/log" 2>&1; }
 
 # ── The old site ────────────────────────────────────────────────────────────────────────────────
-sed -e 's|^CODE_WEB_ORIGIN=.*|CODE_WEB_ORIGIN=https://code.test|' -e "s|^CODE_RUN_BY=.*|CODE_RUN_BY='A lab'|" \
+sed -e 's|^CODE_WEB_ORIGIN=.*|CODE_WEB_ORIGIN=https://code.test|' \
   -e 's|^CODE_TLS=.*|CODE_TLS=files|' env.example >.env
 rm env.example README.md # as people do
 printf 'CODE_HTTP_PORT=127.0.0.1:18091\nCODE_HTTPS_PORT=127.0.0.1:18445\nCODE_CONTENT_PACKAGES=files\nCODE_BACKUPS=folder\n' >>.env

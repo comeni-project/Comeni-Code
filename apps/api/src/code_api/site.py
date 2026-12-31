@@ -15,6 +15,7 @@ from django.utils.deprecation import MiddlewareMixin
 from ninja import NinjaAPI
 
 from code_api.errors import DomainError
+from code_api.installation import services as installation
 
 
 class WrittenElsewhere(DomainError):
@@ -37,12 +38,13 @@ def authoring() -> bool:
 
 
 def sign_up_open() -> bool:
-    """Whether anyone may make an account; closed, an operator adds people."""
-    return bool(settings.CODE_SIGN_UP == "open")
+    """Whether anyone may make an account; closed, an operator adds people. Without mail nobody
+    could finish, so it is closed then too (settings 2, P4)."""
+    return installation.get("people", "people.sign_up") == "open" and sends_mail()
 
 
 def sends_mail() -> bool:
-    return bool(settings.CODE_MAIL)
+    return installation.mail_reaches_people()
 
 
 class ReleaseHeader(MiddlewareMixin):

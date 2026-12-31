@@ -1065,6 +1065,24 @@
         "title": "ChoiceAnswer",
         "type": "object"
       },
+      "ChoiceOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "ChoiceOut",
+        "type": "object"
+      },
       "CommonsIn": {
         "properties": {
           "alt": {
@@ -3073,6 +3091,97 @@
         "title": "GoalSuggestIn",
         "type": "object"
       },
+      "GroupIn": {
+        "description": "Every value of a group. A secret that is left out stays as it is.",
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "title": "GroupIn",
+        "type": "object"
+      },
+      "GroupOut": {
+        "properties": {
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tries": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tries"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "help",
+          "note",
+          "locked",
+          "tries",
+          "options"
+        ],
+        "title": "GroupOut",
+        "type": "object"
+      },
       "HealthOut": {
         "properties": {
           "ai": {
@@ -4454,21 +4563,19 @@
         "title": "Option",
         "type": "object"
       },
-      "OptionIn": {
-        "properties": {
-          "value": {
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "value"
-        ],
-        "title": "OptionIn",
-        "type": "object"
-      },
       "OptionOut": {
         "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOut"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "has_secret": {
+            "title": "Has Secret",
+            "type": "boolean"
+          },
           "help": {
             "title": "Help",
             "type": "string"
@@ -4477,20 +4584,18 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "text",
+              "pick",
+              "secret"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "label": {
             "title": "Label",
             "type": "string"
-          },
-          "locked": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Locked"
           },
           "value": {
             "anyOf": [
@@ -4508,8 +4613,10 @@
           "key",
           "label",
           "help",
+          "kind",
+          "choices",
           "value",
-          "locked"
+          "has_secret"
         ],
         "title": "OptionOut",
         "type": "object"
@@ -6947,16 +7054,16 @@
             "title": "Files",
             "type": "array"
           },
-          "options": {
+          "groups": {
             "items": {
-              "$ref": "#/components/schemas/OptionOut"
+              "$ref": "#/components/schemas/GroupOut"
             },
-            "title": "Options",
+            "title": "Groups",
             "type": "array"
           }
         },
         "required": [
-          "options",
+          "groups",
           "files"
         ],
         "title": "SettingsOut",
@@ -8074,6 +8181,19 @@
           "node"
         ],
         "title": "TopicPoolOut",
+        "type": "object"
+      },
+      "TriedOut": {
+        "properties": {
+          "says": {
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": [
+          "says"
+        ],
+        "title": "TriedOut",
         "type": "object"
       },
       "TryBlock": {
@@ -14238,6 +14358,43 @@
         ]
       }
     },
+    "/api/studio/settings/mail/test": {
+      "post": {
+        "operationId": "code_api_installation_api_try_mail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "Studio": []
+          }
+        ],
+        "summary": "Mail the operator a test",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
     "/api/studio/settings/{key}": {
       "put": {
         "operationId": "code_api_installation_api_change",
@@ -14256,7 +14413,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OptionIn"
+                "$ref": "#/components/schemas/GroupIn"
               }
             }
           },
@@ -14309,7 +14466,7 @@
             "Studio": []
           }
         ],
-        "summary": "Change a setting",
+        "summary": "Change a group of settings",
         "tags": [
           "studio"
         ]

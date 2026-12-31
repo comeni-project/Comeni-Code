@@ -9,26 +9,36 @@ export const INPUT =
 export const LABEL = "text-[13px] font-medium";
 export const LINK = "text-[13px] font-medium underline underline-offset-2";
 
-/** A change whose answer is the whole state kept at `key`, or a sentence about why not. */
-export function useChange<State>(key: readonly string[]) {
-  const client = useQueryClient();
+/** One question at a time: its answer, or undefined and a sentence about why not. */
+export function useAsked() {
   const [trouble, setTrouble] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const run = async (change: () => Promise<State>): Promise<boolean> => {
+  const ask = async <Answer>(question: () => Promise<Answer>): Promise<Answer | undefined> => {
     setTrouble(null);
     setBusy(true);
     try {
-      const after = await change();
-      // A read still on its way is older than this answer, and must not take its place.
-      await client.cancelQueries({ queryKey: key, exact: true });
-      client.setQueryData(key, after);
-      return true;
+      return await question();
     } catch (error) {
       setTrouble(error instanceof Error ? sentenceOf(error) : String(error));
-      return false;
+      return undefined;
     } finally {
       setBusy(false);
     }
   };
+  return { ask, trouble, busy };
+}
+
+/** A change whose answer is the whole state kept at `key`. */
+export function useChange<State>(key: readonly string[]) {
+  const client = useQueryClient();
+  const { ask, trouble, busy } = useAsked();
+  const run = (change: () => Promise<State>) =>
+    ask(async () => {
+      const after = await change();
+      // A read still on its way is older than this answer, and must not take its place.
+      await client.cancelQueries({ queryKey: key, exact: true });
+      client.setQueryData(key, after);
+      return after;
+    });
   return { run, trouble, busy };
 }

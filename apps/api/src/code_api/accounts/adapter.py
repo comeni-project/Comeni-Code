@@ -17,11 +17,12 @@ from allauth.account.models import EmailAddress
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.headless.adapter import DefaultHeadlessAdapter
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
-from allauth.socialaccount.models import SocialLogin
+from allauth.socialaccount.models import SocialApp, SocialLogin
 from allauth.socialaccount.providers.base import AuthProcess
 from django.db import transaction
 from django.http import HttpRequest, HttpResponseRedirect, JsonResponse
 
+from code_api.accounts._github import client
 from code_api.accounts.account import unproven
 from code_api.accounts.models import User
 from code_api.site import sign_up_open
@@ -84,6 +85,17 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]
     """GitHub sign-up (D1, D2). A GitHub account already linked signs in: sign-in is not sign-up,
     so it needs no confirmation. GitHub never signs a person into an account by its email
     (`SOCIALACCOUNT_EMAIL_AUTHENTICATION` is off)."""
+
+    def list_apps(
+        self, request: HttpRequest, provider: str | None = None, client_id: str | None = None
+    ) -> list[SocialApp]:
+        """Those of `.env`, and the one an operator set on the Settings page."""
+        found: list[SocialApp] = super().list_apps(request, provider, client_id)
+        ours = client()
+        if ours is not None:
+            asked = provider in (None, ours.provider) and client_id in (None, ours.client_id)
+            found += [ours] if asked else []
+        return found
 
     def is_open_for_signup(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:
         """A new GitHub account: the visitor confirmed 13 or older, GitHub vouches for an

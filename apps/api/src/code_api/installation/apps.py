@@ -13,4 +13,5 @@ class InstallationConfig(AppConfig):
     routes: ClassVar[tuple[Mount, ...]] = (
         Mount("/studio/settings", "code_api.installation.api.router", writing=False),
     )
-    options = ("code_api.installation._site.OPTIONS",)
+    settings_groups = ("code_api.installation._site.GROUPS",)
+    notices = ("code_api.installation._site.notices",)

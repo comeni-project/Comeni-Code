@@ -21,9 +21,7 @@ x-api: &api
     CODE_STATIC_ROOT: /app/staticfiles
     CODE_DEBUG: "false"
     CODE_WEB_ORIGIN: &origin ${CODE_WEB_ORIGIN:?Set CODE_WEB_ORIGIN in .env, the address of this site}
-    CODE_RUN_BY: ${CODE_RUN_BY:?Set CODE_RUN_BY in .env, who runs this site}
     CODE_TLS: &tls ${CODE_TLS-auto}
-    CODE_SIGN_UP: ${CODE_SIGN_UP:-closed}
     # The published lessons, asked for once a day. Blank on a site where they are written.
     CODE_CONTENT_PACKAGES: ${CODE_CONTENT_PACKAGES-https://github.com/comeni-project/comeni-code-packages/releases/latest/download/comeni-code-content.tar.gz}
   volumes:

@@ -36,7 +36,7 @@ class SiteFactsOut(Schema):
             authoring=site.authoring(),
             sign_up=site.sign_up_open(),
             mail=site.sends_mail(),
-            run_by=installation.get("site.run_by"),
+            run_by=installation.get("site", "site.run_by"),
         )
 
 

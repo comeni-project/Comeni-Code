@@ -2344,6 +2344,14 @@ never renumbered. `uv run code-schema explain <CODE>` prints one entry.
 
 **Why.** A setting is checked before it is kept, so nothing else has to (settings 1, S1).
 
+#### CA0126 — the mail server did not take a test message
+
+*Refuses.*
+
+**Fix.** Read what it answered, correct the mail settings, and send the test again.
+
+**Why.** A sign-up code or a password link that never arrives looks like the site's fault, so mail is tried where it is set (settings 2, P3).
+
 ### CA0200–CA0299 · drafts
 
 #### CA0201 — no draft, or no open draft, has this id

@@ -44,6 +44,14 @@ def _a_cache_per_test() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def _set_by_the_page(settings: Any) -> None:
+    """What the Settings page sets is not set in files, whatever a developer's `.env` says; but
+    sign-up is open, as most tests that make an account want it."""
+    settings.CODE_RUN_BY = settings.CODE_SMTP_HOST = settings.CODE_GITHUB_CLIENT_ID = None
+    settings.CODE_SIGN_UP = "open"
+
+
+@pytest.fixture(autouse=True)
 def _landing_off(settings: Any) -> None:
     """The GitHub App is off unless a test turns it on: a developer's `.env` may set it, and the
     follower would then read GitHub instead of the folder a test names (#337)."""

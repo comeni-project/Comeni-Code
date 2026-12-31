@@ -1,21 +1,44 @@
-"""A site's settings: each declared once, by the app that uses it, and read when it is used
-(settings 1, S1 to S3). The API, the worker and beat are separate programs, so a value is never
-copied into Django's settings, and a change needs no restart.
+"""A site's settings: each declared once, in a group, by the app that uses it, and read when it is
+used (settings 1, S1 to S3; settings 2, P1 and P2). The API, the worker and beat are separate
+programs, so a value is never copied into Django's settings, and a change needs no restart.
 
-An app names its options in its `AppConfig` (`options`). A variable in `.env` wins over the page."""
+An app names its groups in its `AppConfig` (`settings_groups`). `.env` wins over the page, for a
+whole group: values of one mail server from two places would be a server nobody described."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from functools import cache
+from typing import Literal
 
 from django.apps import apps
 from django.conf import settings
+from django.db import transaction
 from django.utils.module_loading import import_string
 
+from code_api import secrets
+from code_api.config.env import on_this_computer
 from code_api.errors import DomainError
 from code_api.installation.models import Kept
 
-__all__ = ["Kept", "NoSuchOption", "NotThat", "Option", "SetInFiles", "get", "keep", "options"]
+__all__ = [
+    "Group",
+    "Kept",
+    "NoSuchOption",
+    "NotThat",
+    "Option",
+    "SetInFiles",
+    "Values",
+    "get",
+    "group",
+    "groups",
+    "is_set",
+    "keep",
+    "mail_reaches_people",
+    "only_here",
+    "values",
+]
+
+Values = Mapping[str, str | None]
 
 
 class NoSuchOption(DomainError):
@@ -26,8 +49,8 @@ class NoSuchOption(DomainError):
 class SetInFiles(DomainError):
     code = "CA0124"
 
-    def __init__(self, option: Option) -> None:
-        super().__init__(f"{option.label} is set by {option.variable} in .env, which wins.")
+    def __init__(self, found: Group) -> None:
+        super().__init__(f"{found.title} is set by {found.switch.variable} in .env, which wins.")
 
 
 class NotThat(DomainError):
@@ -46,46 +69,144 @@ class Option:
     label: str
     help: str  # one line: what it is, and where it shows
     variable: str  # what sets it in `.env`; Django's settings hold it by the same name
+    kind: Literal["text", "pick", "secret"] = "text"
+    choices: tuple[tuple[str, str], ...] = ()  # each value and its label
+    default: str | None = None
     check: Callable[[str], str] = _any  # the value as it is kept, or `NotThat`
+    # A secret is entered again when one of these changes: it is theirs, and must reach no other.
+    bound_to: tuple[str, ...] = ()
 
     @property
     def pinned(self) -> str | None:
-        value: str | None = getattr(settings, self.variable)
-        return value
+        value = getattr(settings, self.variable)
+        return None if value is None else str(value)
+
+    def read(self, given: str) -> str:
+        if self.kind == "pick" and given not in dict(self.choices):
+            raise NotThat(f"{self.label} is one of: {', '.join(dict(self.choices).values())}.")
+        return self.check(given)
+
+
+def _together(now: Values) -> None:
+    return None
+
+
+@dataclass(frozen=True)
+class Group:
+    key: str
+    title: str
+    options: tuple[Option, ...]  # the first switches the group: without it there is none
+    help: str = ""
+    check: Callable[[Values], None] = _together  # what the values must be together, or `NotThat`
+    note: Callable[[], str | None] = field(default=lambda: None)  # what the page says besides
+    tries: str | None = None  # the label of its test, which `installation/api.py` runs
+
+    @property
+    def switch(self) -> Option:
+        return self.options[0]
+
+    @property
+    def locked(self) -> bool:
+        return self.switch.pinned is not None
 
 
 @cache
-def options() -> dict[str, Option]:
-    declared: list[Option] = [
-        option
+def groups() -> dict[str, Group]:
+    declared: list[Group] = [
+        found
         for config in apps.get_app_configs()
-        for path in getattr(config, "options", ())
-        for option in import_string(path)
+        for path in getattr(config, "settings_groups", ())
+        for found in import_string(path)
     ]
-    found = {option.key: option for option in declared}
-    assert len(found) == len(declared), "two settings have one key"
+    keys = [option.key for found in declared for option in found.options]
+    assert len(set(keys)) == len(keys), "two settings have one key"
+    return {found.key: found for found in declared}
+
+
+def group(key: str) -> Group:
+    found = groups().get(key)
+    if found is None:
+        raise NoSuchOption()
     return found
 
 
-def get(key: str) -> str | None:
-    """What the setting is now: its variable, else what the page kept, else None."""
-    option = options()[key]
-    if option.pinned is not None:
-        return option.pinned
-    return Kept.objects.filter(key=key).values_list("value", flat=True).first()
+def _kept(found: Group) -> dict[str, str]:
+    keys = [option.key for option in found.options]
+    return dict(Kept.objects.filter(key__in=keys).values_list("key", "value"))
 
 
-def keep(key: str, value: str, *, by: int) -> None:
-    """Keep a value; an empty one is no value. `by` is an account's key."""
-    option = options().get(key)
-    if option is None:
+def _opened(option: Option, value: str | None) -> str | None:
+    if option.kind != "secret" or value is None:
+        return value
+    return secrets.open_(value.encode())  # None when it cannot be read any more
+
+
+def values(key: str) -> dict[str, str | None]:
+    """A group's values now: `.env`'s, else what the page kept, else each default."""
+    found = group(key)
+    if found.locked:
+        return {
+            option.key: option.pinned if option.pinned is not None else option.default
+            for option in found.options
+        }
+    kept = _kept(found)
+    if found.switch.key not in kept:
+        return {option.key: option.default for option in found.options}
+    return {
+        option.key: _opened(option, kept[option.key]) if option.key in kept else option.default
+        for option in found.options
+    }
+
+
+def get(key: str, option: str) -> str | None:
+    return values(key)[option]
+
+
+def is_set(key: str, option: str) -> bool:
+    """Whether a secret has a value; the value itself goes to no page."""
+    return values(key)[option] is not None
+
+
+def only_here() -> bool:
+    """Whether only this computer reaches the site, whose log is then where its mail is read."""
+    return on_this_computer(settings.CODE_WEB_ORIGIN)
+
+
+def mail_reaches_people() -> bool:
+    return only_here() or get("mail", "mail.host") is not None
+
+
+@transaction.atomic
+def keep(key: str, given: Values, *, by: int) -> None:
+    """Keep a group whole. A secret that is not given stays; any other is then empty. `by` is an
+    account's key."""
+    found = group(key)
+    if found.locked:
+        raise SetInFiles(found)
+    if set(given) - {option.key for option in found.options}:
         raise NoSuchOption()
-    if option.pinned is not None:
-        raise SetInFiles(option)
-    value = value.strip()
-    if value == "":
-        Kept.objects.filter(key=key).delete()
-        return
-    Kept.objects.update_or_create(
-        key=key, defaults={"value": option.check(value), "changed_by_id": by}
-    )
+    typed = {name: value.strip() for name, value in given.items() if value and value.strip()}
+    before = _kept(found)
+    after: dict[str, str] = {}
+    defaults = {option.key: option.default for option in found.options}
+    if found.switch.key in typed:
+        for option in found.options:
+            if option.key in typed:
+                after[option.key] = option.read(typed[option.key])
+    now, was = defaults | after, defaults | before
+    for option in found.options:
+        if after and option.kind == "secret" and option.key in before and option.key not in after:
+            if any(was[name] != now[name] for name in option.bound_to):
+                raise NotThat(f"Enter the {option.label.lower()} again: it was for another one.")
+            now[option.key] = _opened(option, before[option.key])
+    found.check(now)
+    for option in found.options:
+        if option.key in after:
+            value = after[option.key]
+            if option.kind == "secret":
+                value = secrets.seal(value).decode()
+            Kept.objects.update_or_create(
+                key=option.key, defaults={"value": value, "changed_by_id": by}
+            )
+        elif not (after and option.kind == "secret"):
+            Kept.objects.filter(key=option.key).delete()

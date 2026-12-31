@@ -25,6 +25,7 @@ from code_api.accounts.models import AccessEvent, AccessKind, User
 from code_api.accounts.roles import Role
 from code_api.config.limits import LINK_DAYS
 from code_api.errors import DomainError
+from code_api.site import sends_mail
 
 log = logging.getLogger(__name__)
 
@@ -312,7 +313,7 @@ def _remove(person: User, by: User) -> None:
 def tell(person: User, link: str, *, added: bool) -> bool | None:
     """Mail the link, once the change is saved. False when the mail did not go, None on a site that
     sends none: the operator has the link either way."""
-    if not settings.CODE_MAIL:
+    if not sends_mail():
         return None
     site = settings.CODE_WEB_ORIGIN
     first = (

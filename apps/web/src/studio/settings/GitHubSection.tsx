@@ -203,7 +203,7 @@ function Connect({
   const submit = async () => {
     if (how === "have") {
       const given = { app_id: appId, key: key?.text ?? "", repository };
-      if (await run(() => linkGitHub(given))) onDone();
+      if ((await run(() => linkGitHub(given))) !== undefined) onDone();
       return;
     }
     await run(async () => {

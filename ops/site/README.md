@@ -10,14 +10,15 @@ newer with Compose 2.30 or newer. Debian's and Ubuntu's own packages may be olde
 cp env.example .env
 ```
 
-Open `.env` and set the address (`CODE_WEB_ORIGIN`) and who runs the site (`CODE_RUN_BY`). Then:
+Open `.env` and set the address (`CODE_WEB_ORIGIN`). Then:
 
 ```
 docker compose up -d --wait
 docker compose exec api python apps/api/manage.py createsuperuser
 ```
 
-Open the address and sign in. *Open Studio*, then *People*, adds everyone else: each person gets a link to set their password.
+Open the address and sign in. *Open Studio*, then *Settings*, is where you say who runs the site, for its privacy page, and set up mail,
+sign-up and signing in with GitHub. *People* adds everyone else: each person gets a link to set their password.
 *Studio*, *AI*, connects a model, if you want one: the site works without.
 
 ## Back it up
